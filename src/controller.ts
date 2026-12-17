@@ -1,4 +1,4 @@
-import { solids, type Box } from "./world";
+import { solids, waters, type Box, type Water } from "./world";
 import { tick, traversal, surface, timed } from "./traversal";
 export { camera } from "./camera";
 export const dt = 1 / 60;
@@ -15,6 +15,7 @@ export const spawn = () => ({
   facing: 0,
   health: 100,
   stamina: 100,
+  breath: 100,
   exhausted: false,
   recovery: 0,
   state: "Idle",
@@ -77,6 +78,66 @@ function slide(p: Player, axis: "x" | "z", amount: number) {
     }
   }
 }
+// Swimming replaces walking and falling while the player is in deep water.
+// The body floats at the surface. C sinks, Space rises, and the breath runs
+// down while the head is under.
+const afloat = 1.45,
+  breathSeconds = 20;
+function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
+  const t = p.tr;
+  t.swim = true;
+  t.glide = t.dive = false;
+  t.roll = 0;
+  p.grounded = false;
+  p.height = 1.81;
+  const side = +keys.has("KeyD") - +keys.has("KeyA"),
+    forward = +keys.has("KeyW") - +keys.has("KeyS");
+  const float = pool.surface - afloat,
+    under = p.y + 1.6 < pool.surface;
+  const pace =
+    (under ? 2.6 : 3.2) *
+    (keys.has("ShiftLeft") && p.stamina > 0 && !t.carry ? 1.35 : 1) *
+    (t.carry ? 0.75 : 1);
+  const scale = pace / Math.max(1, Math.hypot(side, forward));
+  const wantX = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw)),
+    wantZ = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw));
+  p.vx += (wantX - p.vx) * 0.12;
+  p.vz += (wantZ - p.vz) * 0.12;
+  // Water takes the speed out of a fall, then buoyancy lifts to the surface.
+  const wantY = keys.has("KeyC")
+    ? -2.2
+    : keys.has("Space")
+      ? 2.4
+      : Math.max(-1.2, Math.min(1.6, (float - p.y) * 3));
+  p.vy += (wantY - p.vy) * 0.14;
+  // Feet can find a submerged step, which is how the swimmer walks out.
+  p.grounded = true;
+  slide(p, "x", p.vx * dt);
+  slide(p, "z", p.vz * dt);
+  p.grounded = false;
+  let bed = pool.floor,
+    next = p.y + p.vy * dt;
+  for (const b of solids) {
+    const span = bounds(p, b);
+    if (!span) continue;
+    if (span.high <= p.y + 0.3) bed = Math.max(bed, span.high);
+    if (p.y <= span.low + 0.00001 && next > span.low) next = span.low;
+  }
+  p.y = Math.max(bed, Math.min(Math.max(float, bed), next));
+  if (p.y === bed || p.y === float) p.vy = 0;
+  const moving = Math.hypot(p.vx, p.vz) > 0.4;
+  if (moving) p.facing += shortest(Math.atan2(p.vx, p.vz) - p.facing) * 0.2;
+  if (under) {
+    p.breath = Math.max(0, p.breath - 100 / (breathSeconds * 60));
+    if (!p.breath) p.health = Math.max(0, p.health - 10 * dt);
+  } else p.breath = Math.min(100, p.breath + 2);
+  if (keys.has("ShiftLeft") && moving)
+    p.stamina = Math.max(0, p.stamina - 8 * dt);
+  else p.stamina = Math.min(100, p.stamina + 10 * dt);
+  p.state = under ? "Underwater" : moving ? "Swim" : "Tread";
+  if (!p.health) Object.assign(p, spawn(), { respawns: p.respawns + 1 });
+}
+const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function move(
   p: Player,
   keys: Set<string>,
@@ -86,6 +147,17 @@ export function move(
 ) {
   if (tick(p, keys, yaw, jump, blocked)) return;
   const t = p.tr;
+  // Deep enough to float: the surface is above the chest.
+  const pool = waters.find(
+    (w) =>
+      Math.abs(p.x - w.x) < w.w / 2 &&
+      Math.abs(p.z - w.z) < w.d / 2 &&
+      p.y < w.surface - 1.05 &&
+      p.y > w.floor - 0.5,
+  );
+  if (pool) return swim(p, keys, yaw, pool);
+  t.swim = false;
+  p.breath = Math.min(100, p.breath + 2);
   const rolling = ["Roll", "Slide"].includes(t.action);
   const beam = p.grounded && surface(p)?.feature === "beam";
   const side = +keys.has("KeyD") - +keys.has("KeyA");
@@ -97,7 +169,12 @@ export function move(
   const walking = keys.has("KeyX") || aiming;
   if (p.stamina >= 25) p.exhausted = false;
   const sprint =
-    moving && !crouch && !walking && keys.has("ShiftLeft") && !p.exhausted;
+    moving &&
+    !crouch &&
+    !walking &&
+    !t.carry &&
+    keys.has("ShiftLeft") &&
+    !p.exhausted;
   const speed =
     t.action === "HardLand"
       ? 0
@@ -112,7 +189,7 @@ export function move(
               : 6;
   // A glide always carries forward. Steering comes from the camera.
   const ahead = t.glide ? 1 : forward,
-    pace = t.glide ? 8 : speed;
+    pace = (t.glide ? 8 : speed) * (t.carry ? 0.75 : 1);
   const scale = pace / Math.max(1, Math.hypot(side, ahead));
   const dx = scale * (side * Math.cos(yaw) + ahead * Math.sin(yaw)) - p.vx;
   const dz = scale * (ahead * Math.cos(yaw) - side * Math.sin(yaw)) - p.vz;

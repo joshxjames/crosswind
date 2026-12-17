@@ -3,6 +3,7 @@ import { Survey, districtSpawn, landmarks } from "./district";
 import { fixture as nearFixture, surface } from "./traversal";
 import { installProps, resetProps, stepProps } from "./props";
 import { Weather } from "./weather";
+import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
 import {
@@ -85,6 +86,7 @@ async function launch() {
   installSites();
   installRides();
   installProps();
+  installPool();
   plantCover();
   const pack = packScreen();
   const depot = document.querySelector<HTMLButtonElement>("#depot")!;
@@ -143,6 +145,7 @@ async function launch() {
     restoreRange();
     resetMovers();
     resetProps();
+    resetPool();
     weather = new Weather();
     combat = new Combat();
     combat.apply(perks(profile()));
@@ -547,6 +550,7 @@ async function launch() {
         "KeyN",
         "KeyJ",
         "KeyK",
+        "KeyL",
         "KeyE",
         "KeyF",
         "KeyC",
@@ -624,6 +628,7 @@ async function launch() {
       const before = p.respawns;
       stepMovers(p);
       const pushing = stepProps(p, input, yaw);
+      const carried = stepCarry(p, input);
       move(p, input, yaw, jump, view.ground);
       if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
       // Weather turns only where there are enemies to notice it.
@@ -654,6 +659,10 @@ async function launch() {
         break;
       }
       const events = combat.events.splice(0);
+      if (carried === "delivered") {
+        events.push({ type: "deliver" });
+        combat.notify("Power cell delivered");
+      }
       if (cityStart)
         for (const l of landmarks) {
           if (Math.hypot(l.x - p.x, l.z - p.z) > 6) continue;
@@ -755,7 +764,9 @@ async function launch() {
         ? ride.kind === "ladder"
           ? "W / S  Climb   /   Space  Jump off"
           : "Space  Let go"
-        : (nearFixture(p, yaw)?.prompt ?? "");
+        : p.tr.swim
+          ? carryPrompt(p) || "C  Sink   /   Space  Rise"
+          : carryPrompt(p) || (nearFixture(p, yaw)?.prompt ?? "");
     const patrol = combat.patrol;
     intel.hidden = !active || !patrol;
     if (patrol && active) {
@@ -858,6 +869,7 @@ async function launch() {
       " HP / " +
       Math.ceil(p.stamina) +
       " STA" +
+      (p.breath < 100 ? " / AIR " + Math.ceil(p.breath) : "") +
       (p.respawns ? " / Respawns " + p.respawns : "");
 
     frames++;

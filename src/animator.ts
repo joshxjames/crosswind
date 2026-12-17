@@ -64,6 +64,10 @@ const table: { [state: string]: string } = {
   Grapple: "grapple",
   Glide: "glide",
   Push: "push",
+  Rope: "swing",
+  Swim: "swim",
+  Underwater: "swim",
+  Tread: "tread",
   Defeat: "defeat",
 };
 export function baseClip(m: Motion) {

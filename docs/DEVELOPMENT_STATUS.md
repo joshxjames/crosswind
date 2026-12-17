@@ -24,8 +24,15 @@ A second increment adds seven more.
 
 Crafting gained a grenade recipe. The save format moved to version 2 with a working migration from version 1.
 
-Not built from the Phase 12 list: rope swinging, swimming, diving underwater and carrying objects. Interactive doors already existed for built doors. Fixtures and props exist only in the yard, not in the wider city. Patrol characters do not use ladders, zip lines or platforms, and navigation does not route around the crate, the gate or the platforms as they move. Crate, gate and platform positions are not kept in checkpoints. Explosions ignore cover.
+A third increment adds the last four.
 
-TypeScript, lint and 187 automated tests passed. Scripted simulations complete the gadget course and the vault puzzle with their missions. Chrome ran the local production suite and the standalone file, which craft a bandage, throw a grenade and list the new missions. In Chrome with real key presses: the ladder and zip line were ridden, the crate was pushed onto the plate, and rain was watched arriving in the city. The vault, barrels and glass were inspected in screenshots. The grapple, lift, ferry and glider, the grenade blast, a barrel chain, the window route and both enemy abilities were exercised only in simulation, so how they look and feel in play is unreviewed. GitHub Pages has not been deployed.
+- Swimming: a water tank in which the player floats, swims and climbs out by submerged steps. Falling into it does no damage.
+- Diving underwater: sink and rise with a twenty-second air supply.
+- Rope swinging: a pendulum rope over the tank, grabbed in the air, pumped and released with momentum.
+- Carrying objects: a power cell lifted from the tank bottom and set on a pedestal, with the Salvage side mission.
 
-Phase 12 remains open for further increments. Phase 13 covers the asset production pipeline.
+Every feature on the Phase 12 list now exists in some form. Interactive doors predate this phase and cover only doors the player builds. Limits that remain: fixtures, props and water exist only around the yard, not in the wider city. Patrol characters do not swim, climb ladders or ride anything, and navigation does not route around the crate, the gate or the platforms as they move. Crate, gate, platform and cell positions are not kept in checkpoints. Explosions ignore cover. There is one of each fixture.
+
+TypeScript, lint and 195 automated tests passed. Scripted simulations complete the gadget course, the vault puzzle and the salvage dive with their missions. Chrome ran the local production suite and the standalone file, which craft a bandage, throw a grenade and list the new missions. In Chrome with real key presses: the ladder and zip line were ridden, the crate was pushed onto the plate, rain was watched arriving in the city, and the whole salvage route was played from the stairs through the dive and the carry to the pedestal. The grapple, lift, ferry, glider and rope swing, the grenade blast, a barrel chain, the window route and both enemy abilities were exercised only in simulation, so how they look and feel in play is unreviewed. GitHub Pages has not been deployed.
+
+Phase 13 covers the asset production pipeline.

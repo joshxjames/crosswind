@@ -30,7 +30,12 @@ export class PlayerDriver {
       strafe: c.aiming && Math.abs(lateral) > Math.abs(forward),
       pitch,
     };
-    const free = !p.tr.grip && !p.tr.action && !p.tr.dive && !c.build.active;
+    if (p.tr.carry && !p.tr.grip && !p.tr.action) {
+      m.upper = "carry";
+      return m;
+    }
+    const free =
+      !p.tr.grip && !p.tr.action && !p.tr.dive && !p.tr.swim && !c.build.active;
     if (!free) return m;
     const ranged = c.weapon.mode !== "melee",
       long = longGuns.has(c.slot);
@@ -189,7 +194,10 @@ export class Grounding {
 // lifted along the line to the bar and tilted to lie on it.
 const hangReach = 1.93;
 export function swingMount(p: Player, rig: Rig) {
-  const g = p.tr.grip;
+  const g = p.tr.grip,
+    r = p.tr.ride;
+  // On a rope the feet already hang at body length from the hands.
+  if (r?.kind === "rope") return { x: 0, y: 0, z: 0, tilt: -r.angle };
   if (!g || g.kind !== "swing") return;
   const lift = Math.max(0, g.reach - hangReach * rig.scale);
   return {
@@ -202,7 +210,7 @@ export function swingMount(p: Player, rig: Rig) {
 // Hand placement on ledges, bars and swing points while gripping.
 export function gripHands(rig: Rig, pose: Pose, p: Player) {
   const g = p.tr.grip,
-    riding = p.tr.ride?.kind === "zip";
+    riding = p.tr.ride?.kind === "zip" || p.tr.ride?.kind === "rope";
   if (!g && !riding) return false;
   const half = 0.2 * rig.scale;
   const place = (centre: Vec) => {

@@ -98,3 +98,11 @@ src/weather.ts is a tick-counted cycle. The main loop copies its conditions onto
 Alarm calls and charges live in Patrol.decide and Patrol.walk, driven by three per-agent timers.
 
 The save format is at version 2. Version 1 checkpoints gain an empty grenade count and an unopened vault chest through the first migration step.
+
+## Water, rope and carrying
+
+src/world.ts holds a list of water volumes. src/pool.ts installs the tank, its steps and platforms and the carried cell. In src/controller.ts a player inside a volume with the surface above chest height swims instead of walking or falling. Swimming has no gravity. Vertical speed eases towards a buoyancy target, or towards a sink or rise rate while those keys are held, which also absorbs the speed of a fall. Feet may step onto submerged steps, and once the body is shallower than the swim depth ordinary movement resumes. Breath is a field on the player.
+
+The rope is a ride in src/rides.ts. The feet are a pendulum bob at a fixed distance from the anchor, integrated with the game's gravity and moved by the swept, collision-checked advance. The swing plane is the heading at the moment of the grab. swingMount tilts the drawn figure along the rope, and the renderer draws the rope from the anchor to the hands.
+
+stepCarry in src/pool.ts owns the cell. The cell is drawn but has no collision. Carrying sets a traversal flag that the controller reads for speed, combat reads to block attacks and the animation driver reads for the upper-body clip. The cell and its position are not stored in checkpoints.

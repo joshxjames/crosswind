@@ -92,7 +92,8 @@ export type GameEvent =
   | { type: "takedown"; method: string }
   | { type: "collect"; id: number; qty: number }
   | { type: "build"; slot: number; mat: number }
-  | { type: "distract" };
+  | { type: "distract" }
+  | { type: "deliver" };
 export const pickups = [
   { slot: 2, x: -21, z: -16.4 },
   { slot: 3, x: -19, z: -15.9 },

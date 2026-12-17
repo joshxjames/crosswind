@@ -147,3 +147,14 @@ In the patrol district and the city, rain arrives after about seventy seconds an
 # Enemy abilities
 
 Guards and elites raise the alarm when they first engage, sending nearby allies to your position. Melee fighters charge the last few metres.
+
+# Water, rope and carrying
+
+The water tank stands west of the yard. Stairs on its east side lead to a deck level with the rim.
+
+- Swimming: in deep water you float. WASD swims, Shift swims faster and costs stamina. Weapons cannot be used in the water.
+- Diving: hold C to sink and Space to rise. An AIR figure appears beside the stamina reading while your head is under. Air lasts twenty seconds, then health drains. It returns within a second at the surface.
+- Getting out: swim onto the steps in the north-east corner and walk up them, or climb a wall with W + E.
+- Falling into deep water does no damage.
+- Rope: a rope hangs over the tank. Jump towards it from the platform at the south end and press E in the air to grab it. W and S pump the swing. Space lets go and keeps your speed, and E lets go without the extra lift.
+- Carrying: press L beside the power cell to lift it and L again to put it down. You move more slowly, cannot sprint or fight, and drop it if you grab a wall or a ride. Put it down beside the pedestal at the foot of the stairs to set it in place.

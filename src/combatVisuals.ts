@@ -167,7 +167,9 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
           i === c.slot &&
           !p.tr.grip &&
           !p.tr.action &&
-          !p.tr.dive,
+          !p.tr.dive &&
+          !p.tr.swim &&
+          !p.tr.carry,
       ),
     );
     const hand = held[c.slot];

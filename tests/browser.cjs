@@ -543,6 +543,7 @@ async function run() {
     await page.locator("#missions").click();
     assert.match(await job("Wire and wing").innerText(), /Locked/i);
     assert.match(await job("Break in").innerText(), /Locked/i);
+    assert.match(await job("Salvage").innerText(), /Locked/i);
     await page.locator("#closeBoard").click();
     console.log("Crafting, grenade and side mission listing passed");
     assert.deepEqual(errors, []);

@@ -15,6 +15,8 @@ export function traversal() {
     grip: null as Grip | null,
     ride: null as Ride | null,
     glide: false,
+    swim: false,
+    carry: false,
     lock: 0,
     action: "",
     frames: 0,

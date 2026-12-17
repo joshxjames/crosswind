@@ -12,7 +12,8 @@ type Trigger =
   | { on: "takedown"; method?: string }
   | { on: "collect"; item: number }
   | { on: "build"; plan?: number; material?: number }
-  | { on: "distract" };
+  | { on: "distract" }
+  | { on: "deliver" };
 export type Objective = Trigger & {
   text: string;
   count?: number;
@@ -386,6 +387,36 @@ missions.push({
   ],
 });
 missions.push({
+  id: "salvage",
+  name: "Salvage",
+  kind: "Side",
+  category: "Swimming and carrying",
+  brief:
+    "A power cell lies on the bottom of the water tank west of the yard. Take the stairs to the rim, dive in and hold C to sink. Press L to lift the cell, leave by the steps inside the tank and set it on the pedestal by the stairs. Watch your air.",
+  mode: "yard",
+  xp: 250,
+  requires: "first-run",
+  objectives: [
+    {
+      on: "state",
+      states: ["Underwater"],
+      text: "Dive under the surface",
+    },
+    {
+      on: "deliver",
+      text: "Carry the power cell to the pedestal",
+      stage: 1,
+    },
+    {
+      on: "state",
+      states: ["Rope"],
+      text: "Swing on the rope over the tank",
+      side: true,
+      bonus: 50,
+    },
+  ],
+});
+missions.push({
   id: "break-in",
   name: "Break in",
   kind: "Side",
@@ -489,7 +520,7 @@ export class Tracker {
           (o.plan === undefined || o.plan === e.slot) &&
           (o.material === undefined || o.material === e.mat)
         );
-      else if (e.type === "distract") total++;
+      else if (e.type === "distract" || e.type === "deliver") total++;
     }
     return total;
   }

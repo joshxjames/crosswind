@@ -309,7 +309,17 @@ it("animates the new states and holds the zip line", () => {
     pose = restPose(),
     p = at(27, 8.37, 6);
   expect(gripHands(rig, pose, p)).toBe(false);
-  p.tr.ride = { kind: "zip", index: 0, along: 2, speed: 6, path: [] };
+  p.tr.ride = {
+    kind: "zip",
+    index: 0,
+    along: 2,
+    speed: 6,
+    path: [],
+    angle: 0,
+    omega: 0,
+    heading: 0,
+    reach: 0,
+  };
   expect(gripHands(rig, pose, p)).toBe(true);
   expect(solve(rig, pose).at[index.LeftHand][1]).toBeCloseTo(1.93, 2);
 });

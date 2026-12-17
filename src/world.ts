@@ -78,6 +78,16 @@ for (const x of [-2.45, 2.45])
 // Twin walls with aligned outer lips for lateral grip transfers.
 solids.push(box(17, 2, 5, 3, 4, 3, stone), box(21.6, 2, 5, 3, 4, 3, stone));
 export const decor: Box[] = [];
+// Bodies of water: a footprint, the surface height and the bed below it.
+export type Water = {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  surface: number;
+  floor: number;
+};
+export const waters: Water[] = [];
 for (let i = -28; i <= 28; i += 2) {
   decor.push(
     box(i, 0.003, 6, 0.018, 0.005, 62, stone),

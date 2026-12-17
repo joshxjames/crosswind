@@ -17,7 +17,7 @@ import {
 import { installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
-import { box, solids, decor, type Box } from "./world";
+import { box, solids, decor, waters, type Box } from "./world";
 import { createCharacter } from "./character";
 import { Animator } from "./animator";
 import {
@@ -33,7 +33,8 @@ import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals } from "./combatVisuals";
 import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
-import { movers } from "./rides";
+import { hangHeight, movers, ropes } from "./rides";
+import { cell } from "./pool";
 import { breakables, shifting } from "./props";
 
 export async function create(canvas: HTMLCanvasElement): Promise<View> {
@@ -168,6 +169,18 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
       s.m.position.set(eye.x + s.x, eye.y + 6 - t * 11, eye.z + s.z);
     });
   }
+  // Water is a translucent block. The carried cell and the ropes are drawn
+  // each frame from gameplay state.
+  for (const w of waters) {
+    const depth = w.surface - w.floor;
+    const m = mesh(
+      box(w.x, w.floor + depth / 2, w.z, w.w, depth, w.d, "#2f8fb0"),
+    );
+    m.visibility = 0.45;
+    m.isPickable = false;
+  }
+  const cellMesh = mesh(cell.box);
+  const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
   const hit = new PhysicsRaycastResult();
   const rig = makeRig();
   const hero = createCharacter(scene, rig, {
@@ -210,6 +223,45 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
       camera.rotation.set(t, y, 0);
       for (const { b, m } of platforms) m.position.set(b.x, b.y, b.z);
       rain(combat.conditions.rain, v, seconds);
+      // Under the surface the view closes in and turns blue.
+      if (
+        waters.some(
+          (w) =>
+            v.y < w.surface &&
+            Math.abs(v.x - w.x) < w.w / 2 &&
+            Math.abs(v.z - w.z) < w.d / 2,
+        )
+      ) {
+        scene.fogColor.set(0.16, 0.45, 0.58);
+        scene.clearColor.set(0.16, 0.45, 0.58, 1);
+        scene.fogStart = 1;
+        scene.fogEnd = 16;
+      }
+      cellMesh.position.set(cell.box.x, cell.box.y, cell.box.z);
+      ropes.forEach((r, i) => {
+        // The rope runs from its anchor to the swinger's hands, or hangs.
+        const ride = p.tr.ride;
+        const held = ride?.kind === "rope" && ride.index === i;
+        const k = held ? (ride.reach - hangHeight) / ride.reach : 0;
+        const end = held
+          ? {
+              x: r.x + (p.x - r.x) * k,
+              y: r.y + (p.y - r.y) * k,
+              z: r.z + (p.z - r.z) * k,
+            }
+          : { x: r.x, y: r.y - r.length, z: r.z };
+        const dx = end.x - r.x,
+          dy = end.y - r.y,
+          dz = end.z - r.z;
+        const m = lines[i];
+        m.position.set(r.x + dx / 2, r.y + dy / 2, r.z + dz / 2);
+        m.scaling.y = Math.hypot(dx, dy, dz);
+        m.rotation.set(
+          Math.atan2(Math.hypot(dx, dz), -dy),
+          Math.atan2(-dx, -dz),
+          0,
+        );
+      });
       // Animation follows gameplay: sample the pose, then fit it to the world.
       const motion = driver.motion(seconds, p, combat, t);
       const pose = animator.update(seconds, motion);

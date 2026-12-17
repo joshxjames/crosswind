@@ -23,6 +23,10 @@ export const anchors = [
     land: { x: 28.9, y: 5.2, z: 14 },
   },
 ];
+// A rope hangs from an anchor. The swinger's feet are the bob of a pendulum.
+export const ropes = [{ x: -26, y: 9.5, z: 6.5, length: 4 }];
+// Height of the hands above the feet when hanging at full stretch.
+export const hangHeight = 1.93;
 export type Mover = {
   box: Box;
   a: Point;
@@ -187,19 +191,31 @@ export function stepMovers(p?: Player) {
   }
 }
 export type Ride = {
-  kind: "ladder" | "zip" | "grapple";
+  kind: "ladder" | "zip" | "grapple" | "rope";
   index: number;
   // Distance along a zip line in metres, and the rider's speed on it.
   along: number;
   speed: number;
   path: Point[];
+  // Rope swing: pendulum angle from vertical, its rate, the direction of
+  // swing and the distance from the anchor to the feet.
+  angle: number;
+  omega: number;
+  heading: number;
+  reach: number;
 };
 const hang = 1.93;
-const names = { ladder: "Ladder", zip: "Zipline", grapple: "Grapple" };
+const names = {
+  ladder: "Ladder",
+  zip: "Zipline",
+  grapple: "Grapple",
+  rope: "Rope",
+};
 const prompts = {
   ladder: "E  Climb ladder",
   zip: "E  Ride zip line",
   grapple: "E  Grapple",
+  rope: "E  Grab rope",
 };
 const lineLength = (z: (typeof zips)[number]) =>
   Math.hypot(z.to.x - z.from.x, z.to.y - z.from.y, z.to.z - z.from.z);
@@ -231,6 +247,15 @@ export function candidate(p: Player, yaw: number) {
       Math.abs(p.y - start.y) < 1.2
     )
       return { kind: "zip" as const, index, prompt: prompts.zip };
+  }
+  for (const [index, r] of ropes.entries()) {
+    const reach = Math.hypot(p.x - r.x, r.y - p.y, p.z - r.z);
+    if (
+      Math.hypot(p.x - r.x, p.z - r.z) < 1.4 &&
+      r.y - p.y > 2.9 &&
+      reach < r.length + hangHeight + 0.4
+    )
+      return { kind: "rope" as const, index, prompt: prompts.rope };
   }
   for (const [index, a] of anchors.entries()) {
     const dx = a.x - p.x,
@@ -265,11 +290,21 @@ export function rideTick(p: Player, c: Controls) {
     t.action = "";
     return c.release(vx, vy, vz);
   };
+  const began = !t.ride;
   if (!t.ride) {
     if (!c.use || t.grip || t.action || t.dive || t.lock) return false;
     const found = candidate(p, c.yaw);
     if (!found || (found.kind === "grapple" && c.wall)) return false;
-    const ride: Ride = { ...found, along: 0, speed: 0, path: [] };
+    const ride: Ride = {
+      ...found,
+      along: 0,
+      speed: 0,
+      path: [],
+      angle: 0,
+      omega: 0,
+      heading: c.yaw,
+      reach: 0,
+    };
     if (found.kind === "ladder") {
       const l = ladders[found.index];
       // From the roof, step out over the edge before climbing down.
@@ -279,6 +314,19 @@ export function rideTick(p: Player, c: Controls) {
         ...(y > l.top ? [{ x: l.x, y: l.top - 0.4, z: l.z }] : []),
       ];
       p.facing = Math.atan2(l.nx, l.nz);
+    } else if (found.kind === "rope") {
+      // Swing in the direction faced, keeping the speed carried in.
+      const rope = ropes[found.index],
+        dx = Math.sin(c.yaw),
+        dz = Math.cos(c.yaw);
+      const along = (p.x - rope.x) * dx + (p.z - rope.z) * dz;
+      ride.reach = Math.min(
+        rope.length + hangHeight,
+        Math.hypot(along, rope.y - p.y),
+      );
+      ride.angle = Math.atan2(along, rope.y - p.y);
+      ride.omega = (p.vx * dx + p.vz * dz) / ride.reach;
+      p.facing = c.yaw;
     } else if (found.kind === "zip") {
       ride.speed = 5;
       const z = zips[found.index];
@@ -296,6 +344,31 @@ export function rideTick(p: Player, c: Controls) {
   }
   const r = t.ride;
   p.state = names[r.kind];
+  if (r.kind === "rope") {
+    const rope = ropes[r.index],
+      dx = Math.sin(r.heading),
+      dz = Math.cos(r.heading);
+    r.omega += (-20 * Math.sin(r.angle) + c.forward * 5) / r.reach / 60;
+    r.angle += r.omega / 60;
+    const v = r.reach * r.omega;
+    if (c.jump || (c.use && !began))
+      return end(
+        dx * v * Math.cos(r.angle),
+        v * Math.sin(r.angle) + (c.jump ? 2 : 0),
+        dz * v * Math.cos(r.angle),
+      );
+    const swing = r.reach * Math.sin(r.angle);
+    if (
+      Math.abs(r.angle) > 1.35 ||
+      c.advance({
+        x: rope.x + dx * swing,
+        y: rope.y - r.reach * Math.cos(r.angle),
+        z: rope.z + dz * swing,
+      }) < 0
+    )
+      return end();
+    return true;
+  }
   if (r.kind === "zip") {
     const z = zips[r.index],
       length = lineLength(z);

@@ -400,7 +400,13 @@ export class Combat {
       }
       return --b.life > 0;
     });
-    const free = !this.build.active && !p.tr.grip && !p.tr.dive && !p.tr.action;
+    const free =
+      !this.build.active &&
+      !p.tr.grip &&
+      !p.tr.dive &&
+      !p.tr.action &&
+      !p.tr.swim &&
+      !p.tr.carry;
     if (this.patrol && !this.build.active && tap("KeyJ"))
       takedown(this.patrol, p, yaw);
     else if (this.patrol && free && tap("KeyN")) distract(this.patrol, p, yaw);
