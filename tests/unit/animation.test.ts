@@ -29,6 +29,7 @@ import {
   floorAt,
   gripHands,
   supportHand,
+  swingMount,
 } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
@@ -186,6 +187,9 @@ it("maps every movement state to a clip", () => {
     "Roll",
     "Slide",
     "Vault",
+    "StepOver",
+    "LowVault",
+    "HighVault",
     "SprintVault",
     "Mantle",
     "Climb",
@@ -513,4 +517,72 @@ it("drives NPC figures from patrol state", () => {
     state: "Defeat",
     speed: expect.any(Number),
   });
+});
+it("keeps the hands on the ledge while pulling up", () => {
+  const p = { ...spawn(), x: 12.34, z: 6, y: 2.9, state: "Mantle" };
+  p.facing = -Math.PI / 2;
+  p.tr.grip = {
+    kind: "path",
+    b: solids[3],
+    x: -1,
+    z: 0,
+    path: [],
+    pivot: spawn(),
+    reach: 0,
+    angle: 0,
+    omega: 0,
+  };
+  const pose = restPose();
+  expect(gripHands(rig, pose, p)).toBe(true);
+  expect(p.y + solve(rig, pose).at[index.LeftHand][1]).toBeCloseTo(4.02, 2);
+  // Once the body is above the ledge the clip takes over again.
+  p.y = 3.6;
+  expect(gripHands(rig, restPose(), p)).toBe(false);
+  p.state = "HighVault";
+  p.y = 2.9;
+  expect(gripHands(rig, restPose(), p)).toBe(false);
+});
+it("hangs the figure from a swing bar that is further than its reach", () => {
+  const bar = {
+    ...box(0, 5.9, 13.5, 5, 0.12, 0.15, "#fff"),
+    feature: "bar" as const,
+  };
+  const p = spawn();
+  expect(swingMount(p, rig)).toBeUndefined();
+  const angle = 0.5,
+    reachTo = 2.8;
+  Object.assign(p, {
+    y: bar.y - reachTo * Math.cos(angle),
+    z: bar.z + reachTo * Math.sin(angle),
+    state: "Swing",
+  });
+  p.tr.grip = {
+    kind: "swing",
+    b: bar,
+    x: 0,
+    z: 1,
+    path: [],
+    pivot: spawn(),
+    reach: reachTo,
+    angle,
+    omega: 0,
+  };
+  const mount = swingMount(p, rig)!;
+  const pose = restPose();
+  sample(clips.swing, 0, rig, pose);
+  expect(gripHands(rig, pose, p)).toBe(true);
+  // Hands in the tilted, lifted frame land on the bar.
+  const s = solve(rig, pose);
+  const mid = [0, 1, 2].map(
+    (i) => (s.at[index.LeftHand][i] + s.at[index.RightHand][i]) / 2,
+  ) as Vec;
+  const turned = rotate(euler((mount.tilt * 180) / Math.PI), mid);
+  expect(p.y + mount.y + turned[1]).toBeCloseTo(bar.y, 1);
+  expect(p.z + mount.z + turned[2]).toBeCloseTo(bar.z, 1);
+  expect(Math.hypot(mount.y, mount.z)).toBeCloseTo(reachTo - 1.93);
+  // A bar within reach needs no lift.
+  p.tr.grip.reach = 1.9;
+  expect(swingMount(p, rig)).toMatchObject({ y: 0 });
+  p.facing = Math.PI;
+  expect(swingMount(p, rig)!.tilt).toBeCloseTo(angle);
 });

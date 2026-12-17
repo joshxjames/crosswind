@@ -125,9 +125,9 @@ const tuck = {
   shinL: [125] as Angles,
   legR: [-104] as Angles,
   shinR: [120] as Angles,
-  chest: [38] as Angles,
-  spine: [24] as Angles,
-  head: [26] as Angles,
+  chest: [48] as Angles,
+  spine: [30] as Angles,
+  head: [36] as Angles,
   armL: [-58, 0, -8] as Angles,
   foreL: [-110] as Angles,
   armR: [-58, 0, 8] as Angles,
@@ -148,8 +148,8 @@ const pistol = {
   chest: [2, 6] as Angles,
 };
 const long = {
-  armR: [-58, -4, 20] as Angles,
-  foreR: [-98] as Angles,
+  armR: [10, -40, 14] as Angles,
+  foreR: [-120] as Angles,
   armL: [-80, 22, -4] as Angles,
   foreL: [-18] as Angles,
   chest: [3, 24] as Angles,
@@ -499,7 +499,9 @@ const sources: { [name: string]: Source } = {
     events: [[0.05, "roll"]],
     keys: [0, 0.25, 0.5, 0.75, 1].map((t) => ({
       t,
-      root: [0, t === 0 || t === 1 ? -0.36 : -0.5, 0] as Vec,
+      // The hips orbit the middle of the tucked body, so they ride highest
+      // while the figure is upside down and the head clears the ground.
+      root: [0, [-0.5, -0.42, -0.2, -0.6, -0.5][t * 4], 0] as Vec,
       hips: [t * 360] as Angles,
       ...tuck,
     })),
@@ -942,7 +944,7 @@ const sources: { [name: string]: Source } = {
     seconds: 0.13,
     events: [[0, "shot"]],
     keys: [
-      { t: 0, ...long, armR: [-52, -4, 24], chest: [-3, 26], spine: [-3, 12] },
+      { t: 0, ...long, armR: [16, -40, 16], chest: [-3, 26], spine: [-3, 12] },
       { t: 1, ...long },
     ],
   },

@@ -25,6 +25,7 @@ import {
   PlayerDriver,
   gripHands,
   supportHand,
+  swingMount,
 } from "./characterMotion";
 import { euler, index, makeRig, multiply, rotate, solve } from "./skeleton";
 import { buildVisuals } from "./buildVisuals";
@@ -130,6 +131,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
     driver = new PlayerDriver(),
     grounding = new Grounding();
   let support = 0;
+  const mount = { x: 0, y: 0, z: 0, tilt: 0, weight: 0 };
   return {
     name: "Babylon.js / Havok",
     sync: buildings.sync,
@@ -173,8 +175,21 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
       const aimed = !gripping && !!motion.upper?.match(/^(aim|shoot)/);
       support += ((aimed ? 1 : 0) - support) * Math.min(1, seconds * 10);
       supportHand(rig, pose, combat.slot, t, support);
-      hero.root.position.set(p.x, p.y, p.z);
-      hero.root.rotation.y = p.facing;
+      // Hang the figure from a swing bar, easing in and out of the mount.
+      const swing = swingMount(p, rig);
+      if (swing) Object.assign(mount, swing);
+      mount.weight = Math.min(
+        1,
+        Math.max(0, mount.weight + (swing ? 1 : -1) * seconds * 8),
+      );
+      const m = mount.weight * mount.weight * (3 - 2 * mount.weight);
+      const origin = {
+        x: p.x + mount.x * m,
+        y: p.y + mount.y * m,
+        z: p.z + mount.z * m,
+      };
+      hero.root.position.set(origin.x, origin.y, origin.z);
+      hero.root.rotation.set(mount.tilt * m, p.facing, 0);
       hero.root.setEnabled(Math.hypot(v.x - p.x, v.z - p.z) >= 0.62);
       hero.apply(pose);
       // The weapon rides in the right palm.
@@ -185,9 +200,9 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         grip = rotate(turn, [0, -0.07, 0.02]);
       const hand = {
         at: {
-          x: p.x + palm[0] + grip[0],
-          y: p.y + palm[1] + grip[1],
-          z: p.z + palm[2] + grip[2],
+          x: origin.x + palm[0] + grip[0],
+          y: origin.y + palm[1] + grip[1],
+          z: origin.z + palm[2] + grip[2],
         },
         turn,
       };

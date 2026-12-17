@@ -4,7 +4,7 @@ Open Crosswind.html directly in desktop Chrome with WebGL 2 enabled. This single
 
 ## Development
 
-Use Node 24 and npm. Run npm ci, then npm run dev. For verification run npm run typecheck, npm run lint, npm test, npm run build, npx playwright install chromium and npm run e2e. For locally installed Chrome in PowerShell set $env:CHANNEL='chrome' before the browser test. The test serves dist under /yard/ on loopback. Run npm run preview to play the hosted build locally.
+Use Node 24 and npm. Run npm ci, then npm run dev. For verification run npm run typecheck, npm run lint, npm test, npm run build, npx playwright install chromium and npm run e2e. For locally installed Chrome in PowerShell set $env:CHANNEL='chrome' before the browser test. The test serves dist under /yard/ on loopback. Run npm run preview to play the hosted build locally. With npm run dev running, open /tools/poses.html for a gallery of every animation clip. Add ?page=N to page through it and ?turn=DEGREES to rotate the figures. The gallery is not part of the production build.
 
 To rebuild the portable edition in PowerShell:
 

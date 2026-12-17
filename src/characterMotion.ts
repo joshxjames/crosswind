@@ -181,14 +181,28 @@ export class Grounding {
     });
   }
 }
+// A bar swing treats the player's feet as the bob of a pendulum that can be
+// longer than the body. The figure is drawn hanging from the bar instead:
+// lifted along the line to the bar and tilted to lie on it.
+const hangReach = 1.93;
+export function swingMount(p: Player, rig: Rig) {
+  const g = p.tr.grip;
+  if (!g || g.kind !== "swing") return;
+  const lift = Math.max(0, g.reach - hangReach * rig.scale);
+  return {
+    x: 0,
+    y: lift * Math.cos(g.angle),
+    z: -lift * Math.sin(g.angle),
+    tilt: -g.angle * Math.sign(Math.cos(p.facing) || 1),
+  };
+}
 // Hand placement on ledges, bars and swing points while gripping.
 export function gripHands(rig: Rig, pose: Pose, p: Player) {
   const g = p.tr.grip;
-  if (!g || g.kind === "path") return false;
+  if (!g) return false;
   const half = 0.2 * rig.scale;
-  const place = (x: number, y: number, z: number) => {
-    const centre = toLocal(p, x, y, z);
-    if (centre[1] > 1.95 * rig.scale || centre[1] < 0.9 * rig.scale)
+  const place = (centre: Vec) => {
+    if (centre[1] > 1.95 * rig.scale || centre[1] < 0.55 * rig.scale)
       return false;
     [index.LeftHand, index.RightHand].forEach((hand, i) => {
       const side = i ? 1 : -1;
@@ -202,10 +216,16 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     });
     return true;
   };
-  if (g.kind === "pendulum") return place(g.pivot.x, g.pivot.y, g.pivot.z);
-  if (g.kind === "swing") return place(p.x, g.b.y, g.b.z);
-  if (p.state !== "LedgeHang" && p.state !== "Shimmy") return false;
-  return place(p.x + g.x * 0.36, g.b.y + g.b.h / 2 + 0.02, p.z + g.z * 0.36);
+  if (g.kind === "pendulum")
+    return place(toLocal(p, g.pivot.x, g.pivot.y, g.pivot.z));
+  // In the mounted frame the bar is straight overhead.
+  if (g.kind === "swing")
+    return place([0, Math.min(g.reach, hangReach * rig.scale), 0.02]);
+  if (!["LedgeHang", "Shimmy", "Mantle", "Climb"].includes(p.state))
+    return false;
+  return place(
+    toLocal(p, p.x + g.x * 0.36, g.b.y + g.b.h / 2 + 0.02, p.z + g.z * 0.36),
+  );
 }
 // Hand placement on the held weapon while aiming. A shouldered gun pins the
 // trigger hand in front of the chest, then the off hand reaches along the

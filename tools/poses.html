@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Crosswind pose gallery</title>
+    <style>
+      body {
+        margin: 0;
+        background: #cfe3ef;
+        font: bold 12px monospace;
+        overflow: hidden;
+      }
+      canvas {
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
+      span {
+        position: fixed;
+        background: #102335;
+        color: #ffcf70;
+        padding: 2px 6px;
+      }
+      nav {
+        position: fixed;
+        right: 8px;
+        bottom: 8px;
+      }
+      a {
+        background: #102335;
+        color: white;
+        padding: 4px 8px;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <nav></nav>
+    <!-- Development only. Open through the dev server at /tools/poses.html.
+         ?page=N pages through the clips, ?turn=DEGREES rotates the figures. -->
+    <script type="module" src="./poses.ts"></script>
+  </body>
+</html>
