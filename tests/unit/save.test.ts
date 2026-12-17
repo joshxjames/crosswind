@@ -1,0 +1,223 @@
+import { expect, it } from "vitest";
+import {
+  blank,
+  memoryStore,
+  migrations,
+  parse,
+  Vault,
+  VERSION,
+  type Store,
+} from "../../src/save";
+import { capture, restore } from "../../src/checkpoint";
+import { fresh, need } from "../../src/progression";
+import { mission, Tracker } from "../../src/missions";
+import { Combat, restoreRange } from "../../src/combat";
+import { Patrol } from "../../src/patrol";
+import { spawn } from "../../src/controller";
+import { sites } from "../../src/inventory";
+import { solids } from "../../src/world";
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+function career() {
+  const save = blank();
+  save.profile.xp = need(4);
+  save.profile.weapons[1] = 2;
+  save.profile.reinforced = 1;
+  save.profile.missions["first-run"] = { runs: 2, best: 480 };
+  save.profile.found = ["Bell Court"];
+  save.settings = { sensitivity: 4.5, field: 80 };
+  return save;
+}
+// A mid-mission session with something changed in every stored system.
+function session() {
+  restoreRange();
+  const c = new Combat();
+  c.patrol = new Patrol(c);
+  const p = { ...spawn(), x: 20, z: -18, health: 64, stamina: 40 };
+  c.damage({ target: c.targets[0], amount: 100 });
+  c.damage({ target: c.targets[4], amount: 25 });
+  c.damage({ target: c.patrol.agents[2].target, amount: 500 });
+  c.pack.collect(sites[0]);
+  c.bag[5].owned = true;
+  c.bag[5].loaded = 7;
+  c.equip(5);
+  c.pack.drop(p, 7);
+  const wall = c.build.place(
+    { slot: 8, turn: 1, mat: 2, x: 20, z: -14, y: 0 },
+    p,
+  )!;
+  c.damage({ target: wall.target, amount: 50 });
+  const t = new Tracker(mission("district-sweep")!, {
+    progress: [1, 0],
+    elapsed: 1234,
+  });
+  return { c, p, t };
+}
+it("round-trips a full career through storage form", () => {
+  const save = career();
+  expect(parse(clone(save)).save).toEqual(save);
+  expect(parse(clone(blank())).save).toEqual(blank());
+});
+it.each([
+  ["nothing", null],
+  ["text", "save"],
+  ["a list", [1, 2]],
+  ["no version", { profile: fresh() }],
+  ["a bad version", { ...blank(), version: "1" }],
+  ["missing settings", { version: VERSION, profile: fresh() }],
+  ["negative experience", { ...blank(), profile: { ...fresh(), xp: -5 } }],
+  ["fractional ranks", { ...blank(), profile: { ...fresh(), thrift: 0.5 } }],
+  ["short weapon list", { ...blank(), profile: { ...fresh(), weapons: [1] } }],
+  ["non-finite numbers", { ...blank(), profile: { ...fresh(), xp: Infinity } }],
+])("rejects %s as corrupt", (_, raw) => {
+  expect(parse(raw)).toEqual({ issue: "corrupt" });
+});
+it("refunds ranks the level has not earned and drops unknown records", () => {
+  const raw = clone(career());
+  raw.profile.xp = 10;
+  raw.profile.missions.retired = { runs: 3, best: 1 };
+  raw.profile.found.push("Atlantis", "Bell Court");
+  const p = parse(raw).save!.profile;
+  expect([p.weapons[1], p.reinforced]).toEqual([0, 0]);
+  expect(Object.keys(p.missions)).toEqual(["first-run"]);
+  expect(p.found).toEqual(["Bell Court"]);
+});
+it("refuses data from a newer version", () => {
+  expect(parse({ ...blank(), version: VERSION + 1 })).toEqual({
+    issue: "newer",
+  });
+});
+it("upgrades old data one version at a time", () => {
+  const legacy = { version: 1, experience: 450, look: 5 };
+  const steps = {
+    1: (old: { [key: string]: unknown }) => ({
+      version: 2,
+      profile: { ...fresh(), xp: old.experience },
+      look: old.look,
+    }),
+    2: (old: { [key: string]: unknown }) => ({
+      version: 3,
+      profile: old.profile,
+      settings: { sensitivity: old.look, field: 65 },
+    }),
+  };
+  const save = parse(legacy, steps, 3).save!;
+  expect(save.version).toBe(3);
+  expect(save.profile.xp).toBe(450);
+  expect(save.settings.sensitivity).toBe(5);
+  expect(parse(legacy, { 1: steps[1] }, 3)).toEqual({ issue: "corrupt" });
+  expect(parse(legacy, { ...steps, 2: () => ({}) }, 3)).toEqual({
+    issue: "corrupt",
+  });
+  // The shipped chain has a step for every version before the current one.
+  for (let v = 1; v < VERSION; v++)
+    expect(migrations[v]).toBeTypeOf("function");
+});
+it("captures and restores a checkpoint through storage form", () => {
+  const { c, p, t } = session();
+  const run = capture(c, p, 1.5, 0.3, t);
+  c.build.clear();
+  const save = parse(clone({ ...blank(), run })).save!;
+  expect(save.run).toEqual(run);
+
+  restoreRange();
+  const next = new Combat();
+  next.patrol = new Patrol(next);
+  const q = spawn();
+  restore(save.run!, next, q);
+  expect([q.x, q.z, q.health, q.stamina]).toEqual([20, -18, 64, 40]);
+  expect(next.slot).toBe(5);
+  expect(next.ammo.loaded).toBe(7);
+  expect(next.pack.stock).toEqual(c.pack.stock);
+  expect(next.pack.other).toEqual(c.pack.other);
+  expect(next.pack.remaining[0]).toBe(0);
+  expect(next.pack.drops).toEqual(run.drops);
+  expect(run.drops.length).toBe(c.pack.drops.length);
+  expect(next.targets[0].hp).toBe(0);
+  expect(solids.includes(next.targets[0].body)).toBe(false);
+  expect(next.targets[4].hp).toBe(35);
+  expect(next.patrol.remaining).toBe(3);
+  const door = next.build.pieces[0];
+  expect([door.slot, door.turn, door.mat]).toEqual([8, 1, 2]);
+  expect(door.target.hp).toBe(run.builds[0].health * door.max);
+  expect(door.bodies.every((b) => solids.includes(b))).toBe(true);
+  const resumed = new Tracker(mission(save.run!.mission)!, save.run);
+  expect([resumed.progress, resumed.elapsed]).toEqual([[1, 0], 1234]);
+  next.build.clear();
+  restoreRange();
+});
+it("keeps the career when only the checkpoint is damaged", () => {
+  const { c, p, t } = session();
+  const run = capture(c, p, 0, 0.2, t);
+  c.build.clear();
+  restoreRange();
+  for (const damage of [
+    { mission: "retired" },
+    { progress: [1] },
+    { player: { ...run.player, x: 9000 } },
+    { stock: [1, 2] },
+    { builds: [{ ...run.builds[0], slot: 99 }] },
+    { drops: [{ x: 0, y: 0, z: 0, id: 6, qty: -1 }] },
+  ]) {
+    const parsed = parse(clone({ ...career(), run: { ...run, ...damage } }));
+    expect(parsed.save?.run).toBeUndefined();
+    expect(parsed.save?.profile).toEqual(career().profile);
+  }
+});
+it("persists across sessions and serialises overlapping commits", async () => {
+  const data = new Map<string, unknown>();
+  const first = await Vault.open(memoryStore(data));
+  expect(first.status).toBe("new");
+  first.save = career();
+  first.commit();
+  first.save.profile.xp += 5;
+  await first.commit();
+  const second = await Vault.open(memoryStore(data));
+  expect(second.status).toBe("ready");
+  expect(second.save.profile.xp).toBe(need(4) + 5);
+  await second.erase();
+  const third = await Vault.open(memoryStore(data));
+  expect(third.save.profile).toEqual(fresh());
+  expect(third.save.settings).toEqual(career().settings);
+});
+it("starts fresh over a corrupt record and keeps a copy of it", async () => {
+  const data = new Map<string, unknown>([["save", { version: 1, profile: 7 }]]);
+  const vault = await Vault.open(memoryStore(data));
+  expect(vault.status).toBe("recovered");
+  expect(vault.save).toEqual(blank());
+  expect(data.get("save.corrupt")).toEqual({ version: 1, profile: 7 });
+  await vault.commit();
+  expect((await Vault.open(memoryStore(data))).status).toBe("ready");
+});
+it("never overwrites a newer save", async () => {
+  const newer = { ...blank(), version: VERSION + 1, extra: true };
+  const data = new Map<string, unknown>([["save", newer]]);
+  const vault = await Vault.open(memoryStore(data));
+  expect(vault.status).toBe("newer");
+  vault.save.profile.xp = 999;
+  await vault.commit();
+  await vault.erase();
+  expect(data.get("save")).toBe(newer);
+});
+it("plays on in memory when storage cannot be read or written", async () => {
+  const broken: Store = {
+    read: () => Promise.reject(Error("denied")),
+    write: () => Promise.reject(Error("denied")),
+  };
+  const blind = await Vault.open(broken);
+  expect(blind.status).toBe("unavailable");
+  blind.save.profile.xp = 150;
+  await expect(blind.commit()).resolves.toBeUndefined();
+  expect(blind.save.profile.xp).toBe(150);
+
+  let writes = 0;
+  const full: Store = {
+    read: async () => undefined,
+    write: () => (writes++, Promise.reject(Error("quota"))),
+  };
+  const vault = await Vault.open(full);
+  await vault.commit();
+  expect(vault.status).toBe("unavailable");
+  await vault.commit();
+  expect(writes).toBe(1);
+});

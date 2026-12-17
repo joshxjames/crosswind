@@ -1,0 +1,108 @@
+import { items, rarity, colours, supplies } from "./inventory";
+import type { Player } from "./controller";
+import type { Combat } from "./combat";
+
+export function packScreen() {
+  const root = document.querySelector<HTMLElement>("#pack")!;
+  const status = root.querySelector("output")!;
+  const grid = root.querySelector("main")!;
+  const action = root.querySelector<HTMLButtonElement>("#use")!;
+  const discard = root.querySelector<HTMLButtonElement>("#discard")!;
+  const all = root.querySelector<HTMLButtonElement>("#all")!;
+  let selected = 1,
+    combat: Combat,
+    player: Player;
+  const cards = items.map((item, id) => {
+    const button = document.createElement("button");
+    button.style.setProperty("--tone", colours[item.tier]);
+    button.onclick = () => {
+      selected = id;
+      refresh();
+    };
+    grid.append(button);
+    return button;
+  });
+  function refresh(note = "") {
+    const pack = combat.pack;
+    cards.forEach((el, id) => {
+      const item = items[id],
+        qty = pack.count(id),
+        gun = pack.gear[id];
+      const label = gun
+        ? combat.slot === id
+          ? "Equipped"
+          : qty
+            ? "Ready"
+            : "Missing"
+        : "× " + qty;
+      el.innerHTML =
+        "<small>" +
+        rarity[item.tier] +
+        "</small>" +
+        item.name +
+        "<b>" +
+        label +
+        "</b>";
+      el.setAttribute("aria-pressed", String(selected === id));
+      el.className = qty ? "" : "empty";
+    });
+    const owned = !!pack.count(selected),
+      weapon = selected < 6;
+    const supply = supplies[selected - 6];
+    const canHeal = !!supply?.heal;
+    const busy = !!(player.tr.grip || player.tr.action || player.tr.dive);
+    action.textContent = weapon
+      ? "Equip"
+      : canHeal
+        ? "Heal +" + supply.heal
+        : "Used automatically";
+    action.disabled =
+      busy ||
+      !owned ||
+      (!weapon && (!canHeal || player.health >= 100)) ||
+      (weapon && combat.slot === selected);
+    discard.disabled = busy || !owned || !player.grounded || selected === 0;
+    discard.textContent = weapon
+      ? "Drop weapon"
+      : "Drop " + Math.min(pack.count(selected), supply.drop);
+    all.hidden = weapon;
+    all.disabled = discard.disabled;
+    const detail =
+      weapon && selected >= 3 && owned
+        ? pack.gear[selected].loaded +
+          " loaded / " +
+          pack.gear[selected].reserve +
+          " reserve"
+        : items[selected].name;
+    status.textContent =
+      note ||
+      (busy
+        ? "Finish your movement to change equipment"
+        : detail + "   /   " + player.health + " HP");
+  }
+  action.onclick = () => {
+    if (selected < 6) {
+      combat.equip(selected);
+      refresh();
+    } else refresh(combat.pack.heal(player, selected));
+  };
+  function drop(stack: boolean) {
+    refresh(
+      combat.discard(player, selected, stack)
+        ? "Dropped at your feet. Press G to recover."
+        : "Cannot drop here",
+    );
+  }
+  discard.onclick = () => drop(false);
+  all.onclick = () => drop(true);
+  return {
+    root,
+    open(c: Combat, p: Player) {
+      combat = c;
+      player = p;
+      selected = c.slot;
+      root.hidden = false;
+      refresh();
+    },
+  };
+}

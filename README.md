@@ -1,0 +1,23 @@
+# Crosswind | Phase 10
+
+Open Crosswind.html directly in desktop Chrome with WebGL 2 enabled. This single file embeds Babylon.js, Havok WASM and the game. Choose Missions for nine objectives with experience, levels, abilities and upgrades. Progress and the current checkpoint are saved in the browser, so Continue appears on the menu after a mission is interrupted. The practice areas below remain open for free play. Choose Stealth training for a rear takedown opportunity. Hold C in shrubs, use J for a prompted takedown and N for a distraction. Choose Explore city for the 256 x 256 metre district. Press M outside build mode for the map. Visit the three gold markers to earn 30 timber. Use ?seed=123 on the hosted URL to vary the outer neighbourhoods. Choose Patrol district for a live encounter with four hostiles and a civilian. The other starts retain their practice behaviour. Choose Supply depot to try looting and harvesting, Construction yard for building, Combat range for weapons or Start run for parkour. Press Z to build anywhere. See docs/CONTROLS.md for the two-storey route. B switches starting areas and resets the session.
+
+## Development
+
+Use Node 24 and npm. Run npm ci, then npm run dev. For verification run npm run typecheck, npm run lint, npm test, npm run build, npx playwright install chromium and npm run e2e. For locally installed Chrome in PowerShell set $env:CHANNEL='chrome' before the browser test. The test serves dist under /yard/ on loopback. Run npm run preview to play the hosted build locally.
+
+To rebuild the portable edition in PowerShell:
+
+```powershell
+$env:PORTABLE='1'
+npm run build
+node tools/standalone.cjs
+Remove-Item Env:PORTABLE
+npm run build
+```
+
+The alternate OFFLINE=1 switch selects the earlier lightweight WebGL renderer for movement diagnostics only. It does not draw combat entities. Leave it unset for both Babylon builds.
+
+## GitHub Pages
+
+Push the extracted repository contents, including .github, to a repository with main as its default branch. Under Settings > Pages select GitHub Actions. Enable Actions and allow the github-pages environment to deploy from main. Run Verify and publish on main. Only dist is deployed. Verify the resulting repository URL in a fresh tab, checking the WASM response, pointer lock and controls. No remote deployment was performed.

@@ -1,0 +1,106 @@
+# Missions
+
+Open Missions on the menu. Select a mission to read its briefing, then Start mission. The objective list appears on the right. A triangle marks live objectives, a plus marks optional side objectives and a tick marks finished ones. Waypoints show their distance and a direction arrow relative to the camera. Timed missions show the time left.
+
+Main missions unlock in order. Roof courier is a side mission that opens after the first. Completing a mission pays its experience once in full and a fifth on replays. The best time is recorded.
+
+R restarts the current mission. Dying returns to the last checkpoint. After a failure, Retry returns to the last checkpoint and Restart begins the mission again. B or any practice area button abandons the mission. Closing the page keeps the checkpoint. Use Continue on the menu to return to it.
+
+Levels two to six unlock Quick hands, Light feet, Field medic, Long reach and Scavenger. Each level also grants one upgrade point. Spend points on the career screen for weapon damage, structure health or material cost, up to three ranks each. Erase progress asks for a second click.
+
+# Patrol district
+
+Choose Patrol district. The goal is to defeat four hostiles. You start with the pistol facing the guard. The civilian is not a target. The original range bots remain at their stations and do not count towards district progress.
+
+| Colour | Role | Behaviour |
+|---|---|---|
+| Orange | Guard | Patrols the central approach and closes to melee range |
+| Teal | Civilian | Flees nearby threats and loud noises |
+| Red | Melee | Pursues quickly and strikes at close range |
+| Blue | Ranged | Fires from a distance and tries to back away when approached |
+| Purple | Elite | Uses the low hurdles and east staircase to reach the roof |
+
+The upper-left display shows the nearest hostile's state and alert level. A gold diamond means the character has become alert. A gold chest flash warns of an imminent strike. Press F to roll, or guard with right mouse while holding a melee weapon. Guards can be parried. Break line of sight to avoid ranged shots.
+
+Hold C to reduce visibility and move quietly. To see the difference, restart with R and crouch immediately. Sprint or fire to make noise. Watch the nearest guard investigate your last known location. Press Z to put up cover. Building a wall may force a detour. An open doorway can restore the route. The patrol remains active while you build.
+
+P pauses and I opens the pack. B switches to the practice range and resets the round. Use the menu to start a fresh patrol.
+
+# Supply depot
+
+Select Supply depot and press G. The gold chest adds eight pistol rounds, two bandages and a medkit. Move right along the row of pallets and tap G at the timber, stone and scrap metal prompts. Each pile has three harvests. Press Z to check the construction budget.
+
+- I opens the field pack and suspends gameplay. Select a slot with the mouse. Equip, use, drop a bundle or drop the whole supply stack. I or Return resumes. Finish any active traversal action before changing equipment.
+- G interacts with the closest available pickup, chest or pile in range. Dropped items are at your feet. When dropping a weapon its loaded magazine travels with it. Spare rounds stay in your pack. Fists are permanent.
+- Y uses a bandage first, then a medkit when bandages run out. A bandage restores up to 25 HP and a medkit up to 65 HP. Full health never consumes a supply. Select the specific item in the pack to override the automatic preference.
+- Four gold chests are distributed across the depot, starting yard, shooting range and east roof. Contents are fixed. Each opens once per round. Item rarity is colour coded. It does not multiply weapon damage.
+
+Walk between areas to retain loot. Death, restart, B and choosing another start create a fresh round. The pack is not saved across browser sessions.
+
+# Construction yard
+
+Select Construction yard. Leave the mouse facing forward. Press 6 and click twice, allowing the preview to update between clicks. This stacks two platforms. Press 5, then Page Up, then click to add the roof. Press Z to leave build mode. Hold W + E against the central panel, then release near the roof. F3 toggles telemetry. The finished surface is 6.24 m high.
+
+| Input | Result |
+| --- | --- |
+| Z | Enter or leave build mode anywhere |
+| 1 / 2 / 3 / 4 / 5 | Wall, floor, ramp, stairs, roof |
+| 6 / 7 / 8 / 9 / 0 | Platform, pillar, foundation, door, windowed wall |
+| M / Q | Cycle material or rotate 90 degrees |
+| Left click / right click | Place a valid piece or cancel build mode |
+| Arrow keys | Shift the preview by 4 m in camera-relative cardinal directions |
+| Page Up / L | Stack above the last placement or resume mouse aim |
+| J | Replace the targeted piece with the selected design and material |
+| K | Repair a targeted piece, spending the displayed material type of the damaged structure |
+| Delete | Dismantle a targeted piece for partial salvage |
+| U | Open or close a targeted door in either mode |
+
+Aim at the ground or a flat surface to snap on a 2 m grid. Aim at a structure to use its top socket. Aim near a deck edge with floor or roof selected to extend it. Teal previews are valid. Red previews show the rejection reason. The highlighted structure is the target for edits, repair and removal. The preview shows new placement, not the in-place edit. U will not close a doorway occupied by the player.
+
+Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 1.7 and 2.5 respectively. Editing credits the old material, charges the new cost and carries across the fraction of health remaining. Dismantling returns at most half the original cost. Destroying a piece by shooting it gives no refund.
+
+The building budget and structures last for one round. Restart, defeat or switching starts resets the round. Walk between the three areas to preserve progress.
+
+# Combat range
+
+Choose Combat range for a fresh round with a pistol. Start run begins in the yard with a sword. B switches starts and resets the session. R restarts at the same start. To bring collected weapons onto the rooftops, travel there on foot. Defeat resets the round.
+
+- Press 1 for fists, 2 for sword, 3 for dagger, 4 for bow, 5 for pistol and 6 for rifle. Press G near a teal pad to collect and equip its weapon. The dagger is left, the bow centre and the rifle right when facing the bots from spawn.
+- Left click for a light strike or shot. Hold for rifle fire. Chain three timed melee hits for bonus damage on the third. H delivers a slower heavy strike. Both spend stamina.
+- Right mouse aims with ranged weapons or guards with melee weapons. Stand facing the bot and block in the final 0.2 seconds of its raised-arm warning to parry. Earlier blocks reduce damage. Press F to roll through a strike.
+- T reloads from reserve. The bow automatically nocks another arrow after firing. Arrows drop with distance. Firearms use instant line-of-sight checks. When reserves run out, use another weapon or reset.
+- Try three spaced pistol shots on the centre bot. Fire twice at a wooden crate to open a lane. Approach a side bot for melee practice. A defeated bot stops attacking. The goal is all three bots in one round.
+
+# The Yard
+
+Start run locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so and switches to free look. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
+
+## Rooftop route
+
+1. Keep the initial camera heading. Hold W + E to pull onto the first roof. Release E. Keep running forward and jump at about Z 6.3.
+2. On roof two jump at Z 11.5 holding W + E. After catching the orange bar, release E near Z 14 as you swing forward.
+3. On roof three jump near Z 16.5. On the fourth roof change from W to A near Z 20.6 to cross the narrow beam.
+4. At X -9 release A and press V with the camera facing forward. Aim for teal. The test uses these same inputs and HUD coordinates.
+
+## Practice
+
+- Hold E at a wall. W climbs and pulls up, S descends, A/D shimmy around corners. Release E or press C to fall. Space jumps away. Near a roof edge with your back to the drop, hold S + E to lower yourself.
+- At the twin walls east of spawn, hang near the right end of the left wall. Hold Shift + D with E for a lateral swing. Press Space on the upswing and keep E + D held to catch the adjacent wall. For a short wall run, approach a tall face moving sideways with Shift and hold E.
+- Behind spawn near X 7 hold E towards the hurdles. Approach at sprint speed for a faster vault.
+- C crouches or slides at speed. F rolls on the ground. Tap F during the last 0.3 seconds of a fall to reduce damage. Severe falls can still be fatal. V dives from height. R resets the yard.
+
+## Explore city
+
+M opens or closes the live map. Movement and combat continue while it is open. Leave construction mode with Z first, as M cycles materials while building. The arrow shows your heading. Gold marks survey sites, green marks visited sites, blue marks supply locations and red marks hostile zones.
+
+Head straight through Spice Market, under the bridge and into Exchange Hall. Return to the south side of the market and take the stairs west of the stalls. Turn east on the roof and walk onto the gold square on the Skywalk. The three markers work in any order. Completing the survey adds 30 timber once per run. R or death resets the survey and the inventory.
+
+## Stealth training
+
+You start in foliage facing a guard who pauses for about seven seconds. Hold C and press J while Rear takedown is shown. R restarts the exercise. The same controls work in Patrol district and Explore city.
+
+- C in green shrubs conceals you. Guards can still find you within 1.25 m. Break sight first and move away from the last place they saw you.
+- N sends a noise up to 10 m forwards with a three-second recharge. Aim beside a guard to draw them away. Obstacles shorten the throw.
+- J takes down an unaware enemy from behind or ambushes a nearby enemy from concealment. Face the target and wait for the prompt. Leave build mode first.
+- For the rooftop patrol in training, climb the east face of the east roof near x 12.45, z 6 with E and W. Release W at the lip and keep E held. Press J as the elite passes.
+- For an aerial strike, jump above a hostile and press J while descending within 1.35 to 3.8 metres above their feet. You still need to land safely.

@@ -1,0 +1,205 @@
+import { solids, type Box } from "./world";
+import { tick, traversal, surface, timed } from "./traversal";
+export { camera } from "./camera";
+export const dt = 1 / 60;
+const radius = 0.32;
+export const spawn = () => ({
+  x: 0,
+  y: 0,
+  z: -2,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  grounded: true,
+  height: 1.81,
+  facing: 0,
+  health: 100,
+  stamina: 100,
+  exhausted: false,
+  recovery: 0,
+  state: "Idle",
+  tr: traversal(),
+  respawns: 0,
+});
+export type Player = ReturnType<typeof spawn>;
+export type Point = { x: number; y: number; z: number };
+export type View = {
+  draw: (
+    p: Player,
+    eye: Point,
+    yaw: number,
+    pitch: number,
+    fov: number,
+    combat: import("./combat").Combat,
+  ) => void;
+  ground?: (p: Player) => number | undefined;
+  sync?: (build: import("./building").Builder) => void;
+  dispose: () => void;
+  name: string;
+};
+
+// Vertical range of capsule foot positions excluded by each solid.
+// Round ends reduce contact reach at corners. Ramp height follows its inclined plane.
+function bounds(p: Player, b: Box, h = p.height) {
+  const side = b.cross ? p.z - b.z : p.x - b.x,
+    run = b.cross ? p.x - b.x : p.z - b.z;
+  const dx = Math.max(0, Math.abs(side) - b.w / 2);
+  const dz = Math.max(0, Math.abs(run) - (b.d * Math.cos(b.angle)) / 2);
+  const r2 = radius * radius - dx * dx - dz * dz;
+  if (r2 <= 0) return;
+  const inset = radius - Math.sqrt(r2);
+  const centre = b.y - Math.tan(b.angle) * run;
+  const half = b.h / (2 * Math.cos(b.angle));
+  return { low: centre - half - h + inset, high: centre + half - inset };
+}
+function blocked(p: Player, y: number, h = p.height) {
+  return solids.some((b) => {
+    const span = bounds(p, b, h);
+    return span && y > span.low + 0.00001 && y < span.high - 0.00001;
+  });
+}
+function slide(p: Player, axis: "x" | "z", amount: number) {
+  const old = p[axis];
+  p[axis] += amount;
+  let step = p.y;
+  for (const b of solids) {
+    const span = bounds(p, b);
+    if (span && p.y > span.low + 0.00001 && span.high > step) step = span.high;
+  }
+  if (step > p.y + 0.00001) {
+    if (p.grounded && step - p.y <= 0.29 && !blocked(p, step)) p.y = step;
+    else {
+      p[axis] = old;
+      if (axis === "x") p.vx = 0;
+      else p.vz = 0;
+    }
+  }
+}
+export function move(
+  p: Player,
+  keys: Set<string>,
+  yaw: number,
+  jump: boolean,
+  ground?: (p: Player) => number | undefined,
+) {
+  if (tick(p, keys, yaw, jump, blocked)) return;
+  const t = p.tr;
+  const rolling = ["Roll", "Slide"].includes(t.action);
+  const beam = p.grounded && surface(p)?.feature === "beam";
+  const side = +keys.has("KeyD") - +keys.has("KeyA");
+  const forward = +keys.has("KeyW") - +keys.has("KeyS");
+  const moving = !!(side || forward);
+  const crouch = rolling || keys.has("KeyC") || blocked(p, p.y, 1.81);
+  p.height = crouch ? 1.12 : 1.81;
+  const aiming = keys.has("Aim");
+  const walking = keys.has("KeyX") || aiming;
+  if (p.stamina >= 25) p.exhausted = false;
+  const sprint =
+    moving && !crouch && !walking && keys.has("ShiftLeft") && !p.exhausted;
+  const speed =
+    t.action === "HardLand"
+      ? 0
+      : beam
+        ? 3
+        : crouch
+          ? 2
+          : walking
+            ? 3
+            : sprint
+              ? 9
+              : 6;
+  const scale = speed / Math.max(1, Math.hypot(side, forward));
+  const dx = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw)) - p.vx;
+  const dz = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw)) - p.vz;
+  const rate = Math.min(
+    1,
+    ((p.grounded ? 42 : 17) * dt) / Math.max(0.00001, Math.hypot(dx, dz)),
+  );
+  p.vx += dx * rate;
+  p.vz += dz * rate;
+  if (rolling) {
+    const v = t.action === "Slide" ? 3 + t.frames * 0.16 : 5.8;
+    p.vx = v * Math.sin(p.facing);
+    p.vz = v * Math.cos(p.facing);
+  } else if (t.dive) {
+    p.vx = 6 * Math.sin(p.facing);
+    p.vz = 6 * Math.cos(p.facing);
+  }
+  const canJump = !t.action && jump && p.grounded && !crouch && p.stamina >= 10;
+  if (canJump) {
+    p.vy = walking ? 6.8 : 8;
+    if (walking && moving) {
+      p.vx = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw));
+      p.vz = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw));
+    }
+    p.grounded = false;
+    p.stamina -= 10;
+  }
+  slide(p, "x", p.vx * dt);
+  slide(p, "z", p.vz * dt);
+  const travelling = Math.hypot(p.vx, p.vz) > 0.1;
+  if (aiming || travelling) {
+    const delta = (aiming ? yaw : Math.atan2(p.vx, p.vz)) - p.facing;
+    p.facing += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.26;
+  }
+  if ((sprint && travelling && p.grounded) || canJump) {
+    if (!canJump) p.stamina = Math.max(0, p.stamina - 22 * dt);
+    p.recovery = 0.65;
+    if (p.stamina <= 0) p.exhausted = true;
+  } else if ((p.recovery -= dt) <= 0)
+    p.stamina = Math.min(100, p.stamina + 17 * dt);
+
+  p.vy -= 20 * dt;
+  let next = p.y + p.vy * dt;
+  let floor = ground?.(p) ?? -Infinity;
+  for (const b of solids) {
+    const span = bounds(p, b);
+    if (!span) continue;
+    if (span.high <= p.y + 0.00001) floor = Math.max(floor, span.high);
+    if (p.y <= span.low + 0.00001 && next > span.low) {
+      next = span.low;
+      p.vy = 0;
+    }
+  }
+  p.grounded = p.vy <= 0 && next <= floor + (p.grounded ? 0.28 : 0);
+  if (p.grounded) {
+    const impact = -p.vy;
+    p.y = floor;
+    if (impact > 4) {
+      const soft = surface(p)?.feature === "soft";
+      const brace = t.roll > 0 && !soft;
+      const damage = Math.ceil(
+        Math.max(0, impact - 12) * 13 * (soft ? 0.08 : brace ? 0.5 : 1),
+      );
+      p.health = Math.max(0, p.health - damage);
+      if (soft) timed(p, "SoftLanding", 24);
+      else if (brace) timed(p, "Roll", 25);
+      else if (damage) timed(p, "HardLand", 22);
+      else if (impact > 9) timed(p, "Land", 4);
+      t.roll = 0;
+    }
+    t.dive = false;
+    p.vy = 0;
+  } else p.y = next;
+  p.state = !p.grounded
+    ? p.vy > 0
+      ? "Jump"
+      : "Fall"
+    : crouch
+      ? travelling
+        ? "Sneak"
+        : "Crouch"
+      : !travelling
+        ? "Idle"
+        : sprint
+          ? "Sprint"
+          : walking
+            ? "Walk"
+            : "Run";
+  if (t.action) p.state = t.action;
+  else if (t.dive) p.state = "Dive";
+  else if (beam && p.grounded) p.state = "Balance";
+  else if (!p.grounded && p.vy > 0 && walking) p.state = "PrecisionJump";
+  if (!p.health || p.y < -15)
+    Object.assign(p, spawn(), { respawns: p.respawns + 1 });
+}

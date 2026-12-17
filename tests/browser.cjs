@@ -1,0 +1,526 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const server = http.createServer((req, res) => {
+  const file = path.resolve("dist", req.url.slice(6) || "index.html");
+  if (
+    !req.url.startsWith("/yard/") ||
+    !file.startsWith(path.resolve("dist") + path.sep) ||
+    !fs.existsSync(file)
+  ) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.setHeader(
+    "Content-Type",
+    {
+      ".js": "text/javascript",
+      ".wasm": "application/wasm",
+      ".html": "text/html",
+      ".css": "text/css",
+    }[path.extname(file)] || "application/octet-stream",
+  );
+  fs.createReadStream(file).pipe(res);
+});
+async function run() {
+  const browser = await chromium.launch({
+    channel: process.env.CHANNEL,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 900, height: 600 },
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    await page.goto(
+      process.env.FILE ||
+        "http://127.0.0.1:" + server.address().port + "/yard/",
+    );
+    const status = () => page.locator("pre").innerText();
+    await page
+      .getByText(/Start run/)
+      .click({ timeout: 12000 })
+      .catch(async (e) => {
+        console.error(
+          (await page.locator("body").innerText()).slice(0, 400),
+          errors.slice(0, 3),
+        );
+        throw e;
+      });
+    console.log(
+      await status(),
+      "locked",
+      await page.evaluate(() => !!document.pointerLockElement),
+    );
+    await page.keyboard.down("w");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("pre").textContent.endsWith("4.10") ||
+        +document.querySelector("pre").textContent.split("   ").pop() > 4,
+    );
+    await page.waitForTimeout(350);
+    await page.keyboard.up("w");
+    console.log(await status());
+    assert.match(await status(), /4\.1\d$/);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("AIR"),
+    );
+    await page.keyboard.down("w");
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("GROUND"),
+    );
+    await page.keyboard.up("w");
+    console.log(await status());
+    await page.keyboard.press("p");
+    await page.getByText("Paused").waitFor();
+    const before = (await status()).split("\n").pop();
+    await page.waitForTimeout(200);
+    assert.equal((await status()).split("\n").pop(), before);
+    await page.getByText("Restart").click();
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.endsWith("-2.00"),
+    );
+    await page.keyboard.press("p");
+    await page.getByText("Resume").click();
+    await page.keyboard.down("c");
+    await page.waitForFunction(() =>
+      document.querySelector("aside output").textContent.includes("Crouch"),
+    );
+    await page.keyboard.up("c");
+    await page.keyboard.press("q");
+    await page.mouse.wheel(0, 100);
+    await page.mouse.down({ button: "right" });
+    await page.waitForFunction(() =>
+      document
+        .querySelector("pre")
+        .textContent.includes("47 FOV / Left / 5.5 m"),
+    );
+    await page.mouse.up({ button: "right" });
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("d");
+    await page.waitForFunction(
+      () => document.querySelector("#stamina").value < 95,
+    );
+    assert.match(await page.locator("aside output").innerText(), /sprint/i);
+    await page.keyboard.up("d");
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("r");
+    await page.keyboard.press("p");
+    await page.locator("#field").focus();
+    await page.keyboard.press("End");
+    await page.getByText("Resume").click();
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("90 FOV"),
+    );
+    await page.keyboard.down("e");
+    await page.keyboard.down("w");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("aside output").textContent.includes("Mantle"),
+      null,
+      { timeout: 6000 },
+    );
+    await page.keyboard.up("w");
+    await page.keyboard.up("e");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("pre").textContent.includes("0.90   ") &&
+        document.querySelector("pre").textContent.includes("GROUND"),
+      null,
+      { timeout: 3000 },
+    );
+    await page.keyboard.press("f");
+    await page.waitForFunction(
+      () => document.querySelector("aside output").textContent.includes("Roll"),
+      null,
+      { timeout: 2500 },
+    );
+    // Drive only normal keyboard events, synchronised to the visible telemetry.
+    await page.keyboard.press("r");
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.endsWith("-2.00"),
+    );
+    const circuit = () =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const emit = (code, down) =>
+              window.dispatchEvent(
+                new KeyboardEvent(down ? "keydown" : "keyup", { code }),
+              );
+            const tap = (code) => {
+              emit(code, true);
+              emit(code, false);
+            };
+            const seen = new Set();
+            const start = performance.now();
+            let stage = 0;
+            emit("KeyW", true);
+            emit("KeyE", true);
+            function check() {
+              const [x, y, z] = document
+                .querySelector("pre")
+                .textContent.split("\n")
+                .pop()
+                .trim()
+                .split(/ +/)
+                .map(Number);
+              const state = document
+                .querySelector("aside output")
+                .textContent.split(" / ")[1];
+              seen.add(state);
+              if (stage === 0 && z >= 6.3) {
+                emit("KeyE", false);
+                tap("Space");
+                stage++;
+              }
+              if (stage === 1 && z >= 11.45) {
+                emit("KeyE", true);
+                tap("Space");
+                stage++;
+              }
+              if (stage === 2 && z >= 14) {
+                emit("KeyE", false);
+                stage++;
+              }
+              if (stage === 3 && z >= 16.45) {
+                tap("Space");
+                stage++;
+              }
+              if (stage === 4 && z >= 20.55) {
+                emit("KeyW", false);
+                emit("KeyA", true);
+                stage++;
+              }
+              if (stage === 5 && x <= -8.8) {
+                emit("KeyA", false);
+                tap("KeyV");
+                stage++;
+              }
+              if (
+                state === "SoftLanding" ||
+                performance.now() - start > 11000
+              ) {
+                resolve({ stage, x, y, z, seen: [...seen] });
+                return;
+              }
+              requestAnimationFrame(check);
+            }
+            check();
+          }),
+      );
+    const route = await circuit();
+    console.log(route);
+    for (const name of ["Mantle", "Swing", "Balance", "Dive", "SoftLanding"])
+      assert.ok(route.seen.includes(name), name);
+
+    await page.keyboard.press("b");
+    const hud = async (text) =>
+      page.waitForFunction(
+        (value) => document.querySelector("article").innerText.includes(value),
+        text,
+        { timeout: 4000 },
+      );
+    await hud("8 / 32");
+    await page.waitForTimeout(250);
+    for (const value of ["65 HP", "30 HP", "Bots 1/3"]) {
+      await page.mouse.down();
+      await page.mouse.up();
+      await hud(value);
+      await page.waitForTimeout(350);
+    }
+    await page.keyboard.press("t");
+    await hud("Reloading");
+    await hud("8 / 29");
+    await page.keyboard.press("g");
+    await hud("1 / 4");
+    await page.keyboard.press("2");
+    await page.waitForFunction(() =>
+      document.querySelector("strong").textContent.startsWith("Sword"),
+    );
+    await page.keyboard.press("r");
+    await hud("Bots 0/3");
+    await page.keyboard.press("p");
+    await page.getByText("Construction yard", { exact: true }).click();
+    const built = async (text) =>
+      page.waitForFunction(
+        (value) => document.querySelector("#builder").innerText.includes(value),
+        text,
+        { timeout: 4000 },
+      );
+    const place = async () => {
+      await page.mouse.down();
+      await page.mouse.up();
+    };
+    await built("Wood Wall");
+    await page.keyboard.press("6");
+    await built("Wood Platform");
+    await place();
+    await built("1 built");
+    await place();
+    await built("2 built");
+    await page.keyboard.press("5");
+    await page.keyboard.press("PageUp");
+    await place();
+    await built("3 built");
+    await page.keyboard.press("z");
+    await page.keyboard.down("w");
+    await page.keyboard.down("e");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("pre").textContent.includes("6.24   ") &&
+        document.querySelector("pre").textContent.includes("GROUND"),
+      null,
+      { timeout: 12000 },
+    );
+    await page.keyboard.up("w");
+    await page.keyboard.up("e");
+    console.log("Roof", await status());
+    await page.keyboard.press("r");
+    await built("0 built");
+    await page.keyboard.press("m");
+    await built("Stone Wall");
+    await place();
+    await built("170/170 HP");
+    await page.keyboard.press("9");
+    await page.keyboard.press("j");
+    await built("Door 153/153 HP");
+    await page.keyboard.press("u");
+    await built("U Close");
+    await page.keyboard.press("u");
+    await built("U Open");
+    await page.keyboard.press("Delete");
+    await built("0 built");
+    await page.keyboard.press("r");
+    await built("Wood Wall");
+    await place();
+    await built("1 built");
+    await page.keyboard.press("z");
+    await page.keyboard.press("5");
+    await hud("8 / 32");
+    for (let i = 0; i < 3; i++) {
+      await place();
+      await page.waitForTimeout(360);
+    }
+    await hud("Structure destroyed");
+    await page.keyboard.press("z");
+    await built("0 built");
+    console.log("Placement, edit, removal and destruction passed");
+    await page.keyboard.press("p");
+    await page.getByText("Supply depot", { exact: true }).click();
+    await hud("Open supply chest");
+    await page.keyboard.press("g");
+    await hud("Medkit");
+    await page.keyboard.press("i");
+    const card = (name) =>
+      page.locator("#pack main button").filter({ hasText: name });
+    assert.match(await card("Pistol rounds").textContent(), /40$/);
+    assert.match(await card("Bandage").textContent(), /4$/);
+    await card("Wood").click();
+    await page.locator("#discard").click();
+    assert.match(await card("Wood").textContent(), /170$/);
+    await page.locator("#closePack").click();
+    await page.keyboard.press("z");
+    await built("Wood 170");
+    await page.keyboard.press("z");
+    await page.keyboard.press("g");
+    await hud("+10 Wood");
+    await page.keyboard.down("d");
+    await page.waitForFunction(
+      () =>
+        Number(
+          document
+            .querySelector("pre")
+            .textContent.split("\n")
+            .pop()
+            .split(" ")[0],
+        ) >= 14.65,
+      null,
+      { timeout: 4000 },
+    );
+    await page.keyboard.up("d");
+    await page.keyboard.press("g");
+    await hud("+12 Wood");
+    await page.keyboard.press("i");
+    assert.match(await card("Wood").textContent(), /192$/);
+    await card("Pistol rounds").click();
+    await page.locator("#all").click();
+    await card("Pistol").filter({ hasNotText: "rounds" }).click();
+    await page.locator("#use").click();
+    await page.keyboard.press("i");
+    await hud("8 / 0");
+    await page.keyboard.press("g");
+    await hud("8 / 40");
+    console.log(
+      "Chest, drop, recovery, harvesting, equipment and shared counts passed",
+    );
+    await page.keyboard.press("p");
+    await page.locator("#district").click();
+    const state = async (text) =>
+      page.waitForFunction(
+        (x) => document.querySelector("#intel").textContent.includes(x),
+        text,
+        { timeout: 8500 },
+      );
+    await state("Pursue");
+    await hud("Hostiles 4/4");
+    await state("Attack");
+    await page.waitForFunction(
+      () => document.querySelector("#health").value < 100,
+      null,
+      { timeout: 3500 },
+    );
+    await page.keyboard.press("r");
+    await state("Suspicious");
+    for (let i = 0; i < 3; i++) {
+      await place();
+      await page.waitForTimeout(330);
+    }
+    await hud("Hostiles 3/4");
+    await page.keyboard.press("b");
+    await hud("Bots 0/3");
+    console.log(
+      "Patrol detection, pursuit, attack, defeat and switching modes passed",
+    );
+    await page.keyboard.press("p");
+    await page.locator("#city").click();
+    await page.keyboard.press("m");
+    await page.locator("#atlas").waitFor({ state: "visible" });
+    await page.keyboard.press("m");
+    await page.locator("#atlas").waitFor({ state: "hidden" });
+    await page.keyboard.down("w");
+    await page.waitForFunction(
+      () => document.querySelector("#survey").textContent.includes("2/3"),
+      null,
+      { timeout: 18000 },
+    );
+    await page.keyboard.up("w");
+    await page.keyboard.press("r");
+    await page.waitForFunction(() =>
+      document.querySelector("#survey").textContent.includes("0/3"),
+    );
+    console.log(
+      "City map, chunk crossing, two survey regions and reset passed",
+    );
+    await page.keyboard.press("p");
+    await page.locator("#stealth").click();
+    await page.keyboard.down("c");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#guide").textContent.includes("Concealed") &&
+        document.querySelector("#guide").textContent.includes("Rear"),
+    );
+    await page.keyboard.press("j");
+    await hud("Hostiles 3/4");
+    await page.keyboard.up("c");
+    await page.keyboard.press("n");
+    await page.waitForFunction(() =>
+      document.querySelector("#guide").textContent.includes("Lure"),
+    );
+    console.log("Concealment, rear takedown and distraction passed");
+
+    // Missions, progression and saved progress.
+    const text = (selector) => page.locator(selector).innerText();
+    const job = (name) =>
+      page.locator("#jobs button").filter({ hasText: name });
+    await page.keyboard.press("p");
+    // Three landmarks were discovered during the city survey above.
+    assert.match(await text("#career"), /LV 1 +45 \/ 150 XP/);
+    await page.locator("#missions").click();
+    assert.match(await job("Clear the range").innerText(), /Locked/i);
+    assert.match(await text("#briefing"), /yard course/);
+    await page.locator("#begin").click();
+    await page.waitForFunction(() =>
+      document
+        .querySelector("#tracker")
+        .textContent.includes("\u25b8 Mantle onto the roof steps"),
+    );
+    await circuit();
+    await page.getByText("Mission complete").waitFor();
+    assert.match(await text("section p"), /Rooftop circuit +\+200 XP/);
+    assert.match(await text("section p"), /Unlocked Quick hands/);
+    assert.match(
+      await text("#career"),
+      /LV 2 +245 \/ 450 XP .* 1 upgrade point/,
+    );
+    await page.locator("#missions").click();
+    assert.match(await job("Rooftop circuit").innerText(), /Complete/i);
+    const pistol = page.locator("#shop button").filter({ hasText: "Pistol" });
+    await pistol.click();
+    assert.match(await pistol.innerText(), /Rank 1 \/ 3/i);
+    assert.ok(await pistol.isDisabled());
+    await job("Clear the range").click();
+    await page.locator("#begin").click();
+    await hud("8 / 32");
+    await page.waitForTimeout(250);
+    await place();
+    // An upgraded pistol hits for 40 instead of 35.
+    await hud("60 HP");
+    console.log("Mission completion, levelling, unlocks and upgrades passed");
+
+    // Closing the page mid-mission keeps the career and the checkpoint.
+    await page.reload();
+    await page.getByText("Continue: Clear the range").click();
+    await page.waitForFunction(() =>
+      document.querySelector("#tracker").textContent.includes("bots  0/3"),
+    );
+    assert.match(await text("#rank"), /LV 2 +245 \/ 450 XP/);
+    await hud("8 / 32");
+    await page.waitForTimeout(250);
+    for (const value of ["60 HP", "20 HP", "Bots 1/3"]) {
+      await place();
+      await hud(value);
+      await page.waitForTimeout(350);
+    }
+    await page.waitForFunction(() =>
+      document.querySelector("#tracker").textContent.includes("bots  1/3"),
+    );
+    await page.keyboard.press("b");
+    await page.keyboard.press("p");
+    assert.equal(await page.locator("#resume").isVisible(), false);
+    console.log("Reload, continue and abandon passed");
+
+    // A damaged save is set aside and replaced without stopping the game.
+    const store = (value) =>
+      page.evaluate(
+        (data) =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open("crosswind", 1);
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction("state", "readwrite");
+              if (data) tx.objectStore("state").put(data, "save");
+              const copy = tx.objectStore("state").get("save.corrupt");
+              tx.oncomplete = () => resolve(copy.result);
+            };
+          }),
+        value,
+      );
+    await store({ version: 1, profile: "scrambled" });
+    await page.reload();
+    await page.getByText(/Start run/).waitFor();
+    assert.match(await text("#career"), /LV 1 +0 \/ 150 XP/);
+    assert.match(await text("#career"), /Saved progress was damaged/);
+    assert.deepEqual(await store(), { version: 1, profile: "scrambled" });
+    console.log("Corrupt save recovery passed");
+    assert.deepEqual(errors, []);
+    console.log("PASS");
+  } finally {
+    await browser.close();
+  }
+}
+server.listen(0, "127.0.0.1", () =>
+  run()
+    .catch((e) => {
+      console.error(e);
+      process.exitCode = 1;
+    })
+    .finally(() => server.close()),
+);

@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Crosswind · Yard 01</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #142638;
+        color: white;
+        font: 16px system-ui;
+        overflow: hidden;
+      }
+      canvas {
+        width: 100vw;
+        height: 100dvh;
+        display: block;
+      }
+      header,
+      footer,
+      pre,
+      section {
+        position: fixed;
+      }
+      header {
+        top: 5%;
+        left: 5%;
+        font-weight: 900;
+        letter-spacing: 0.17em;
+        text-shadow: 0 2px 8px #142638;
+      }
+      b {
+        color: #ff7035;
+      }
+      section {
+        left: 5%;
+        bottom: 12%;
+        padding: 30px;
+        background: #102335f5;
+        border-top: 4px solid coral;
+        width: min(420px, 90vw);
+      }
+      h1 {
+        font-size: clamp(38px, 6vw, 65px);
+        letter-spacing: -0.065em;
+        line-height: 1;
+        margin: 14px 0;
+      }
+      small,
+      footer {
+        font: bold 12px monospace;
+        letter-spacing: 0.09em;
+      }
+      p {
+        color: #c6d4de;
+        line-height: 1.55;
+      }
+      button {
+        background: #ff763f;
+        color: #102335;
+        padding: 14px 22px;
+        border: 0;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      button + button {
+        background: #31475b;
+        color: white;
+        margin-left: 10px;
+      }
+      button:hover {
+        background: white;
+        color: #142638;
+      }
+      pre,
+      footer {
+        background: #102335dc;
+        padding: 12px 16px;
+      }
+      pre {
+        top: 3%;
+        right: 4%;
+        line-height: 1.6;
+      }
+      footer {
+        bottom: 2%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 96%;
+        text-align: center;
+      }
+      @media (max-width: 650px) {
+        pre {
+          top: 8%;
+          font-size: 10px;
+        }
+        section {
+          padding: 16px;
+        }
+      }
+      aside {
+        position: fixed;
+        left: 4%;
+        bottom: 11%;
+        padding: 14px 18px;
+        background: #102335dc;
+        font: bold 13px monospace;
+        text-transform: uppercase;
+      }
+      progress {
+        display: block;
+        margin-top: 7px;
+        width: 100%;
+        height: 10px;
+        accent-color: #ff763f;
+      }
+      #stamina {
+        accent-color: #46d6c1;
+      }
+      i {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font: 24px monospace;
+        text-shadow: 0 0 4px black;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        margin: 12px 0;
+      }
+      input {
+        accent-color: coral;
+      }
+      section {
+        max-height: 82dvh;
+        overflow: auto;
+      }
+      article {
+        position: fixed;
+        right: 4%;
+        bottom: 11%;
+        text-align: right;
+        font: 700 13px monospace;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        justify-content: end;
+      }
+      nav span,
+      strong,
+      em {
+        background: #102335ed;
+        padding: 10px;
+        display: inline-block;
+      }
+      strong {
+        white-space: pre;
+        color: #7aefdd;
+      }
+      em {
+        display: block;
+        font-style: normal;
+        color: #ffe1a1;
+      }
+      em:empty {
+        display: none;
+      }
+      .locked {
+        opacity: 0.55;
+      }
+      .active {
+        background: #ff763f;
+        color: #102335;
+      }
+      #range {
+        background: #52d9c5;
+        color: #102335;
+      }
+      @media (max-width: 900px) {
+        article {
+          bottom: 26%;
+          font-size: 11px;
+        }
+        nav span {
+          padding: 6px;
+        }
+      }
+      #builder {
+        position: fixed;
+        bottom: 11%;
+        right: 4%;
+        max-width: 62vw;
+        text-align: right;
+        color: white;
+        font: 700 13px monospace;
+      }
+      #builder div {
+        display: flex;
+        justify-content: end;
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+      #builder span,
+      #builder address {
+        padding: 8px;
+        background: #102335ef;
+      }
+      #builder .active {
+        background: #39d8b1;
+        color: #102335;
+      }
+      #builder address {
+        display: inline-block;
+        line-height: 1.6;
+      }
+      #builder small {
+        display: block;
+      }
+      #workshop {
+        margin-top: 10px;
+        background: #ffcf70;
+        color: #102335;
+      }
+      @media (max-width: 900px) {
+        #builder {
+          bottom: 25%;
+          max-width: 92vw;
+          font-size: 11px;
+        }
+        #builder span {
+          padding: 5px;
+        }
+      }
+      #pack {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        background: #0c1d30a8;
+        backdrop-filter: blur(5px);
+        z-index: 5;
+      }
+      #pack[hidden] {
+        display: none;
+      }
+      #pack > div {
+        width: min(860px, 95vw);
+        background: #102335;
+        padding: 24px;
+        border-top: 4px solid #58dfca;
+      }
+      #pack main {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin: 18px 0;
+      }
+      #pack main button {
+        margin: 0;
+        padding: 12px;
+        text-align: left;
+        background: #1e354a;
+        color: white;
+        border: 1px solid transparent;
+        border-left: 3px solid var(--tone);
+        font-size: 15px;
+      }
+      #pack main button[aria-pressed="true"],
+      #pack main button:hover {
+        background: #2e4b62;
+        border-color: var(--tone);
+      }
+      #pack small,
+      #pack b {
+        display: block;
+        font: 11px monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--tone);
+        margin: 4px 0;
+      }
+      #pack .empty {
+        opacity: 0.52;
+      }
+      #pack button:disabled {
+        opacity: 0.45;
+      }
+      #pack output {
+        display: block;
+        margin: 10px 0;
+        color: #bdece5;
+      }
+      #closePack {
+        float: right;
+      }
+      #depot {
+        background: #ffcb70;
+        color: #102335;
+        margin-top: 8px;
+      }
+      @media (max-width: 660px) {
+        #pack main {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      #district,
+      #city {
+        margin-top: 8px;
+        background: #67e2cf;
+        color: #102335;
+      }
+      #guide {
+        position: fixed;
+        top: 19%;
+        left: 5%;
+        padding: 8px 12px;
+        color: #78f6cc;
+        background: #102335e8;
+        font: bold 13px monospace;
+        pointer-events: none;
+      }
+      #stealth {
+        background: #ffcf70;
+        color: #102335;
+        margin-top: 8px;
+      }
+      #intel {
+        position: fixed;
+        top: 11%;
+        left: 5%;
+        background: #102335e8;
+        color: #ffcf70;
+        padding: 10px 14px;
+        font: bold 13px monospace;
+      }
+      #atlas[hidden] {
+        display: none;
+      }
+      #atlas {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 74vmin;
+        height: 74vmin;
+        z-index: 8;
+        pointer-events: none;
+        border: 1px solid #67e2cf;
+      }
+      #survey {
+        position: fixed;
+        top: 3%;
+        left: 50%;
+        transform: translateX(-50%);
+        font: bold 14px monospace;
+        color: #ffd371;
+        background: #102335ed;
+        padding: 10px;
+        pointer-events: none;
+      }
+      #tracker {
+        position: fixed;
+        top: 150px;
+        right: 4%;
+        max-width: min(430px, 60vw);
+        padding: 10px 14px;
+        background: #102335e8;
+        border-left: 3px solid #ffcf70;
+        color: #e9f1f5;
+        font: bold 12px/1.7 monospace;
+        white-space: pre-line;
+        pointer-events: none;
+      }
+      #tracker::first-line {
+        color: #ffcf70;
+        letter-spacing: 0.08em;
+      }
+      #rank {
+        margin-top: 8px;
+        color: #ffcf70;
+      }
+      #banner {
+        position: fixed;
+        top: 30%;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 14px 22px;
+        background: #102335f2;
+        border-top: 3px solid #ffcf70;
+        font: bold 16px monospace;
+        text-align: center;
+        white-space: pre-line;
+        pointer-events: none;
+        z-index: 4;
+      }
+      section p {
+        white-space: pre-line;
+      }
+      #career {
+        margin: 14px 0 4px;
+        color: #ffcf70;
+        font: bold 12px/1.6 monospace;
+        white-space: pre-line;
+      }
+      #missions,
+      #resume {
+        margin-top: 8px;
+        background: #ffcf70;
+        color: #102335;
+      }
+      #board {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        background: #0c1d30c8;
+        backdrop-filter: blur(5px);
+        z-index: 6;
+      }
+      #board[hidden],
+      #resume[hidden] {
+        display: none;
+      }
+      #board > div {
+        width: min(900px, 95vw);
+        background: #102335;
+        padding: 24px;
+        margin: 20px 0;
+        border-top: 4px solid #ffcf70;
+      }
+      #board main {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin: 14px 0;
+      }
+      #board main button {
+        margin: 0;
+        padding: 12px;
+        text-align: left;
+        background: #1e354a;
+        color: white;
+        border: 1px solid transparent;
+        border-left: 3px solid #ffcf70;
+        font-size: 15px;
+      }
+      #board main button.done {
+        border-left-color: #58dfca;
+      }
+      #board main button[aria-pressed="true"],
+      #board main button:hover:enabled {
+        background: #2e4b62;
+        border-color: #ffcf70;
+      }
+      #board small,
+      #board b {
+        display: block;
+        font: 11px monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #ffcf70;
+        margin: 4px 0;
+      }
+      #board .empty,
+      #board button:disabled {
+        opacity: 0.5;
+      }
+      #board output {
+        display: block;
+        margin: 10px 0;
+        color: #bdece5;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+      #board h2 {
+        margin: 18px 0 0;
+      }
+      #closeBoard,
+      #erase {
+        float: right;
+      }
+      #erase {
+        background: #31475b;
+        color: white;
+      }
+      @media (max-width: 660px) {
+        #board main {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas
+    ><canvas hidden id="atlas" width="768" height="768"></canvas>
+    <div hidden id="survey"></div>
+    <header><b>///</b> CROSSWIND</header>
+    <pre></pre>
+    <div id="guide" hidden></div>
+    <div id="intel" hidden></div>
+    <div id="tracker" hidden></div>
+    <div id="banner" hidden></div>
+    <aside hidden>
+      <output></output
+      ><progress aria-label="Health" id="health" max="100"></progress
+      ><progress aria-label="Stamina" id="stamina" max="100"></progress>
+      <div id="rank"></div>
+    </aside>
+    <article hidden>
+      <em></em><strong></strong>
+      <nav></nav>
+    </article>
+    <div id="builder" hidden>
+      <address>
+        <small id="supply"></small><small id="detail"></small
+        ><small id="plan"></small><small id="hint"></small>
+      </address>
+      <div></div>
+    </div>
+    <i hidden>+</i>
+    <section>
+      <small>10 / MISSIONS</small>
+      <h1>Crosswind</h1>
+      <p>
+        Open Missions for objectives, experience and upgrades. Progress is
+        saved in this browser. The practice areas below stay open for free
+        play. Explore city opens the district with M for the map.
+      </p>
+      <label
+        >Look sensitivity<input
+          id="sensitivity"
+          type="range"
+          min="1"
+          max="8"
+          step=".25"
+          value="3"
+      /></label>
+      <label
+        >Field of view<input
+          id="field"
+          type="range"
+          min="55"
+          max="90"
+          value="65"
+      /></label>
+      <button disabled>Loading…</button><button hidden>Restart</button
+      ><button id="range" disabled>Combat range</button
+      ><button id="workshop" disabled>Construction yard</button
+      ><button id="depot" disabled>Supply depot</button
+      ><button disabled id="district">Patrol district</button
+      ><button id="city" disabled>Explore city</button
+      ><button id="stealth" disabled>Stealth training</button
+      ><button id="missions" disabled>Missions</button
+      ><button id="resume" hidden></button>
+      <div id="career"></div>
+    </section>
+    <footer>
+      I PACK | G COLLECT | Y HEAL | Z BUILD | B RANGE | 1-6 EQUIP | LMB ATTACK |
+      H HEAVY | RMB AIM / BLOCK | T RELOAD | F ROLL | P PAUSE | R RESET
+    </footer>
+    <div id="pack" hidden>
+      <div>
+        <button id="closePack">Return [I]</button
+        ><small>Crosswind / Equipment</small>
+        <h2>Field pack</h2>
+        <main></main>
+        <output></output><button id="use"></button><button id="discard"></button
+        ><button id="all">Drop stack</button>
+      </div>
+    </div>
+    <div id="board" hidden>
+      <div>
+        <button id="closeBoard">Return</button><small>Crosswind / Career</small>
+        <h2>Missions</h2>
+        <output id="standing"></output>
+        <main id="jobs"></main>
+        <output id="briefing"></output><button id="begin"></button>
+        <h2>Abilities and upgrades</h2>
+        <output id="skills"></output>
+        <main id="shop"></main>
+        <button id="erase"></button>
+        <small>Abilities unlock with levels. Each level grants one point.</small>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,853 @@
+import { plantCover, coverStatus, opportunity } from "./stealth";
+import { Survey, districtSpawn, landmarks } from "./district";
+import { surface } from "./traversal";
+import type { GameEvent } from "./catalog";
+import {
+  mission as findMission,
+  Tracker,
+  type Facts,
+  type Mission,
+  type Mode,
+} from "./missions";
+import { award, discover, next, perks, points } from "./progression";
+import { capture, restore, type Run } from "./checkpoint";
+import { Vault, browserStore, notices } from "./save";
+import { board, standing, trackerText } from "./missionHud";
+import { cityMap } from "./cityMap";
+import { Patrol } from "./patrol";
+import { installSites } from "./inventory";
+import { packScreen } from "./packScreen";
+import { materials, plans } from "./building";
+import { Combat, restoreRange, weapons } from "./combat";
+import { create } from "./babylon";
+import { spawn, dt, move } from "./controller";
+import { Rig, edgeTurn } from "./camera";
+const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
+const field = document.querySelector<HTMLInputElement>("#field")!;
+const hud = document.querySelector("aside")!;
+const reticle = document.querySelector("i")!;
+const health = document.querySelector<HTMLProgressElement>("#health")!;
+const stamina = document.querySelector<HTMLProgressElement>("#stamina")!;
+const mode = document.querySelector("output")!;
+let rig = new Rig();
+const canvas = document.querySelector("canvas")!;
+const menu = document.querySelector("section")!;
+const title = document.querySelector("h1")!;
+const blurb = document.querySelector("p")!;
+// Result text keeps its line breaks, so the intro must not carry the markup's.
+const intro = (blurb.textContent = blurb
+  .textContent!.replace(/\s+/g, " ")
+  .trim());
+const objectives = document.querySelector<HTMLElement>("#tracker")!;
+const banner = document.querySelector<HTMLElement>("#banner")!;
+const rank = document.querySelector<HTMLElement>("#rank")!;
+const careerLine = document.querySelector<HTMLElement>("#career")!;
+const stats = document.querySelector("pre")!;
+const readout = document.querySelector("article")!;
+const belt = document.querySelector("nav")!;
+const info = document.querySelector("strong")!;
+const message = document.querySelector("em")!;
+const slots = weapons.map((w, i) => {
+  const el = document.createElement("span");
+  el.textContent = i + 1 + " " + w.name;
+  belt.append(el);
+  return el;
+});
+const panel = document.querySelector<HTMLElement>("#builder")!;
+const label = document.querySelector<HTMLElement>("#plan")!;
+const detail = document.querySelector<HTMLElement>("#detail")!;
+const supply = document.querySelector<HTMLElement>("#supply")!;
+const hint = document.querySelector<HTMLElement>("#hint")!;
+const foot = document.querySelector("footer")!;
+const regular = foot.textContent!;
+const choices = plans.map((plan, i) => {
+  const el = document.createElement("span");
+  el.textContent = ((i + 1) % 10) + " " + plan.name;
+  panel.querySelector("div")!.append(el);
+  return el;
+});
+const [start, restart, range, workshop] = Array.from(
+  document.querySelectorAll("button"),
+);
+function fail(reason: unknown) {
+  menu.hidden = false;
+  title.textContent = "Start failed";
+  blurb.textContent = String(reason);
+  start.disabled = false;
+  start.textContent = "Retry";
+  start.onclick = () => location.reload();
+}
+async function launch() {
+  installSites();
+  plantCover();
+  const pack = packScreen();
+  const depot = document.querySelector<HTMLButtonElement>("#depot")!;
+  let stealthStart = false;
+  let cityStart = false,
+    expanded = false,
+    survey = new Survey();
+  const drawMap = cityMap();
+  let depotStart = false,
+    patrolStart = false;
+  const district = document.querySelector<HTMLButtonElement>("#district")!;
+  const intel = document.querySelector<HTMLElement>("#intel")!;
+  restoreRange();
+  const vault = await Vault.open(browserStore());
+  const profile = () => vault.save.profile;
+  sensitivity.value = String(vault.save.settings.sensitivity);
+  field.value = String(vault.save.settings.field);
+  sensitivity.onchange = field.onchange = () => {
+    vault.save.settings = {
+      sensitivity: Number(sensitivity.value),
+      field: Number(field.value),
+    };
+    vault.commit();
+  };
+  let combat = new Combat();
+  combat.apply(perks(profile()));
+  // The mission in progress, a checkpoint waiting for safe footing, and a
+  // result to present once the current simulation step has finished.
+  let tracker: Tracker | undefined,
+    due = false,
+    outcome: { heading: string; detail: string } | undefined;
+  let bannerUntil = 0,
+    shownObjectives = "",
+    shownRank = "";
+  let arena = false,
+    construction = false;
+  let lastEye = { x: 0, y: 2, z: -7 };
+  const view = await create(canvas);
+  const keys = new Set<string>();
+  const taps = new Set<string>();
+  let p = spawn(),
+    yaw = 0,
+    pitch = 0.31,
+    active = false,
+    jump = false;
+  let freeLook = false,
+    cursor = -1;
+  let previous = performance.now(),
+    debt = 0,
+    frames = 0,
+    last = previous,
+    fps = 0;
+  function reset() {
+    combat.build.clear();
+    view.sync?.(combat.build);
+    restoreRange();
+    combat = new Combat();
+    combat.apply(perks(profile()));
+    p = spawn();
+    rig = new Rig();
+    yaw = 0;
+    pitch = 0.31;
+    survey = new Survey();
+    expanded = false;
+    if (cityStart) {
+      Object.assign(p, districtSpawn);
+      pitch = 0.16;
+      combat.slot = 4;
+      combat.patrol = new Patrol(combat, true);
+    }
+    if (stealthStart) {
+      p.z = -7.25;
+      yaw = Math.PI;
+      pitch = 0.18;
+      combat.bag[2].owned = true;
+      combat.equip(2);
+      combat.patrol = new Patrol(combat, false, true);
+    }
+    if (patrolStart) {
+      p.z = -20;
+      pitch = 0.04;
+      rig.offset = rig.restingOffset = 0.8;
+      yaw = -0.06;
+      combat.slot = 4;
+      combat.patrol = new Patrol(combat);
+    }
+    if (depotStart) {
+      p.x = 11.05;
+      p.z = -22;
+      pitch = 0.26;
+    }
+    if (construction) {
+      p.x = 20;
+      p.z = -18;
+      pitch = 0.29;
+      combat.build.active = true;
+    }
+    if (arena) {
+      p.x = -19;
+      p.z = -17;
+      rig.offset = rig.restingOffset = 0.82;
+      yaw = -0.149;
+      pitch = 0.04;
+      combat.slot = 4;
+    }
+    jump = false;
+    keys.clear();
+    taps.clear();
+    debt = 0;
+  }
+  function play() {
+    pack.root.hidden = true;
+    active = true;
+    menu.hidden = true;
+    hud.hidden = false;
+    readout.hidden = false;
+    previous = performance.now();
+    cursor = -1;
+    try {
+      canvas.requestPointerLock()?.catch(unlocked);
+    } catch {
+      unlocked();
+    }
+  }
+  // Embedded previews and some browsers refuse pointer lock. Look with the
+  // free cursor instead, and let a later click on the canvas retry the lock.
+  function unlocked() {
+    if (document.pointerLockElement || freeLook) return;
+    freeLook = true;
+    if (active) combat.notify("Mouse not captured - move to look, edges turn");
+  }
+  function choose(mode: Mode) {
+    arena = mode === "range";
+    construction = mode === "workshop";
+    depotStart = mode === "depot";
+    patrolStart = mode === "patrol";
+    cityStart = mode === "city";
+    stealthStart = mode === "stealth";
+  }
+  function announce(text: string, seconds = 4) {
+    banner.textContent = text;
+    bannerUntil = performance.now() + seconds * 1000;
+  }
+  function abandon() {
+    tracker = undefined;
+    due = false;
+    if (vault.save.run) {
+      vault.save.run = undefined;
+      vault.commit();
+    }
+  }
+  function free(mode: Mode) {
+    abandon();
+    choose(mode);
+    reset();
+    play();
+  }
+  function checkpoint() {
+    if (!tracker) return;
+    vault.save.run = capture(combat, p, yaw, pitch, tracker);
+    vault.commit();
+    due = false;
+  }
+  function begin(m: Mission) {
+    choose(m.mode);
+    reset();
+    tracker = new Tracker(m);
+    checkpoint();
+    play();
+    announce(m.name + "\n" + m.category);
+  }
+  // Rebuild the session for the mission's area, then lay the checkpoint over it.
+  function resume(run: Run) {
+    const m = findMission(run.mission);
+    if (!m) return;
+    choose(m.mode);
+    reset();
+    restore(run, combat, p);
+    yaw = run.yaw;
+    pitch = run.pitch;
+    tracker = new Tracker(m, run);
+    due = false;
+    view.sync?.(combat.build);
+  }
+  function facts(): Facts {
+    const agents = combat.patrol?.agents ?? [];
+    return {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      state: p.state,
+      grounded: p.grounded,
+      built: p.grounded && !!surface(p)?.built,
+      detected: agents.some(
+        (a) => a.target.hp && a.role !== "Civilian" && a.group === "Engaged",
+      ),
+      civilianHurt: agents.some(
+        (a) => a.role === "Civilian" && a.target.hp < a.profile.hp,
+      ),
+    };
+  }
+  // Apply an XP gain everywhere it shows, and describe it.
+  function credit(gain: ReturnType<typeof award>, headline: string) {
+    combat.apply(perks(profile()));
+    vault.commit();
+    return (
+      headline +
+      "   +" +
+      gain.xp +
+      " XP" +
+      (gain.levelled
+        ? "\nLevel " +
+          gain.level +
+          " reached. Upgrade point earned." +
+          (gain.unlocked.length
+            ? "\nUnlocked " + gain.unlocked.join(", ") + "."
+            : "")
+        : "")
+    );
+  }
+  function advance(events: GameEvent[]) {
+    const t = tracker;
+    if (!t || t.status !== "active") return;
+    for (const i of t.update(facts(), events)) {
+      const o = t.mission.objectives[i];
+      combat.notify((o.side ? "Side objective: " : "Objective: ") + o.text);
+      if (o.checkpoint) due = true;
+    }
+    const status = t.status as Tracker["status"];
+    if (status === "complete") {
+      vault.save.run = undefined;
+      outcome = {
+        heading: "Mission complete",
+        detail: credit(award(profile(), t), t.mission.name),
+      };
+    } else if (status === "failed")
+      outcome = {
+        heading: "Mission failed",
+        detail:
+          t.mission.name +
+          ": " +
+          t.reason +
+          ". Retry returns to the last checkpoint.",
+      };
+    else if (
+      due &&
+      p.grounded &&
+      p.health > 0 &&
+      !p.tr.grip &&
+      !p.tr.action &&
+      !p.tr.dive
+    ) {
+      checkpoint();
+      combat.notify("Checkpoint saved");
+    }
+  }
+  function menuState() {
+    const run = tracker ? undefined : vault.save.run;
+    const saved = run && findMission(run.mission);
+    resumeButton.hidden = !saved;
+    if (saved) resumeButton.textContent = "Continue: " + saved.name;
+    const spare = points(profile());
+    careerLine.textContent = [
+      standing(profile()) +
+        (spare
+          ? "   /   " + spare + " upgrade point" + (spare > 1 ? "s" : "")
+          : ""),
+      notices[vault.status],
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  function pause(heading = "Paused", detail = intro) {
+    if (!active) return;
+    active = false;
+    keys.clear();
+    taps.clear();
+    jump = false;
+    menu.hidden = false;
+    hud.hidden = true;
+    readout.hidden = true;
+    title.textContent = heading;
+    blurb.textContent = detail;
+    start.textContent =
+      tracker?.status === "failed"
+        ? "Retry"
+        : tracker?.status === "complete"
+          ? "Keep exploring"
+          : "Resume";
+    restart.hidden = false;
+    menuState();
+    document.exitPointerLock();
+  }
+  const resumeButton = document.querySelector<HTMLButtonElement>("#resume")!;
+  const missionsButton =
+    document.querySelector<HTMLButtonElement>("#missions")!;
+  const career = board(
+    profile,
+    begin,
+    () => {
+      combat.apply(perks(profile()));
+      vault.commit();
+    },
+    () => {
+      abandon();
+      vault.erase();
+      combat.apply(perks(profile()));
+    },
+  );
+  missionsButton.disabled = false;
+  missionsButton.onclick = () =>
+    career.open(tracker?.mission ?? next(profile()));
+  document.querySelector<HTMLButtonElement>("#closeBoard")!.onclick = () => {
+    career.root.hidden = true;
+    menuState();
+  };
+  resumeButton.onclick = () => {
+    if (!vault.save.run) return;
+    resume(vault.save.run);
+    play();
+  };
+  menuState();
+  start.disabled = false;
+  start.textContent = "Start run  →";
+  start.onclick = () => {
+    if (tracker?.status === "failed") {
+      if (vault.save.run) resume(vault.save.run);
+      else return begin(tracker.mission);
+    } else if (tracker?.status === "complete") tracker = undefined;
+    play();
+  };
+  workshop.disabled = false;
+  workshop.onclick = () => free("workshop");
+  range.disabled = false;
+  range.onclick = () => free("range");
+  restart.onclick = () => {
+    if (tracker) return begin(tracker.mission);
+    reset();
+    play();
+  };
+  canvas.onclick = () => {
+    if (active && !document.pointerLockElement) play();
+  };
+  document.onpointerlockchange = () => {
+    if (document.pointerLockElement) freeLook = false;
+    else pause();
+  };
+  document.onpointerlockerror = unlocked;
+  document.documentElement.onmouseleave = () => (cursor = -1);
+  window.onblur = () => pause();
+  const cityButton = document.querySelector<HTMLButtonElement>("#city")!;
+  cityButton.disabled = false;
+  cityButton.onclick = () => free("city");
+  const stealth = document.querySelector<HTMLButtonElement>("#stealth")!;
+  stealth.disabled = false;
+  stealth.onclick = () => free("stealth");
+  district.disabled = false;
+  district.onclick = () => free("patrol");
+  depot.disabled = false;
+  depot.onclick = () => free("depot");
+  document.querySelector<HTMLButtonElement>("#closePack")!.onclick = play;
+  function togglePack() {
+    if (!pack.root.hidden) {
+      play();
+      return;
+    }
+    if (!active) return;
+    active = false;
+    keys.clear();
+    taps.clear();
+    jump = false;
+    debt = 0;
+    document.exitPointerLock();
+    hud.hidden = true;
+    combat.previous.clear();
+    pack.open(combat, p);
+  }
+  window.onkeydown = (e) => {
+    if (e.repeat) return;
+    if (e.code === "KeyI" || (!pack.root.hidden && e.code === "Escape")) {
+      e.preventDefault();
+      togglePack();
+      return;
+    }
+    if (!pack.root.hidden) return;
+    if (!career.root.hidden) {
+      if (e.code === "Escape") {
+        career.root.hidden = true;
+        menuState();
+      }
+      return;
+    }
+    if (e.code === "F3") {
+      e.preventDefault();
+      stats.hidden = !stats.hidden;
+    }
+    if (!active) return;
+    if (e.code === "KeyP" || e.code === "Escape") return pause();
+    const b = combat.build;
+    if (cityStart && e.code === "KeyM" && !b.active) {
+      expanded = !expanded;
+      return;
+    }
+    if (e.code === "KeyZ") {
+      expanded = false;
+      b.active = !b.active;
+      b.cursor = undefined;
+      b.ticks = 0;
+      keys.delete("Fire");
+      keys.delete("Aim");
+      taps.clear();
+      return;
+    }
+    if (
+      b.active &&
+      (e.code.startsWith("Digit") ||
+        e.code.startsWith("Arrow") ||
+        [
+          "PageUp",
+          "KeyQ",
+          "KeyM",
+          "KeyK",
+          "KeyJ",
+          "Delete",
+          "KeyU",
+          "KeyL",
+        ].includes(e.code))
+    ) {
+      e.preventDefault();
+      b.aim(p, lastEye, yaw, pitch);
+      b.input(e.code, p, yaw);
+      view.sync?.(b);
+      return;
+    }
+    if (e.code === "KeyU") {
+      b.aim(p, lastEye, yaw, pitch);
+      b.input("KeyU", p, yaw);
+      view.sync?.(b);
+      return;
+    }
+    if (e.code === "KeyQ") rig.shoulder *= -1;
+    if (e.code === "KeyB") {
+      abandon();
+      choose(arena ? "yard" : "range");
+      reset();
+      return;
+    }
+    if (e.code === "KeyR") return tracker ? begin(tracker.mission) : reset();
+    // A released and re-pressed key can span less than one physics tick.
+    combat.previous.delete(e.code);
+    if (e.code === "Space") {
+      e.preventDefault();
+      jump = true;
+    }
+    if (
+      [
+        "KeyN",
+        "KeyJ",
+        "KeyF",
+        "KeyC",
+        "KeyV",
+        "KeyH",
+        "KeyT",
+        "KeyG",
+        "KeyY",
+        "Digit1",
+        "Digit2",
+        "Digit3",
+        "Digit4",
+        "Digit5",
+        "Digit6",
+      ].includes(e.code)
+    )
+      taps.add(e.code);
+    keys.add(e.code === "ShiftRight" ? "ShiftLeft" : e.code);
+  };
+  window.onkeyup = (e) =>
+    keys.delete(e.code === "ShiftRight" ? "ShiftLeft" : e.code);
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  window.onmousedown = (e) => {
+    if (active && combat.build.active) {
+      const b = combat.build;
+      if (e.button === 2) {
+        b.active = false;
+        b.cursor = undefined;
+      }
+      if (e.button === 0) {
+        b.aim(p, lastEye, yaw, pitch);
+        if (p.tr.grip || p.tr.dive || p.tr.action)
+          b.notify("Finish movement first");
+        else b.input("Fire", p, yaw);
+        view.sync?.(b);
+      }
+      return;
+    }
+    if (active && e.button === 0) {
+      keys.add("Fire");
+      taps.add("Fire");
+    }
+    if (active && e.button === 2) keys.add("Aim");
+  };
+  window.onmouseup = (e) => {
+    if (e.button === 0) keys.delete("Fire");
+    if (e.button === 2) keys.delete("Aim");
+  };
+  window.onwheel = (e) => {
+    if (active)
+      rig.distance = Math.max(
+        2,
+        Math.min(8, rig.distance + Math.sign(e.deltaY) * 0.5),
+      );
+  };
+  window.onmousemove = (e) => {
+    if (!active) return;
+    const locked = !!document.pointerLockElement;
+    cursor = locked ? -1 : e.clientX;
+    if (!locked && !freeLook && !e.buttons) return;
+    yaw += e.movementX * Number(sensitivity.value) * 0.001;
+    pitch = Math.max(
+      -0.12,
+      Math.min(1.15, pitch + e.movementY * Number(sensitivity.value) * 0.001),
+    );
+  };
+  function frame(now: number) {
+    const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
+    if (active) debt += elapsed;
+    previous = now;
+    if (active && freeLook && cursor >= 0)
+      yaw += edgeTurn(cursor, innerWidth) * 2.4 * elapsed;
+    while (debt >= dt) {
+      const input = taps.size ? new Set([...keys, ...taps]) : keys;
+      const before = p.respawns;
+      move(p, input, yaw, jump, view.ground);
+      const hp = p.health;
+      combat.step(p, input, yaw, pitch, lastEye);
+      if (cityStart && survey.update(p)) combat.pack.stock[0] += 30;
+      view.sync?.(combat.build);
+      if (combat.build.ticks) combat.build.ticks--;
+      if (hp > p.health)
+        hud.animate(
+          [{ backgroundColor: "#ac2038" }, { backgroundColor: "#102335dc" }],
+          350,
+        );
+      if (!p.health || before !== p.respawns) {
+        const run = tracker?.status === "active" ? vault.save.run : undefined;
+        if (run) resume(run);
+        else reset();
+        p.respawns = before + 1;
+        combat.notify(run ? "Back to checkpoint" : "Respawned");
+        break;
+      }
+      const events = combat.events.splice(0);
+      if (cityStart)
+        for (const l of landmarks) {
+          if (Math.hypot(l.x - p.x, l.z - p.z) > 6) continue;
+          const gain = discover(profile(), l.name);
+          if (gain) announce(credit(gain, "Discovered " + l.name));
+        }
+      advance(events);
+      if (outcome) break;
+      taps.clear();
+      jump = false;
+      debt -= dt;
+    }
+    if (outcome) {
+      pause(outcome.heading, outcome.detail);
+      outcome = undefined;
+    }
+    banner.hidden = !active || now > bannerUntil;
+    objectives.hidden = !active || !tracker || !pack.root.hidden || expanded;
+    if (tracker && !objectives.hidden) {
+      const text = trackerText(tracker, p, yaw);
+      if (text !== shownObjectives)
+        objectives.textContent = shownObjectives = text;
+    }
+    const grade = standing(profile());
+    if (grade !== shownRank) rank.textContent = shownRank = grade;
+    const aim = keys.has("Aim");
+    const eye = rig.follow(
+      p,
+      yaw,
+      pitch,
+      aim,
+      Number(field.value),
+      active ? elapsed : 0,
+    );
+    lastEye = eye;
+    const build = combat.build;
+    if (build.active && active) build.aim(p, eye, yaw, pitch);
+    panel.hidden = !active || !build.active;
+    readout.hidden = !active || build.active;
+    const controls = build.active
+      ? "LMB PLACE | Q ROTATE | M MATERIAL | PGUP STACK | ARROWS MOVE | L AUTO | J EDIT | K REPAIR | DEL REMOVE | U DOOR | Z EXIT"
+      : regular;
+    if (foot.textContent !== controls) foot.textContent = controls;
+    if (!panel.hidden) {
+      const plan = plans[build.slot],
+        mat = materials[build.mat],
+        s = build.focus;
+      choices.forEach(
+        (el, i) => (el.className = i === build.slot ? "active" : ""),
+      );
+      label.textContent =
+        mat.name +
+        " " +
+        plan.name +
+        "  /  " +
+        build.cost(build.slot) +
+        " units  /  " +
+        build.turn * 90 +
+        " deg";
+      supply.textContent = materials
+        .map((m, i) => m.name + " " + build.stock[i])
+        .join("   |   ");
+      detail.textContent =
+        build.pieces.length +
+        " built" +
+        (s
+          ? "  /  " +
+            plans[s.slot].name +
+            " " +
+            s.target.hp +
+            "/" +
+            s.max +
+            " HP" +
+            (s.slot === 8 ? (s.open ? " / U Close" : " / U Open") : "")
+          : "");
+      hint.textContent = build.ticks
+        ? build.note
+        : build.reason || build.snap + " - ready";
+      hint.style.color = build.reason && !build.ticks ? "#ff8d89" : "#63f3d5";
+    }
+    drawMap(
+      p,
+      yaw,
+      survey,
+      cityStart && active && pack.root.hidden && !build.active,
+      expanded,
+    );
+    view.draw(p, eye, yaw, pitch, rig.field, combat);
+    reticle.hidden =
+      !active || (!build.active && !aim && combat.weapon.mode === "melee");
+    reticle.textContent = combat.hit ? "X" : "+";
+    const w = combat.weapon,
+      a = combat.ammo,
+      drop = combat.pack.prompt(p);
+    const patrol = combat.patrol;
+    intel.hidden = !active || !patrol;
+    if (patrol && active) {
+      const contact = patrol.agents
+        .filter((a) => a.target.hp && a.role !== "Civilian")
+        .sort(
+          (a, b) =>
+            Math.hypot(a.pos.x - p.x, a.pos.z - p.z) -
+            Math.hypot(b.pos.x - p.x, b.pos.z - p.z),
+        )[0];
+      if (
+        cityStart &&
+        contact &&
+        Math.hypot(contact.pos.x - p.x, contact.pos.z - p.z) > 32
+      )
+        intel.hidden = true;
+      intel.textContent = contact
+        ? contact.role +
+          " / " +
+          (contact.traversing || contact.state) +
+          " / " +
+          Math.round(contact.alert * 100) +
+          "% alert"
+        : "District clear";
+    }
+    const guide = document.querySelector<HTMLElement>("#guide")!;
+    guide.hidden =
+      !active || !patrol || build.active || !pack.root.hidden || expanded;
+    if (patrol && !guide.hidden) {
+      const opening = opportunity(patrol, p, yaw);
+      const spotted = patrol.agents.some(
+        (a) => a.target.hp && a.role !== "Civilian" && a.visible,
+      );
+      guide.textContent = [
+        spotted ? "Seen" : coverStatus(p) || "Out of sight",
+        opening ? "J " + opening.kind + " takedown" : "",
+        patrol.lure
+          ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
+          : "N Distract",
+      ]
+        .filter(Boolean)
+        .join("  /  ");
+    }
+    const warning = combat.targets.some(
+      (t) =>
+        t.hp &&
+        t.kind === "bot" &&
+        t.windup &&
+        Math.hypot(t.body.x - p.x, t.body.z - p.z) < 2.25,
+    );
+    slots.forEach(
+      (el, i) =>
+        (el.className =
+          combat.slot === i ? "active" : combat.bag[i].owned ? "" : "locked"),
+    );
+    info.textContent =
+      w.name +
+      "   " +
+      (combat.reload
+        ? "Reloading"
+        : w.capacity
+          ? a.loaded + " / " + a.reserve
+          : combat.guard
+            ? "Guard"
+            : "") +
+      (patrol
+        ? "   |   Hostiles " + patrol.remaining + "/4"
+        : "   |   Bots " + combat.kills + "/3");
+    message.textContent = patrol?.agents.some(
+      (a) => a.target.hp && a.target.windup,
+    )
+      ? "Attack incoming - roll or take cover"
+      : warning
+        ? "Incoming strike - block or roll"
+        : combat.ttl
+          ? combat.feedback
+          : drop
+            ? drop
+            : combat.kills === 3
+              ? "Range clear - R to restart"
+              : "";
+
+    health.value = p.health;
+    stamina.value = p.stamina;
+    mode.textContent =
+      (p.tr.grip
+        ? "Traversal"
+        : p.tr.action.endsWith("Land")
+          ? "Recovery"
+          : p.grounded
+            ? "Ground"
+            : "Air") +
+      " / " +
+      p.state +
+      " / " +
+      Math.ceil(p.health) +
+      " HP / " +
+      Math.ceil(p.stamina) +
+      " STA" +
+      (p.respawns ? " / Respawns " + p.respawns : "");
+
+    frames++;
+    if (now - last > 500) {
+      fps = Math.round((frames * 1000) / (now - last));
+      frames = 0;
+      last = now;
+    }
+    stats.textContent = [
+      view.name,
+      Math.round(rig.field) +
+        " FOV / " +
+        (rig.shoulder === 1 ? "Right" : "Left") +
+        " / " +
+        rig.distance +
+        " m",
+      fps + " FPS   /   " + (p.grounded ? "GROUND" : "AIR"),
+      [p.x, p.y, p.z].map((n) => n.toFixed(2)).join("   "),
+    ].join("\n");
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener("pagehide", (e) => {
+    if (!e.persisted) view.dispose();
+  });
+  frame(previous);
+}
+launch().catch(fail);

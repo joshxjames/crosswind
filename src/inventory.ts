@@ -1,0 +1,220 @@
+import { materials, pickups, weapons } from "./catalog";
+import type { Point, Player } from "./controller";
+import { box, solids } from "./world";
+
+export const rarity = ["Common", "Uncommon", "Rare", "Epic"];
+export const colours = ["#c9d6df", "#54dbb1", "#72baff", "#c7a1ff"];
+export const supplies = [
+  ...materials.map((m, i) => ({ name: m.name, tier: i, drop: 10, heal: 0 })),
+  { name: "Arrows", tier: 1, drop: 4, heal: 0 },
+  { name: "Pistol rounds", tier: 0, drop: 8, heal: 0 },
+  { name: "Rifle rounds", tier: 2, drop: 12, heal: 0 },
+  { name: "Bandage", tier: 1, drop: 1, heal: 25 },
+  { name: "Medkit", tier: 3, drop: 1, heal: 65 },
+];
+export const items = [
+  ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2, 0, 3][i] })),
+  ...supplies,
+];
+type Stack = { id: number; qty: number };
+type Site = Point & {
+  name: string;
+  kind: "cache" | "node";
+  loot: Stack[];
+  uses: number;
+};
+export type Drop = Point & Stack & { loaded?: number; bonus?: number };
+const cache = (x: number, z: number, loot: Stack[]): Site => ({
+  name: "Supply chest",
+  kind: "cache",
+  x,
+  y: 0,
+  z,
+  loot,
+  uses: 1,
+});
+const nodes: Site[] = materials.map((_, id) => ({
+  name: ["Timber", "Stone pile", "Scrap metal"][id],
+  kind: "node",
+  x: 15 + id * 3,
+  y: 0,
+  z: -20.5,
+  uses: 3,
+  loot: [{ id: id + 6, qty: [12, 9, 6][id] }],
+}));
+export const sites = [
+  cache(12, -20.5, [
+    { id: 10, qty: 8 },
+    { id: 13, qty: 1 },
+    { id: 12, qty: 2 },
+  ]),
+  ...nodes,
+  cache(-3, -1, [
+    { id: 6, qty: 16 },
+    { id: 9, qty: 6 },
+    { id: 12, qty: 1 },
+  ]),
+  cache(-24, -16, [
+    { id: 11, qty: 24 },
+    { id: 13, qty: 1 },
+  ]),
+  cache(9, 7, [
+    { id: 8, qty: 24 },
+    { id: 13, qty: 2 },
+    { id: 10, qty: 16 },
+  ]),
+];
+sites[sites.length - 1].y = 4;
+sites.push(
+  ...nodes.map((n, i) => ({ ...n, x: 72, z: -46 + i * 2 })),
+  cache(65.5, -52, [{ id: 10, qty: 12 }]),
+  cache(66, -12, [{ id: 12, qty: 2 }]),
+  { ...cache(74, -30, [{ id: 8, qty: 18 }]), y: 6 },
+  cache(-64, 66, [{ id: 13, qty: 2 }]),
+);
+// Bases persist after collection, leaving a physical empty container or pallet.
+export function installSites() {
+  for (const b of bases) if (!solids.includes(b)) solids.push(b);
+}
+const bases = sites.map((s) =>
+  box(s.x, s.y + 0.175, s.z, 1.18, 0.35, 0.86, "#294659"),
+);
+const distance = (p: Point, q: Point) =>
+  Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+export class Inventory {
+  stock = materials.map((m) => m.stock);
+  other = [0, 32, 0, 2, 0];
+  remaining = sites.map((s) => s.uses);
+  // Progression multipliers, set through Combat.apply.
+  loot = 1;
+  healing = 1;
+  drops: Drop[] = pickups.map((p) => ({
+    ...p,
+    y: 0,
+    id: p.slot,
+    qty: 1,
+    loaded: weapons[p.slot].capacity,
+    bonus: weapons[p.slot].capacity * 4,
+  }));
+  gear = weapons.map((w, i) => {
+    const ammo = this.other,
+      owned = [0, 1, 4].includes(i);
+    return {
+      owned,
+      loaded: owned ? w.capacity : 0,
+      get reserve() {
+        return w.capacity ? ammo[i - 3] : 0;
+      },
+      set reserve(q: number) {
+        if (w.capacity && Number.isSafeInteger(q) && q >= 0) ammo[i - 3] = q;
+      },
+    };
+  });
+  count(id: number) {
+    if (id < 6) return Number(this.gear[id]?.owned ?? false);
+    return (id < 9 ? this.stock[id - 6] : this.other[id - 9]) ?? 0;
+  }
+  private change(id: number, qty: number) {
+    const next = this.count(id) + qty;
+    if (id < 6 || !items[id] || !Number.isSafeInteger(next) || next < 0)
+      return false;
+    if (id < 9) this.stock[id - 6] = next;
+    else this.other[id - 9] = next;
+    return true;
+  }
+  heal(p: Player, id: number) {
+    const gain = supplies[id - 6]?.heal;
+    if (!gain || !this.count(id)) return "No healing supply";
+    if (p.health >= 100) return "Health full";
+    if (p.health <= 0) return "Cannot heal";
+    const restored = Math.min(Math.round(gain * this.healing), 100 - p.health);
+    this.change(id, -1);
+    p.health += restored;
+    return "+" + restored + " HP";
+  }
+  drop(p: Player, id: number, all = false) {
+    if (!id || !this.count(id) || !p.grounded) return false;
+    const position = { x: p.x, y: p.y, z: p.z };
+    if (id < 6) {
+      const gun = this.gear[id];
+      this.drops.push({ ...position, id, qty: 1, loaded: gun.loaded });
+      gun.loaded = 0;
+      gun.owned = false;
+    } else {
+      const qty = all
+        ? this.count(id)
+        : Math.min(this.count(id), supplies[id - 6].drop);
+      if (!this.change(id, -qty)) return false;
+      const existing = this.drops.find(
+        (d) => d.id === id && distance(d, p) < 0.45,
+      );
+      if (existing) existing.qty += qty;
+      else this.drops.push({ ...position, id, qty });
+    }
+    return true;
+  }
+  nearby(p: Point) {
+    let near: Drop | Site | undefined,
+      limit = 1.85;
+    for (const d of this.drops) {
+      const dist = distance(p, d);
+      if (dist < Math.min(limit, 1.35)) {
+        near = d;
+        limit = dist;
+      }
+    }
+    for (const [i, site] of sites.entries()) {
+      const dist = distance(p, site);
+      if (this.remaining[i] && dist < limit) {
+        near = site;
+        limit = dist;
+      }
+    }
+    return near;
+  }
+  prompt(p: Point) {
+    const obj = this.nearby(p);
+    if (!obj) return "";
+    if ("id" in obj) return "G  Pick up " + items[obj.id].name + " ×" + obj.qty;
+    return obj.kind === "cache"
+      ? "G  Open supply chest"
+      : "G  Harvest " +
+          obj.name +
+          "  /  " +
+          this.remaining[sites.indexOf(obj)] +
+          " left";
+  }
+  collect(p: Point): { message: string; slot?: number; gained?: Stack[] } {
+    const obj = this.nearby(p);
+    if (!obj) return { message: "Nothing nearby" };
+    if ("id" in obj) {
+      if (obj.id < 6) {
+        const gear = this.gear[obj.id];
+        if (gear.owned) return { message: "Already equipped" };
+        gear.owned = true;
+        gear.loaded = obj.loaded ?? 0;
+        gear.reserve += obj.bonus ?? 0;
+      } else if (!this.change(obj.id, obj.qty))
+        return { message: "Cannot collect" };
+      this.drops.splice(this.drops.indexOf(obj), 1);
+      return {
+        message: "+" + obj.qty + " " + items[obj.id].name,
+        slot: obj.id < 6 ? obj.id : undefined,
+        gained: [{ id: obj.id, qty: obj.qty }],
+      };
+    }
+    const index = sites.indexOf(obj);
+    this.remaining[index]--;
+    const gained = obj.loot.map((s) => ({
+      id: s.id,
+      qty: Math.ceil(s.qty * this.loot),
+    }));
+    for (const stack of gained) this.change(stack.id, stack.qty);
+    return {
+      message: gained
+        .map((s) => "+" + s.qty + " " + items[s.id].name)
+        .join(" / "),
+      gained,
+    };
+  }
+}

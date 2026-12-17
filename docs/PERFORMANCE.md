@@ -1,0 +1,1 @@
+The portable edition embeds the engine and WASM and is about 13 MB. The normal static build loads separate assets. Vite warns about large chunks. Profile startup and GPU costs on target hardware before visual polish. F3 toggles telemetry.

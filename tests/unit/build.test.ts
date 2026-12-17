@@ -1,0 +1,141 @@
+import { afterEach, it, expect } from "vitest";
+import { Combat } from "../../src/combat";
+import { move, spawn } from "../../src/controller";
+import { solids } from "../../src/world";
+import { plans, materials } from "../../src/building";
+const make = () => ({ ...spawn(), x: 20, z: -18 });
+const draft = (slot: number, turn = 0) => ({
+  slot,
+  turn,
+  mat: 0,
+  x: 20,
+  z: -14,
+  y: 0,
+});
+let c = new Combat();
+afterEach(() => {
+  c.build.clear();
+  c = new Combat();
+});
+it.each(plans.map((plan, i) => [plan.name, i] as const))(
+  "registers and removes every collider of %s",
+  (_, i) => {
+    const b = c.build,
+      p = make();
+    const before = solids.length;
+    const s = b.place(draft(i), p)!;
+    expect(s).toBeDefined();
+    expect(solids.length - before).toBe(s.bodies.length);
+    expect(b.stock[0]).toBe(materials[0].stock - plans[i].cost);
+    b.manage(s, "Delete", p);
+    expect(solids.length).toBe(before);
+  },
+);
+it("rejects self, overlaps, distance, unsupported and unaffordable pieces without spending", () => {
+  const p = make(),
+    b = c.build;
+  const d = draft(0);
+  expect(b.place({ ...d, z: p.z }, p)).toBeUndefined();
+  expect(b.place({ ...d, y: 3 }, p)).toBeUndefined();
+  expect(b.place({ ...d, x: 0 }, p)).toBeUndefined();
+  b.stock[0] = 8;
+  b.place(d, p);
+  expect(b.stock[0]).toBe(0);
+  expect(b.place({ ...d, x: 24 }, p)).toBeUndefined();
+  expect(b.place({ ...d, mat: 1 }, p)).toBeUndefined();
+  expect(b.stock[1]).toBe(120);
+});
+it.each([0, 1, 2, 3])("walks up a rotated ramp %i", (turn) => {
+  const p = make(),
+    yaw = (turn * Math.PI) / 2;
+  p.x -= 4 * Math.sin(yaw);
+  p.z = -14 - 4 * Math.cos(yaw);
+  const b = c.build;
+  b.place(draft(2, turn), p);
+  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW"]), yaw, false);
+  expect(p.y).toBeGreaterThan(2.45);
+  expect(p.grounded).toBe(true);
+});
+it("opens a door without letting it close through the player", () => {
+  const p = make(),
+    b = c.build;
+  const s = b.place(draft(8), p)!;
+  const open = b.manage(s, "KeyU", p)!;
+  expect(open.bodies.length).toBe(3);
+  p.z = -14;
+  expect(b.manage(open, "KeyU", p)).toBeUndefined();
+  expect(b.pieces[0]).toBe(open);
+});
+it("preserves damage fraction during edits and enforces ownership and repair cost", () => {
+  const p = make(),
+    b = c.build;
+  const s = b.place(draft(0), p)!;
+  c.damage({ target: s.target, amount: 50 });
+  b.mat = 2;
+  const edited = b.manage(s, "KeyJ", p)!;
+  expect(edited.target.hp).toBe(125);
+  const stock = b.stock[2];
+  b.manage(edited, "KeyK", p);
+  expect(edited.target.hp).toBe(250);
+  expect(b.stock[2]).toBe(stock - 4);
+  edited.owner = "other";
+  b.manage(edited, "Delete", p);
+  expect(b.pieces.length).toBe(1);
+});
+it("climbs two storeys, crosses a roof, fires from it and destroys a connecting wall", () => {
+  const p = make(),
+    b = c.build;
+  b.place(draft(5), p);
+  b.place({ ...draft(5), y: 3 }, p);
+  b.place({ ...draft(4), y: 6 }, p);
+  const wall = b.place({ ...draft(0), y: 6.24 }, p)!;
+  expect(b.pieces.length).toBe(4);
+  for (let i = 0; i < 220 && p.y < 6.22; i++)
+    move(p, new Set(["KeyW", "KeyE"]), 0, false);
+  for (let i = 0; i < 19; i++) move(p, new Set(["KeyW"]), 0, false);
+  expect(p.y).toBeCloseTo(6.24);
+  expect(p.grounded).toBe(true);
+  expect(p.z).toBeGreaterThan(-15.8);
+  c.slot = 4;
+  for (let i = 0; i < 3; i++) {
+    c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1, z: p.z - 0.1 });
+    for (let j = 0; j < 18; j++) c.step(p, new Set(), 0, 0, p);
+  }
+  expect(wall.target.hp).toBe(0);
+  expect(b.pieces.length).toBe(3);
+  expect(solids.includes(wall.bodies[0])).toBe(false);
+});
+it("drops a grip after the wall breaks", () => {
+  const p = make(),
+    b = c.build,
+    s = b.place(draft(0), p)!;
+  for (let i = 0; i < 48; i++) move(p, new Set(["KeyW", "KeyE"]), 0, false);
+  expect(p.tr.grip).toBeTruthy();
+  c.damage({ target: s.target, amount: 120 });
+  move(p, new Set(["KeyW", "KeyE"]), 0, false);
+  expect(p.tr.grip).toBeNull();
+  expect(p.grounded).toBe(false);
+});
+
+it("extends from a high socket and cancels without consuming resources", () => {
+  const p = make(),
+    b = c.build,
+    base = b.place(draft(5), p)!;
+  const roof = b.place({ ...draft(4), ...b.sockets(base)[0] }, p)!;
+  const edge = b.sockets(roof)[1];
+  const extension = { ...draft(1), ...edge };
+  expect(b.check(extension, p)).toBe("");
+  b.cursor = edge;
+  b.input("KeyL", p, 0);
+  expect(b.cursor).toBeUndefined();
+  expect(b.stock[0]).toBe(158);
+  expect(b.place(extension, p)).toBeDefined();
+});
+it("damages all stair segments as one structure", () => {
+  const b = c.build,
+    s = b.place(draft(3), make())!;
+  const hit = c.cast({ x: 20, y: 1.7, z: -18 }, { x: 0, y: 0, z: 1 }, 9);
+  expect(hit.target).toBe(s.target);
+  c.damage({ target: hit.target!, amount: 150 });
+  expect(s.bodies.some((part) => solids.includes(part))).toBe(false);
+});

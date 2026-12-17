@@ -1,0 +1,1 @@
+Original procedural geometry and system fonts. Babylon.js and Havok package notices ship in public/notices.txt and in the portable HTML. No imported game assets.

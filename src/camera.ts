@@ -1,0 +1,98 @@
+import { solids } from "./world";
+import type { Player, Point } from "./controller";
+
+// Intersect the entire boom with padded boxes in each obstacle's local frame.
+export function camera(
+  p: Player,
+  yaw: number,
+  pitch: number,
+  distance = 6,
+  shoulder = 0,
+  lag: Point = { x: 0, y: 0, z: 0 },
+) {
+  const start = { x: p.x, y: p.y + p.height * 0.68, z: p.z };
+  const dx =
+    lag.x -
+    distance * Math.sin(yaw) * Math.cos(pitch) +
+    shoulder * Math.cos(yaw);
+  const dy = lag.y + distance * Math.sin(pitch);
+  const dz =
+    lag.z -
+    distance * Math.cos(yaw) * Math.cos(pitch) -
+    shoulder * Math.sin(yaw);
+  let reach = 1;
+  for (const b of solids) {
+    const c = Math.cos(b.angle),
+      s = Math.sin(b.angle);
+    const y = start.y - b.y,
+      z = b.cross ? start.x - b.x : start.z - b.z,
+      run = b.cross ? dx : dz;
+    let near = 0,
+      far = reach;
+    for (const [origin, dir, size] of [
+      [b.cross ? start.z - b.z : start.x - b.x, b.cross ? dz : dx, b.w],
+      [y * c + z * s, dy * c + run * s, b.h],
+      [z * c - y * s, run * c - dy * s, b.d],
+    ]) {
+      const half = size / 2 + 0.19;
+      if (Math.abs(dir) < 1e-7) {
+        if (Math.abs(origin) > half) {
+          far = -1;
+          break;
+        }
+        continue;
+      }
+      const a = (-half - origin) / dir,
+        bound = (half - origin) / dir;
+      near = Math.max(near, Math.min(a, bound));
+      far = Math.min(far, Math.max(a, bound));
+    }
+    if (near <= far) reach = near;
+  }
+  return {
+    x: start.x + dx * reach,
+    y: start.y + dy * reach,
+    z: start.z + dz * reach,
+  };
+}
+// Free look without pointer lock: the outer bands of the viewport keep turning
+// the camera, since an unlocked cursor stops at the window edge.
+export function edgeTurn(x: number, width: number, band = 0.1) {
+  const margin = width * band;
+  if (!(margin > 0) || x < 0 || x > width) return 0;
+  if (x < margin) return -(1 - x / margin);
+  if (x > width - margin) return 1 - (width - x) / margin;
+  return 0;
+}
+export class Rig {
+  distance = 5;
+  shoulder = 1;
+  zoom = 5;
+  offset = 0.45;
+  restingOffset = 0.45;
+  field = 65;
+  lag = { x: 0, y: 0, z: 0 };
+  follow(
+    p: Player,
+    yaw: number,
+    pitch: number,
+    aim: boolean,
+    fov: number,
+    seconds: number,
+  ) {
+    const blend = 1 - Math.exp(-12 * seconds);
+    this.zoom +=
+      ((aim ? 2.45 : this.distance + (p.state === "Sprint" ? 0.65 : 0)) -
+        this.zoom) *
+      blend;
+    this.offset +=
+      (this.shoulder * (aim ? 0.75 : this.restingOffset) - this.offset) * blend;
+    this.field +=
+      (fov + (aim ? -18 : p.state === "Sprint" ? 6 : 0) - this.field) * blend;
+    this.lag.x += (-p.vx * 0.04 - this.lag.x) * blend;
+    this.lag.z += (-p.vz * 0.04 - this.lag.z) * blend;
+    this.lag.y +=
+      (Math.max(-0.35, Math.min(0.35, -p.vy * 0.04)) - this.lag.y) * blend;
+    return camera(p, yaw, pitch, this.zoom, this.offset, this.lag);
+  }
+}

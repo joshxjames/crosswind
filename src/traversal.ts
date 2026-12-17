@@ -1,0 +1,390 @@
+import type { Player, Point } from "./controller";
+import { solids, type Box } from "./world";
+type Face = { b: Box; x: number; z: number };
+type Grip = Face & {
+  kind: "wall" | "swing" | "path" | "pendulum";
+  path: Point[];
+  pivot: Point;
+  angle: number;
+  omega: number;
+  reach: number;
+};
+export function traversal() {
+  return {
+    grip: null as Grip | null,
+    lock: 0,
+    action: "",
+    frames: 0,
+    roll: 0,
+    dive: false,
+    pressed: new Set<string>(),
+  };
+}
+const top = (b: Box) => b.y + b.h / 2;
+export function surface(p: Player) {
+  return solids.find(
+    (b) =>
+      Math.abs(top(b) - p.y) < 0.035 &&
+      Math.abs(p.x - b.x) <= b.w / 2 + 0.1 &&
+      Math.abs(p.z - b.z) <= b.d / 2 + 0.1,
+  );
+}
+const point = (p: Point, x: number, y: number, z: number) => ({
+  x: p.x + x,
+  y,
+  z: p.z + z,
+});
+function face(p: Player, yaw: number) {
+  let nearest = 0.93,
+    result: Face | undefined;
+  for (const b of solids) {
+    if (
+      b.angle ||
+      b.feature ||
+      top(b) < p.y + 0.31 ||
+      b.y - b.h / 2 > p.y + 1.8
+    )
+      continue;
+    for (const [x, z] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      if (x * Math.sin(yaw) + z * Math.cos(yaw) < 0.55) continue;
+      const gap =
+        (b.x - p.x) * x + (b.z - p.z) * z - Math.abs(x * b.w + z * b.d) / 2;
+      const side = Math.abs((p.x - b.x) * z - (p.z - b.z) * x);
+      if (
+        gap >= 0.28 &&
+        gap < nearest &&
+        side <= Math.abs(z * b.w + x * b.d) / 2 + 0.05
+      ) {
+        nearest = gap;
+        result = { x, z, b };
+      }
+    }
+  }
+  return result;
+}
+export function timed(p: Player, name: string, frames: number) {
+  p.tr.action = name;
+  p.tr.frames = frames;
+  p.state = name;
+}
+export function tick(
+  p: Player,
+  keys: Set<string>,
+  yaw: number,
+  jump: boolean,
+  blocked: (p: Player, y: number, h?: number) => boolean,
+) {
+  const t = p.tr,
+    hold = keys.has("KeyE"),
+    forward = +keys.has("KeyW") - +keys.has("KeyS"),
+    side = +keys.has("KeyD") - +keys.has("KeyA");
+  const tap = (k: string) => keys.has(k) && !t.pressed.has(k);
+  const roll = tap("KeyF"),
+    slide = tap("KeyC"),
+    dive = tap("KeyV");
+  t.pressed = new Set(keys);
+  t.lock = Math.max(0, t.lock - 1);
+  t.roll = Math.max(0, t.roll - 1);
+  if (t.frames > 0 && !--t.frames) t.action = "";
+  const speed = Math.hypot(p.vx, p.vz);
+  // Sweep each constrained motion in increments no larger than 4 cm.
+  function advance(dest: Point, limit = Infinity) {
+    const dx = dest.x - p.x,
+      dy = dest.y - p.y,
+      dz = dest.z - p.z;
+    const distance = Math.hypot(dx, dy, dz);
+    const length = Math.min(distance, limit);
+    const n = Math.ceil(length / 0.04);
+    for (let i = 0; i < n; i++) {
+      const step = length / distance / n;
+      const next = {
+        ...p,
+        x: p.x + dx * step,
+        z: p.z + dz * step,
+        y: p.y + dy * step,
+      };
+      if (blocked(next, next.y)) return -1;
+      p.x = next.x;
+      p.y = next.y;
+      p.z = next.z;
+    }
+    return distance <= limit ? 1 : 0;
+  }
+  function release(vx = 0, vy = 0, vz = 0) {
+    t.grip = null;
+    t.lock = 12;
+    p.grounded = false;
+    p.vx = vx;
+    p.vy = vy;
+    p.vz = vz;
+    p.state = vy > 0 ? "WallJump" : "Fall";
+    return true;
+  }
+  function attach(f: Face, kind: Grip["kind"]) {
+    const g: Grip = {
+      ...f,
+      kind,
+      path: [],
+      pivot: { x: p.x, y: p.y + 1.58, z: p.z },
+      angle: 0,
+      omega: 0,
+      reach: 0,
+    };
+    t.grip = g;
+    p.grounded = false;
+    p.vx = p.vy = p.vz = 0;
+    p.facing = Math.atan2(f.x, f.z);
+    return g;
+  }
+  if (p.grounded && hold && forward < 0 && !t.grip && !t.lock && !t.action) {
+    const b = surface(p);
+    if (b && !b.feature && b.h > 1.6 && !b.angle) {
+      const x = Math.abs(Math.sin(yaw)) > 0.707 ? Math.sign(Math.sin(yaw)) : 0;
+      const z = x ? 0 : Math.sign(Math.cos(yaw));
+      const edge =
+        Math.abs(x * b.w + z * b.d) / 2 + (p.x - b.x) * x + (p.z - b.z) * z;
+      if (edge >= -0.1 && edge < 0.68) {
+        const grip = attach({ b, x, z }, "wall");
+        const out = point(p, -x * (edge + 0.4), p.y, -z * (edge + 0.4));
+        grip.path = [out, { ...out, y: top(b) - 1.58 }];
+        p.state = "ControlledDrop";
+      }
+    }
+  }
+  if (
+    !t.grip &&
+    hold &&
+    !t.lock &&
+    !t.dive &&
+    !t.action &&
+    p.stamina > 4 &&
+    p.height > 1.7
+  ) {
+    const bar = solids.find(
+      (b) =>
+        b.feature === "bar" &&
+        Math.abs(p.x - b.x) < b.w / 2 - 0.22 &&
+        b.y > p.y + 1.9 &&
+        Math.hypot(b.y - p.y, b.z - p.z) < 3.1,
+    );
+    if (bar) {
+      const g = attach({ b: bar, x: 0, z: 1 }, "swing");
+      g.reach = Math.hypot(bar.y - p.y, p.z - bar.z);
+      g.angle = Math.atan2(p.z - bar.z, bar.y - p.y);
+      g.omega = (Math.sign(Math.cos(yaw)) * Math.max(4, speed)) / g.reach;
+    } else {
+      const f = face(p, yaw);
+      if (f) {
+        const { x, z, b } = f,
+          h = top(b),
+          rise = h - p.y,
+          depth = Math.abs(x * b.w + z * b.d);
+        const vault = p.grounded && rise <= 1.55 && depth < 1.25;
+        const g = attach(f, "wall");
+        if (vault) {
+          g.kind = "path";
+          const span = (b.x - p.x) * x + (b.z - p.z) * z + depth / 2 + 0.44;
+          g.path = [
+            point(p, 0, h + 0.06, 0),
+            point(p, x * span, h + 0.06, z * span),
+          ];
+          p.state =
+            speed > 7
+              ? "SprintVault"
+              : rise < 0.55
+                ? "StepOver"
+                : rise < 1.1
+                  ? "LowVault"
+                  : "HighVault";
+        } else if (rise > 1.8 && keys.has("ShiftLeft") && side && speed > 3)
+          p.state = "WallRun";
+      }
+    }
+  }
+  const g = t.grip;
+  if (g) {
+    const { x, z, b } = g;
+    if (!solids.includes(b) || keys.has("KeyC") || p.stamina <= 0)
+      return release();
+    p.stamina = Math.max(0, p.stamina - 0.14);
+    if (g.kind === "pendulum") {
+      const velocity = g.omega * 1.58;
+      if (jump || !hold)
+        return release(
+          z * velocity * Math.cos(g.angle),
+          velocity * Math.sin(g.angle) + (jump ? 4 : 0),
+          -x * velocity * Math.cos(g.angle),
+        );
+      g.omega += (-12.66 * Math.sin(g.angle) + side * 5) / 60;
+      g.angle += g.omega / 60;
+      if (Math.abs(g.angle) > 1.16) g.omega *= -0.85;
+      const offset = 1.58 * Math.sin(g.angle);
+      p.state = "LedgeSwing";
+      if (
+        advance(
+          point(
+            g.pivot,
+            z * offset,
+            g.pivot.y - 1.58 * Math.cos(g.angle),
+            -x * offset,
+          ),
+        ) < 0
+      )
+        return release();
+      return true;
+    }
+    if (g.kind === "swing") {
+      const v = g.reach * g.omega;
+      if (!hold || jump)
+        return release(
+          0,
+          Math.sin(g.angle) * v + (jump ? 2 : 0),
+          Math.cos(g.angle) * v,
+        );
+      g.omega +=
+        (-20 * Math.sin(g.angle) + forward * 5 * Math.cos(yaw)) / g.reach / 60;
+      g.angle += g.omega / 60;
+      p.state = "Swing";
+      if (
+        Math.abs(g.angle) > 1.36 ||
+        advance({
+          x: p.x,
+          y: b.y - g.reach * Math.cos(g.angle),
+          z: b.z + g.reach * Math.sin(g.angle),
+        }) < 0
+      )
+        return release();
+      return true;
+    }
+    if (g.path.length) {
+      const status = advance(
+        g.path[0],
+        p.state === "SprintVault" ? 0.18 : 0.11,
+      );
+      if (status < 0) return release();
+      if (status === 1) g.path.shift();
+      if (!g.path.length && g.kind === "path")
+        return release(x * speedAfter(p.state), 0, z * speedAfter(p.state));
+      return true;
+    }
+    if (!hold) return release();
+    if (jump) {
+      const lateral = side * 5;
+      return release(-x * 5 + z * lateral, 8, -z * 5 - x * lateral);
+    }
+    const h = top(b),
+      hang = h - 1.58;
+    if (p.state === "WallRun" && side && g.angle++ < 40) {
+      if (advance(point(p, z * side * 0.11, p.y + 0.035, -x * side * 0.11)) < 0)
+        return release();
+      if (
+        Math.abs((p.x - b.x) * z - (p.z - b.z) * x) >
+        Math.abs(z * b.w + x * b.d) / 2
+      )
+        return release(z * side * 6, 2, -x * side * 6);
+      return true;
+    }
+    if (side && keys.has("ShiftLeft") && p.y >= hang - 0.001 && b.h > 1.65) {
+      g.kind = "pendulum";
+      g.pivot = { x: p.x, y: p.y + 1.58, z: p.z };
+      g.angle = 0;
+      g.omega = side * 3.1;
+      p.state = "LedgeSwing";
+      return true;
+    }
+    if (side) {
+      p.state = "Shimmy";
+      const span = Math.abs(z * b.w + x * b.d) / 2;
+      const along = ((p.x - b.x) * z - (p.z - b.z) * x) * side;
+      if (along >= span) {
+        const tx = z * side,
+          tz = -x * side;
+        const corner = point(
+          p,
+          tx * (span + 0.4 - along),
+          p.y,
+          tz * (span + 0.4 - along),
+        );
+        g.path = [corner, point(corner, x * 0.96, p.y, z * 0.96)];
+        g.x = -tx;
+        g.z = -tz;
+        p.facing = Math.atan2(g.x, g.z);
+      } else if (
+        advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0
+      )
+        return release();
+    } else if (forward > 0 && p.y >= hang - 0.001) {
+      // Follow a continuous built face through storey seams before pulling up.
+      if (b.built) {
+        const front = (a: Box) =>
+          x * a.x + z * a.z - Math.abs(x * a.w + z * a.d) / 2;
+        const above = solids.find(
+          (a) =>
+            a.built &&
+            !a.angle &&
+            Math.abs(a.y - a.h / 2 - h) < 0.005 &&
+            Math.abs(front(a) - front(b)) < 0.005 &&
+            Math.abs((p.x - a.x) * z - (p.z - a.z) * x) <
+              Math.abs(z * a.w + x * a.d) / 2,
+        );
+        if (above) {
+          g.b = above;
+          p.state = "Climb";
+          return true;
+        }
+      }
+      const depth = Math.abs(x * b.w + z * b.d);
+      const gap = (b.x - p.x) * x + (b.z - p.z) * z - depth / 2;
+      g.kind = "path";
+      p.state = "Mantle";
+      g.path = [
+        point(p, 0, h + 0.02, 0),
+        point(p, x * (gap + 0.35), h + 0.02, z * (gap + 0.35)),
+      ];
+    } else {
+      p.state = p.y >= hang - 0.001 ? "LedgeHang" : "Climb";
+      if (
+        forward &&
+        advance(
+          point(
+            p,
+            0,
+            forward > 0 ? Math.min(hang, p.y + 0.052) : p.y - 0.052,
+            0,
+          ),
+        ) < 0
+      )
+        return release();
+    }
+    return true;
+  }
+  if (roll && !p.grounded) t.roll = 18;
+  if (
+    !t.action &&
+    p.grounded &&
+    (roll || (slide && speed > 6.5)) &&
+    p.stamina >= 8
+  ) {
+    timed(p, roll ? "Roll" : "Slide", roll ? 25 : 36);
+    p.stamina -= 8;
+    p.recovery = 0.6;
+    if (speed < 1) p.facing = yaw;
+  }
+  if (dive && !t.action && p.y > 1.6 && !t.dive && (p.grounded || p.vy > 0)) {
+    p.facing = yaw;
+    t.dive = true;
+    p.grounded = false;
+    p.vy = Math.max(2, p.vy);
+    p.vx = 6 * Math.sin(yaw);
+    p.vz = 6 * Math.cos(yaw);
+  }
+  return false;
+}
+function speedAfter(state: string) {
+  return state === "SprintVault" ? 8 : state === "Mantle" ? 0 : 4;
+}
