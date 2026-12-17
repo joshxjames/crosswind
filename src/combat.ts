@@ -3,6 +3,7 @@ import { Patrol } from "./patrol";
 import { Inventory } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
+import { barrels, breakables } from "./props";
 
 import { weapons, basePerks, type GameEvent, type Perks } from "./catalog";
 export { weapons, pickups } from "./catalog";
@@ -14,13 +15,16 @@ export const bots = [-23, -19, -15].map((x) => ({
   feature: "bot" as const,
 }));
 export function restoreRange() {
-  for (const b of [...crates, ...bots]) if (!solids.includes(b)) solids.push(b);
+  for (const b of [...crates, ...bots, ...breakables])
+    if (!solids.includes(b)) solids.push(b);
 }
 export type Target = {
   parts?: Box[];
   destroy?: () => void;
   body: Box;
-  kind: "bot" | "crate" | "structure" | "npc";
+  kind: "bot" | "crate" | "structure" | "npc" | "prop";
+  // Message shown when the target is destroyed.
+  note?: string;
   role?: string;
   hp: number;
   flash: number;
@@ -35,6 +39,8 @@ type Shot = {
   damage: number;
 };
 type Effect = { from: Point; to: Point; life: number };
+type Bomb = { origin: Point; velocity: Point; fuse: number };
+type Blast = Point & { radius: number; power: number; life: number };
 function plus(a: Point, d: Point, k: number) {
   return { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k };
 }
@@ -80,14 +86,35 @@ export class Combat {
   get bag() {
     return this.pack.gear;
   }
-  targets: Target[] = [...bots, ...crates].map((body, i) => ({
-    body,
-    kind: i < 3 ? "bot" : "crate",
-    hp: i < 3 ? 100 : 60,
-    flash: 0,
-    windup: 0,
-    stun: 0,
-  }));
+  targets: Target[] = [
+    ...[...bots, ...crates].map((body, i): Target => ({
+      body,
+      kind: i < 3 ? "bot" : "crate",
+      hp: i < 3 ? 100 : 60,
+      flash: 0,
+      windup: 0,
+      stun: 0,
+    })),
+    // Glass panes shatter. Barrels explode when they break.
+    ...breakables.map((body): Target => {
+      const barrel = barrels.includes(body);
+      return {
+        body,
+        kind: "prop",
+        hp: barrel ? 30 : 15,
+        note: barrel ? "Barrel exploded" : "Glass shattered",
+        destroy: barrel ? () => this.explode(body) : undefined,
+        flash: 0,
+        windup: 0,
+        stun: 0,
+      };
+    }),
+  ];
+  bombs: Bomb[] = [];
+  blasts: Blast[] = [];
+  lob = 0;
+  // Weather modifiers on how well enemies see and hear. Neutral by default.
+  conditions = { sight: 1, hearing: 1, rain: 0 };
   arrows: Shot[] = [];
   traces: Effect[] = [];
   cooldown = 0;
@@ -179,14 +206,16 @@ export class Combat {
     this.notify(
       t.hp
         ? "-" + amount + "   /   " + t.hp + " HP"
-        : t.kind === "crate"
-          ? "Cover broken"
-          : t.kind === "structure"
-            ? "Structure destroyed" +
-              (fallen ? "  /  " + fallen + " collapsed" : "")
-            : t.kind === "npc"
-              ? "NPC down"
-              : "Bot defeated",
+        : t.note
+          ? t.note
+          : t.kind === "crate"
+            ? "Cover broken"
+            : t.kind === "structure"
+              ? "Structure destroyed" +
+                (fallen ? "  /  " + fallen + " collapsed" : "")
+              : t.kind === "npc"
+                ? "NPC down"
+                : "Bot defeated",
     );
   }
   attack(p: Player, yaw: number, pitch: number, eye: Point, heavy: boolean) {
@@ -272,8 +301,68 @@ export class Combat {
         this.damage({ target: hit.target, amount: Math.round(this.power) });
     }
   }
+  // Damage everything within the radius, falling off with distance. A blast
+  // that breaks a barrel sets that one off too.
+  explode(at: Point, radius = 4, power = 90) {
+    this.blasts.push({ x: at.x, y: at.y, z: at.z, radius, power, life: 14 });
+    this.patrol?.hear(at, 26);
+    for (const t of this.targets.slice()) {
+      if (!t.hp) continue;
+      const d = Math.min(
+        ...(t.parts ?? [t.body]).map(
+          (b) =>
+            Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) -
+            Math.min(b.w, b.h, b.d) / 2,
+        ),
+      );
+      if (d < radius)
+        this.damage({
+          target: t,
+          amount: Math.max(
+            10,
+            Math.round(power * (1 - Math.max(0, d) / radius)),
+          ),
+        });
+    }
+  }
+  lobGrenade(p: Player, yaw: number, pitch: number, eye: Point) {
+    if (!this.pack.spend(14)) {
+      this.notify("No grenades");
+      return;
+    }
+    const start = { x: p.x, y: p.y + p.height * 0.78, z: p.z };
+    const aim = this.cast(
+      eye,
+      {
+        x: Math.sin(yaw) * Math.cos(pitch),
+        y: -Math.sin(pitch),
+        z: Math.cos(yaw) * Math.cos(pitch),
+      },
+      40,
+    );
+    const dir = unit(start, aim.point);
+    this.bombs.push({
+      origin: start,
+      velocity: { x: dir.x * 15, y: dir.y * 15 + 4.5, z: dir.z * 15 },
+      fuse: 180,
+    });
+    this.lob = 18;
+    p.facing = yaw;
+    this.patrol?.hear(p, 4);
+    this.notify("Grenade out  /  " + this.pack.count(14) + " left");
+  }
   projectiles() {
     this.traces = this.traces.filter((e) => --e.life > 0);
+    this.bombs = this.bombs.filter((b) => {
+      const v = b.velocity,
+        length = Math.hypot(v.x, v.y, v.z) / 60;
+      const hit = this.cast(b.origin, unit({ x: 0, y: 0, z: 0 }, v), length);
+      b.origin = hit.point;
+      v.y -= 14 / 60;
+      if (!hit.body && --b.fuse > 0) return true;
+      this.explode(hit.point);
+      return false;
+    });
     this.arrows = this.arrows.filter((a) => {
       const v = a.velocity;
       const length = Math.min(Math.hypot(v.x, v.y, v.z) / 60, a.remaining);
@@ -295,9 +384,22 @@ export class Combat {
       "hit",
       "finisher",
       "recoil",
+      "lob",
     ] as const)
       if (this[k]) this[k]--;
     this.projectiles();
+    // Blasts hurt the player on the tick they go off.
+    this.blasts = this.blasts.filter((b) => {
+      if (b.life === 14) {
+        const d = Math.hypot(b.x - p.x, b.y - p.y - 0.9, b.z - p.z);
+        const hurt = Math.round(b.power * 0.5 * (1 - d / b.radius));
+        if (hurt > 0) {
+          p.health = Math.max(0, p.health - hurt);
+          this.notify("Blast  -" + hurt + " HP");
+        }
+      }
+      return --b.life > 0;
+    });
     const free = !this.build.active && !p.tr.grip && !p.tr.dive && !p.tr.action;
     if (this.patrol && !this.build.active && tap("KeyJ"))
       takedown(this.patrol, p, yaw);
@@ -312,6 +414,8 @@ export class Combat {
         for (const g of result.gained ?? [])
           this.events.push({ type: "collect", ...g });
         this.notify(result.message);
+      } else if (tap("KeyK")) {
+        this.lobGrenade(p, yaw, pitch, eye);
       } else if (tap("KeyY")) {
         this.notify(this.pack.heal(p, this.pack.count(12) ? 12 : 13));
       } else {

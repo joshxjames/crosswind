@@ -8,7 +8,7 @@ import type { Run } from "./checkpoint";
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 1;
+export const VERSION = 2;
 export type Save = {
   version: number;
   profile: Profile;
@@ -17,7 +17,24 @@ export type Save = {
 };
 type Step = (old: Dict) => Dict;
 type Dict = { [key: string]: unknown };
-export const migrations: { [from: number]: Step } = {};
+export const migrations: { [from: number]: Step } = {
+  // Version 2 added grenades to the carried supplies and a vault chest to
+  // the loot sites. A checkpoint from version 1 gains an empty count and an
+  // unopened chest.
+  1: (old) => {
+    const run = old.run as Dict | undefined;
+    if (run && Array.isArray(run.other) && Array.isArray(run.remaining))
+      old = {
+        ...old,
+        run: {
+          ...run,
+          other: [...run.other, 0],
+          remaining: [...run.remaining, 1],
+        },
+      };
+    return { ...old, version: 2 };
+  },
+};
 export const blank = (): Save => ({
   version: VERSION,
   profile: fresh(),
@@ -90,7 +107,7 @@ function run(raw: unknown): Run {
     pitch: num(r.pitch, -0.12, 1.15),
     slot: int(r.slot, 0, weapons.length - 1),
     stock: list(r.stock, 3, (n) => int(n, 0, big)),
-    other: list(r.other, 5, (n) => int(n, 0, big)),
+    other: list(r.other, 6, (n) => int(n, 0, big)),
     gear: list(r.gear, weapons.length, (g) => ({
       owned: dict(g).owned === true,
       loaded: int(dict(g).loaded, 0, 999),
@@ -113,7 +130,7 @@ function run(raw: unknown): Run {
           : {}),
       };
     }).slice(0, 200),
-    targets: list(r.targets, -1, (n) => num(n, 0, 1000)).slice(0, 5),
+    targets: list(r.targets, -1, (n) => num(n, 0, 1000)).slice(0, 32),
     agents: list(r.agents, -1, (n) => num(n, 0, 1000)).slice(0, 8),
     builds: list(r.builds, -1, (b) => {
       const v = dict(b);

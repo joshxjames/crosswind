@@ -31,7 +31,9 @@ export type Run = Progress & {
   builds: (Draft & { health: number })[];
 };
 const fixed = (c: Combat) =>
-  c.targets.filter((t) => t.kind === "bot" || t.kind === "crate");
+  c.targets.filter(
+    (t) => t.kind === "bot" || t.kind === "crate" || t.kind === "prop",
+  );
 export function capture(
   c: Combat,
   p: Player,

@@ -129,3 +129,21 @@ Open the field pack with I. The Workbench row turns materials into bandages, med
 # Structural support
 
 Built pieces need support. A piece stands if it rests on the world, on a standing piece, or on a socket of one. When a piece is destroyed or removed, everything that depended on it comes down with it. Editing a piece in place does not disturb what stands on it.
+
+# Grenades and props
+
+K throws a grenade where the camera aims, in an arc. It bursts on impact and damages everything within four metres, including you, structures and props. You start with one. More come from the vault chest or the Workbench.
+
+Red barrels explode when broken and can set each other off. Glass panes shatter in one hit.
+
+# The vault
+
+A locked vault stands north-west of the yard. Walk into the wooden crate to push it. It slides along one axis at a time and stops at obstacles. Rest it on the gold plate to hold the gate open. The gate will not close while you stand in the gateway. Breaking the window and vaulting through with W + E is the other way in.
+
+# Weather
+
+In the patrol district and the city, rain arrives after about seventy seconds and lasts about fifty. The stealth line says when it is raining. Enemies see about a third less far and sounds carry about half as far.
+
+# Enemy abilities
+
+Guards and elites raise the alarm when they first engage, sending nearby allies to your position. Melee fighters charge the last few metres.

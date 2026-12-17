@@ -9,6 +9,7 @@ import {
 } from "@babylonjs/core";
 import { box, type Box } from "./world";
 import { bots, crates, type Combat } from "./combat";
+import { breakables, glass } from "./props";
 import type { Player, Point } from "./controller";
 import { euler, multiply, type Quat } from "./skeleton";
 
@@ -77,16 +78,22 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
       ),
     );
   });
-  const targets = [...bots, ...crates].map((b, i) => {
+  const targets = [...bots, ...crates, ...breakables].map((b, i) => {
     const root = mesh(b);
-    const bot = i < 3;
-    const details = bot
-      ? [
-          box(0, 0.58, -0.37, 0.84, 0.23, 0.11, ink),
-          box(0, 0.58, -0.44, 0.54, 0.06, 0.05, steel),
-          ...[-1, 1].map((s) => box(s * 0.62, 0.1, 0, 0.2, 0.69, 0.44, ink)),
-        ]
-      : [-1, 1].map((s) => box(s * 0.48, 0, -0.73, 0.13, 1.44, 0.04, gold));
+    const bot = i < 3,
+      prop = i >= bots.length + crates.length;
+    if (glass.includes(b)) root.visibility = 0.4;
+    const details = prop
+      ? glass.includes(b)
+        ? []
+        : [box(0, 0.2, 0, b.w + 0.04, 0.12, b.d + 0.04, gold)]
+      : bot
+        ? [
+            box(0, 0.58, -0.37, 0.84, 0.23, 0.11, ink),
+            box(0, 0.58, -0.44, 0.54, 0.06, 0.05, steel),
+            ...[-1, 1].map((s) => box(s * 0.62, 0.1, 0, 0.2, 0.69, 0.44, ink)),
+          ]
+        : [-1, 1].map((s) => box(s * 0.48, 0, -0.73, 0.13, 1.44, 0.04, gold));
     const parts = details.map((d) => {
       const m = mesh(d);
       m.parent = root;
@@ -96,6 +103,7 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
     bar.parent = root;
     const signal = mesh(box(0, 0.24, -0.41, 0.76, 0.14, 0.1, gold));
     signal.parent = root;
+    bar.setEnabled(!prop);
     return {
       b,
       root,
@@ -106,7 +114,9 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
       aggregate: undefined as PhysicsAggregate | undefined,
     };
   });
-  const lines: Mesh[] = [];
+  const lines: Mesh[] = [],
+    shells: Mesh[] = [],
+    flashes: Mesh[] = [];
   function line(index: number, a: Point, b: Point) {
     const m =
       lines[index] ??
@@ -184,7 +194,7 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
         { mass: 0 },
         scene,
       );
-      obj.bar.scaling.x = t.hp / (obj.bot ? 100 : 60);
+      obj.bar.scaling.x = Math.min(1, t.hp / (obj.bot ? 100 : 60));
       obj.signal.setEnabled(!!(t.windup || t.flash));
       obj.signal.scaling.y = t.flash ? 3 : 1;
       if (obj.bot)
@@ -200,5 +210,25 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
         z: a.z - v.z * 0.026,
       });
     for (; i < lines.length; i++) lines[i].setEnabled(false);
+    // Grenades in flight and the flash of each blast.
+    c.bombs.forEach((bomb, n) => {
+      const m = (shells[n] ??= mesh(box(0, 0, 0, 0.16, 0.16, 0.16, ink)));
+      m.setEnabled(true);
+      m.position.set(bomb.origin.x, bomb.origin.y, bomb.origin.z);
+      m.rotation.x = m.rotation.z = performance.now() * 0.01;
+    });
+    for (let n = c.bombs.length; n < shells.length; n++)
+      shells[n].setEnabled(false);
+    c.blasts.forEach((blast, n) => {
+      const m = (flashes[n] ??= mesh(box(0, 0, 0, 1, 1, 1, gold)));
+      const grow = 1 - blast.life / 14;
+      m.setEnabled(true);
+      m.position.set(blast.x, blast.y, blast.z);
+      m.scaling.setAll(blast.radius * (0.4 + 1.2 * grow));
+      m.rotation.y = grow * 2;
+      m.visibility = 0.75 * (1 - grow);
+    });
+    for (let n = c.blasts.length; n < flashes.length; n++)
+      flashes[n].setEnabled(false);
   };
 }

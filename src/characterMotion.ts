@@ -40,6 +40,9 @@ export class PlayerDriver {
     } else if (c.finisher) {
       m.upper = "takedown";
       m.scrub = 1 - c.finisher / 30;
+    } else if (c.lob) {
+      m.upper = "throw";
+      m.scrub = 1 - c.lob / 18;
     } else if (c.swing && !ranged) {
       m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
       m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);

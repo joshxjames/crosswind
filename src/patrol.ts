@@ -39,6 +39,10 @@ export class Agent {
   target: Target;
   path: Node[] = [];
   retry = 0;
+  // Ability timers: alarm call, charge and the rest between charges.
+  shout = 0;
+  burst = 0;
+  rest = 0;
   destination?: Point;
   cooldown = 0;
   noise?: Point;
@@ -124,13 +128,14 @@ export class Patrol {
       .length;
   }
   hear(source: Point, radius: number) {
+    const range = radius * this.combat.conditions.hearing;
     for (const a of this.agents)
-      if (a.target.hp && dist(a.pos, source) <= radius) a.noise = copy(source);
+      if (a.target.hp && dist(a.pos, source) <= range) a.noise = copy(source);
   }
   canSee(a: Agent, p: Player, cone = true) {
     const distance = dist(a.pos, p);
     if (cone && distance > 1.25 && coverStatus(p) === "Concealed") return false;
-    const view = a.role === "Elite" ? 20 : 16;
+    const view = (a.role === "Elite" ? 20 : 16) * this.combat.conditions.sight;
     if (
       cone &&
       (distance > view * (p.height < 1.5 ? 0.62 : 1) ||
@@ -161,6 +166,7 @@ export class Patrol {
     a.retry = a.path.length ? 0 : 30;
   }
   private decide(a: Agent, p: Player) {
+    const was = a.group;
     const sight = this.canSee(a, p),
       noise = a.noise,
       hit = a.injured;
@@ -212,6 +218,37 @@ export class Patrol {
       } else if (sight) a.enter("Suspicious");
       else if (noise || (a.state === "Suspicious" && a.age > 36))
         a.enter("Investigate");
+    }
+    // Guards and elites call nearby allies to the player's position when
+    // they first engage.
+    if (
+      was !== "Engaged" &&
+      a.group === "Engaged" &&
+      (a.role === "Guard" || a.role === "Elite") &&
+      !a.shout
+    ) {
+      a.shout = 600;
+      for (const b of this.agents)
+        if (
+          b !== a &&
+          b.target.hp &&
+          b.role !== "Civilian" &&
+          dist(a.pos, b.pos) <= 14 * this.combat.conditions.hearing
+        )
+          b.noise = copy(a.last);
+      this.combat.notify(a.role + " raises the alarm");
+    }
+    // Melee fighters cover the last stretch in a burst of speed.
+    if (
+      a.role === "Melee" &&
+      a.state === "Pursue" &&
+      sight &&
+      distance > 4 &&
+      distance < 9 &&
+      !a.rest
+    ) {
+      a.burst = 45;
+      a.rest = 240;
     }
     switch (a.state) {
       case "Idle":
@@ -299,7 +336,9 @@ export class Patrol {
     const n = a.path[0];
     if (!n) return;
     const o = a.pos;
-    const step = (a.group === "Routine" ? 1.65 : a.profile.speed) / 60;
+    const step =
+      (a.group === "Routine" ? 1.65 : a.profile.speed * (a.burst ? 1.6 : 1)) /
+      60;
     const length = Math.hypot(n.x - o.x, n.z - o.z);
     const fraction = Math.min(1, step / Math.max(0.0001, length));
     const next: Node = {
@@ -360,6 +399,9 @@ export class Patrol {
       a.age++;
       if (a.cooldown) a.cooldown--;
       if (a.retry) a.retry--;
+      if (a.shout) a.shout--;
+      if (a.burst) a.burst--;
+      if (a.rest) a.rest--;
       if (dirty && !a.traversing) {
         a.path = [];
         a.destination = undefined;

@@ -531,11 +531,20 @@ async function run() {
     assert.ok(await page.locator("#craft button").nth(1).isEnabled());
     assert.ok(await page.locator("#craft button").nth(2).isEnabled());
     await page.keyboard.press("i");
+    // The starting grenade leaves the hand and the count drops.
+    await page.keyboard.press("k");
+    await hud("Grenade out");
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("+ throw"),
+    );
+    await page.keyboard.press("k");
+    await hud("No grenades");
     await page.keyboard.press("p");
     await page.locator("#missions").click();
     assert.match(await job("Wire and wing").innerText(), /Locked/i);
+    assert.match(await job("Break in").innerText(), /Locked/i);
     await page.locator("#closeBoard").click();
-    console.log("Crafting and gadget mission listing passed");
+    console.log("Crafting, grenade and side mission listing passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

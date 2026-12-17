@@ -71,7 +71,9 @@ export function packScreen() {
       ? "Equip"
       : canHeal
         ? "Heal +" + supply.heal
-        : "Used automatically";
+        : selected === 14
+          ? "Throw with K"
+          : "Used automatically";
     action.disabled =
       busy ||
       !owned ||

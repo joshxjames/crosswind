@@ -8,7 +8,7 @@ type Trigger =
   | { on: "reach"; x: number; z: number; y?: number; radius?: number }
   | { on: "height"; above: number; built?: boolean }
   | { on: "state"; states: string[] }
-  | { on: "defeat"; target: "hostile" | "bot" }
+  | { on: "defeat"; target: "hostile" | "bot" | "prop" }
   | { on: "takedown"; method?: string }
   | { on: "collect"; item: number }
   | { on: "build"; plan?: number; material?: number }
@@ -385,6 +385,32 @@ missions.push({
     },
   ],
 });
+missions.push({
+  id: "break-in",
+  name: "Break in",
+  kind: "Side",
+  category: "Environmental puzzle",
+  brief:
+    "A locked vault stands north-west of the yard. Push the crate onto the gold pressure plate to open its gate, or break the window and climb through. Take what is inside. Mind the red barrels.",
+  mode: "yard",
+  xp: 200,
+  requires: "first-run",
+  objectives: [
+    {
+      on: "collect",
+      item: 14,
+      count: 2,
+      text: "Take the grenades from the vault chest",
+    },
+    {
+      on: "defeat",
+      target: "prop",
+      text: "Break a pane or a barrel",
+      side: true,
+      bonus: 40,
+    },
+  ],
+});
 export const mission = (id: string) => missions.find((m) => m.id === id);
 export type Progress = { progress: number[]; elapsed: number };
 export class Tracker {
@@ -451,9 +477,9 @@ export class Tracker {
     for (const e of events) {
       if (e.type !== o.on) continue;
       if (e.type === "defeat" && o.on === "defeat")
-        total += +(o.target === "bot"
-          ? e.kind === "bot"
-          : e.kind === "npc" && e.role !== "Civilian");
+        total += +(o.target === "hostile"
+          ? e.kind === "npc" && e.role !== "Civilian"
+          : e.kind === o.target);
       else if (e.type === "takedown" && o.on === "takedown")
         total += +(!o.method || o.method === e.method);
       else if (e.type === "collect" && o.on === "collect")

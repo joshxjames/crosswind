@@ -1,6 +1,8 @@
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { Survey, districtSpawn, landmarks } from "./district";
 import { fixture as nearFixture, surface } from "./traversal";
+import { installProps, resetProps, stepProps } from "./props";
+import { Weather } from "./weather";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
 import {
@@ -31,6 +33,7 @@ const health = document.querySelector<HTMLProgressElement>("#health")!;
 const stamina = document.querySelector<HTMLProgressElement>("#stamina")!;
 const mode = document.querySelector("output")!;
 let rig = new Rig();
+let weather = new Weather();
 const canvas = document.querySelector("canvas")!;
 const menu = document.querySelector("section")!;
 const title = document.querySelector("h1")!;
@@ -81,6 +84,7 @@ function fail(reason: unknown) {
 async function launch() {
   installSites();
   installRides();
+  installProps();
   plantCover();
   const pack = packScreen();
   const depot = document.querySelector<HTMLButtonElement>("#depot")!;
@@ -138,6 +142,8 @@ async function launch() {
     view.sync?.(combat.build);
     restoreRange();
     resetMovers();
+    resetProps();
+    weather = new Weather();
     combat = new Combat();
     combat.apply(perks(profile()));
     p = spawn();
@@ -540,6 +546,8 @@ async function launch() {
       [
         "KeyN",
         "KeyJ",
+        "KeyK",
+        "KeyE",
         "KeyF",
         "KeyC",
         "KeyV",
@@ -615,7 +623,11 @@ async function launch() {
       const input = taps.size ? new Set([...keys, ...taps]) : keys;
       const before = p.respawns;
       stepMovers(p);
+      const pushing = stepProps(p, input, yaw);
       move(p, input, yaw, jump, view.ground);
+      if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
+      // Weather turns only where there are enemies to notice it.
+      if (patrolStart || cityStart) combat.conditions = weather.step();
       const hp = p.health;
       combat.step(p, input, yaw, pitch, lastEye);
       // Draw the grapple rope while it reels the player in.
@@ -783,6 +795,7 @@ async function launch() {
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : "N Distract",
+        patrolStart || cityStart ? weather.label : "",
       ]
         .filter(Boolean)
         .join("  /  ");

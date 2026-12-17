@@ -17,7 +17,7 @@ import {
 import { installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
-import { solids, decor, type Box } from "./world";
+import { box, solids, decor, type Box } from "./world";
 import { createCharacter } from "./character";
 import { Animator } from "./animator";
 import {
@@ -34,6 +34,7 @@ import { combatVisuals } from "./combatVisuals";
 import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
 import { movers } from "./rides";
+import { breakables, shifting } from "./props";
 
 export async function create(canvas: HTMLCanvasElement): Promise<View> {
   const response = await fetch(wasm);
@@ -80,10 +81,10 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
   const renderCombat = combatVisuals(mesh, scene);
   // Moving platforms are drawn each frame and carry no static physics body.
   // The controller supports the player on them geometrically.
-  const riding = movers.map((m) => m.box);
+  const riding = [...movers.map((m) => m.box), ...shifting];
   const platforms = riding.map((b) => ({ b, m: mesh(b) }));
   for (const b of solids)
-    if (![...bots, ...crates, ...riding].includes(b))
+    if (![...bots, ...crates, ...breakables, ...riding].includes(b))
       new PhysicsAggregate(mesh(b), PhysicsShapeType.BOX, { mass: 0 }, scene);
   decor.forEach(mesh);
   installCity();
@@ -123,6 +124,49 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         for (const m of meshes) m.dispose();
       });
     }
+  }
+  // Rain: a recycled pool of streaks around the camera, and closer fog.
+  const clear = new Color3(0.81, 0.89, 0.94),
+    storm = new Color3(0.52, 0.6, 0.67);
+  const streaks = Array.from({ length: 140 }, (_, i) => {
+    const m = MeshBuilder.CreateBox(
+      "rain",
+      { width: 0.012, height: 0.55, depth: 0.012 },
+      scene,
+    );
+    m.material = (palette.get("#cedae0") ??
+      mesh(box(0, -50, 0, 0.1, 0.1, 0.1, "#cedae0")).material)!;
+    m.isPickable = false;
+    m.setEnabled(false);
+    // Fixed scatter: each streak keeps its own column and phase.
+    const a = i * 2.399963,
+      r = 1.5 + ((i * 7) % 23) * 0.55;
+    return {
+      m,
+      x: Math.cos(a) * r,
+      z: Math.sin(a) * r,
+      phase: (i * 0.618) % 1,
+    };
+  });
+  let fall = 0;
+  function rain(
+    amount: number,
+    eye: { x: number; y: number; z: number },
+    seconds: number,
+  ) {
+    const sky = Color3.Lerp(clear, storm, amount);
+    scene.clearColor.set(sky.r, sky.g, sky.b, 1);
+    scene.fogColor.copyFrom(sky);
+    scene.fogEnd = 59 - 21 * amount;
+    scene.fogStart = 33 - 19 * amount;
+    fall = (fall + seconds * 1.6) % 1;
+    const shown = Math.round(streaks.length * amount);
+    streaks.forEach((s, i) => {
+      s.m.setEnabled(i < shown);
+      if (i >= shown) return;
+      const t = (s.phase + fall) % 1;
+      s.m.position.set(eye.x + s.x, eye.y + 6 - t * 11, eye.z + s.z);
+    });
   }
   const hit = new PhysicsRaycastResult();
   const rig = makeRig();
@@ -165,6 +209,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
       camera.position.set(v.x, v.y, v.z);
       camera.rotation.set(t, y, 0);
       for (const { b, m } of platforms) m.position.set(b.x, b.y, b.z);
+      rain(combat.conditions.rain, v, seconds);
       // Animation follows gameplay: sample the pose, then fit it to the world.
       const motion = driver.motion(seconds, p, combat, t);
       const pose = animator.update(seconds, motion);

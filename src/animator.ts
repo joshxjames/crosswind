@@ -63,6 +63,7 @@ const table: { [state: string]: string } = {
   Zipline: "hang",
   Grapple: "grapple",
   Glide: "glide",
+  Push: "push",
   Defeat: "defeat",
 };
 export function baseClip(m: Motion) {
@@ -91,6 +92,7 @@ const fades: { [clip: string]: number } = {
   light3: 0.04,
   heavy: 0.06,
   takedown: 0.05,
+  throw: 0.04,
 };
 const fadeFor = (clip: string) => fades[clip] ?? 0.16;
 // How much of each joint the upper-body layer owns.

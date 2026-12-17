@@ -86,3 +86,15 @@ Gliding lives in src/controller.ts. While jump is held, the fall is faster than 
 Builder.settle marks the pieces that rest on the world, then repeatedly adds pieces resting on or socketed to a standing piece, using the placement rules. The rest are removed. It runs after a piece is destroyed or deleted, not after an edit in place or a checkpoint restore.
 
 Inventory.craft checks every ingredient before spending any. Recipes are data in src/inventory.ts.
+
+## Props, grenades, weather and enemy abilities
+
+src/props.ts defines the vault, glass, barrels, the pushable crate, the pressure plate and the gate. stepProps runs before movement each tick. A push needs the player grounded against a crate face and moving into it, moves the crate along one axis, and is refused if the crate would overlap any other collision box. The gate eases open while the plate is held and stays open while the player stands in the gateway. Crate and gate positions are not stored in checkpoints and return to their start on reset.
+
+Glass and barrels are combat targets of kind prop, listed after the bots and crates. Their order is fixed because the renderer and checkpoints address fixed targets by index. Combat.explode damages every target within a radius with linear falloff and records a blast, which hurts the player on its first tick. A barrel's destroy callback calls explode, so barrels chain. Grenades are swept projectiles with gravity that explode on contact.
+
+src/weather.ts is a tick-counted cycle. The main loop copies its conditions onto Combat.conditions in the patrol and city areas only. Patrol sight range and every heard radius are multiplied by them. The renderer reads the rain amount for fog, sky and a pool of recycled streaks around the camera.
+
+Alarm calls and charges live in Patrol.decide and Patrol.walk, driven by three per-agent timers.
+
+The save format is at version 2. Version 1 checkpoints gain an empty grenade count and an unopened vault chest through the first migration step.

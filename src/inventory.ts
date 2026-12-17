@@ -11,6 +11,7 @@ export const supplies = [
   { name: "Rifle rounds", tier: 2, drop: 12, heal: 0 },
   { name: "Bandage", tier: 1, drop: 1, heal: 25 },
   { name: "Medkit", tier: 3, drop: 1, heal: 65 },
+  { name: "Grenade", tier: 2, drop: 1, heal: 0 },
 ];
 export const items = [
   ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2, 0, 3][i] })),
@@ -71,6 +72,12 @@ sites.push(
   cache(66, -12, [{ id: 12, qty: 2 }]),
   { ...cache(74, -30, [{ id: 8, qty: 18 }]), y: 6 },
   cache(-64, 66, [{ id: 13, qty: 2 }]),
+  // Inside the vault north-west of the yard.
+  cache(-27.6, 27.6, [
+    { id: 14, qty: 2 },
+    { id: 11, qty: 24 },
+    { id: 13, qty: 1 },
+  ]),
 );
 // Bases persist after collection, leaving a physical empty container or pallet.
 export function installSites() {
@@ -109,6 +116,14 @@ export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
     ],
   },
   { makes: 11, qty: 12, cost: [{ id: 8, qty: 8 }] },
+  {
+    makes: 14,
+    qty: 1,
+    cost: [
+      { id: 8, qty: 6 },
+      { id: 7, qty: 4 },
+    ],
+  },
 ];
 export const recipeText = (r: (typeof recipes)[number]) =>
   items[r.makes].name +
@@ -118,7 +133,7 @@ export const recipeText = (r: (typeof recipes)[number]) =>
   r.cost.map((c) => c.qty + " " + items[c.id].name).join(" + ");
 export class Inventory {
   stock = materials.map((m) => m.stock);
-  other = [0, 32, 0, 2, 0];
+  other = [0, 32, 0, 2, 0, 1];
   remaining = sites.map((s) => s.uses);
   // Progression multipliers, set through Combat.apply.
   loot = 1;
@@ -156,6 +171,10 @@ export class Inventory {
     if (id < 9) this.stock[id - 6] = next;
     else this.other[id - 9] = next;
     return true;
+  }
+  // Use up carried supplies. Fails without spending if there are too few.
+  spend(id: number, qty = 1) {
+    return this.count(id) >= qty && this.change(id, -qty);
   }
   canCraft(index: number) {
     const r = recipes[index];
