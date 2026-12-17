@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Crosswind asset viewer</title>
+    <style>
+      body {
+        margin: 0;
+        background: #cfe3ef;
+        font: bold 12px monospace;
+        overflow: hidden;
+      }
+      canvas {
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
+      span {
+        position: fixed;
+        background: #102335;
+        color: #ffcf70;
+        padding: 2px 6px;
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <!-- Development only. Open through the dev server at /tools/assets.html.
+         Shows every model in assets/manifest.json as the glTF loader reads it.
+         ?clip=NAME plays an animation on the humanoid, ?turn=DEGREES rotates
+         the models, ?lod=1 shows the coarse models. -->
+    <script type="module" src="./assets.ts"></script>
+  </body>
+</html>

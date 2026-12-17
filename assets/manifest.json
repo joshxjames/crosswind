@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "handedness": "Game space is left-handed. Files are right-handed glTF with X mirrored.",
+  "assets": [
+    {
+      "id": "weapon.sword",
+      "category": "weapons",
+      "model": "models/weapons/sword.glb",
+      "lods": [],
+      "dimensions": [
+        0.32,
+        0.095,
+        1.355
+      ],
+      "scale": 1,
+      "triangles": 36,
+      "bytes": 4608,
+      "sha256": "6a9358e7011e73aeab8b830bf1dfb21714b57cbcf2c0a2f81316a052b05d60d8",
+      "collision": null,
+      "materials": [
+        "#c0e1eb",
+        "#ffac37",
+        "#192e40"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One-handed sword. Origin at the grip, blade along +Z."
+    },
+    {
+      "id": "weapon.dagger",
+      "category": "weapons",
+      "model": "models/weapons/dagger.glb",
+      "lods": [],
+      "dimensions": [
+        0.18,
+        0.11,
+        0.605
+      ],
+      "scale": 1,
+      "triangles": 36,
+      "bytes": 4620,
+      "sha256": "26575e7c3927a134f9b12de369fe10ec1e97ed13ffc46e1458e13495b38568fb",
+      "collision": null,
+      "materials": [
+        "#c0e1eb",
+        "#ffac37",
+        "#192e40"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Dagger. Origin at the grip, blade along +Z."
+    },
+    {
+      "id": "weapon.bow",
+      "category": "weapons",
+      "model": "models/weapons/bow.glb",
+      "lods": [],
+      "dimensions": [
+        0.06,
+        1.2941,
+        0.278
+      ],
+      "scale": 1,
+      "triangles": 48,
+      "bytes": 4484,
+      "sha256": "931895db153d52bb1518134901620389c7baf7d00c3780116866cd7061d1f493",
+      "collision": null,
+      "materials": [
+        "#ffac37",
+        "#c0e1eb"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Recurve bow held upright. Origin at the grip, arrow along +Z."
+    },
+    {
+      "id": "weapon.pistol",
+      "category": "weapons",
+      "model": "models/weapons/pistol.glb",
+      "lods": [
+        {
+          "model": "models/weapons/pistol.lod1.glb",
+          "distance": 22,
+          "triangles": 24,
+          "bytes": 3248
+        }
+      ],
+      "dimensions": [
+        0.12,
+        0.325,
+        0.43
+      ],
+      "scale": 1,
+      "triangles": 36,
+      "bytes": 4668,
+      "sha256": "0d18585be75f94068f5701023f28342289e215e035dd2ff46d39273c22448d7f",
+      "collision": null,
+      "materials": [
+        "#192e40",
+        "#ffac37",
+        "#c0e1eb"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ],
+        "muzzle": [
+          0,
+          0,
+          0.345
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Pistol. Origin at the grip, barrel along +Z."
+    },
+    {
+      "id": "weapon.rifle",
+      "category": "weapons",
+      "model": "models/weapons/rifle.glb",
+      "lods": [
+        {
+          "model": "models/weapons/rifle.lod1.glb",
+          "distance": 22,
+          "triangles": 48,
+          "bytes": 5368
+        }
+      ],
+      "dimensions": [
+        0.14,
+        0.43,
+        1.275
+      ],
+      "scale": 1,
+      "triangles": 60,
+      "bytes": 6020,
+      "sha256": "70a5e7a1ffc77ced418a76f7fbbdbfc5f6e38b63c1c3e76e0936adf913685ff9",
+      "collision": null,
+      "materials": [
+        "#192e40",
+        "#c0e1eb",
+        "#ffac37"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ],
+        "muzzle": [
+          0,
+          0,
+          0.895
+        ],
+        "support": [
+          0,
+          -0.03,
+          0.3
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Rifle. Origin at the trigger grip, barrel along +Z."
+    },
+    {
+      "id": "prop.barrel",
+      "category": "props",
+      "model": "models/props/barrel.glb",
+      "lods": [
+        {
+          "model": "models/props/barrel.lod1.glb",
+          "distance": 22,
+          "triangles": 60,
+          "bytes": 5800
+        }
+      ],
+      "dimensions": [
+        0.8,
+        1.1,
+        0.8
+      ],
+      "scale": 1,
+      "triangles": 72,
+      "bytes": 7220,
+      "sha256": "898e6585c5a49280c02cc2310ea2fb4547a09757d65cbbb1e9a1a5421f4df9e9",
+      "collision": {
+        "type": "box",
+        "size": [
+          0.8,
+          1.1,
+          0.8
+        ]
+      },
+      "materials": [
+        "#c8402f",
+        "#ffac37",
+        "#192e40",
+        "#c0e1eb"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Explosive barrel. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.crate",
+      "category": "props",
+      "model": "models/props/crate.glb",
+      "lods": [
+        {
+          "model": "models/props/crate.lod1.glb",
+          "distance": 22,
+          "triangles": 12,
+          "bytes": 1700
+        }
+      ],
+      "dimensions": [
+        1.2,
+        1.2,
+        1.2
+      ],
+      "scale": 1,
+      "triangles": 156,
+      "bytes": 10232,
+      "sha256": "10b04822f43c476acce84fb83a968ec2ea1f4199d62a79f17a73f75ed1cc5d0d",
+      "collision": {
+        "type": "box",
+        "size": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "materials": [
+        "#b9834d",
+        "#8f6238"
+      ],
+      "sockets": {},
+      "traversal": [
+        "pushable",
+        "mantle"
+      ],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Pushable wooden crate. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.cell",
+      "category": "props",
+      "model": "models/props/cell.glb",
+      "lods": [],
+      "dimensions": [
+        0.4,
+        0.5,
+        0.4
+      ],
+      "scale": 1,
+      "triangles": 48,
+      "bytes": 5152,
+      "sha256": "e1bd4e3f9d926ec066dcf05e2e7bbbaf734caa89e2f3d0fdf9d1458a761bedb4",
+      "collision": {
+        "type": "box",
+        "size": [
+          0.4,
+          0.5,
+          0.4
+        ]
+      },
+      "materials": [
+        "#ffcf70",
+        "#475f74",
+        "#c0e1eb"
+      ],
+      "sockets": {},
+      "traversal": [
+        "carry"
+      ],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Power cell that can be carried. Origin at the centre of its base."
+    },
+    {
+      "id": "character.humanoid",
+      "category": "characters",
+      "model": "models/characters/humanoid.glb",
+      "lods": [],
+      "dimensions": [
+        0.61,
+        1.815,
+        0.335
+      ],
+      "scale": 1,
+      "triangles": 532,
+      "bytes": 373504,
+      "sha256": "795720acdb64891e44cb0d1cc756b71695a222df364877b72711d5086d9063ce",
+      "collision": null,
+      "materials": [
+        "vertex"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sprint",
+        "crouchWalk",
+        "balance",
+        "wallRun",
+        "strafe",
+        "crouch",
+        "jump",
+        "fall",
+        "land",
+        "softLand",
+        "hardLand",
+        "roll",
+        "slide",
+        "vault",
+        "mantle",
+        "climb",
+        "hang",
+        "shimmy",
+        "swing",
+        "dive",
+        "swim",
+        "tread",
+        "carry",
+        "push",
+        "throw",
+        "grapple",
+        "glide",
+        "defeat",
+        "light1",
+        "light2",
+        "light3",
+        "heavy",
+        "block",
+        "parry",
+        "aim",
+        "aimLong",
+        "shoot",
+        "shootLong",
+        "reload",
+        "switch",
+        "takedown",
+        "hurt"
+      ],
+      "skeleton": "crosswind-humanoid-17",
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "src/skeleton.ts, src/figure.ts, src/clips.ts",
+      "provenance": "Generated procedurally from the game's skeleton, block figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools."
+    }
+  ]
+}

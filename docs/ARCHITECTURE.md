@@ -106,3 +106,7 @@ src/world.ts holds a list of water volumes. src/pool.ts installs the tank, its s
 The rope is a ride in src/rides.ts. The feet are a pendulum bob at a fixed distance from the anchor, integrated with the game's gravity and moved by the swept, collision-checked advance. The swing plane is the heading at the moment of the grab. swingMount tilts the drawn figure along the rope, and the renderer draws the rope from the anchor to the hands.
 
 stepCarry in src/pool.ts owns the cell. The cell is drawn but has no collision. Carrying sets a traversal flag that the controller reads for speed, combat reads to block attacks and the animation driver reads for the upper-body clip. The cell and its position are not stored in checkpoints.
+
+## Assets
+
+Weapon and prop models are built offline by the pipeline in tools/asset-pipeline and committed under assets with a manifest. src/assets.ts loads them through Babylon's glTF loader before play starts and hands out instances by id. The renderer supplies the material for each palette colour. Gameplay collision is unchanged: props are collision boxes dressed with a model. src/figure.ts holds the figure's geometry as pure data so that the in-game mesh and the exported humanoid file come from one definition. docs/ASSET_PIPELINE.md describes the stages, the contract and the conventions.

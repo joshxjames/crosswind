@@ -35,6 +35,7 @@ export type View = {
     seconds?: number,
   ) => void;
   anim?: () => string;
+  assets?: string;
   ground?: (p: Player) => number | undefined;
   sync?: (build: import("./building").Builder) => void;
   dispose: () => void;

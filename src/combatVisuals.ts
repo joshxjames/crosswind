@@ -10,6 +10,7 @@ import {
 import { box, type Box } from "./world";
 import { bots, crates, type Combat } from "./combat";
 import { breakables, glass } from "./props";
+import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
 import { euler, multiply, type Quat } from "./skeleton";
 
@@ -17,42 +18,26 @@ const ink = "#192e40",
   steel = "#c0e1eb",
   gold = "#ffac37",
   aqua = "#24dcc2";
-const designs: Box[][] = [
-  [],
-  [
-    box(0, 0, 0.59, 0.08, 0.095, 1.12, steel),
-    box(0, 0, 0.08, 0.32, 0.07, 0.065, gold),
-    box(0, 0, -0.08, 0.06, 0.07, 0.25, ink),
-  ],
-  [
-    box(0, 0, 0.25, 0.07, 0.11, 0.43, steel),
-    box(0, 0, 0.05, 0.18, 0.06, 0.055, gold),
-  ],
-  [
-    box(0, 0, 0, 0.06, 0.65, 0.07, gold),
-    ...[-1, 1].map((i) =>
-      box(0, i * 0.46, -0.1, 0.06, 0.41, 0.06, gold, -i * 0.59),
-    ),
-    box(0, 0, -0.215, 0.014, 1.27, 0.014, steel),
-  ],
-  [
-    box(0, 0, 0.13, 0.12, 0.14, 0.43, ink),
-    box(0, -0.1, 0, 0.1, 0.25, 0.11, gold),
-  ],
-  [
-    box(0, 0, 0.2, 0.14, 0.18, 0.71, ink),
-    box(0, 0, 0.7, 0.07, 0.075, 0.39, steel),
-    box(0, -0.13, 0.16, 0.115, 0.3, 0.14, gold),
-    box(0, 0, -0.26, 0.11, 0.15, 0.24, ink),
-  ],
+// Held and dropped weapons come from the asset pipeline. Slot 0 is bare hands.
+const models = [
+  "",
+  "weapon.sword",
+  "weapon.dagger",
+  "weapon.bow",
+  "weapon.pistol",
+  "weapon.rifle",
 ];
-export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
+export function combatVisuals(
+  mesh: (b: Box) => Mesh,
+  scene: Scene,
+  library: Library,
+) {
   function model(slot: number) {
-    const node = new TransformNode("weapon", scene);
-    for (const part of designs[slot]) mesh(part).parent = node;
-    return node;
+    return models[slot]
+      ? library.spawn(models[slot])
+      : new TransformNode("unarmed", scene);
   }
-  const held = designs.map((_, i) => model(i));
+  const held = models.map((_, i) => model(i));
   const drops = new Map<Drop, { item: TransformNode; pad: Mesh }>();
   const resources = sites.map((site) => {
     const { x, y, z } = site;
@@ -83,10 +68,15 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
     const bot = i < 3,
       prop = i >= bots.length + crates.length;
     if (glass.includes(b)) root.visibility = 0.4;
+    // A barrel is its collision box dressed with the pipeline's model.
+    if (prop && !glass.includes(b)) {
+      root.isVisible = false;
+      const dress = library.spawn("prop.barrel");
+      dress.parent = root;
+      dress.position.y = -b.h / 2;
+    }
     const details = prop
-      ? glass.includes(b)
-        ? []
-        : [box(0, 0.2, 0, b.w + 0.04, 0.12, b.d + 0.04, gold)]
+      ? []
       : bot
         ? [
             box(0, 0.58, -0.37, 0.84, 0.23, 0.11, ink),

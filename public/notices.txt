@@ -1,4 +1,4 @@
-Babylon.js core 9.40.0
+Babylon.js core and loaders 9.40.0
 # Apache License 2.0 (Apache)
 
 Apache License

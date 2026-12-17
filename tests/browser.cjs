@@ -53,6 +53,8 @@ async function run() {
         );
         throw e;
       });
+    // Models from the asset pipeline are loaded before play starts.
+    assert.match(await status(), /ASSETS {2}8 models \/ 12 files/);
     console.log(
       await status(),
       "locked",

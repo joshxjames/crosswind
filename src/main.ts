@@ -888,6 +888,7 @@ async function launch() {
         " m",
       fps + " FPS   /   " + (p.grounded ? "GROUND" : "AIR"),
       ...(view.anim ? ["ANIM  " + view.anim()] : []),
+      ...(view.assets ? ["ASSETS  " + view.assets] : []),
       [p.x, p.y, p.z].map((n) => n.toFixed(2)).join("   "),
     ].join("\n");
     requestAnimationFrame(frame);

@@ -35,7 +35,8 @@ import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
 import { cell } from "./pool";
-import { breakables, shifting } from "./props";
+import { breakables, pushables, shifting } from "./props";
+import { loadAssets } from "./assets";
 
 export async function create(canvas: HTMLCanvasElement): Promise<View> {
   const response = await fetch(wasm);
@@ -68,22 +69,36 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
     m.position.set(b.x, b.y, b.z);
     m.rotation.x = b.angle;
     if (b.cross) m.rotation.y = Math.PI / 2;
-    if (!palette.has(b.colour)) {
-      const mat = new StandardMaterial(b.colour, scene);
-      mat.diffuseColor = Color3.FromHexString(b.colour);
-      mat.specularColor = Color3.Black();
-      palette.set(b.colour, mat);
-    }
-    m.material = palette.get(b.colour)!;
+    m.material = paint(b.colour);
     return m;
+  }
+  // One shared material per palette colour, for boxes and loaded models.
+  function paint(colour: string) {
+    if (!palette.has(colour)) {
+      const mat = new StandardMaterial(colour, scene);
+      mat.diffuseColor = Color3.FromHexString(colour);
+      mat.specularColor = Color3.Black();
+      palette.set(colour, mat);
+    }
+    return palette.get(colour)!;
+  }
+  const library = await loadAssets(scene, paint);
+  // Dress a collision box with a model whose origin is the base centre.
+  function dress(m: Mesh, b: Box, id: string) {
+    m.isVisible = false;
+    const model = library.spawn(id);
+    model.parent = m;
+    model.position.y = -b.h / 2;
   }
   const buildings = buildVisuals(scene, mesh);
   const renderAgents = patrolVisuals(mesh, scene);
-  const renderCombat = combatVisuals(mesh, scene);
+  const renderCombat = combatVisuals(mesh, scene, library);
   // Moving platforms are drawn each frame and carry no static physics body.
   // The controller supports the player on them geometrically.
   const riding = [...movers.map((m) => m.box), ...shifting];
   const platforms = riding.map((b) => ({ b, m: mesh(b) }));
+  for (const { b, m } of platforms)
+    if (pushables.includes(b)) dress(m, b, "prop.crate");
   for (const b of solids)
     if (![...bots, ...crates, ...breakables, ...riding].includes(b))
       new PhysicsAggregate(mesh(b), PhysicsShapeType.BOX, { mass: 0 }, scene);
@@ -180,6 +195,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
     m.isPickable = false;
   }
   const cellMesh = mesh(cell.box);
+  dress(cellMesh, cell.box, "prop.cell");
   const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
   const hit = new PhysicsRaycastResult();
   const rig = makeRig();
@@ -211,6 +227,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         return hit.hitPointWorld.y;
     },
     anim: () => animator.label,
+    assets: library.summary,
     draw(p, v, y, t, fov, combat, seconds = 0) {
       stream(p);
       camera.fov = (fov * Math.PI) / 180;
@@ -238,6 +255,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         scene.fogEnd = 16;
       }
       cellMesh.position.set(cell.box.x, cell.box.y, cell.box.z);
+      library.tick(v);
       ropes.forEach((r, i) => {
         // The rope runs from its anchor to the swinger's hands, or hangs.
         const ride = p.tr.ride;
