@@ -1,6 +1,7 @@
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { Survey, districtSpawn, landmarks } from "./district";
-import { surface } from "./traversal";
+import { fixture as nearFixture, surface } from "./traversal";
+import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
 import {
   mission as findMission,
@@ -79,6 +80,7 @@ function fail(reason: unknown) {
 }
 async function launch() {
   installSites();
+  installRides();
   plantCover();
   const pack = packScreen();
   const depot = document.querySelector<HTMLButtonElement>("#depot")!;
@@ -135,6 +137,7 @@ async function launch() {
     combat.build.clear();
     view.sync?.(combat.build);
     restoreRange();
+    resetMovers();
     combat = new Combat();
     combat.apply(perks(profile()));
     p = spawn();
@@ -611,9 +614,17 @@ async function launch() {
     while (debt >= dt) {
       const input = taps.size ? new Set([...keys, ...taps]) : keys;
       const before = p.respawns;
+      stepMovers(p);
       move(p, input, yaw, jump, view.ground);
       const hp = p.health;
       combat.step(p, input, yaw, pitch, lastEye);
+      // Draw the grapple rope while it reels the player in.
+      if (p.tr.ride?.kind === "grapple")
+        combat.traces.push({
+          from: { x: p.x, y: p.y + 1.4, z: p.z },
+          to: anchors[p.tr.ride.index],
+          life: 2,
+        });
       if (cityStart && survey.update(p)) combat.pack.stock[0] += 30;
       view.sync?.(combat.build);
       if (combat.build.ticks) combat.build.ticks--;
@@ -725,6 +736,14 @@ async function launch() {
     const w = combat.weapon,
       a = combat.ammo,
       drop = combat.pack.prompt(p);
+    const ride = p.tr.ride;
+    const fixture = build.active
+      ? ""
+      : ride
+        ? ride.kind === "ladder"
+          ? "W / S  Climb   /   Space  Jump off"
+          : "Space  Let go"
+        : (nearFixture(p, yaw)?.prompt ?? "");
     const patrol = combat.patrol;
     intel.hidden = !active || !patrol;
     if (patrol && active) {
@@ -801,11 +820,13 @@ async function launch() {
         ? "Incoming strike - block or roll"
         : combat.ttl
           ? combat.feedback
-          : drop
-            ? drop
-            : combat.kills === 3
-              ? "Range clear - R to restart"
-              : "";
+          : fixture
+            ? fixture
+            : drop
+              ? drop
+              : combat.kills === 3
+                ? "Range clear - R to restart"
+                : "";
 
     health.value = p.health;
     stamina.value = p.stamina;

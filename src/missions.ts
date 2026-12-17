@@ -343,6 +343,48 @@ export const missions: Mission[] = [
     ],
   },
 ];
+missions.push({
+  id: "wire-and-wing",
+  name: "Wire and wing",
+  kind: "Side",
+  category: "Traversal gadgets",
+  brief:
+    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, take the ferry across and glide down by holding Space while falling.",
+  mode: "yard",
+  xp: 200,
+  requires: "first-run",
+  objectives: [
+    { on: "state", states: ["Ladder"], text: "Climb the tower ladder" },
+    {
+      on: "state",
+      states: ["Zipline"],
+      text: "Ride the zip line",
+      stage: 1,
+    },
+    {
+      on: "state",
+      states: ["Grapple"],
+      text: "Grapple to the perch",
+      stage: 2,
+    },
+    {
+      on: "reach",
+      x: 29.5,
+      z: 27.5,
+      y: 5.2,
+      radius: 1.6,
+      text: "Ride the ferry to the far platform",
+      stage: 3,
+      checkpoint: true,
+    },
+    {
+      on: "state",
+      states: ["Glide"],
+      text: "Glide down: hold Space while falling",
+      stage: 4,
+    },
+  ],
+});
 export const mission = (id: string) => missions.find((m) => m.id === id);
 export type Progress = { progress: number[]; elapsed: number };
 export class Tracker {

@@ -198,8 +198,9 @@ export function swingMount(p: Player, rig: Rig) {
 }
 // Hand placement on ledges, bars and swing points while gripping.
 export function gripHands(rig: Rig, pose: Pose, p: Player) {
-  const g = p.tr.grip;
-  if (!g) return false;
+  const g = p.tr.grip,
+    riding = p.tr.ride?.kind === "zip";
+  if (!g && !riding) return false;
   const half = 0.2 * rig.scale;
   const place = (centre: Vec) => {
     if (centre[1] > 1.95 * rig.scale || centre[1] < 0.55 * rig.scale)
@@ -216,6 +217,8 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     });
     return true;
   };
+  // A zip line runs straight overhead.
+  if (!g) return place([0, hangReach * rig.scale, 0.02]);
   if (g.kind === "pendulum")
     return place(toLocal(p, g.pivot.x, g.pivot.y, g.pivot.z));
   // In the mounted frame the bar is straight overhead.

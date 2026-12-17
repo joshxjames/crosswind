@@ -110,9 +110,12 @@ export function move(
             : sprint
               ? 9
               : 6;
-  const scale = speed / Math.max(1, Math.hypot(side, forward));
-  const dx = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw)) - p.vx;
-  const dz = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw)) - p.vz;
+  // A glide always carries forward. Steering comes from the camera.
+  const ahead = t.glide ? 1 : forward,
+    pace = t.glide ? 8 : speed;
+  const scale = pace / Math.max(1, Math.hypot(side, ahead));
+  const dx = scale * (side * Math.cos(yaw) + ahead * Math.sin(yaw)) - p.vx;
+  const dz = scale * (ahead * Math.cos(yaw) - side * Math.sin(yaw)) - p.vz;
   const rate = Math.min(
     1,
     ((p.grounded ? 42 : 17) * dt) / Math.max(0.00001, Math.hypot(dx, dz)),
@@ -163,7 +166,24 @@ export function move(
       p.vy = 0;
     }
   }
+  // Hold jump while falling from height to glide: a slow, steerable descent
+  // that spends stamina.
+  t.glide =
+    keys.has("Space") &&
+    !p.grounded &&
+    !t.action &&
+    !t.dive &&
+    p.vy < -2.2 &&
+    p.y - floor > 2 &&
+    p.stamina > 0;
+  if (t.glide) {
+    p.vy = -2.2;
+    next = p.y + p.vy * dt;
+    p.stamina = Math.max(0, p.stamina - 9 * dt);
+    p.recovery = 0.65;
+  }
   p.grounded = p.vy <= 0 && next <= floor + (p.grounded ? 0.28 : 0);
+  if (p.grounded) t.glide = false;
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;
@@ -200,6 +220,7 @@ export function move(
             : "Run";
   if (t.action) p.state = t.action;
   else if (t.dive) p.state = "Dive";
+  else if (t.glide) p.state = "Glide";
   else if (beam && p.grounded) p.state = "Balance";
   else if (!p.grounded && p.vy > 0 && walking) p.state = "PrecisionJump";
   if (!p.health || p.y < -15)

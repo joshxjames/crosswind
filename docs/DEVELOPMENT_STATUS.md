@@ -1,11 +1,19 @@
-# Phase 11 | Character rigging and animation
+# Phase 12 | Additional advanced gameplay, first increment
 
-The player and the five patrol characters are rigged humanoids with a seventeen-joint skeleton and one skinned mesh each. About thirty-five clips cover idle, walk, run, sprint, strafe, crouch, jump, fall, three landings, roll, slide, vault, mantle, climb, ledge hang, shimmy, swing, dive, wall run, balance, three light attacks, a heavy attack, block, parry, aim, shoot, reload, weapon switch, takedown, hurt and defeat.
+Phase 12 lists twenty optional features to add incrementally. This increment adds seven.
 
-The animation controller selects a whole-body clip from the movement state, paces locomotion to ground speed and cross-fades every change. Combat actions play on a separate upper-body layer, so the character can run and block or reload at once. Attacks follow the combat timers. Clips emit named events such as footsteps and strikes. Feet are fitted to steps and slopes with inverse kinematics, hands reach for ledges, bars and swing points, and the off hand supports a pistol or rifle. Weapons ride in the right palm. Patrol characters share the player's clips on different heights and shoulder widths.
+- Ladders: mount with E at the foot or from the roof, climb without stamina cost, jump off or let go.
+- Zip lines: ride from the tower roof, accelerate down the cable and release early with momentum.
+- Grappling hook: authored anchors pull the player to a perch along a collision-checked path.
+- Gliding: hold Space while falling from height for a slow, steerable descent that drains stamina.
+- Moving platforms and an elevator: a lift and a ferry carry the player and stop rather than move into them.
+- Structural collapse: built pieces that lose their support come down with the piece that held them.
+- Crafting: five recipes in the field pack turn materials into healing supplies and ammunition.
 
-UniRig and Blender were not installed, so the figure is built procedurally from blocks and the clips are authored as keyframe data in code. The skeleton follows a documented joint specification, and a rename step exists for clips made on another skeleton, but no externally made model or animation has been imported. This is the functional alternative the roadmap allows, not a substitute for final character art.
+A gadget course east of the yard uses the first five, and a new side mission, Wire and wing, runs through it. New clips cover the grapple and the glide, and the ladder and zip line reuse the climb and hang clips with hand placement on the cable.
 
-TypeScript, lint and 161 automated tests passed. Chrome ran the local production suite and the standalone file, which now also check that the animation state follows running, crouching and aiming. Every clip was inspected by eye in a pose gallery at tools/poses.html, and running, crouching, rolling, climbing, hanging, swinging, mantling, diving, sword, pistol and rifle holds, the hurt reaction and a patrol defeat were inspected in play. That review corrected the rifle hold, lifted the roll clear of the ground, hung the figure from swing bars that are further than its reach, kept the hands on the ledge while pulling up and mapped three vault states that had no clip. Shimmy, wall run, slide and the takedown were seen only in the gallery. Clip events are emitted and tested but nothing consumes them until audio arrives in Phase 15. The player has no visible defeat animation because death respawns immediately. The lightweight offline renderer still draws the old block avatar. GitHub Pages has not been deployed.
+Not built from the Phase 12 list: rope swinging, swimming, diving underwater, carrying objects, pushable objects, throwable items, environmental puzzles, breakable windows, destructible props beyond the existing crates, weather-dependent gameplay, additional enemy abilities and expanded crafting beyond the five recipes. Interactive doors already existed for built doors. Fixtures exist only in the yard, not in the wider city. Patrol characters do not use ladders, zip lines or platforms, and navigation treats a platform as an obstacle where it started.
 
-Phase 12 covers additional advanced gameplay.
+TypeScript, lint and 173 automated tests passed. A scripted simulation completes the whole gadget course and its mission. Chrome ran the local production suite and the standalone file, which now also craft a bandage and list the new mission. The course and the crafting screen were inspected in screenshots. The ladder climb and the zip line ride were also played in Chrome with real key presses, with their prompts and animations checked in screenshots. The grapple, lift, ferry and glider were exercised only in simulation, so their feel, camera behaviour and animation in motion are unreviewed. GitHub Pages has not been deployed.
+
+Phase 12 remains open for further increments. Phase 13 covers the asset production pipeline.

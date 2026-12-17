@@ -108,3 +108,24 @@ You start in foliage facing a guard who pauses for about seven seconds. Hold C a
 # Animation
 
 The figure is animated from the movement and combat state. Press F3 to read the current animation on the telemetry panel, for example run + block. Feet adjust to stairs, ramps and steps while grounded, and hands reach for ledges and bars while hanging or swinging.
+
+# Gadgets
+
+The gadget course stands on the east side of the yard, past the construction area. A prompt appears on the right when E can be used.
+
+- Ladder: press E at the foot or from the roof above it. W and S climb, Space jumps off backwards and E lets go. Ladders cost no stamina.
+- Lift: the gold platform beside the tower rises to the roof and returns. Step on and wait.
+- Zip line: press E near the post on the tower roof. Space or E lets go early and keeps your speed.
+- Grapple: face the gold ring from 4 to 18 metres away and press E. You are pulled up to the perch beside it. Space cuts the line. When a climbable wall is directly in front, E climbs instead.
+- Ferry: the gold platform between the two high perches carries you across. It waits at each end.
+- Glide: hold Space while falling from more than two metres up. The descent slows, you travel forward where the camera faces and stamina drains. Landing from a glide does no damage.
+
+Moving platforms stop rather than move into you.
+
+# Crafting
+
+Open the field pack with I. The Workbench row turns materials into bandages, medkits, arrows and rounds. A recipe is greyed out until you hold every ingredient.
+
+# Structural support
+
+Built pieces need support. A piece stands if it rests on the world, on a standing piece, or on a socket of one. When a piece is destroyed or removed, everything that depended on it comes down with it. Editing a piece in place does not disturb what stands on it.

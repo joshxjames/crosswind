@@ -33,6 +33,7 @@ import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals } from "./combatVisuals";
 import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
+import { movers } from "./rides";
 
 export async function create(canvas: HTMLCanvasElement): Promise<View> {
   const response = await fetch(wasm);
@@ -77,8 +78,12 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
   const buildings = buildVisuals(scene, mesh);
   const renderAgents = patrolVisuals(mesh, scene);
   const renderCombat = combatVisuals(mesh, scene);
+  // Moving platforms are drawn each frame and carry no static physics body.
+  // The controller supports the player on them geometrically.
+  const riding = movers.map((m) => m.box);
+  const platforms = riding.map((b) => ({ b, m: mesh(b) }));
   for (const b of solids)
-    if (![...bots, ...crates].includes(b))
+    if (![...bots, ...crates, ...riding].includes(b))
       new PhysicsAggregate(mesh(b), PhysicsShapeType.BOX, { mass: 0 }, scene);
   decor.forEach(mesh);
   installCity();
@@ -159,6 +164,7 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         engine.resize();
       camera.position.set(v.x, v.y, v.z);
       camera.rotation.set(t, y, 0);
+      for (const { b, m } of platforms) m.position.set(b.x, b.y, b.z);
       // Animation follows gameplay: sample the pose, then fit it to the world.
       const motion = driver.motion(seconds, p, combat, t);
       const pose = animator.update(seconds, motion);

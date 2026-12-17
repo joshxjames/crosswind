@@ -74,3 +74,15 @@ src/characterMotion.ts reads gameplay and never writes it. PlayerDriver and Agen
 src/character.ts builds the Babylon figure for a rig: a transform node per joint, a linked Skeleton, and one skinned mesh of blocks whose vertices near a joint share weight with the parent. socket returns an attachment node on any joint. src/babylon.ts and src/patrolVisuals.ts own one animator per figure. Weapons follow the right palm computed from the solved pose. Patrol figures use the same clips on different proportions.
 
 Movement, collision and combat timing remain with the gameplay systems. To add an animation, add a clip and map a state or action to it. A rig imported from a modelling tool can replace the procedural mesh if it follows the joint names, or its clips can pass through retarget.
+
+## Gadgets, moving platforms, collapse and crafting
+
+src/rides.ts holds the authored fixtures as data: ladders, zip lines, grapple anchors and moving platforms, with their collision boxes and decoration. candidate reports the fixture usable from a position and heading. rideTick runs a ride from inside the traversal tick, using the same swept, collision-checked movement as climbing, so a blocked ride releases the player and never passes through geometry. A ride sets the traversal action, which is how combat, building and the pack already know the player is busy. A grapple follows an authored point in clear air and then a standing point. fixture in src/traversal.ts gives a climbable wall priority over a distant anchor.
+
+stepMovers advances platforms once per simulation tick before movement. A grounded player within a platform's footprint is carried by its displacement. A platform skips its move for any tick in which it would overlap a player who is not riding it. Platforms are ordinary collision boxes, so the controller, camera and building checks see them. They have no Havok body, and the renderer moves their meshes each frame. They do not restart at a checkpoint in any special way: reset returns them to their first position.
+
+Gliding lives in src/controller.ts. While jump is held, the fall is faster than the glide rate and the floor is more than two metres below, vertical speed is held at the glide rate, horizontal motion heads along the camera and stamina drains.
+
+Builder.settle marks the pieces that rest on the world, then repeatedly adds pieces resting on or socketed to a standing piece, using the placement rules. The rest are removed. It runs after a piece is destroyed or deleted, not after an edit in place or a checkpoint restore.
+
+Inventory.craft checks every ingredient before spending any. Recipes are data in src/inventory.ts.

@@ -1,4 +1,11 @@
-import { items, rarity, colours, supplies } from "./inventory";
+import {
+  items,
+  rarity,
+  colours,
+  supplies,
+  recipes,
+  recipeText,
+} from "./inventory";
 import type { Player } from "./controller";
 import type { Combat } from "./combat";
 
@@ -22,8 +29,17 @@ export function packScreen() {
     grid.append(button);
     return button;
   });
+  const bench = root.querySelector<HTMLElement>("#craft")!;
+  const makers = recipes.map((recipe, i) => {
+    const button = document.createElement("button");
+    button.textContent = recipeText(recipe);
+    button.onclick = () => refresh(combat.pack.craft(i));
+    bench.append(button);
+    return button;
+  });
   function refresh(note = "") {
     const pack = combat.pack;
+    makers.forEach((el, i) => (el.disabled = !pack.canCraft(i)));
     cards.forEach((el, id) => {
       const item = items[id],
         qty = pack.count(id),

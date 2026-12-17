@@ -1,5 +1,6 @@
 import type { Player, Point } from "./controller";
 import { solids, type Box } from "./world";
+import { candidate, rideTick, type Ride } from "./rides";
 type Face = { b: Box; x: number; z: number };
 type Grip = Face & {
   kind: "wall" | "swing" | "path" | "pendulum";
@@ -12,6 +13,8 @@ type Grip = Face & {
 export function traversal() {
   return {
     grip: null as Grip | null,
+    ride: null as Ride | null,
+    glide: false,
     lock: 0,
     action: "",
     frames: 0,
@@ -67,6 +70,12 @@ function face(p: Player, yaw: number) {
   }
   return result;
 }
+// The fixture the grab key would use here. Climbing a wall takes priority
+// over a distant grapple anchor.
+export function fixture(p: Player, yaw: number) {
+  const found = candidate(p, yaw);
+  return found?.kind === "grapple" && face(p, yaw) ? undefined : found;
+}
 export function timed(p: Player, name: string, frames: number) {
   p.tr.action = name;
   p.tr.frames = frames;
@@ -86,7 +95,8 @@ export function tick(
   const tap = (k: string) => keys.has(k) && !t.pressed.has(k);
   const roll = tap("KeyF"),
     slide = tap("KeyC"),
-    dive = tap("KeyV");
+    dive = tap("KeyV"),
+    use = tap("KeyE");
   t.pressed = new Set(keys);
   t.lock = Math.max(0, t.lock - 1);
   t.roll = Math.max(0, t.roll - 1);
@@ -141,6 +151,18 @@ export function tick(
     p.facing = Math.atan2(f.x, f.z);
     return g;
   }
+  if (
+    rideTick(p, {
+      use,
+      forward,
+      jump,
+      yaw,
+      wall: use && !!face(p, yaw),
+      advance,
+      release,
+    })
+  )
+    return true;
   if (p.grounded && hold && forward < 0 && !t.grip && !t.lock && !t.action) {
     const b = surface(p);
     if (b && !b.feature && b.h > 1.6 && !b.angle) {

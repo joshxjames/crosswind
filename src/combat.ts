@@ -167,9 +167,12 @@ export class Combat {
     t.hp = Math.max(0, t.hp - amount);
     t.flash = 8;
     this.hit = 8;
+    let fallen = 0;
     if (!t.hp) {
       this.events.push({ type: "defeat", kind: t.kind, role: t.role });
+      this.build.fallen = 0;
       t.destroy?.();
+      fallen = this.build.fallen;
       const i = solids.indexOf(t.body);
       if (i !== -1) solids.splice(i, 1);
     }
@@ -179,7 +182,8 @@ export class Combat {
         : t.kind === "crate"
           ? "Cover broken"
           : t.kind === "structure"
-            ? "Structure destroyed"
+            ? "Structure destroyed" +
+              (fallen ? "  /  " + fallen + " collapsed" : "")
             : t.kind === "npc"
               ? "NPC down"
               : "Bot defeated",

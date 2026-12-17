@@ -59,6 +59,10 @@ const table: { [state: string]: string } = {
   WallRun: "wallRun",
   Balance: "balance",
   Dive: "dive",
+  Ladder: "climb",
+  Zipline: "hang",
+  Grapple: "grapple",
+  Glide: "glide",
   Defeat: "defeat",
 };
 export function baseClip(m: Motion) {
@@ -77,6 +81,7 @@ const fades: { [clip: string]: number } = {
   mantle: 0.1,
   defeat: 0.1,
   dive: 0.12,
+  grapple: 0.08,
   hurt: 0.04,
   shoot: 0.02,
   shootLong: 0.02,

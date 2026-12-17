@@ -520,6 +520,22 @@ async function run() {
     assert.match(await text("#career"), /Saved progress was damaged/);
     assert.deepEqual(await store(), { version: 1, profile: "scrambled" });
     console.log("Corrupt save recovery passed");
+
+    // Crafting spends materials and the gadget mission is on the board.
+    await page.getByText(/Start run/).click();
+    await page.keyboard.press("i");
+    assert.match(await card("Bandage").textContent(), /2$/);
+    await page.locator("#craft button").first().click();
+    assert.match(await card("Bandage").textContent(), /3$/);
+    assert.match(await card("Wood").textContent(), /170$/);
+    assert.ok(await page.locator("#craft button").nth(1).isEnabled());
+    assert.ok(await page.locator("#craft button").nth(2).isEnabled());
+    await page.keyboard.press("i");
+    await page.keyboard.press("p");
+    await page.locator("#missions").click();
+    assert.match(await job("Wire and wing").innerText(), /Locked/i);
+    await page.locator("#closeBoard").click();
+    console.log("Crafting and gadget mission listing passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

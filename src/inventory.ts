@@ -81,6 +81,41 @@ const bases = sites.map((s) =>
 );
 const distance = (p: Point, q: Point) =>
   Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+// Field crafting: turn gathered materials into supplies.
+export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
+  { makes: 12, qty: 1, cost: [{ id: 6, qty: 10 }] },
+  {
+    makes: 13,
+    qty: 1,
+    cost: [
+      { id: 12, qty: 2 },
+      { id: 8, qty: 6 },
+    ],
+  },
+  {
+    makes: 9,
+    qty: 4,
+    cost: [
+      { id: 6, qty: 4 },
+      { id: 7, qty: 2 },
+    ],
+  },
+  {
+    makes: 10,
+    qty: 8,
+    cost: [
+      { id: 8, qty: 4 },
+      { id: 7, qty: 2 },
+    ],
+  },
+  { makes: 11, qty: 12, cost: [{ id: 8, qty: 8 }] },
+];
+export const recipeText = (r: (typeof recipes)[number]) =>
+  items[r.makes].name +
+  " ×" +
+  r.qty +
+  "  /  " +
+  r.cost.map((c) => c.qty + " " + items[c.id].name).join(" + ");
 export class Inventory {
   stock = materials.map((m) => m.stock);
   other = [0, 32, 0, 2, 0];
@@ -121,6 +156,18 @@ export class Inventory {
     if (id < 9) this.stock[id - 6] = next;
     else this.other[id - 9] = next;
     return true;
+  }
+  canCraft(index: number) {
+    const r = recipes[index];
+    return !!r && r.cost.every((c) => this.count(c.id) >= c.qty);
+  }
+  // All costs are checked before anything is spent.
+  craft(index: number) {
+    const r = recipes[index];
+    if (!this.canCraft(index)) return "Not enough materials";
+    for (const c of r.cost) this.change(c.id, -c.qty);
+    this.change(r.makes, r.qty);
+    return "Crafted " + r.qty + " " + items[r.makes].name;
   }
   heal(p: Player, id: number) {
     const gain = supplies[id - 6]?.heal;

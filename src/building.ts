@@ -284,6 +284,58 @@ export class Builder {
     if (this.focus === s) this.focus = undefined;
     this.revision++;
   }
+  // Pieces brought down by the last removal.
+  fallen = 0;
+  // Structural support: a piece stands if it rests on the world, on a
+  // standing piece, or on a socket of one. Anything else comes down.
+  settle() {
+    const built = new Set(this.pieces.flatMap((s) => s.bodies));
+    const standing = new Set<Structure>(),
+      firm = new Set<Box>();
+    const rests = (s: Structure) =>
+      solids.some(
+        (b) =>
+          !s.bodies.includes(b) &&
+          (!built.has(b) || firm.has(b)) &&
+          !b.angle &&
+          !b.feature &&
+          Math.abs(b.y + b.h / 2 - s.y) < 0.005 &&
+          Math.abs(s.x - b.x) <= b.w / 2 + 0.001 &&
+          Math.abs(s.z - b.z) <= b.d / 2 + 0.001,
+      ) ||
+      [...standing].some((host) =>
+        this.sockets(host).some(
+          (q, i) =>
+            Math.abs(s.x - q.x) < 0.005 &&
+            Math.abs(s.z - q.z) < 0.005 &&
+            Math.abs(s.y - q.y) < 0.005 &&
+            (!i ||
+              plans[s.slot].rule === "bridge" ||
+              host.slot === 2 ||
+              host.slot === 3),
+        ),
+      );
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const s of this.pieces)
+        if (!standing.has(s) && rests(s)) {
+          standing.add(s);
+          for (const b of s.bodies) firm.add(b);
+          grew = true;
+        }
+    }
+    const loose = this.pieces.filter((s) => !standing.has(s));
+    for (const s of loose) {
+      s.target.hp = 0;
+      this.unlink(s);
+    }
+    this.fallen = loose.length;
+    if (loose.length)
+      this.notify(
+        loose.length + (loose.length > 1 ? " pieces" : " piece") + " collapsed",
+      );
+    return loose.length;
+  }
   clear() {
     for (const s of this.pieces) this.unlink(s);
     this.active = false;
@@ -322,7 +374,10 @@ export class Builder {
       windup: 0,
     };
     const s: Structure = { ...d, bodies, max, target, owner: this.owner };
-    target.destroy = () => this.unlink(s);
+    target.destroy = () => {
+      this.unlink(s);
+      this.settle();
+    };
     this.pieces.push(s);
     this.combat.targets.push(target);
     solids.push(...bodies);
@@ -346,10 +401,13 @@ export class Builder {
       return this.place({ ...s, open: !s.open }, p, s);
     if (action === "Delete") {
       this.unlink(s);
+      this.settle();
       this.stock[s.mat] += Math.floor(
         (this.cost(s.slot) * 0.5 * s.target.hp) / s.max,
       );
-      this.notify("Removed");
+      this.notify(
+        this.fallen ? "Removed  /  " + this.fallen + " collapsed" : "Removed",
+      );
       return;
     }
     if (action === "KeyK") {

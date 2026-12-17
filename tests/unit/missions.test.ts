@@ -7,12 +7,14 @@ import { move, spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
 import { installSites, sites } from "../../src/inventory";
 import { plantCover } from "../../src/stealth";
+import { installRides } from "../../src/rides";
 import { solids } from "../../src/world";
 
 const before = solids.length;
 beforeAll(() => {
   installCity();
   installSites();
+  installRides();
   plantCover();
 });
 afterAll(() => {
