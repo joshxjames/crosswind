@@ -1,13 +1,21 @@
-# Phase 13 | Asset production pipeline
+# Phase 14 | Graphics and environmental immersion
 
-The project now has a reproducible asset pipeline. `npm run assets` builds nine assets in thirteen GLB files from sources in the repository, generates coarser level-of-detail models, measures each file, writes a manifest that follows the runtime asset contract, regenerates the licence and provenance register and validates everything. `npm run assets:check` fails when a model breaks the contract or a committed file is out of date, and continuous integration runs it.
+The game is no longer flat-shaded boxes under one fixed light.
 
-The game loads its five weapon models and three prop models from those files through Babylon's glTF loader before play starts. Barrels, the pushable crate and the power cell are collision boxes dressed with a loaded model, and distant barrels, crates and guns switch to their coarse model. The hosted build fetches the files relative to its base path and the single-file edition embeds them. No request leaves the page.
+- Materials are physically based, with generated normal maps and a generated occlusion and roughness map tiled in metres.
+- A sun casts shadows. Light, sky colour and fog follow a ten-minute day and night, with a sun, a moon and stars.
+- Large buildings have windowed faces whose windows light up after dark.
+- Night and dusk shorten enemy sight in the patrol district and the city, alongside rain.
+- The water tank has a glossy, rippling surface. Rain greys the sky and leaves surfaces glossier.
+- Grass grows in the two parks and south of the yard.
+- Particles: dust from sprinting, landing and rolling, sparks where shots land, fire and smoke from explosions, spray on entering water. Explosions leave scorch marks that fade.
+- The character has a belt, a pack, shoulder guards and knee pads.
+- A Graphics setting offers Auto, Low, Medium and High. High adds anti-aliasing, bloom and a vignette.
 
-The humanoid is exported as a skinned GLB with its seventeen joints and all forty-five animation clips. The game does not load it and still builds the same figure at run time. It exists as the interchange copy and reference for a replacement character.
+Every texture is generated in code. Nothing was downloaded.
 
-What the roadmap asked for and this phase does not contain: Sculta, MapAnything, UniRig and Blender are not installed, so there is no sculpted or reconstructed geometry, no automatic rig, no retopology, baking or Blender scripting. No Poly Haven assets have been downloaded and the game still has no textures. The pipeline cannot yet take in a model made elsewhere. All models are boxes authored as data. Level of detail drops small parts and does not simplify meshes. Buildings, the world and construction pieces are still generated at run time and do not pass through the pipeline.
+What the roadmap lists and this phase does not deliver, or delivers only in part: there is no environment lighting, so nothing reflects its surroundings. Ambient occlusion is a baked noise term in the surface map, not computed from the scene. Water has no reflection or refraction. Grass is static blades. Smoke and dust are simple sprite bursts. Decals are scorch marks only. Architecture gained window textures, not new geometry. The character is still a block figure. There is no weather beyond the rain from Phase 12.
 
-TypeScript, lint and 206 automated tests passed, including round trips of the GLB writer, every model against the contract, deliberate corruptions that the validator must catch, clip data in the humanoid file compared with the game's own sampling, and a check that the committed files match the sources. Chrome ran the local production suite and the standalone file, which confirm that eight models in twelve files load. Every model was inspected in the asset viewer through the glTF loader, including the humanoid playing its run clip, and the pistol, bow and dagger were inspected in play. The barrel, crate and cell models and the level-of-detail switch were not inspected in play. The exported humanoid has not been opened in Blender or any other modelling tool. GitHub Pages has not been deployed.
+TypeScript, lint and 216 automated tests passed, covering the day cycle, the sky model, the texture generators, the sight multiplier and the save migration. Chrome ran the local production suite and the standalone file, including the whole parkour route and missions under the new renderer and a change of graphics preset that survives a reload. Screenshots were inspected of the yard by day on High and Low, the city at night with lit windows and stars, a grenade blast with its smoke, the water surface, the grass, shadows under the player and the character's kit. The salvage route was replayed in Chrome under the new renderer. Dusk and dawn colours, the moon, sparks from gunfire, the scorch decal, spray on entering water, dust from sprinting and rain together with the new lighting were not inspected. Frame rate was only observed on the development machine. GitHub Pages has not been deployed.
 
-Phase 14 covers graphics and environmental immersion.
+Phase 15 covers audio and user interface.

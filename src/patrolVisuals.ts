@@ -1,4 +1,4 @@
-import { type Mesh, type Scene } from "@babylonjs/core";
+import { type AbstractMesh, type Mesh, type Scene } from "@babylonjs/core";
 import type { Agent, Patrol } from "./patrol";
 import { box, type Box } from "./world";
 import { createCharacter } from "./character";
@@ -16,7 +16,12 @@ const builds = {
 };
 // Seconds a defeated figure stays on the ground before it is removed.
 const linger = 2.6;
-export function patrolVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
+export function patrolVisuals(
+  mesh: (b: Box) => Mesh,
+  scene: Scene,
+  flare: (b: Box) => Mesh,
+  cast: (m: AbstractMesh) => void,
+) {
   function create(a: Agent) {
     const { height, shoulders } = builds[a.role];
     const rig = makeRig(height, shoulders);
@@ -33,8 +38,9 @@ export function patrolVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
       driver = new AgentDriver();
     const root = figure.root;
     const extras: Mesh[] = [];
-    function part(b: Box, parent = root as typeof root) {
-      const m = mesh(b);
+    cast(figure.mesh);
+    function part(b: Box, parent = root as typeof root, lit = true) {
+      const m = lit ? mesh(b) : flare(b);
       m.parent = parent;
       extras.push(m);
       return m;
@@ -50,9 +56,17 @@ export function patrolVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
     if (a.role === "Elite")
       part(box(0, 0.2, 0, 0.6, 0.12, 0.34, gold), figure.socket("Chest"));
     const top = height + 0.18;
-    const marker = part(box(0, top + 0.24, 0, 0.16, 0.16, 0.16, gold));
-    const health = part(box(0, top, 0, 0.88, 0.06, 0.05, colour));
-    const warning = part(box(0, top + 0.1, 0, 0.5, 0.05, 0.05, gold));
+    const marker = part(
+      box(0, top + 0.24, 0, 0.16, 0.16, 0.16, gold),
+      root,
+      false,
+    );
+    const health = part(box(0, top, 0, 0.88, 0.06, 0.05, colour), root, false);
+    const warning = part(
+      box(0, top + 0.1, 0, 0.5, 0.05, 0.05, gold),
+      root,
+      false,
+    );
     let fallen = 0;
     return {
       update(seconds: number) {

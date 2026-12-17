@@ -31,6 +31,7 @@ export function combatVisuals(
   mesh: (b: Box) => Mesh,
   scene: Scene,
   library: Library,
+  flare: (b: Box) => Mesh,
 ) {
   function model(slot: number) {
     return models[slot]
@@ -89,9 +90,9 @@ export function combatVisuals(
       m.parent = root;
       return m;
     });
-    const bar = mesh(box(0, b.h / 2 + 0.22, 0, 1, 0.075, 0.08, aqua));
+    const bar = flare(box(0, b.h / 2 + 0.22, 0, 1, 0.075, 0.08, aqua));
     bar.parent = root;
-    const signal = mesh(box(0, 0.24, -0.41, 0.76, 0.14, 0.1, gold));
+    const signal = flare(box(0, 0.24, -0.41, 0.76, 0.14, 0.1, gold));
     signal.parent = root;
     bar.setEnabled(!prop);
     return {
@@ -110,7 +111,7 @@ export function combatVisuals(
   function line(index: number, a: Point, b: Point) {
     const m =
       lines[index] ??
-      (lines[index] = mesh(box(0, 0, 0, 0.025, 0.025, 1, gold)));
+      (lines[index] = flare(box(0, 0, 0, 0.025, 0.025, 1, gold)));
     m.setEnabled(true);
     const x = b.x - a.x,
       y = b.y - a.y,
@@ -212,7 +213,7 @@ export function combatVisuals(
     for (let n = c.bombs.length; n < shells.length; n++)
       shells[n].setEnabled(false);
     c.blasts.forEach((blast, n) => {
-      const m = (flashes[n] ??= mesh(box(0, 0, 0, 1, 1, 1, gold)));
+      const m = (flashes[n] ??= flare(box(0, 0, 0, 1, 1, 1, gold)));
       const grow = 1 - blast.life / 14;
       m.setEnabled(true);
       m.position.set(blast.x, blast.y, blast.z);

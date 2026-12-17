@@ -110,3 +110,15 @@ stepCarry in src/pool.ts owns the cell. The cell is drawn but has no collision. 
 ## Assets
 
 Weapon and prop models are built offline by the pipeline in tools/asset-pipeline and committed under assets with a manifest. src/assets.ts loads them through Babylon's glTF loader before play starts and hands out instances by id. The renderer supplies the material for each palette colour. Gameplay collision is unchanged: props are collision boxes dressed with a model. src/figure.ts holds the figure's geometry as pure data so that the in-game mesh and the exported humanoid file come from one definition. docs/ASSET_PIPELINE.md describes the stages, the contract and the conventions.
+
+## Graphics
+
+src/daylight.ts is pure arithmetic. DayCycle advances the hour in simulation ticks, and sky maps an hour and a rain amount to the sun direction, the direction of whichever body lights the scene, sky colours, light colour and strength, ambient level and an enemy sight multiplier. The main loop carries the hour on Combat.conditions, so the renderer needs no clock of its own and gameplay and picture cannot disagree.
+
+src/textures.ts generates every texture as bytes from fixed seeds: tiling height noise, a normal map, a packed occlusion and roughness map, a window grid with a matching glow image, a particle dot and a scorch mark. There are no image files.
+
+src/materials.ts keeps one physically based material per palette colour and finish. Boxes are built with texture coordinates in metres so detail repeats evenly on any size. Large upright blocks take the window finish, whose glow rises after dark. Loaded models and figures have no texture coordinates and take the smooth finish. Markers, bars and tracers use unlit materials. There is no environment map: surfaces are lit by the sun or moon and a hemispheric fill only.
+
+src/atmosphere.ts owns the two lights, the shadow generator, the vertex-coloured sky dome, sun and moon discs, instanced stars and the fog. Only meshes near the player are drawn into the shadow map. src/effects.ts pools one particle system per kind of burst and a ring of scorch decals. The renderer raises bursts from animation events, new blasts, new shot traces and entering water, which is the first consumer of the animation events.
+
+The quality presets change shadow map size, grass, render resolution, tone mapping and the post-processing pipeline. The save format is at version 3, which added the graphics setting.

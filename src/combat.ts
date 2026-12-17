@@ -114,7 +114,8 @@ export class Combat {
   blasts: Blast[] = [];
   lob = 0;
   // Weather modifiers on how well enemies see and hear. Neutral by default.
-  conditions = { sight: 1, hearing: 1, rain: 0 };
+  // The hour of the day is carried for the renderer.
+  conditions = { sight: 1, hearing: 1, rain: 0, hour: 12 };
   arrows: Shot[] = [];
   traces: Effect[] = [];
   cooldown = 0;

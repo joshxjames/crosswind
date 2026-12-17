@@ -8,13 +8,15 @@ import type { Run } from "./checkpoint";
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 2;
+export const VERSION = 3;
 export type Save = {
   version: number;
   profile: Profile;
-  settings: { sensitivity: number; field: number };
+  settings: { sensitivity: number; field: number; graphics: Graphics };
   run?: Run;
 };
+export const graphicsLevels = ["auto", "low", "medium", "high"] as const;
+export type Graphics = (typeof graphicsLevels)[number];
 type Step = (old: Dict) => Dict;
 type Dict = { [key: string]: unknown };
 export const migrations: { [from: number]: Step } = {
@@ -34,11 +36,17 @@ export const migrations: { [from: number]: Step } = {
       };
     return { ...old, version: 2 };
   },
+  // Version 3 added the graphics quality setting.
+  2: (old) => ({
+    ...old,
+    version: 3,
+    settings: { ...(old.settings as Dict), graphics: "auto" },
+  }),
 };
 export const blank = (): Save => ({
   version: VERSION,
   profile: fresh(),
-  settings: { sensitivity: 3, field: 65 },
+  settings: { sensitivity: 3, field: 65, graphics: "auto" },
 });
 
 class Invalid extends Error {}
@@ -59,6 +67,10 @@ const list = <T>(v: unknown, length: number, each: (item: unknown) => T) => {
   if (!Array.isArray(v) || (length >= 0 && v.length !== length))
     throw new Invalid();
   return v.map(each);
+};
+const preset = (v: unknown) => {
+  if (!graphicsLevels.includes(v as Graphics)) throw new Invalid();
+  return v as Graphics;
 };
 const big = 1e6,
   world = 130;
@@ -173,6 +185,7 @@ export function parse(
       settings: {
         sensitivity: num(settings.sensitivity, 1, 8),
         field: num(settings.field, 55, 90),
+        graphics: preset(settings.graphics),
       },
     };
     // A damaged checkpoint costs only the mission in progress.

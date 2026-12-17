@@ -3,6 +3,7 @@ import { Survey, districtSpawn, landmarks } from "./district";
 import { fixture as nearFixture, surface } from "./traversal";
 import { installProps, resetProps, stepProps } from "./props";
 import { Weather } from "./weather";
+import { DayCycle, clock, sky, skyLabel, startHour } from "./daylight";
 import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
@@ -35,6 +36,10 @@ const stamina = document.querySelector<HTMLProgressElement>("#stamina")!;
 const mode = document.querySelector("output")!;
 let rig = new Rig();
 let weather = new Weather();
+// The day runs on through resets. ?hour=22 starts the session at that time.
+const day = new DayCycle(
+  Number(new URLSearchParams(location.search).get("hour") ?? startHour),
+);
 const canvas = document.querySelector("canvas")!;
 const menu = document.querySelector("section")!;
 const title = document.querySelector("h1")!;
@@ -104,14 +109,18 @@ async function launch() {
   const profile = () => vault.save.profile;
   sensitivity.value = String(vault.save.settings.sensitivity);
   field.value = String(vault.save.settings.field);
+  const graphics = document.querySelector<HTMLSelectElement>("#graphics")!;
+  graphics.value = vault.save.settings.graphics;
   sensitivity.onchange = field.onchange = () => {
     vault.save.settings = {
+      ...vault.save.settings,
       sensitivity: Number(sensitivity.value),
       field: Number(field.value),
     };
     vault.commit();
   };
   let combat = new Combat();
+  combat.conditions.hour = day.hour;
   combat.apply(perks(profile()));
   // The mission in progress, a checkpoint waiting for safe footing, and a
   // result to present once the current simulation step has finished.
@@ -125,6 +134,22 @@ async function launch() {
     construction = false;
   let lastEye = { x: 0, y: 2, z: -7 };
   const view = await create(canvas);
+  // Auto picks the lightest preset on a software renderer.
+  const level = () =>
+    vault.save.settings.graphics === "auto"
+      ? view.software
+        ? "low"
+        : "medium"
+      : vault.save.settings.graphics;
+  view.quality?.(level());
+  graphics.onchange = () => {
+    vault.save.settings = {
+      ...vault.save.settings,
+      graphics: graphics.value as typeof vault.save.settings.graphics,
+    };
+    vault.commit();
+    view.quality?.(level());
+  };
   const keys = new Set<string>();
   const taps = new Set<string>();
   let p = spawn(),
@@ -148,6 +173,7 @@ async function launch() {
     resetPool();
     weather = new Weather();
     combat = new Combat();
+    combat.conditions.hour = day.hour;
     combat.apply(perks(profile()));
     p = spawn();
     rig = new Rig();
@@ -632,7 +658,15 @@ async function launch() {
       move(p, input, yaw, jump, view.ground);
       if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
       // Weather turns only where there are enemies to notice it.
-      if (patrolStart || cityStart) combat.conditions = weather.step();
+      const hour = day.step(),
+        outdoors = patrolStart || cityStart;
+      const air = outdoors ? weather.step() : { sight: 1, hearing: 1, rain: 0 };
+      // Darkness shortens enemy sight too.
+      combat.conditions = {
+        ...air,
+        sight: air.sight * (outdoors ? sky(hour).sight : 1),
+        hour,
+      };
       const hp = p.health;
       combat.step(p, input, yaw, pitch, lastEye);
       // Draw the grapple rope while it reels the player in.
@@ -807,6 +841,7 @@ async function launch() {
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : "N Distract",
         patrolStart || cityStart ? weather.label : "",
+        patrolStart || cityStart ? skyLabel(sky(day.hour)) : "",
       ]
         .filter(Boolean)
         .join("  /  ");
@@ -889,6 +924,9 @@ async function launch() {
       fps + " FPS   /   " + (p.grounded ? "GROUND" : "AIR"),
       ...(view.anim ? ["ANIM  " + view.anim()] : []),
       ...(view.assets ? ["ASSETS  " + view.assets] : []),
+      ...(view.quality
+        ? ["GFX  " + level() + "   /   " + clock(day.hour)]
+        : []),
       [p.x, p.y, p.z].map((n) => n.toFixed(2)).join("   "),
     ].join("\n");
     requestAnimationFrame(frame);

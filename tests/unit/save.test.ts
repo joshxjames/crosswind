@@ -25,7 +25,7 @@ function career() {
   save.profile.reinforced = 1;
   save.profile.missions["first-run"] = { runs: 2, best: 480 };
   save.profile.found = ["Bell Court"];
-  save.settings = { sensitivity: 4.5, field: 80 };
+  save.settings = { sensitivity: 4.5, field: 80, graphics: "high" };
   return save;
 }
 // A mid-mission session with something changed in every stored system.
@@ -98,7 +98,7 @@ it("upgrades old data one version at a time", () => {
     2: (old: { [key: string]: unknown }) => ({
       version: 3,
       profile: old.profile,
-      settings: { sensitivity: old.look, field: 65 },
+      settings: { sensitivity: old.look, field: 65, graphics: "low" },
     }),
   };
   const save = parse(legacy, steps, 3).save!;
@@ -109,6 +109,20 @@ it("upgrades old data one version at a time", () => {
   expect(parse(legacy, { ...steps, 2: () => ({}) }, 3)).toEqual({
     issue: "corrupt",
   });
+  // A version 2 save had no graphics setting and gains the automatic one.
+  const two = {
+    ...blank(),
+    version: 2,
+    settings: { sensitivity: 6, field: 70 },
+  };
+  expect(parse(two).save?.settings).toEqual({
+    sensitivity: 6,
+    field: 70,
+    graphics: "auto",
+  });
+  expect(
+    parse({ ...blank(), settings: { ...blank().settings, graphics: "ultra" } }),
+  ).toEqual({ issue: "corrupt" });
   // The shipped chain has a step for every version before the current one.
   for (let v = 1; v < VERSION; v++)
     expect(migrations[v]).toBeTypeOf("function");

@@ -333,14 +333,14 @@
       "model": "models/characters/humanoid.glb",
       "lods": [],
       "dimensions": [
-        0.61,
+        0.65,
         1.815,
-        0.335
+        0.415
       ],
       "scale": 1,
-      "triangles": 532,
-      "bytes": 373504,
-      "sha256": "795720acdb64891e44cb0d1cc756b71695a222df364877b72711d5086d9063ce",
+      "triangles": 700,
+      "bytes": 395072,
+      "sha256": "a079b5dbad0261363a40766bf33079712c761f967784421d66a68b9e0cf36b1e",
       "collision": null,
       "materials": [
         "vertex"

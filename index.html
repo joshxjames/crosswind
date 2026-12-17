@@ -140,6 +140,13 @@
       input {
         accent-color: coral;
       }
+      select {
+        background: #1e354a;
+        color: white;
+        border: 0;
+        padding: 4px 8px;
+        font: inherit;
+      }
       section {
         max-height: 82dvh;
         overflow: auto;
@@ -549,7 +556,7 @@
     </div>
     <i hidden>+</i>
     <section>
-      <small>13 / ASSET PIPELINE</small>
+      <small>14 / GRAPHICS</small>
       <h1>Crosswind</h1>
       <p>
         Open Missions for objectives, experience and upgrades. Progress is
@@ -573,6 +580,14 @@
           max="90"
           value="65"
       /></label>
+      <label
+        >Graphics<select id="graphics">
+          <option value="auto">Auto</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select></label
+      >
       <button disabled>Loading…</button><button hidden>Restart</button
       ><button id="range" disabled>Combat range</button
       ><button id="workshop" disabled>Construction yard</button

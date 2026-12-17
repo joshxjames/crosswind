@@ -158,3 +158,9 @@ The water tank stands west of the yard. Stairs on its east side lead to a deck l
 - Falling into deep water does no damage.
 - Rope: a rope hangs over the tank. Jump towards it from the platform at the south end and press E in the air to grab it. W and S pump the swing. Space lets go and keeps your speed, and E lets go without the extra lift.
 - Carrying: press L beside the power cell to lift it and L again to put it down. You move more slowly, cannot sprint or fight, and drop it if you grab a wall or a ride. Put it down beside the pedestal at the foot of the stairs to set it in place.
+
+# Graphics and time of day
+
+The menu has a Graphics setting. Low turns off shadows, grass and tone mapping and renders at a lower resolution. Medium adds shadows, grass and tone mapping. High uses a larger shadow map and adds anti-aliasing, bloom and a vignette. Auto chooses Medium, or Low when the browser is drawing in software. The choice is saved and applies at once.
+
+A full day takes ten minutes of play and carries on through restarts within a session. A session starts at 09:00. Add ?hour=22 to the address to start at another hour. F3 shows the preset and the clock. In the patrol district and the city, enemies see about a fifth less far at dusk and two fifths less far at night, and the stealth line says so.

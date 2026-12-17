@@ -1,11 +1,10 @@
 import {
   Bone,
-  Color3,
   Matrix,
   Mesh,
   Quaternion,
   Skeleton,
-  StandardMaterial,
+  PBRMaterial,
   TransformNode,
   VertexData,
   type Scene,
@@ -50,13 +49,17 @@ export function createCharacter(scene: Scene, rig: Rig, outfit: Outfit) {
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
-  data.colors = colours;
+  // Palette colours are gamma encoded. The material works in linear light.
+  data.colors = colours.map((c, i) => (i % 4 === 3 ? c : c ** 2.2));
   data.matricesIndices = joints;
   data.matricesWeights = weights;
   data.indices = indices;
   data.applyToMesh(mesh);
-  const material = new StandardMaterial("figure", scene);
-  material.specularColor = Color3.Black();
+  // Colour comes from the vertices. The figure has no texture coordinates.
+  const material = new PBRMaterial("figure", scene);
+  material.metallic = 0;
+  material.roughness = 0.72;
+  material.environmentIntensity = 0.6;
   material.backFaceCulling = false;
   mesh.material = material;
   mesh.skeleton = skeleton;

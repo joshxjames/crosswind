@@ -55,6 +55,8 @@ async function run() {
       });
     // Models from the asset pipeline are loaded before play starts.
     assert.match(await status(), /ASSETS {2}8 models \/ 12 files/);
+    // The graphics preset and the time of day are on the telemetry panel.
+    assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:0\d/);
     console.log(
       await status(),
       "locked",
@@ -548,6 +550,27 @@ async function run() {
     assert.match(await job("Salvage").innerText(), /Locked/i);
     await page.locator("#closeBoard").click();
     console.log("Crafting, grenade and side mission listing passed");
+
+    // The graphics setting applies at once and is remembered.
+    await page
+      .locator("#closeBoard")
+      .click()
+      .catch(() => {});
+    await page.selectOption("#graphics", "high");
+    await page.getByText("Resume").click();
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("GFX  high"),
+    );
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.getByText(/Start run/).waitFor();
+    assert.equal(await page.locator("#graphics").inputValue(), "high");
+    await page.selectOption("#graphics", "low");
+    await page.getByText(/Start run/).click();
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("GFX  low"),
+    );
+    console.log("Graphics presets passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

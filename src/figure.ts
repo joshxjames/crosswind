@@ -71,7 +71,32 @@ const segments: Segment[] = [
     size: [0.21, 0.07, 0.03],
     tone: "limbs",
   },
+  // Kit: a belt, a pack on the back, shoulder guards and knee pads.
+  {
+    bone: "Hips",
+    centre: [0, 0.07, 0],
+    size: [0.38, 0.06, 0.26],
+    tone: "trim",
+  },
+  {
+    bone: "Chest",
+    centre: [0, 0.12, -0.175],
+    size: [0.28, 0.3, 0.1],
+    tone: "limbs",
+  },
   ...(["Left", "Right"] as const).flatMap((side) => [
+    {
+      bone: `${side}UpperArm`,
+      centre: [0, -0.04, 0],
+      size: [0.17, 0.1, 0.18],
+      tone: "trim",
+    } satisfies Segment,
+    {
+      bone: `${side}LowerLeg`,
+      centre: [0, -0.04, 0.015],
+      size: [0.17, 0.1, 0.19],
+      tone: "trim",
+    } satisfies Segment,
     limb(`${side}UpperArm`, 0.28, 0.13, 0.14, "body"),
     limb(`${side}LowerArm`, 0.26, 0.11, 0.12),
     limb(`${side}Hand`, 0.1, 0.09, 0.11, "head"),

@@ -316,13 +316,13 @@ it("turns rain on a fixed cycle and dulls enemy senses with it", () => {
   guard.yaw = south;
   const p = at(guard.pos.x, 0, guard.pos.z - 14);
   expect(patrol.canSee(guard, p)).toBe(true);
-  c.conditions = { sight: 0.7, hearing: 0.55, rain: 1 };
+  c.conditions = { sight: 0.7, hearing: 0.55, rain: 1, hour: 12 };
   expect(patrol.canSee(guard, p)).toBe(false);
   // Hearing: a noise 8 m away carries in the dry and is lost in the rain.
   const noise = { x: guard.pos.x, y: 0, z: guard.pos.z + 8 };
   patrol.hear(noise, 10);
   expect(guard.noise).toBeUndefined();
-  c.conditions = { sight: 1, hearing: 1, rain: 0 };
+  c.conditions = { sight: 1, hearing: 1, rain: 0, hour: 12 };
   patrol.hear(noise, 10);
   expect(guard.noise).toMatchObject({ z: noise.z });
 });

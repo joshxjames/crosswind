@@ -36,6 +36,8 @@ export type View = {
   ) => void;
   anim?: () => string;
   assets?: string;
+  quality?: (level: "low" | "medium" | "high") => void;
+  software?: boolean;
   ground?: (p: Player) => number | undefined;
   sync?: (build: import("./building").Builder) => void;
   dispose: () => void;
