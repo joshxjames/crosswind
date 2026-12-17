@@ -17,7 +17,16 @@ import {
 import { installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
-import { avatar, solids, decor, type Box } from "./world";
+import { solids, decor, type Box } from "./world";
+import { createCharacter } from "./character";
+import { Animator } from "./animator";
+import {
+  Grounding,
+  PlayerDriver,
+  gripHands,
+  supportHand,
+} from "./characterMotion";
+import { euler, index, makeRig, multiply, rotate, solve } from "./skeleton";
 import { buildVisuals } from "./buildVisuals";
 import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals } from "./combatVisuals";
@@ -110,7 +119,17 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
     }
   }
   const hit = new PhysicsRaycastResult();
-  const parts = avatar(0, 0, 0).map((b) => ({ b, m: mesh(b) }));
+  const rig = makeRig();
+  const hero = createCharacter(scene, rig, {
+    body: "#182e42",
+    limbs: "#475f74",
+    head: "#ff672d",
+    trim: "#ff672d",
+  });
+  const animator = new Animator(rig),
+    driver = new PlayerDriver(),
+    grounding = new Grounding();
+  let support = 0;
   return {
     name: "Babylon.js / Havok",
     sync: buildings.sync,
@@ -127,7 +146,8 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
       )
         return hit.hitPointWorld.y;
     },
-    draw(p, v, y, t, fov, combat) {
+    anim: () => animator.label,
+    draw(p, v, y, t, fov, combat, seconds = 0) {
       stream(p);
       camera.fov = (fov * Math.PI) / 180;
       if (
@@ -137,89 +157,42 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
         engine.resize();
       camera.position.set(v.x, v.y, v.z);
       camera.rotation.set(t, y, 0);
-      const grip = p.tr.grip;
-      const striking = combat.swing > 0 && combat.weapon.mode === "melee";
-      const ranged = combat.weapon.mode !== "melee";
-      const strikePhase = Math.sin(
-        (Math.PI * combat.swing) / (combat.heavy ? 24 : 12),
-      );
-      const tilt =
-        p.state === "Roll"
-          ? 2 * Math.PI * (1 - p.tr.frames / 25)
-          : p.state === "Dive"
-            ? 1.25
-            : p.state === "Slide"
-              ? -0.7
-              : 0;
-      const sy = Math.sin(tilt),
-        cy = Math.cos(tilt);
-      for (const { b, m } of parts) {
-        const c = Math.cos(p.facing),
-          s = Math.sin(p.facing);
-        m.isVisible = Math.hypot(v.x - p.x, v.z - p.z) >= 0.62;
-        m.rotation.y = p.facing;
-        m.rotation.z = 0;
-        m.rotation.x = tilt;
-        m.scaling.y = p.height / 1.81;
-        const arm = Math.abs(b.x) > 0.32;
-        const reaching = arm && grip && grip.kind !== "path";
-        const swing = reaching && grip.kind === "swing";
-        const lateral = reaching && grip.kind === "pendulum";
-        const reachY = lateral
-          ? grip.pivot.y - p.y - 1.2
-          : swing
-            ? grip.b.y - p.y - 1.2
-            : 0.55;
-        const reachZ = swing ? (grip.b.z - p.z) * c : 0.4;
-        const localY = b.y * m.scaling.y - p.height / 2;
-        const localZ = reaching ? reachZ / 2 : b.z * cy + localY * sy;
-        if (reaching) {
-          m.rotation.x = Math.atan2(reachZ, reachY);
-          const across = lateral
-            ? (grip.pivot.x - p.x) * c - (grip.pivot.z - p.z) * s
-            : 0;
-          m.rotation.z = -Math.atan2(across, Math.hypot(reachY, reachZ));
-          m.scaling.y = Math.hypot(reachZ, reachY, across) / b.h;
-        }
-        const combatArm =
-          arm &&
-          !grip &&
-          !p.tr.action &&
-          !p.tr.dive &&
-          (ranged || combat.guard || striking);
-        const extension = combatArm
-          ? combat.guard
-            ? 0.2
-            : ranged
-              ? 0.24
-              : 0.33 * strikePhase
-          : 0;
-        if (combatArm)
-          m.rotation.x = -(combat.guard
-            ? 2.3
-            : ranged
-              ? 1.38
-              : 1.6 * strikePhase);
-        m.position.set(
-          p.x +
-            extension * s +
-            b.x * c +
-            localZ * s +
-            (lateral ? (grip.pivot.x - p.x) / 2 : 0),
-          p.y +
-            (combatArm ? 0.19 : 0) +
-            (reaching
-              ? 1.2 + reachY / 2
-              : p.height / 2 + localY * cy - b.z * sy),
-          p.z +
-            extension * c +
-            localZ * c -
-            b.x * s +
-            (lateral ? (grip.pivot.z - p.z) / 2 : 0),
+      // Animation follows gameplay: sample the pose, then fit it to the world.
+      const motion = driver.motion(seconds, p, combat, t);
+      const pose = animator.update(seconds, motion);
+      const gripping = gripHands(rig, pose, p);
+      if (!gripping)
+        grounding.apply(
+          rig,
+          pose,
+          seconds,
+          p,
+          p.state,
+          p.grounded && !p.tr.action,
         );
-      }
-      renderAgents(combat.patrol);
-      renderCombat(p, combat, t);
+      const aimed = !gripping && !!motion.upper?.match(/^(aim|shoot)/);
+      support += ((aimed ? 1 : 0) - support) * Math.min(1, seconds * 10);
+      supportHand(rig, pose, combat.slot, t, support);
+      hero.root.position.set(p.x, p.y, p.z);
+      hero.root.rotation.y = p.facing;
+      hero.root.setEnabled(Math.hypot(v.x - p.x, v.z - p.z) >= 0.62);
+      hero.apply(pose);
+      // The weapon rides in the right palm.
+      const solved = solve(rig, pose),
+        facing = euler(0, (p.facing * 180) / Math.PI),
+        turn = multiply(facing, solved.turn[index.RightHand]),
+        palm = rotate(facing, solved.at[index.RightHand]),
+        grip = rotate(turn, [0, -0.07, 0.02]);
+      const hand = {
+        at: {
+          x: p.x + palm[0] + grip[0],
+          y: p.y + palm[1] + grip[1],
+          z: p.z + palm[2] + grip[2],
+        },
+        turn,
+      };
+      renderAgents(combat.patrol, seconds);
+      renderCombat(p, combat, t, hand);
       buildings.draw(combat.build);
       scene.render();
     },

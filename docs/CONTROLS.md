@@ -104,3 +104,7 @@ You start in foliage facing a guard who pauses for about seven seconds. Hold C a
 - J takes down an unaware enemy from behind or ambushes a nearby enemy from concealment. Face the target and wait for the prompt. Leave build mode first.
 - For the rooftop patrol in training, climb the east face of the east roof near x 12.45, z 6 with E and W. Release W at the lip and keep E held. Press J as the elite passes.
 - For an aerial strike, jump above a hostile and press J while descending within 1.35 to 3.8 metres above their feet. You still need to land safely.
+
+# Animation
+
+The figure is animated from the movement and combat state. Press F3 to read the current animation on the telemetry panel, for example run + block. Feet adjust to stairs, ramps and steps while grounded, and hands reach for ledges and bars while hanging or swinging.

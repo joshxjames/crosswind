@@ -101,6 +101,10 @@ export class Combat {
   ttl = 0;
   hit = 0;
   previous = new Set<string>();
+  // Presentation timers and flags read by the animation layer.
+  finisher = 0;
+  recoil = 0;
+  aiming = false;
   perks = basePerks();
   // Drained once per simulation tick by the mission tracker.
   events: GameEvent[] = [];
@@ -237,6 +241,7 @@ export class Combat {
       return;
     }
     this.ammo.loaded--;
+    this.recoil = 8;
     const aim = this.cast(
       eye,
       {
@@ -278,13 +283,22 @@ export class Combat {
   }
   step(p: Player, keys: Set<string>, yaw: number, pitch: number, eye: Point) {
     const tap = (k: string) => keys.has(k) && !this.previous.has(k);
-    for (const k of ["cooldown", "window", "swing", "ttl", "hit"] as const)
+    for (const k of [
+      "cooldown",
+      "window",
+      "swing",
+      "ttl",
+      "hit",
+      "finisher",
+      "recoil",
+    ] as const)
       if (this[k]) this[k]--;
     this.projectiles();
     const free = !this.build.active && !p.tr.grip && !p.tr.dive && !p.tr.action;
     if (this.patrol && !this.build.active && tap("KeyJ"))
       takedown(this.patrol, p, yaw);
     else if (this.patrol && free && tap("KeyN")) distract(this.patrol, p, yaw);
+    this.aiming = free && keys.has("Aim");
     if (!free) {
       this.reload = this.swing = this.guard = 0;
     } else {

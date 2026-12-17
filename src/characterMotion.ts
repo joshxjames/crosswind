@@ -1,0 +1,251 @@
+import type { Motion } from "./animator";
+import type { Combat } from "./combat";
+import type { Player } from "./controller";
+import type { Agent } from "./patrol";
+import { index, reach, solve, type Pose, type Rig, type Vec } from "./skeleton";
+import { solids } from "./world";
+
+// Translate gameplay state into animation requests. Read-only on gameplay.
+// The rifle is shouldered. The bow and pistol are held at arm's length.
+const longGuns = new Set([5]);
+export class PlayerDriver {
+  private slot = -1;
+  private health = 100;
+  private swap = 0;
+  private hurt = 0;
+  motion(dt: number, p: Player, c: Combat, pitch: number): Motion {
+    if (this.slot !== c.slot) {
+      if (this.slot >= 0) this.swap = 0.28;
+      this.slot = c.slot;
+    }
+    if (p.health < this.health) this.hurt = 0.3;
+    this.health = p.health;
+    this.swap = Math.max(0, this.swap - dt);
+    this.hurt = Math.max(0, this.hurt - dt);
+    const lateral = p.vx * Math.cos(p.facing) - p.vz * Math.sin(p.facing);
+    const forward = p.vx * Math.sin(p.facing) + p.vz * Math.cos(p.facing);
+    const m: Motion = {
+      state: p.state,
+      speed: Math.hypot(p.vx, p.vz),
+      strafe: c.aiming && Math.abs(lateral) > Math.abs(forward),
+      pitch,
+    };
+    const free = !p.tr.grip && !p.tr.action && !p.tr.dive && !c.build.active;
+    if (!free) return m;
+    const ranged = c.weapon.mode !== "melee",
+      long = longGuns.has(c.slot);
+    if (this.hurt) {
+      m.upper = "hurt";
+      m.scrub = 1 - this.hurt / 0.3;
+    } else if (c.finisher) {
+      m.upper = "takedown";
+      m.scrub = 1 - c.finisher / 30;
+    } else if (c.swing && !ranged) {
+      m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
+      m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);
+    } else if (c.guard) m.upper = c.guard <= 12 ? "parry" : "block";
+    else if (c.reload) m.upper = "reload";
+    else if (c.recoil) {
+      m.upper = long ? "shootLong" : "shoot";
+      m.scrub = 1 - c.recoil / 8;
+    } else if (this.swap) {
+      m.upper = "switch";
+      m.scrub = 1 - this.swap / 0.28;
+    } else if (ranged) m.upper = long ? "aimLong" : "aim";
+    return m;
+  }
+}
+export class AgentDriver {
+  private travelled = 0;
+  private windup = 0;
+  private follow = 0;
+  private speed = 0;
+  motion(dt: number, a: Agent): Motion {
+    const t = a.target;
+    if (dt > 0) {
+      const moved = Math.max(0, a.travelled - this.travelled);
+      this.speed += (moved / dt - this.speed) * Math.min(1, dt * 12);
+    }
+    this.travelled = a.travelled;
+    // A wind-up that reaches zero has struck: play the follow-through.
+    if (this.windup && !t.windup && t.hp && a.role !== "Ranged")
+      this.follow = 0.22;
+    this.windup = t.windup;
+    this.follow = Math.max(0, this.follow - dt);
+    const moving = this.speed > 0.3;
+    const m: Motion = {
+      state: !t.hp
+        ? "Defeat"
+        : a.traversing === "Vault"
+          ? "Vault"
+          : moving
+            ? a.group === "Routine"
+              ? "Walk"
+              : "Run"
+            : "Idle",
+      speed: this.speed,
+    };
+    if (!t.hp) return m;
+    const ranged = a.role === "Ranged";
+    if (t.flash || t.stun) {
+      m.upper = "hurt";
+      m.scrub = t.flash ? 1 - t.flash / 8 : 0.5;
+    } else if (t.windup) {
+      m.upper = ranged ? "aim" : "heavy";
+      if (!ranged) m.scrub = 0.55 * (1 - t.windup / 30);
+    } else if (this.follow) {
+      m.upper = "heavy";
+      m.scrub = 0.55 + 0.45 * (1 - this.follow / 0.22);
+    } else if (ranged && a.group === "Engaged") m.upper = "aim";
+    return m;
+  }
+}
+
+// Highest walkable surface under a point, no more than `step` above height y.
+export function floorAt(x: number, z: number, y: number, step = 0.45) {
+  let best = -Infinity;
+  for (const b of solids) {
+    const side = b.cross ? z - b.z : x - b.x,
+      run = b.cross ? x - b.x : z - b.z;
+    if (
+      Math.abs(side) > b.w / 2 ||
+      Math.abs(run) > (b.d * Math.cos(b.angle)) / 2
+    )
+      continue;
+    const top = b.y - Math.tan(b.angle) * run + b.h / (2 * Math.cos(b.angle));
+    if (top <= y + step && top > best) best = top;
+  }
+  return best;
+}
+type Stance = { x: number; y: number; z: number; facing: number };
+const toWorld = (s: Stance, v: Vec): Vec => [
+  s.x + v[0] * Math.cos(s.facing) + v[2] * Math.sin(s.facing),
+  s.y + v[1],
+  s.z - v[0] * Math.sin(s.facing) + v[2] * Math.cos(s.facing),
+];
+export const toLocal = (s: Stance, x: number, y: number, z: number): Vec => [
+  (x - s.x) * Math.cos(s.facing) - (z - s.z) * Math.sin(s.facing),
+  y - s.y,
+  (x - s.x) * Math.sin(s.facing) + (z - s.z) * Math.cos(s.facing),
+];
+const planted = new Set([
+  "Idle",
+  "Walk",
+  "Run",
+  "Sprint",
+  "Crouch",
+  "Sneak",
+  "Balance",
+]);
+const feet = [index.LeftFoot, index.RightFoot];
+// Foot placement: each foot follows the surface beneath it and the hips sink
+// far enough for the lower foot to reach. Level ground leaves the pose alone.
+export class Grounding {
+  private offset = [0, 0];
+  private weight = 0;
+  apply(
+    rig: Rig,
+    pose: Pose,
+    dt: number,
+    s: Stance,
+    state: string,
+    on: boolean,
+  ) {
+    const want = on && planted.has(state) ? 1 : 0;
+    const k = 1 - Math.exp(-16 * dt);
+    this.weight += (want - this.weight) * k;
+    if (this.weight < 0.01) {
+      this.offset = [0, 0];
+      return;
+    }
+    const solved = solve(rig, pose);
+    feet.forEach((foot, i) => {
+      const [x, , z] = toWorld(s, solved.at[foot]);
+      let rise = floorAt(x, z, s.y) - s.y;
+      // Over a drop the foot keeps its animated height.
+      if (!Number.isFinite(rise) || rise < -0.45) rise = 0;
+      this.offset[i] += (rise - this.offset[i]) * k;
+    });
+    const [left, right] = this.offset.map((o) => o * this.weight);
+    if (Math.abs(left) < 0.004 && Math.abs(right) < 0.004) return;
+    pose.root[1] += Math.min(left, right, 0);
+    feet.forEach((foot, i) => {
+      const at = solved.at[foot];
+      reach(
+        rig,
+        pose,
+        foot,
+        [at[0], at[1] + [left, right][i], at[2]],
+        [0, 0.2, 1],
+      );
+    });
+  }
+}
+// Hand placement on ledges, bars and swing points while gripping.
+export function gripHands(rig: Rig, pose: Pose, p: Player) {
+  const g = p.tr.grip;
+  if (!g || g.kind === "path") return false;
+  const half = 0.2 * rig.scale;
+  const place = (x: number, y: number, z: number) => {
+    const centre = toLocal(p, x, y, z);
+    if (centre[1] > 1.95 * rig.scale || centre[1] < 0.9 * rig.scale)
+      return false;
+    [index.LeftHand, index.RightHand].forEach((hand, i) => {
+      const side = i ? 1 : -1;
+      reach(
+        rig,
+        pose,
+        hand,
+        [centre[0] + side * half, centre[1], centre[2]],
+        [side * 0.7, -0.4, -0.6],
+      );
+    });
+    return true;
+  };
+  if (g.kind === "pendulum") return place(g.pivot.x, g.pivot.y, g.pivot.z);
+  if (g.kind === "swing") return place(p.x, g.b.y, g.b.z);
+  if (p.state !== "LedgeHang" && p.state !== "Shimmy") return false;
+  return place(p.x + g.x * 0.36, g.b.y + g.b.h / 2 + 0.02, p.z + g.z * 0.36);
+}
+// Hand placement on the held weapon while aiming. A shouldered gun pins the
+// trigger hand in front of the chest, then the off hand reaches along the
+// barrel. Distances are metres on the reference figure.
+const holds: {
+  [slot: number]: { trigger?: Vec; along: number; below: number };
+} = {
+  4: { along: 0.02, below: 0.06 },
+  5: { trigger: [0.12, 1.33, 0.2], along: 0.3, below: 0.03 },
+};
+export function supportHand(
+  rig: Rig,
+  pose: Pose,
+  slot: number,
+  pitch: number,
+  weight: number,
+) {
+  const hold = holds[slot];
+  if (!hold || weight <= 0) return;
+  const k = rig.scale;
+  if (hold.trigger)
+    reach(
+      rig,
+      pose,
+      index.RightHand,
+      hold.trigger.map((n) => n * k) as Vec,
+      [0.6, -0.8, -0.2],
+      weight,
+    );
+  const hand = solve(rig, pose).at[index.RightHand];
+  reach(
+    rig,
+    pose,
+    index.LeftHand,
+    [
+      hand[0] - 0.03 * k,
+      hand[1] - (hold.along * Math.sin(pitch) + hold.below) * k,
+      hand[2] + hold.along * Math.cos(pitch) * k,
+    ],
+    [-0.6, -0.7, -0.2],
+    weight,
+  );
+}

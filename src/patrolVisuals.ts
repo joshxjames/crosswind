@@ -1,61 +1,89 @@
-import { TransformNode, type Mesh, type Scene } from "@babylonjs/core";
+import { type Mesh, type Scene } from "@babylonjs/core";
 import type { Agent, Patrol } from "./patrol";
 import { box, type Box } from "./world";
+import { createCharacter } from "./character";
+import { Animator } from "./animator";
+import { AgentDriver } from "./characterMotion";
+import { makeRig } from "./skeleton";
+
+// Every role shares the player's clips. Only the proportions differ.
+const builds = {
+  Civilian: { height: 1.68, shoulders: 0.92 },
+  Guard: { height: 1.81, shoulders: 1 },
+  Melee: { height: 1.86, shoulders: 1.08 },
+  Ranged: { height: 1.76, shoulders: 0.96 },
+  Elite: { height: 1.96, shoulders: 1.16 },
+};
+// Seconds a defeated figure stays on the ground before it is removed.
+const linger = 2.6;
 export function patrolVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
   function create(a: Agent) {
-    const root = new TransformNode(a.role, scene);
-    root.metadata = { patrol: true };
+    const { height, shoulders } = builds[a.role];
+    const rig = makeRig(height, shoulders);
     const colour = a.profile.colour,
       ink = "#1b3445",
       gold = "#ffbc38";
-    function part(b: Box) {
+    const figure = createCharacter(scene, rig, {
+      body: colour,
+      limbs: ink,
+      head: ink,
+      trim: colour,
+    });
+    const animator = new Animator(rig),
+      driver = new AgentDriver();
+    const root = figure.root;
+    const extras: Mesh[] = [];
+    function part(b: Box, parent = root as typeof root) {
       const m = mesh(b);
-      m.parent = root;
+      m.parent = parent;
+      extras.push(m);
       return m;
     }
-    const torso = part(box(0, 0.98, 0, 0.6, 0.8, 0.43, colour));
-    part(box(0, 1.59, 0, 0.42, 0.43, 0.42, ink));
-    part(box(0, 1.6, 0.215, 0.37, 0.12, 0.04, colour));
-    const limbs = [-1, 1].map((side) => ({
-      side,
-      arm: part(box(side * 0.38, 1, 0, 0.16, 0.62, 0.28, ink)),
-      leg: part(box(side * 0.16, 0.32, 0, 0.24, 0.64, 0.29, ink)),
-    }));
-    if (a.role === "Ranged") part(box(0.3, 1.15, 0.46, 0.18, 0.18, 0.92, ink));
-    if (a.role === "Elite") part(box(0, 1.25, 0, 0.91, 0.19, 0.48, colour));
-    if (a.role === "Melee")
-      part(box(0.4, 0.87, 0.43, 0.075, 0.08, 0.9, "#c6d9de"));
-    const marker = part(box(0, 2.22, 0, 0.16, 0.16, 0.16, gold));
-    const health = part(box(0, 1.98, 0, 0.88, 0.06, 0.05, colour));
-    const warning = part(box(0, 1.17, 0.24, 0.58, 0.18, 0.04, gold));
-    return () => {
-      const t = a.target;
-      root.setEnabled(t.hp > 0);
-      root.position.set(a.pos.x, a.pos.y, a.pos.z);
-      root.rotation.y = a.yaw;
-      marker.setEnabled(a.group !== "Routine");
-      marker.rotation.z = Math.PI / 4;
-      marker.scaling.y = t.windup ? 2.8 : 1;
-      health.scaling.x = t.hp / a.profile.hp;
-      warning.setEnabled(!!t.windup);
-      torso.rotation.x = t.flash ? -0.37 : a.traversing === "Vault" ? 0.6 : 0;
-      for (const { arm, leg, side } of limbs) {
-        const phase = a.path.length ? Math.sin(a.travelled * 4) * side : 0;
-        arm.rotation.x = t.windup ? -1.5 : phase * 0.59;
-        leg.rotation.x = -phase * 0.55;
-        leg.position.z = phase * 0.12;
-      }
+    const hand = figure.socket("RightHand", 0, -0.07, 0.02);
+    // Gear lies along the forearm, which the aim and strike clips point.
+    hand.rotation.x = Math.PI / 2;
+    if (a.role === "Ranged") part(box(0, 0, 0.3, 0.12, 0.14, 0.78, ink), hand);
+    if (a.role === "Melee") {
+      hand.rotation.x = 0.7;
+      part(box(0, 0, 0.45, 0.075, 0.08, 0.9, "#c6d9de"), hand);
+    }
+    if (a.role === "Elite")
+      part(box(0, 0.2, 0, 0.6, 0.12, 0.34, gold), figure.socket("Chest"));
+    const top = height + 0.18;
+    const marker = part(box(0, top + 0.24, 0, 0.16, 0.16, 0.16, gold));
+    const health = part(box(0, top, 0, 0.88, 0.06, 0.05, colour));
+    const warning = part(box(0, top + 0.1, 0, 0.5, 0.05, 0.05, gold));
+    let fallen = 0;
+    return {
+      update(seconds: number) {
+        const t = a.target,
+          alive = t.hp > 0;
+        fallen = alive ? 0 : fallen + seconds;
+        root.setEnabled(alive || fallen < linger);
+        root.position.set(a.pos.x, a.pos.y, a.pos.z);
+        root.rotation.y = a.yaw;
+        figure.apply(animator.update(seconds, driver.motion(seconds, a)));
+        marker.setEnabled(alive && a.group !== "Routine");
+        marker.rotation.z = Math.PI / 4;
+        marker.scaling.y = t.windup ? 2.8 : 1;
+        health.setEnabled(alive);
+        health.scaling.x = t.hp / a.profile.hp;
+        warning.setEnabled(alive && !!t.windup);
+      },
+      dispose() {
+        for (const m of extras) m.dispose();
+        figure.dispose();
+      },
     };
   }
   let current: Patrol | undefined,
-    updates: ReturnType<typeof create>[] = [];
-  return (patrol?: Patrol) => {
+    figures: ReturnType<typeof create>[] = [];
+  return (patrol: Patrol | undefined, seconds: number) => {
     if (patrol !== current) {
-      for (const node of scene.transformNodes.slice())
-        if (node.metadata?.patrol) node.dispose();
+      for (const f of figures) f.dispose();
       current = patrol;
-      updates = patrol?.agents.map(create) ?? [];
+      figures = patrol?.agents.map(create) ?? [];
     }
-    for (const update of updates) update();
+    for (const f of figures) f.update(seconds);
   };
 }

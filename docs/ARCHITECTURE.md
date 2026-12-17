@@ -60,3 +60,17 @@ src/checkpoint.ts captures and restores a run as plain data: tracker progress, p
 src/save.ts validates everything read from storage field by field. A bad career is reported as corrupt. A bad checkpoint is dropped and the career kept. Purchased ranks beyond the earned level are refunded. Vault serialises writes, keeps a copy of a corrupt record under save.corrupt, never overwrites a newer version and falls back to memory when storage fails. The IndexedDB database version covers the object store layout. VERSION in src/save.ts covers the save contents, and each increase needs a step in migrations.
 
 src/missionHud.ts renders the objective list and the career screen. Add a mission by appending to the table. Reach objectives are checked by a unit test that stands the player on each waypoint.
+
+## Character rig and animation
+
+src/skeleton.ts is the humanoid specification: seventeen named joints, their parents and rest offsets for a 1.81 m figure, plus the pose mathematics. Character space has its origin at the feet with Y up, Z forward and X to the right. Every joint is identity at rest, limbs point down their local negative Y, a negative X angle swings a limb forward and a positive X angle bends a knee. makeRig scales the offsets for other heights and shoulder widths. The module has no rendering code.
+
+src/clips.ts holds the authored keyframes as joint angles in degrees with an optional hip offset. Locomotion cycles are generated from stride parameters. Clips carry a duration, a loop flag, the ground speed they were authored for and named events at normalised times. retarget renames the joints of clips made for another skeleton.
+
+src/animator.ts turns a Motion request into a pose. The base layer picks a whole-body clip from the movement state and scales its playback to ground speed. The upper layer plays combat actions through a joint mask that leaves the hips and legs to the base layer. A clip change freezes the current pose and fades from it, so no transition jumps. An upper clip can follow an external phase, which keeps attacks locked to the combat timers. Events crossed during an update are listed on the animator.
+
+src/characterMotion.ts reads gameplay and never writes it. PlayerDriver and AgentDriver translate player, combat and patrol state into Motion. Grounding samples the collision boxes under each foot, sinks the hips for the lower foot and solves each leg with two-bone inverse kinematics. gripHands places both hands on the gripped ledge, bar or swing point. supportHand pins the trigger hand of a shouldered gun and brings the off hand to the barrel.
+
+src/character.ts builds the Babylon figure for a rig: a transform node per joint, a linked Skeleton, and one skinned mesh of blocks whose vertices near a joint share weight with the parent. socket returns an attachment node on any joint. src/babylon.ts and src/patrolVisuals.ts own one animator per figure. Weapons follow the right palm computed from the solved pose. Patrol figures use the same clips on different proportions.
+
+Movement, collision and combat timing remain with the gameplay systems. To add an animation, add a clip and map a state or action to it. A rig imported from a modelling tool can replace the procedural mesh if it follows the joint names, or its clips can pass through retarget.

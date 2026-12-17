@@ -718,7 +718,7 @@ async function launch() {
       cityStart && active && pack.root.hidden && !build.active,
       expanded,
     );
-    view.draw(p, eye, yaw, pitch, rig.field, combat);
+    view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
     reticle.hidden =
       !active || (!build.active && !aim && combat.weapon.mode === "melee");
     reticle.textContent = combat.hit ? "X" : "+";
@@ -841,6 +841,7 @@ async function launch() {
         rig.distance +
         " m",
       fps + " FPS   /   " + (p.grounded ? "GROUND" : "AIR"),
+      ...(view.anim ? ["ANIM  " + view.anim()] : []),
       [p.x, p.y, p.z].map((n) => n.toFixed(2)).join("   "),
     ].join("\n");
     requestAnimationFrame(frame);

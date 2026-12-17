@@ -134,6 +134,7 @@ export function takedown(patrol: Patrol, p: Player, yaw: number) {
   c.damage({ target: hit.a.target, amount: hit.a.target.hp });
   c.cooldown = 32;
   c.swing = 12;
+  c.finisher = 30;
   c.notify(hit.kind + " takedown");
   c.events.push({ type: "takedown", method: hit.kind });
   patrol.hear(hit.a.pos, hit.kind === "Aerial" ? 6 : 2.5);

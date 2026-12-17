@@ -59,6 +59,10 @@ async function run() {
       await page.evaluate(() => !!document.pointerLockElement),
     );
     await page.keyboard.down("w");
+    // The animation controller follows the movement state.
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("ANIM  run"),
+    );
     await page.waitForFunction(
       () =>
         document.querySelector("pre").textContent.endsWith("4.10") ||
@@ -92,6 +96,9 @@ async function run() {
     await page.keyboard.down("c");
     await page.waitForFunction(() =>
       document.querySelector("aside output").textContent.includes("Crouch"),
+    );
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("ANIM  crouch"),
     );
     await page.keyboard.up("c");
     await page.keyboard.press("q");
@@ -229,6 +236,9 @@ async function run() {
         { timeout: 4000 },
       );
     await hud("8 / 32");
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("ANIM  idle + aim"),
+    );
     await page.waitForTimeout(250);
     for (const value of ["65 HP", "30 HP", "Bots 1/3"]) {
       await page.mouse.down();

@@ -31,7 +31,9 @@ export type View = {
     pitch: number,
     fov: number,
     combat: import("./combat").Combat,
+    seconds?: number,
   ) => void;
+  anim?: () => string;
   ground?: (p: Player) => number | undefined;
   sync?: (build: import("./building").Builder) => void;
   dispose: () => void;

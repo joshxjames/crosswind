@@ -2,6 +2,7 @@ import { sites, colours, items, type Drop } from "./inventory";
 import {
   PhysicsAggregate,
   PhysicsShapeType,
+  Quaternion,
   TransformNode,
   type Scene,
   type Mesh,
@@ -9,6 +10,7 @@ import {
 import { box, type Box } from "./world";
 import { bots, crates, type Combat } from "./combat";
 import type { Player, Point } from "./controller";
+import { euler, multiply, type Quat } from "./skeleton";
 
 const ink = "#192e40",
   steel = "#c0e1eb",
@@ -117,7 +119,14 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
     m.scaling.z = Math.hypot(x, y, z);
     m.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0);
   }
-  return (p: Player, c: Combat, pitch: number) => {
+  // Blades sit angled in the fist. Firearms point where the player aims.
+  const fist = euler(38);
+  return (
+    p: Player,
+    c: Combat,
+    pitch: number,
+    palm: { at: Point; turn: Quat },
+  ) => {
     resources.forEach((parts, i) =>
       parts.forEach((m, n) => m.setEnabled(c.pack.remaining[i] > n)),
     );
@@ -153,33 +162,14 @@ export function combatVisuals(mesh: (b: Box) => Mesh, scene: Scene) {
     );
     const hand = held[c.slot];
     const melee = c.weapon.mode === "melee";
-    const phase = c.swing / (c.heavy ? 24 : 12);
-    const angle =
-      p.facing + (c.guard ? -0.95 : melee && phase ? (phase - 0.5) * 2.7 : 0);
-    const lateral = c.guard ? 0.23 : 0.41;
-    const reach = c.guard
-      ? 0.4
-      : melee
-        ? 0.6 * Math.sin(Math.PI * phase)
-        : 0.48;
-    hand.position.set(
-      p.x + Math.cos(p.facing) * lateral + Math.sin(p.facing) * reach,
-      p.y + p.height * (c.guard ? 0.73 : melee ? 0.54 : 0.67),
-      p.z - Math.sin(p.facing) * lateral + Math.cos(p.facing) * reach,
-    );
-    hand.rotation.set(
-      c.reload
-        ? 0.72
-        : melee
-          ? c.guard
-            ? -0.75
-            : phase
-              ? -0.3
-              : -0.95
-          : pitch,
-      angle,
-      0,
-    );
+    const q = melee
+      ? multiply(palm.turn, fist)
+      : euler(
+          ((c.reload ? 0.72 : pitch) * 180) / Math.PI,
+          (p.facing * 180) / Math.PI,
+        );
+    hand.position.set(palm.at.x, palm.at.y, palm.at.z);
+    (hand.rotationQuaternion ??= new Quaternion()).set(q[0], q[1], q[2], q[3]);
     for (const [i, obj] of targets.entries()) {
       const t = c.targets[i];
       obj.root.setEnabled(!!t.hp);
