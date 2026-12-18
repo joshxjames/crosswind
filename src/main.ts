@@ -17,7 +17,9 @@ import {
 import { createAudio } from "./audio";
 import { Cues, surfaceUnder } from "./sound";
 import { minimap, type Blip } from "./minimap";
-import { Toasts, controls, resources } from "./hud";
+import { Toasts, resources } from "./hud";
+import { Keymap, normalise } from "./bindings";
+import { controlsScreen } from "./controlsScreen";
 import { waters } from "./world";
 import {
   mission as findMission,
@@ -82,7 +84,6 @@ const detail = document.querySelector<HTMLElement>("#detail")!;
 const supply = document.querySelector<HTMLElement>("#supply")!;
 const hint = document.querySelector<HTMLElement>("#hint")!;
 const foot = document.querySelector("footer")!;
-const regular = foot.textContent!;
 const choices = plans.map((plan, i) => {
   const el = document.createElement("span");
   el.textContent = ((i + 1) % 10) + " " + plan.name;
@@ -119,16 +120,6 @@ function showTab(name: string) {
   }
 }
 for (const t of tabs) t.onclick = () => showTab(t.dataset.tab!);
-{
-  const list = document.querySelector<HTMLElement>("#keys")!;
-  const el = (tag: string, text: string) =>
-    Object.assign(document.createElement(tag), { textContent: text });
-  for (const [group, rows] of controls) {
-    list.append(el("h3", group));
-    for (const [key, action] of rows)
-      list.append(el("dt", key), el("dd", action));
-  }
-}
 function fail(reason: unknown) {
   loading.hidden = true;
   showTab("play");
@@ -145,7 +136,7 @@ async function launch() {
   installProps();
   installPool();
   plantCover();
-  const pack = packScreen();
+  const pack = packScreen((text) => keymap.relabel(text));
   const depot = document.querySelector<HTMLButtonElement>("#depot")!;
   let stealthStart = false;
   let cityStart = false,
@@ -199,6 +190,19 @@ async function launch() {
       audio.play({ name: "ui.click" });
     };
   }
+  // Keys and mouse buttons reach gameplay only through the keymap.
+  const keymap = new Keymap(vault.save.settings.bindings);
+  const rebinding = controlsScreen(keymap, () => {
+    vault.save.settings = {
+      ...vault.save.settings,
+      bindings: keymap.bindings,
+    };
+    vault.commit();
+    closePack.textContent = "Return [" + keymap.label("pack") + "]";
+  });
+  const closePack = button("closePack");
+  closePack.textContent = "Return [" + keymap.label("pack") + "]";
+  for (const t of tabs) t.addEventListener("click", rebinding.cancel);
   let cues = new Cues();
   const toasts = new Toasts();
   const drawMini = minimap();
@@ -569,6 +573,7 @@ async function launch() {
       vault.erase();
       combat.apply(perks(profile()));
     },
+    (text) => keymap.relabel(text),
   );
   missionsButton.disabled = false;
   missionsButton.onclick = () =>
@@ -635,7 +640,7 @@ async function launch() {
   district.onclick = () => free("patrol");
   depot.disabled = false;
   depot.onclick = () => free("depot");
-  document.querySelector<HTMLButtonElement>("#closePack")!.onclick = play;
+  closePack.onclick = play;
   function togglePack() {
     if (!pack.root.hidden) {
       play();
@@ -653,33 +658,66 @@ async function launch() {
     pack.open(combat, p);
     audio.play({ name: "ui.open" });
   }
-  window.onkeydown = (e) => {
-    if (e.repeat) return;
-    if (e.code === "KeyI" || (!pack.root.hidden && e.code === "Escape")) {
+  // A physical key or mouse button went down. Fixed keys are handled
+  // here. Everything else is looked up in the keymap and pressed by token.
+  function down(code: string, e: Event) {
+    if (rebinding.capturing()) return;
+    const mouse = code.startsWith("Mouse");
+    const hits = keymap.tokens(code, active && combat.build.active);
+    if (
+      (!mouse && hits.some((h) => h.token === "KeyI")) ||
+      (!pack.root.hidden && code === "Escape")
+    ) {
       e.preventDefault();
       togglePack();
       return;
     }
     if (!pack.root.hidden) return;
     if (!career.root.hidden) {
-      if (e.code === "Escape") {
+      if (code === "Escape") {
         career.root.hidden = true;
         menuState();
       }
       return;
     }
-    if (e.code === "F3") {
+    if (code === "F3") {
       e.preventDefault();
       stats.hidden = !stats.hidden;
     }
     if (!active) return;
-    if (e.code === "KeyP" || e.code === "Escape") return pause();
+    if (code === "Escape") return pause();
+    // Bound keys must not also scroll the page or move the focus.
+    if (hits.length && !mouse) e.preventDefault();
+    for (const h of hits) press(h.token, h.build);
+  }
+  function press(code: string, building: boolean) {
+    if (!active) return;
+    if (code === "KeyI") return togglePack();
+    if (code === "KeyP") return pause();
     const b = combat.build;
-    if (cityStart && e.code === "KeyM" && !b.active) {
+    if (code === "Fire" || code === "Aim") {
+      if (b.active) {
+        if (code === "Aim") {
+          b.active = false;
+          b.cursor = undefined;
+        } else {
+          b.aim(p, lastEye, yaw, pitch);
+          if (p.tr.grip || p.tr.dive || p.tr.action)
+            b.notify("Finish movement first");
+          else b.input("Fire", p, yaw);
+          view.sync?.(b);
+        }
+        return;
+      }
+      keys.add(code);
+      if (code === "Fire") taps.add("Fire");
+      return;
+    }
+    if (cityStart && code === "KeyM" && !b.active) {
       expanded = !expanded;
       return;
     }
-    if (e.code === "KeyZ") {
+    if (code === "KeyZ") {
       expanded = false;
       b.active = !b.active;
       b.cursor = undefined;
@@ -689,47 +727,29 @@ async function launch() {
       taps.clear();
       return;
     }
-    if (
-      b.active &&
-      (e.code.startsWith("Digit") ||
-        e.code.startsWith("Arrow") ||
-        [
-          "PageUp",
-          "KeyQ",
-          "KeyM",
-          "KeyK",
-          "KeyJ",
-          "Delete",
-          "KeyU",
-          "KeyL",
-        ].includes(e.code))
-    ) {
-      e.preventDefault();
+    if (b.active && building) {
       b.aim(p, lastEye, yaw, pitch);
-      b.input(e.code, p, yaw);
+      b.input(code, p, yaw);
       view.sync?.(b);
       return;
     }
-    if (e.code === "KeyU") {
+    if (code === "KeyU") {
       b.aim(p, lastEye, yaw, pitch);
       b.input("KeyU", p, yaw);
       view.sync?.(b);
       return;
     }
-    if (e.code === "KeyQ") rig.shoulder *= -1;
-    if (e.code === "KeyB") {
+    if (code === "KeyQ") rig.shoulder *= -1;
+    if (code === "KeyB") {
       abandon();
       choose(arena ? "yard" : "range");
       reset();
       return;
     }
-    if (e.code === "KeyR") return tracker ? begin(tracker.mission) : reset();
+    if (code === "KeyR") return tracker ? begin(tracker.mission) : reset();
     // A released and re-pressed key can span less than one physics tick.
-    combat.previous.delete(e.code);
-    if (e.code === "Space") {
-      e.preventDefault();
-      jump = true;
-    }
+    combat.previous.delete(code);
+    if (code === "Space") jump = true;
     if (
       [
         "KeyN",
@@ -750,40 +770,21 @@ async function launch() {
         "Digit4",
         "Digit5",
         "Digit6",
-      ].includes(e.code)
+      ].includes(code)
     )
-      taps.add(e.code);
-    keys.add(e.code === "ShiftRight" ? "ShiftLeft" : e.code);
+      taps.add(code);
+    keys.add(code);
+  }
+  const up = (code: string) => {
+    for (const token of keymap.held(code)) keys.delete(token);
   };
-  window.onkeyup = (e) =>
-    keys.delete(e.code === "ShiftRight" ? "ShiftLeft" : e.code);
+  window.onkeydown = (e) => {
+    if (!e.repeat) down(normalise(e.code), e);
+  };
+  window.onkeyup = (e) => up(e.code);
   canvas.oncontextmenu = (e) => e.preventDefault();
-  window.onmousedown = (e) => {
-    if (active && combat.build.active) {
-      const b = combat.build;
-      if (e.button === 2) {
-        b.active = false;
-        b.cursor = undefined;
-      }
-      if (e.button === 0) {
-        b.aim(p, lastEye, yaw, pitch);
-        if (p.tr.grip || p.tr.dive || p.tr.action)
-          b.notify("Finish movement first");
-        else b.input("Fire", p, yaw);
-        view.sync?.(b);
-      }
-      return;
-    }
-    if (active && e.button === 0) {
-      keys.add("Fire");
-      taps.add("Fire");
-    }
-    if (active && e.button === 2) keys.add("Aim");
-  };
-  window.onmouseup = (e) => {
-    if (e.button === 0) keys.delete("Fire");
-    if (e.button === 2) keys.delete("Aim");
-  };
+  window.onmousedown = (e) => down("Mouse" + e.button, e);
+  window.onmouseup = (e) => up("Mouse" + e.button);
   window.onwheel = (e) => {
     if (active)
       rig.distance = Math.max(
@@ -900,7 +901,7 @@ async function launch() {
     {
       let changed = false;
       for (const note of combat.notes.splice(0))
-        changed = toasts.push(note, now) || changed;
+        changed = toasts.push(keymap.relabel(note), now) || changed;
       changed = toasts.expire(now) || changed;
       if (changed)
         toastBox.replaceChildren(
@@ -915,7 +916,7 @@ async function launch() {
     banner.hidden = !active || now > bannerUntil;
     objectives.hidden = !active || !tracker || !pack.root.hidden || expanded;
     if (tracker && !objectives.hidden) {
-      const text = trackerText(tracker, p, yaw);
+      const text = keymap.relabel(trackerText(tracker, p, yaw));
       if (text !== shownObjectives)
         objectives.textContent = shownObjectives = text;
     }
@@ -935,9 +936,7 @@ async function launch() {
     if (build.active && active) build.aim(p, eye, yaw, pitch);
     panel.hidden = !active || !build.active;
     readout.hidden = !active || build.active;
-    const controls = build.active
-      ? "LMB PLACE | Q ROTATE | M MATERIAL | PGUP STACK | ARROWS MOVE | L AUTO | J EDIT | K REPAIR | DEL REMOVE | U DOOR | Z EXIT"
-      : regular;
+    const controls = keymap.hints(build.active);
     if (foot.textContent !== controls) foot.textContent = controls;
     if (!panel.hidden) {
       const plan = plans[build.slot],
@@ -969,7 +968,9 @@ async function launch() {
             "/" +
             s.max +
             " HP" +
-            (s.slot === 8 ? (s.open ? " / U Close" : " / U Open") : "")
+            (s.slot === 8
+              ? " / " + keymap.label("door") + (s.open ? " Close" : " Open")
+              : "")
           : "");
       hint.textContent = build.ticks
         ? build.note
@@ -1085,11 +1086,13 @@ async function launch() {
         (a) => a.target.hp && a.role !== "Civilian" && a.visible,
       );
       guide.textContent = [
-        spotted ? "Seen" : coverStatus(p) || "Out of sight",
-        opening ? "J " + opening.kind + " takedown" : "",
+        spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
+        opening
+          ? keymap.label("takedown") + " " + opening.kind + " takedown"
+          : "",
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
-          : "N Distract",
+          : keymap.label("distract") + " Distract",
         patrolStart || cityStart ? weather.label : "",
         patrolStart || cityStart ? skyLabel(sky(day.hour)) : "",
       ]
@@ -1128,9 +1131,9 @@ async function launch() {
       : warning
         ? "Incoming strike - block or roll"
         : combat.kills === 3
-          ? "Range clear - R to restart"
+          ? "Range clear - " + keymap.label("reset") + " to restart"
           : "";
-    const ask = fixture || drop || "";
+    const ask = keymap.relabel(fixture || drop || "");
     prompt.hidden = !active || !ask || !pack.root.hidden;
     if (ask && prompt.textContent !== ask) prompt.textContent = ask;
     const carried = resources(combat),

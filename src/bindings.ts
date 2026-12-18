@@ -1,0 +1,272 @@
+// Action bindings. Gameplay reads actions, each known inside the game by a
+// fixed token. This module maps the keys and mouse buttons the player
+// chose onto those tokens, so no gameplay system looks at a physical key.
+// It has no browser dependencies and is unit tested.
+export type Context = "play" | "build";
+export type Action = {
+  id: string;
+  label: string;
+  group: string;
+  context: Context;
+  // What gameplay sees when the action's key is down.
+  token: string;
+  // The default key, as a KeyboardEvent code or Mouse0 to Mouse4.
+  key: string;
+  // Shown on the hint bar under this short name.
+  hint?: string;
+};
+const act = (
+  group: string,
+  context: Context,
+  id: string,
+  label: string,
+  token: string,
+  hint?: string,
+  key = token,
+): Action => ({ id, label, group, context, token, key, hint });
+export const actions: Action[] = [
+  act("Movement", "play", "forward", "Move forward", "KeyW"),
+  act("Movement", "play", "back", "Move back", "KeyS"),
+  act("Movement", "play", "left", "Move left", "KeyA"),
+  act("Movement", "play", "right", "Move right", "KeyD"),
+  act(
+    "Movement",
+    "play",
+    "jump",
+    "Jump, vault, let go. Hold while falling to glide",
+    "Space",
+  ),
+  act("Movement", "play", "sprint", "Sprint", "ShiftLeft"),
+  act("Movement", "play", "crouch", "Crouch. Sink when swimming", "KeyC"),
+  act(
+    "Movement",
+    "play",
+    "assist",
+    "Hold to climb and mantle. Grab ladders, lines and ropes",
+    "KeyE",
+  ),
+  act("Movement", "play", "roll", "Roll", "KeyF", "Roll"),
+  act("Movement", "play", "dive", "Dive", "KeyV"),
+  act("Movement", "play", "shoulder", "Switch camera shoulder", "KeyQ"),
+  act("Combat", "play", "attack", "Attack or fire", "Fire", "Attack", "Mouse0"),
+  act("Combat", "play", "aim", "Aim or block", "Aim", "Aim / block", "Mouse2"),
+  act("Combat", "play", "heavy", "Heavy strike", "KeyH", "Heavy"),
+  act("Combat", "play", "reload", "Reload", "KeyT", "Reload"),
+  ...[1, 2, 3, 4, 5, 6].map((n) =>
+    act("Combat", "play", "weapon" + n, "Weapon " + n, "Digit" + n),
+  ),
+  act("Combat", "play", "grenade", "Throw grenade", "KeyK", "Grenade"),
+  act("Combat", "play", "takedown", "Takedown", "KeyJ"),
+  act("Combat", "play", "distract", "Distract", "KeyN"),
+  act(
+    "Gear and world",
+    "play",
+    "collect",
+    "Collect or open",
+    "KeyG",
+    "Collect",
+  ),
+  act("Gear and world", "play", "heal", "Heal", "KeyY", "Heal"),
+  act("Gear and world", "play", "lift", "Lift or put down", "KeyL", "Lift"),
+  act("Gear and world", "play", "door", "Open or close a door", "KeyU"),
+  act(
+    "Gear and world",
+    "play",
+    "pack",
+    "Field pack and workbench",
+    "KeyI",
+    "Pack",
+  ),
+  act("Gear and world", "play", "map", "City map", "KeyM"),
+  act("Gear and world", "play", "build", "Build mode", "KeyZ", "Build"),
+  act("Build mode", "build", "rotate", "Rotate piece", "KeyQ", "Rotate"),
+  act("Build mode", "build", "material", "Change material", "KeyM", "Material"),
+  act("Build mode", "build", "stack", "Stack on top", "PageUp", "Stack"),
+  act("Build mode", "build", "auto", "Automatic placement", "KeyL", "Auto"),
+  act("Build mode", "build", "edit", "Edit piece", "KeyJ", "Edit"),
+  act("Build mode", "build", "repair", "Repair piece", "KeyK", "Repair"),
+  act("Build mode", "build", "remove", "Remove piece", "Delete", "Remove"),
+  act("Session", "play", "pause", "Pause", "KeyP", "Pause"),
+  act(
+    "Session",
+    "play",
+    "reset",
+    "Restart the area or mission",
+    "KeyR",
+    "Reset",
+  ),
+  act(
+    "Session",
+    "play",
+    "range",
+    "Switch to the combat range",
+    "KeyB",
+    "Range",
+  ),
+];
+// Keys that always do the same thing and cannot be bound.
+export const fixed: [string, string][] = [
+  ["Mouse", "Look. Wheel zooms"],
+  ["Escape", "Pause, or close a screen"],
+  ["F3", "Telemetry"],
+  ["1 - 0", "Choose a piece in build mode"],
+  ["Arrows", "Nudge a piece in build mode"],
+];
+export type Bindings = { [id: string]: string };
+export const defaults = (): Bindings =>
+  Object.fromEntries(actions.map((a) => [a.id, a.key]));
+// The layout from the master specification. Dive and reset move because V
+// and R are taken there.
+export const roadmapLayout = (): Bindings => ({
+  ...defaults(),
+  crouch: "ControlLeft",
+  roll: "AltLeft",
+  collect: "KeyE",
+  takedown: "KeyF",
+  build: "KeyQ",
+  reload: "KeyR",
+  rotate: "KeyR",
+  pack: "Tab",
+  shoulder: "KeyV",
+  dive: "KeyX",
+  reset: "KeyO",
+});
+// Right-hand modifiers count as the left ones.
+export const normalise = (code: string) =>
+  code.replace(/^(Shift|Control|Alt)Right$/, "$1Left");
+const reserved = /^(Escape|F\d+|Meta.*|ContextMenu|.*Lock|PrintScreen|)$/;
+export const bindable = (code: string) =>
+  /^[A-Za-z0-9]{1,24}$/.test(code) && !reserved.test(code);
+const names: { [code: string]: string } = {
+  Mouse0: "Left mouse",
+  Mouse1: "Middle mouse",
+  Mouse2: "Right mouse",
+  Mouse3: "Mouse 4",
+  Mouse4: "Mouse 5",
+  ShiftLeft: "Shift",
+  ControlLeft: "Ctrl",
+  AltLeft: "Alt",
+  PageUp: "Page Up",
+  PageDown: "Page Down",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+};
+export const keyLabel = (code: string) =>
+  names[code] ??
+  code
+    .replace(/^Key([A-Z])$/, "$1")
+    .replace(/^Digit(\d)$/, "$1")
+    .replace(/^Numpad(.+)$/, "Num $1");
+// Stored bindings are checked one by one. Unknown actions are dropped and
+// actions added since the save was written take their default key.
+export function sanitise(raw: unknown): Bindings {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    throw Error("Bindings must be an object");
+  const out = defaults();
+  for (const a of actions) {
+    const code = (raw as { [id: string]: unknown })[a.id];
+    if (code === undefined) continue;
+    if (typeof code !== "string" || !bindable(code))
+      throw Error("Bad binding for " + a.id);
+    out[a.id] = code;
+  }
+  return out;
+}
+export type Hit = { token: string; build: boolean };
+export class Keymap {
+  constructor(public bindings: Bindings = defaults()) {}
+  key(id: string) {
+    return this.bindings[id] ?? "";
+  }
+  label(id: string) {
+    return keyLabel(this.key(id));
+  }
+  // The tokens a physical key stands for right now. In build mode the
+  // number and arrow keys are fixed, and a build action on the key wins
+  // over a play action on the same key.
+  tokens(code: string, building: boolean): Hit[] {
+    code = normalise(code);
+    if (building) {
+      if (/^(Digit\d|Arrow.+)$/.test(code))
+        return [{ token: code, build: true }];
+      const build = actions.filter(
+        (a) => a.context === "build" && this.bindings[a.id] === code,
+      );
+      if (build.length)
+        return build.map((a) => ({ token: a.token, build: true }));
+    }
+    return actions
+      .filter((a) => a.context === "play" && this.bindings[a.id] === code)
+      .map((a) => ({ token: a.token, build: false }));
+  }
+  // Every token the key could have pressed, for releasing it.
+  held(code: string) {
+    code = normalise(code);
+    return actions
+      .filter((a) => this.bindings[a.id] === code)
+      .map((a) => a.token);
+  }
+  // Actions that share a key with another action in the same context.
+  shared() {
+    const out = new Map<string, string[]>();
+    for (const a of actions) {
+      const others = actions.filter(
+        (b) =>
+          b !== a &&
+          b.context === a.context &&
+          this.bindings[b.id] === this.bindings[a.id],
+      );
+      if (others.length)
+        out.set(
+          a.id,
+          others.map((b) => b.label),
+        );
+    }
+    return out;
+  }
+  // The one-line reminder along the bottom of the screen.
+  hints(building: boolean) {
+    const rows = actions
+      .filter((a) => a.hint && a.context === (building ? "build" : "play"))
+      .map((a) => this.label(a.id).toUpperCase() + " " + a.hint!.toUpperCase());
+    return building
+      ? [
+          this.label("attack").toUpperCase() + " PLACE",
+          ...rows,
+          "ARROWS MOVE",
+          this.label("door").toUpperCase() + " DOOR",
+          this.label("build").toUpperCase() + " EXIT",
+        ].join(" | ")
+      : rows.join(" | ");
+  }
+  // Rewrite the key names inside a message written for the default keys:
+  // "G  Open supply chest", "Empty - press T", "Hold W + E", "C to hide".
+  relabel(text: string) {
+    if (this.unchanged) return text;
+    const swap = (name: string) => {
+      const code =
+        name === "Space" ? "Space" : name.length === 1 ? "Key" + name : name;
+      const a = actions.find((x) => x.context === "play" && x.key === code);
+      return a ? this.label(a.id) : name;
+    };
+    return (
+      text
+        // A key at the head of a prompt: one or more names, then two spaces.
+        .replace(
+          /(?<![A-Za-z])([A-Z]|Space)(?=(?: \/ (?:[A-Z]|Space))*  \S)/g,
+          (_, k) => swap(k),
+        )
+        // A key named in a sentence.
+        .replace(
+          /(\b(?:with|[Pp]ress|[Hh]old) |\+ )([A-Z])\b/g,
+          (_, lead, k) => lead + swap(k),
+        )
+        .replace(/^([A-Z])(?= to )/, (_, k) => swap(k))
+    );
+  }
+  private get unchanged() {
+    return actions.every((a) => this.bindings[a.id] === a.key);
+  }
+}

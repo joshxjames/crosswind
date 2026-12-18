@@ -9,7 +9,8 @@ import {
 import type { Player } from "./controller";
 import type { Combat } from "./combat";
 
-export function packScreen() {
+// `say` rewrites key names for the player's own bindings.
+export function packScreen(say = (text: string) => text) {
   const root = document.querySelector<HTMLElement>("#pack")!;
   const status = root.querySelector("output")!;
   const grid = root.querySelector("main")!;
@@ -72,7 +73,7 @@ export function packScreen() {
       : canHeal
         ? "Heal +" + supply.heal
         : selected === 14
-          ? "Throw with K"
+          ? say("Throw with K")
           : "Used automatically";
     action.disabled =
       busy ||
@@ -93,7 +94,7 @@ export function packScreen() {
           " reserve"
         : items[selected].name;
     status.textContent =
-      note ||
+      say(note) ||
       (busy
         ? "Finish your movement to change equipment"
         : detail + "   /   " + player.health + " HP");

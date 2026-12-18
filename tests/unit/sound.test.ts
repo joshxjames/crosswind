@@ -12,7 +12,7 @@ import {
   Voices,
 } from "../../src/sound";
 import { project, reach } from "../../src/minimap";
-import { Toasts, controls, resources } from "../../src/hud";
+import { Toasts, resources } from "../../src/hud";
 import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { move, spawn, type Player } from "../../src/controller";
@@ -281,7 +281,7 @@ it("stacks notices, refreshes repeats and expires them", () => {
   expect(t.clear()).toBe(true);
   expect(t.clear()).toBe(false);
 });
-it("counts carried resources and lists every control once per group", () => {
+it("counts carried resources", () => {
   const c = new Combat();
   expect(resources(c)).toEqual([
     { name: "Wood", count: 180 },
@@ -293,8 +293,4 @@ it("counts carried resources and lists every control once per group", () => {
   ]);
   c.pack.spend(14);
   expect(resources(c)[5].count).toBe(0);
-  for (const [group, rows] of controls) {
-    expect(group).toBeTruthy();
-    expect(new Set(rows.map((r) => r[0])).size).toBe(rows.length);
-  }
 });

@@ -63,6 +63,7 @@ async function run() {
     // Settings and Controls are tabs of the same menu.
     await page.getByRole("tab", { name: "Controls" }).click();
     assert.match(await text("#keys"), /Hold to climb and mantle/);
+    assert.equal(await text('[data-action="collect"]'), "G");
     assert.equal(await page.locator("#start").isVisible(), false);
     await page.getByRole("tab", { name: "Settings" }).click();
     assert.equal(await page.locator("#volMusic").inputValue(), "50");
@@ -664,6 +665,95 @@ async function run() {
       document.querySelector("pre").textContent.includes("GFX  low"),
     );
     console.log("Graphics presets and volume settings passed");
+
+    // Rebinding: jump moves to X and collect to the middle mouse button.
+    const bind = async (action, press) => {
+      await page.locator('[data-action="' + action + '"]').click();
+      assert.equal(await text('[data-action="' + action + '"]'), "Press a key");
+      await press();
+    };
+    const stance = () => text("aside output");
+    await page.keyboard.press("p");
+    await page.getByRole("tab", { name: "Controls" }).click();
+    assert.equal(await text('[data-action="jump"]'), "Space");
+    // Escape cancels, and a reserved key is refused.
+    await bind("jump", () => page.keyboard.press("Escape"));
+    assert.equal(await text('[data-action="jump"]'), "Space");
+    assert.ok(await page.locator("#menu").isVisible());
+    const shown = await page.locator("pre").isVisible();
+    await bind("jump", () => page.keyboard.press("F3"));
+    assert.match(await text("#keyNote"), /F3 cannot be bound/);
+    // The key being assigned never reaches the game.
+    assert.equal(await page.locator("pre").isVisible(), shown);
+    await bind("jump", () => page.keyboard.press("x"));
+    assert.equal(await text('[data-action="jump"]'), "X");
+    await bind("collect", () =>
+      page.mouse.click(450, 300, { button: "middle" }),
+    );
+    assert.equal(await text('[data-action="collect"]'), "Middle mouse");
+    // Sharing a key is allowed and pointed out.
+    await bind("heal", () => page.keyboard.press("x"));
+    assert.match(await text("#keyNote"), /shared/);
+    await bind("heal", () => page.keyboard.press("y"));
+    assert.match(await text("#keyNote"), /Click a key/);
+    await page.getByRole("tab", { name: "Play" }).click();
+    await page.locator("#depot").click();
+    // The prompt and the hint bar name the new keys.
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#prompt").textContent ===
+        "Middle mouse  Open supply chest",
+    );
+    assert.match(await text("footer"), /MIDDLE MOUSE COLLECT/);
+    // Space no longer jumps. X does.
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(250);
+    assert.match(await stance(), /^Ground/i);
+    await page.keyboard.press("x");
+    await page.waitForFunction(() =>
+      /^Air/i.test(document.querySelector("aside output").textContent),
+    );
+    await page.waitForFunction(() =>
+      /^Ground/i.test(document.querySelector("aside output").textContent),
+    );
+    // The middle button opens the chest. G does nothing now.
+    await page.keyboard.press("g");
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator("#toasts").innerText(), "");
+    await page.mouse.click(450, 300, { button: "middle" });
+    await hud("Medkit");
+    // Bindings are saved, and Default layout restores them.
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    await page.getByRole("tab", { name: "Controls" }).click();
+    assert.equal(await text('[data-action="jump"]'), "X");
+    assert.equal(await text('[data-action="collect"]'), "Middle mouse");
+    await page.locator("#keysRoadmap").click();
+    assert.equal(await text('[data-action="crouch"]'), "Ctrl");
+    assert.equal(await text('[data-action="pack"]'), "Tab");
+    await page.getByRole("tab", { name: "Play" }).click();
+    await page.locator("#yard").click();
+    // Roadmap layout: Tab opens the pack, Ctrl crouches, Q builds.
+    await page.keyboard.press("Tab");
+    await page.locator("#pack").waitFor({ state: "visible" });
+    assert.equal(await text("#closePack"), "Return [Tab]");
+    await page.keyboard.press("Tab");
+    await page.locator("#pack").waitFor({ state: "hidden" });
+    await page.keyboard.down("Control");
+    await page.waitForFunction(() =>
+      document.querySelector("aside output").textContent.includes("Crouch"),
+    );
+    await page.keyboard.up("Control");
+    await page.keyboard.press("q");
+    await built("Wood Wall");
+    await page.keyboard.press("q");
+    await page.keyboard.press("p");
+    await page.getByRole("tab", { name: "Controls" }).click();
+    await page.locator("#keysDefault").click();
+    assert.equal(await text('[data-action="jump"]'), "Space");
+    assert.equal(await text('[data-action="collect"]'), "G");
+    console.log("Rebinding, shared keys, layouts and persistence passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

@@ -128,18 +128,51 @@
       }
       #keys {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: 1fr max-content;
         gap: 5px 16px;
         margin: 0;
         font-size: 13px;
       }
+      #keys {
+        align-items: center;
+      }
       #keys dt {
-        font: bold 12px monospace;
-        color: #ffcf70;
+        color: #c6d4de;
       }
       #keys dd {
         margin: 0;
-        color: #c6d4de;
+      }
+      #keys button,
+      #keys .fixed {
+        min-width: 110px;
+        margin: 0;
+        padding: 5px 10px;
+        background: #1e354a;
+        color: #ffcf70;
+        font: bold 12px monospace;
+        text-align: center;
+      }
+      #keys .fixed {
+        display: inline-block;
+        color: #8fa5b5;
+      }
+      #keys button.shared {
+        outline: 1px solid #ffb44a;
+        color: #ffb44a;
+      }
+      #keys button.waiting {
+        background: #ff763f;
+        color: #102335;
+      }
+      #keysDefault,
+      #keysRoadmap {
+        background: #31475b;
+        color: white;
+        padding: 9px 14px;
+      }
+      #keyNote {
+        margin: 10px 0;
+        font-size: 13px;
       }
       #keys h3 {
         grid-column: 1 / -1;
@@ -871,7 +904,16 @@
         /></label>
       </div>
       <div id="tab-controls" role="tabpanel" hidden>
+        <div class="row">
+          <button id="keysDefault">Default layout</button
+          ><button id="keysRoadmap">Roadmap layout</button>
+        </div>
+        <div id="keyNote" role="status"></div>
         <dl id="keys"></dl>
+        <small
+          >Browsers keep some shortcuts whatever is bound. Ctrl with W closes
+          the tab.</small
+        >
       </div>
     </section>
     <footer>

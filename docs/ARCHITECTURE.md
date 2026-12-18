@@ -139,4 +139,12 @@ src/quality.ts is pure. It holds the four presets and resolves the saved graphic
 
 In src/babylon.ts, batch builds the meshes for a list of static boxes, merges those that share a material within one 32 metre cell, freezes their transforms and, when asked, adds every box as a child shape of one static physics body. The yard, the decoration and each city chunk go through it. Moving and breakable boxes keep their own meshes. View.stats reports draw calls, mesh counts, loaded chunks, render scale and GPU time where the browser exposes it.
 
-The ?bench address parameter exposes the profiler to tests/bench.cjs. The save format is at version 5, which added the Custom graphics options.
+The ?bench address parameter exposes the profiler to tests/bench.cjs. Version 5 of the save format added the Custom graphics options.
+
+## Input bindings
+
+src/bindings.ts is pure. It lists every action with a label, a context of play or build, a default key and the token gameplay knows it by. Keymap turns a physical key or mouse button into tokens: in build mode the number and arrow keys are fixed and a build action on the key wins over a play action. It also reports shared keys, writes the hint bar, and rewrites key names inside messages that were written for the default keys.
+
+In src/main.ts every key and mouse event goes through one function that handles the fixed keys and looks the rest up in the keymap. No gameplay system reads a physical key. The tokens are still spelled like the original keys, for example KeyG for collect, so the simulation and its tests did not change. A controller or touch layer would produce the same tokens. Neither exists.
+
+src/controlsScreen.ts is the rebinding screen. It captures the next key or mouse button in the capture phase so the game never sees it. The save format is at version 6, which added the bindings. A stored binding is checked against the list of actions, and an action added later takes its default.

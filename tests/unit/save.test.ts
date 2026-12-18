@@ -11,6 +11,7 @@ import {
 } from "../../src/save";
 import { capture, restore } from "../../src/checkpoint";
 import { defaultCustom } from "../../src/quality";
+import { defaults } from "../../src/bindings";
 import { fresh, need } from "../../src/progression";
 import { mission, Tracker } from "../../src/missions";
 import { Combat, restoreRange } from "../../src/combat";
@@ -39,6 +40,7 @@ function career() {
       adaptive: false,
     },
     audio: { master: 1, music: 0, environment: 0.35, effects: 0.6 },
+    bindings: { ...defaults(), jump: "KeyX", attack: "Mouse1" },
   };
   return save;
 }
@@ -118,6 +120,7 @@ it("upgrades old data one version at a time", () => {
         graphics: "low",
         custom: defaultCustom(),
         audio: defaultVolumes(),
+        bindings: defaults(),
       },
     }),
   };
@@ -141,6 +144,7 @@ it("upgrades old data one version at a time", () => {
     graphics: "auto",
     custom: defaultCustom(),
     audio: defaultVolumes(),
+    bindings: defaults(),
   });
   expect(
     parse({ ...blank(), settings: { ...blank().settings, graphics: "epic" } }),
@@ -155,6 +159,26 @@ it("upgrades old data one version at a time", () => {
   expect(parse(four).save?.settings).toEqual({
     ...blank().settings,
     graphics: "high",
+  });
+  // A version 5 save had no key bindings and gains the defaults. A bad
+  // binding is refused, and an action the save has never heard of takes
+  // its default key.
+  const { bindings: ___, ...unbound } = blank().settings;
+  expect(
+    parse({ ...blank(), version: 5, settings: unbound }).save?.settings
+      .bindings,
+  ).toEqual(defaults());
+  const bound = (bindings: unknown) =>
+    parse({ ...blank(), settings: { ...blank().settings, bindings } });
+  expect(bound({ ...defaults(), jump: "Escape" })).toEqual({
+    issue: "corrupt",
+  });
+  expect(bound({ ...defaults(), jump: 7 })).toEqual({ issue: "corrupt" });
+  expect(
+    bound({ jump: "KeyX", nonsense: "KeyQ" }).save?.settings.bindings,
+  ).toEqual({
+    ...defaults(),
+    jump: "KeyX",
   });
   // Custom options are checked like everything else.
   for (const bad of [{ shadows: "epic" }, { resolution: 20 }])

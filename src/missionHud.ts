@@ -69,6 +69,8 @@ export function board(
   begin: (m: Mission) => void,
   changed: () => void,
   erase: () => void,
+  // Rewrites key names in briefings for the player's own bindings.
+  say = (text: string) => text,
 ) {
   const root = document.querySelector<HTMLElement>("#board")!;
   const jobs = root.querySelector<HTMLElement>("#jobs")!;
@@ -134,7 +136,7 @@ export function board(
     });
     const open = available(p, selected);
     briefing.textContent =
-      selected.brief +
+      say(selected.brief) +
       (selected.seconds
         ? "  Time limit " + clock(selected.seconds * 60) + "."
         : "") +

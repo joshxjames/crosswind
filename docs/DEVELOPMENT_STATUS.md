@@ -1,3 +1,24 @@
+# Configurable controls | Roadmap section 22
+
+Every action can be rebound.
+
+- The Controls tab lists 41 actions in five groups. Click a key and press a new key or mouse button. Escape cancels. Bindings are saved with the other settings.
+- Keys and mouse buttons reach gameplay only through a keymap. Play and build mode are separate contexts, so one key can do one thing in each.
+- Two actions may share a key, and the screen marks keys that are shared.
+- The hint bar is written from the bindings. Prompts, notices, the mission tracker, mission briefings and the field pack have their key names swapped for the player's.
+- Two layouts are offered: the default, and the layout from the specification.
+
+What the roadmap asks for and this does not deliver, or delivers only in part:
+
+- The default layout is still the project's own, not the roadmap's table. The roadmap layout is one click away. It was not made the default because Ctrl with W closes the browser tab, Alt and Tab have browser meanings, and every guide and test is written for the current keys.
+- In the roadmap layout Escape pauses and P still does too. Dive and restart had to move to X and O.
+- There is no controller or touch input. The keymap is where they would attach.
+- Key names in messages are swapped by pattern, from text written for the default keys. A message phrased in a way the patterns do not cover would keep the old key name. The written guides are not swapped.
+- Key names follow the physical key position, so on a non-QWERTY keyboard the letter shown can differ from the keycap.
+- Mouse look, the wheel, Escape, F3, and the number and arrow keys in build mode cannot be rebound.
+
+TypeScript, lint and 244 automated tests passed. The new tests cover the default map, build mode precedence, rebinding, shared keys, the roadmap layout, reserved keys, the save migration to version 6 and the rewriting of key names. Chrome ran the local production suite and the standalone file, which now rebind jump to X and collect to the middle mouse button, play with them, check the prompt and hint bar, reload, switch to the roadmap layout and play with Tab, Ctrl and Q, and restore the defaults. The standalone suite failed once in five runs and passed the other four. The failing run's output was not kept, so the cause is unknown and may be an intermittent fault in the test or the game. A screenshot of the Controls tab was inspected. Play with rebound keys was only exercised by the automated suite, and the roadmap layout was not played by hand.
+
 # Phase 16 | Performance engineering
 
 Performance was measured first, and the work followed the measurements.

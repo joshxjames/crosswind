@@ -171,7 +171,7 @@ The game opens on a loading screen and then the main menu. The menu has three ta
 
 - Play. New game starts the first mission. When a career is saved, New game asks for a second click before it erases anything. Continue returns to the saved checkpoint, or to the training yard with the saved career when there is no checkpoint. Missions opens the mission board. The practice areas start free play. While paused, the same panel shows Resume and Restart.
 - Settings. Look sensitivity, field of view, graphics quality, and four volumes: Master, Music, Environment and Effects. Every setting is saved in the browser.
-- Controls. The list of keys.
+- Controls. Every action with its key. Click a key, then press the new key or mouse button. Escape cancels. See Changing the keys below.
 
 Sound starts with the first click or key press, because browsers do not allow it earlier. Footsteps change with the surface: concrete, metal, wood, grass, the soft mat and shallow water. Enemies have footsteps too, placed where they walk. The world goes quiet behind the menu and is muffled under water. Music carries on in the menu, and a low drone joins it while enemies are engaged.
 
@@ -184,3 +184,14 @@ Sound starts with the first click or key press, because browsers do not allow it
 - Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and grenades, and your level.
 - Bottom right: warnings, the weapon in hand with its ammunition, and the weapon bar.
 - F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine, frame timings, draw calls, mesh counts, render scale and memory.
+
+# Changing the keys
+
+The Controls tab lists every action. Click the key beside one and press the key or mouse button you want. The change is saved in the browser and applies at once. The hint bar, prompts, notices, mission text and the field pack all show your keys.
+
+- This guide and the mission briefings were written for the default keys. On screen the names are swapped for yours. In this guide they are not.
+- Two actions may share a key. Shared keys are shown in amber. In build mode a build action on a key takes it from a play action on the same key, which is how Q is both the camera shoulder and rotate.
+- Default layout restores the keys used throughout this guide.
+- Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X and restart to O.
+- Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
+- Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Alt can open the browser menu on some systems.

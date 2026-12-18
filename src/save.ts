@@ -6,6 +6,11 @@ import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
 import type { Run } from "./checkpoint";
 import {
+  defaults as defaultBindings,
+  sanitise,
+  type Bindings,
+} from "./bindings";
+import {
   defaultCustom,
   graphicsLevels,
   shadowChoices,
@@ -15,7 +20,7 @@ import {
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 5;
+export const VERSION = 6;
 export type Save = {
   version: number;
   profile: Profile;
@@ -25,6 +30,7 @@ export type Save = {
     graphics: Graphics;
     custom: Custom;
     audio: Volumes;
+    bindings: Bindings;
   };
   run?: Run;
 };
@@ -79,6 +85,12 @@ export const migrations: { [from: number]: Step } = {
     version: 5,
     settings: { ...(old.settings as Dict), custom: defaultCustom() },
   }),
+  // Version 6 added the key bindings.
+  5: (old) => ({
+    ...old,
+    version: 6,
+    settings: { ...(old.settings as Dict), bindings: defaultBindings() },
+  }),
 };
 export const blank = (): Save => ({
   version: VERSION,
@@ -89,6 +101,7 @@ export const blank = (): Save => ({
     graphics: "auto",
     custom: defaultCustom(),
     audio: defaultVolumes(),
+    bindings: defaultBindings(),
   },
 });
 
@@ -246,6 +259,7 @@ export function parse(
           environment: num(audio.environment, 0, 1),
           effects: num(audio.effects, 0, 1),
         },
+        bindings: sanitise(settings.bindings),
       },
     };
     // A damaged checkpoint costs only the mission in progress.
