@@ -12,7 +12,8 @@ import { bots, crates, type Combat } from "./combat";
 import { breakables, glass } from "./props";
 import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
-import { euler, multiply, type Quat } from "./skeleton";
+import { euler, multiply, rotate, type Quat } from "./skeleton";
+import { assetInfo } from "./assets";
 
 const ink = "#192e40",
   steel = "#c0e1eb",
@@ -39,7 +40,15 @@ export function combatVisuals(
       : new TransformNode("unarmed", scene);
   }
   const held = models.map((_, i) => model(i));
+  // Where each weapon's shots leave it, in the model's own frame.
+  const muzzles = models.map(
+    (id) =>
+      (assetInfo(id)?.sockets as { muzzle?: number[] } | undefined)?.muzzle ?? [
+        0, 0, 0.3,
+      ],
+  );
   const drops = new Map<Drop, { item: TransformNode; pad: Mesh }>();
+  let muzzle: Point | undefined;
   const resources = sites.map((site) => {
     const { x, y, z } = site;
     if (site.kind === "cache") {
@@ -173,6 +182,15 @@ export function combatVisuals(
         );
     hand.position.set(palm.at.x, palm.at.y, palm.at.z);
     (hand.rotationQuaternion ??= new Quaternion()).set(q[0], q[1], q[2], q[3]);
+    // The barrel tip, relative to the player, for combat to fire from.
+    const tip = rotate(q, muzzles[c.slot] as [number, number, number]);
+    muzzle = melee
+      ? undefined
+      : {
+          x: palm.at.x + tip[0] - p.x,
+          y: palm.at.y + tip[1] - p.y,
+          z: palm.at.z + tip[2] - p.z,
+        };
     for (const [i, obj] of targets.entries()) {
       const t = c.targets[i];
       obj.root.setEnabled(!!t.hp);
@@ -223,5 +241,6 @@ export function combatVisuals(
     });
     for (let n = c.blasts.length; n < flashes.length; n++)
       flashes[n].setEnabled(false);
+    return muzzle;
   };
 }

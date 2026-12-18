@@ -16,9 +16,13 @@ export function traversal() {
   return {
     grip: null as Grip | null,
     ride: null as Ride | null,
-    glide: false,
-    // Set by a jump press in mid-air: the next fall may become a glide.
-    arm: false,
+    // The mid-air blink: used once per jump, a count of every blink for
+    // the renderer and sound, where the last one started, and how many
+    // more ticks it shows.
+    blinked: false,
+    warps: 0,
+    warpFrom: null as Point | null,
+    blink: 0,
     swim: false,
     carry: false,
     lock: 0,

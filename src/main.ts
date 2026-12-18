@@ -45,7 +45,7 @@ import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
 import { spawn, dt, move } from "./controller";
-import { Rig, edgeTurn } from "./camera";
+import { Rig, edgeTurn, through } from "./camera";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
 const hud = document.querySelector("aside")!;
@@ -304,7 +304,12 @@ async function launch() {
     active = false,
     jump = false;
   let freeLook = false,
-    cursor = -1;
+    cursor = -1,
+    cursorY = -1;
+  // Where shots and building aim. With the mouse captured it is the middle
+  // of the screen. Without, it is wherever the cursor is.
+  let aimYaw = 0,
+    aimPitch = 0.31;
   let previous = performance.now(),
     debt = 0,
     frames = 0,
@@ -396,7 +401,10 @@ async function launch() {
   function unlocked() {
     if (document.pointerLockElement || freeLook) return;
     freeLook = true;
-    if (active) combat.notify("Mouse not captured - move to look, edges turn");
+    if (active)
+      combat.notify(
+        "Mouse not captured - aim with the cursor, screen edges turn",
+      );
   }
   function choose(mode: Mode) {
     arena = mode === "range";
@@ -737,7 +745,7 @@ async function launch() {
           b.active = false;
           b.cursor = undefined;
         } else {
-          b.aim(p, lastEye, yaw, pitch);
+          b.aim(p, lastEye, aimYaw, aimPitch);
           if (p.tr.grip || p.tr.dive || p.tr.action)
             b.notify("Finish movement first");
           else b.input("Fire", p, yaw);
@@ -764,13 +772,13 @@ async function launch() {
       return;
     }
     if (b.active && building) {
-      b.aim(p, lastEye, yaw, pitch);
+      b.aim(p, lastEye, aimYaw, aimPitch);
       b.input(code, p, yaw);
       view.sync?.(b);
       return;
     }
     if (code === "KeyU") {
-      b.aim(p, lastEye, yaw, pitch);
+      b.aim(p, lastEye, aimYaw, aimPitch);
       b.input("KeyU", p, yaw);
       view.sync?.(b);
       return;
@@ -867,7 +875,9 @@ async function launch() {
     if (!active) return;
     const locked = !!document.pointerLockElement;
     cursor = locked ? -1 : e.clientX;
-    if (!locked && !freeLook && !e.buttons) return;
+    cursorY = locked ? -1 : e.clientY;
+    // Without capture the cursor aims and the screen edges turn the camera.
+    if (!locked && (freeLook || !e.buttons)) return;
     yaw += e.movementX * Number(sensitivity.value) * 0.001;
     pitch = Math.max(
       -0.12,
@@ -904,9 +914,9 @@ async function launch() {
         const hit = combat.cast(
           lastEye,
           {
-            x: Math.sin(yaw) * Math.cos(pitch),
-            y: -Math.sin(pitch),
-            z: Math.cos(yaw) * Math.cos(pitch),
+            x: Math.sin(aimYaw) * Math.cos(aimPitch),
+            y: -Math.sin(aimPitch),
+            z: Math.cos(aimYaw) * Math.cos(aimPitch),
           },
           80,
         );
@@ -914,9 +924,9 @@ async function launch() {
         if (!hit.body) return undefined;
         const back = 0.45;
         return {
-          x: hit.point.x - Math.sin(yaw) * Math.cos(pitch) * back,
-          y: hit.point.y + Math.sin(pitch) * back,
-          z: hit.point.z - Math.cos(yaw) * Math.cos(pitch) * back,
+          x: hit.point.x - Math.sin(aimYaw) * Math.cos(aimPitch) * back,
+          y: hit.point.y + Math.sin(aimPitch) * back,
+          z: hit.point.z - Math.cos(aimYaw) * Math.cos(aimPitch) * back,
         };
       },
       close: () => toggleDev(),
@@ -1032,8 +1042,27 @@ async function launch() {
     const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
     if (active) debt += elapsed;
     previous = now;
-    if (active && freeLook && cursor >= 0)
+    if (active && freeLook && cursor >= 0) {
       yaw += edgeTurn(cursor, innerWidth) * 2.4 * elapsed;
+      pitch = Math.max(
+        -0.12,
+        Math.min(1.15, pitch - edgeTurn(cursorY, innerHeight) * 1.2 * elapsed),
+      );
+    }
+    // Aim through the cursor when it is free, else through the middle.
+    const free = freeLook && !document.pointerLockElement && cursor >= 0;
+    if (free) {
+      const r = canvas.getBoundingClientRect(),
+        nx = ((cursor - r.left) / r.width) * 2 - 1,
+        ny = 1 - ((cursorY - r.top) / r.height) * 2,
+        ray = through(nx, ny, yaw, pitch, rig.field, r.width / r.height);
+      aimYaw = ray.yaw;
+      aimPitch = ray.pitch;
+    } else {
+      aimYaw = yaw;
+      aimPitch = pitch;
+    }
+    canvas.style.cursor = active && free ? "none" : "";
     while (debt >= dt) {
       const input = taps.size ? new Set([...keys, ...taps]) : keys;
       const before = p.respawns;
@@ -1061,7 +1090,8 @@ async function launch() {
         hour,
       };
       const hp = p.health;
-      combat.step(p, input, yaw, pitch, lastEye);
+      combat.muzzle = view.muzzle?.();
+      combat.step(p, input, aimYaw, aimPitch, lastEye);
       if (dev.god) p.health = 100;
       // Sound: what the movement did this tick, then what combat reported.
       for (const cue of cues.watch(
@@ -1152,7 +1182,7 @@ async function launch() {
     );
     lastEye = eye;
     const build = combat.build;
-    if (build.active && active) build.aim(p, eye, yaw, pitch);
+    if (build.active && active) build.aim(p, eye, aimYaw, aimPitch);
     panel.hidden = !active || !build.active;
     readout.hidden = !active || build.active;
     const controls = keymap.hints(build.active);
@@ -1278,6 +1308,10 @@ async function launch() {
     reticle.hidden =
       !active || (!build.active && !aim && combat.weapon.mode === "melee");
     reticle.textContent = combat.hit ? "X" : "+";
+    // The crosshair sits on the cursor when the mouse is not captured.
+    const onCursor = !reticle.hidden && free;
+    reticle.style.left = onCursor ? cursor + "px" : "";
+    reticle.style.top = onCursor ? cursorY + "px" : "";
     const w = combat.weapon,
       a = combat.ammo,
       drop = combat.pack.prompt(p);

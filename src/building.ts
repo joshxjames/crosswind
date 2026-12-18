@@ -179,6 +179,20 @@ function overlap(a: Box, b: Box) {
     Math.abs(a.z - b.z) < (d + l) / 2 - 0.001
   );
 }
+// Built pieces may cross where their overlap on the ground is no bigger
+// than a wall's thickness squared: walls meeting at a corner, a T or a
+// cross. Two pieces side by side in the same place still clash.
+const joint = 0.25 * 0.25;
+function clash(a: Box, b: Box) {
+  if (!overlap(a, b)) return false;
+  if (!b.built) return true;
+  const [w, , d] = extents(a),
+    [u, , l] = extents(b);
+  // The length of the shared stretch along each axis.
+  const shared = (p: number, q: number, r: number, t: number) =>
+    Math.min(p + q / 2, r + t / 2) - Math.max(p - q / 2, r - t / 2);
+  return shared(a.x, w, b.x, u) * shared(a.z, d, b.z, l) > joint;
+}
 export class Builder {
   active = false;
   slot = 0;
@@ -250,7 +264,7 @@ export class Builder {
     )
       return "NPC in the way";
     const others = solids.filter((b) => !old?.bodies.includes(b));
-    if (parts.some((a) => others.some((b) => overlap(a, b))))
+    if (parts.some((a) => others.some((b) => clash(a, b))))
       return "Space occupied";
     // Nothing in the path of the lift, the ferry or the vault gate.
     if (

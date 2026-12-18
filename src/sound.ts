@@ -68,7 +68,7 @@ export class Cues {
       action: t.action,
       roll: t.roll > 0,
       dive: t.dive,
-      glide: t.glide,
+      warps: t.warps,
       swim: t.swim,
       respawns: p.respawns,
     };
@@ -150,8 +150,8 @@ export class Cues {
       (now.state !== was.state && /^(Roll|Slide)$/.test(now.state))
     )
       out.push({ name: "roll", at });
-    if ((now.dive && !was.dive) || (now.glide && !was.glide))
-      out.push({ name: "whoosh", at });
+    if (now.dive && !was.dive) out.push({ name: "whoosh", at });
+    if (now.warps !== was.warps) out.push({ name: "blink", at });
     if (now.swim && !was.swim) out.push({ name: "splash", at });
     return out;
   }
@@ -288,6 +288,13 @@ export const recipes: { [name: string]: Recipe } = {
   },
   mantle: {
     layers: [noise(400, 900, 0.22, 0.9, "bandpass", 1, { attack: 0.06 })],
+  },
+  blink: {
+    layers: [
+      noise(3200, 900, 0.3, 0.7, "bandpass", 2, { attack: 0.02 }),
+      tone("sine", 1400, 500, 0.25, 0.2),
+      tone("sine", 2100, 700, 0.2, 0.12, { delay: 0.04 }),
+    ],
   },
   whoosh: {
     layers: [noise(600, 2200, 0.16, 1.1, "bandpass", 2, { attack: 0.04 })],

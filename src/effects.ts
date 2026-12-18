@@ -16,7 +16,7 @@ import { dot, scorch } from "./textures";
 // pooled particle system. Bursts queue so that several in one frame each get
 // their own position.
 type Point = { x: number; y: number; z: number };
-export type Burst = "dust" | "smoke" | "sparks" | "splash" | "flash";
+export type Burst = "dust" | "smoke" | "sparks" | "splash" | "flash" | "mist";
 const looks: {
   [K in Burst]: {
     capacity: number;
@@ -43,6 +43,21 @@ const looks: {
     gravity: 0.6,
     spread: 1,
     lift: 0.5,
+  },
+  // The blink: a pale, quick puff where the player vanishes and reappears.
+  mist: {
+    capacity: 160,
+    colours: [
+      [0.82, 0.9, 0.98, 0.5],
+      [0.7, 0.8, 0.92, 0.3],
+      [0.7, 0.8, 0.92, 0],
+    ],
+    size: [0.5, 1.4],
+    life: [0.4, 0.9],
+    power: [0.4, 1.6],
+    gravity: 0.3,
+    spread: 1,
+    lift: 0.8,
   },
   smoke: {
     capacity: 160,

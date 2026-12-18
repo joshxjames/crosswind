@@ -168,48 +168,45 @@ it("grapples up to the perch and stands on it", () => {
   until(other, [], north, () => !other.tr.ride && other.grounded, 300);
   expect(other.y).toBeCloseTo(5.2);
 });
-it("glides from height instead of falling, at a stamina cost", () => {
-  const fall = at(27, 8, 3.9),
-    glide = at(27, 8, 3.9);
-  const dropped = until(
-    fall,
-    ["KeyW"],
-    north,
-    () => fall.z > 4.5 && fall.grounded,
-  );
-  // Holding the key while stepping off a height is only a fall.
+it("blinks forward once per jump on a second press in mid-air", () => {
+  // Holding the key after jumping off a height is only a fall.
   const held = at(27, 8, 3.9);
   for (let i = 0; i < 40; i++) step(held, ["KeyW", "Space"], north);
-  expect(held.tr.glide).toBe(false);
+  expect(held.tr.warps).toBe(0);
   expect(held.vy).toBeLessThan(-5);
-  // A press in mid-air, then holding, is a glide.
-  let seen = false;
-  step(glide, ["KeyW"], north);
-  step(glide, ["KeyW", "Space"], north, true);
-  const glided = until(glide, ["KeyW", "Space"], north, () => {
-    seen ||= glide.state === "Glide";
-    return glide.z > 4.5 && glide.grounded;
-  });
-  expect(seen).toBe(true);
-  expect(fall.health).toBeLessThan(40);
-  expect(glide.health).toBe(100);
-  expect(glided).toBeGreaterThan(dropped * 2);
-  expect(glide.z).toBeGreaterThan(fall.z + 12);
-  expect(glide.stamina).toBeLessThan(80);
-  expect(glide.tr.glide).toBe(false);
-  // An ordinary jump with the key held is not a glide.
+  // A jump, then a press while still in the air: five metres on, at once.
   const hop = at(0, 0, -20);
-  step(hop, ["Space"], north, true);
-  let hopped = false;
-  until(hop, ["Space"], north, () => {
-    hopped ||= hop.state === "Glide";
-    return hop.grounded;
-  });
-  expect(hopped).toBe(false);
-  // Out of stamina, the glide ends.
-  const tired = { ...at(27, 8, 3.9), stamina: 3 };
-  until(tired, ["KeyW", "Space"], north, () => tired.z > 4.5 && tired.grounded);
-  expect(tired.health).toBeLessThan(100);
+  step(hop, [], north, true);
+  for (let i = 0; i < 5; i++) step(hop, [], north);
+  const before = { z: hop.z, stamina: hop.stamina };
+  step(hop, [], north, true);
+  expect(hop.z - before.z).toBeGreaterThan(4.9);
+  expect(hop.state).toBe("Blink");
+  expect(hop.tr.warps).toBe(1);
+  expect(hop.stamina).toBeLessThan(before.stamina - 10);
+  // Only once per jump.
+  const z = hop.z;
+  step(hop, [], north, true);
+  expect(hop.z - z).toBeLessThan(0.2);
+  expect(hop.tr.warps).toBe(1);
+  until(hop, [], north, () => hop.grounded);
+  // Landing gives it back.
+  step(hop, [], north, true);
+  for (let i = 0; i < 5; i++) step(hop, [], north);
+  step(hop, [], north, true);
+  expect(hop.tr.warps).toBe(2);
+  // It stops short of a wall instead of passing through.
+  const wall = at(0, 0, 1);
+  step(wall, [], north, true);
+  for (let i = 0; i < 5; i++) step(wall, [], north);
+  step(wall, [], north, true);
+  expect(wall.z).toBeLessThan(4.5 - 0.3);
+  // Without the stamina, nothing happens.
+  const tired = { ...at(0, 0, -20), stamina: 5 };
+  step(tired, [], north, true);
+  for (let i = 0; i < 5; i++) step(tired, [], north);
+  step(tired, [], north, true);
+  expect(tired.tr.warps).toBe(0);
 });
 it("carries riders on the lift and the ferry", () => {
   const [lift, ferry] = movers;
@@ -308,7 +305,7 @@ it("crafts supplies from materials without overspending", () => {
     for (const cost of r.cost) expect(cost.id).not.toBe(r.makes);
 });
 it("animates the new states and holds the zip line", () => {
-  for (const state of ["Ladder", "Zipline", "Grapple", "Glide"]) {
+  for (const state of ["Ladder", "Zipline", "Grapple", "Blink"]) {
     const name = baseClip({ state, speed: 0 });
     expect(clips[name], state).toBeDefined();
     expect(name).not.toBe("idle");
@@ -412,10 +409,9 @@ it("can complete the gadget course from start to finish", () => {
     () => t.done(3),
   );
   expect(p.y).toBeCloseTo(5.2);
-  // Step off the west edge, then press jump again in the air and hold it.
-  go(["KeyW"], -east, () => !p.grounded && p.vy < -3);
-  step(p, ["KeyW", "Space"], -east, true);
-  go(["KeyW", "Space"], -east, () => t.status === "complete");
-  expect(p.health).toBe(100);
+  // Step off the west edge, then press jump in the air to blink.
+  go(["KeyW"], -east, () => !p.grounded);
+  step(p, ["KeyW"], -east, true);
+  go(["KeyW"], -east, () => t.status === "complete");
   expect(t.reward).toBe(200);
 });

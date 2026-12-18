@@ -57,6 +57,35 @@ export function camera(
 }
 // Free look without pointer lock: the outer bands of the viewport keep turning
 // the camera, since an unlocked cursor stops at the window edge.
+// The direction through a point on screen. nx and ny run from -1 at the
+// left and bottom to 1 at the right and top; fov is the vertical field of
+// view in degrees. Returns the yaw and pitch of that ray, matching the
+// camera's convention (pitch positive looks down).
+export function through(
+  nx: number,
+  ny: number,
+  yaw: number,
+  pitch: number,
+  fov: number,
+  aspect: number,
+) {
+  const k = Math.tan((fov * Math.PI) / 360),
+    a = nx * k * aspect,
+    b = ny * k;
+  const c = Math.cos(pitch),
+    s = Math.sin(pitch);
+  const x1 = a,
+    y1 = b * c - s,
+    z1 = b * s + c;
+  const cy = Math.cos(yaw),
+    sy = Math.sin(yaw);
+  const wx = x1 * cy + z1 * sy,
+    wz = -x1 * sy + z1 * cy;
+  return {
+    yaw: Math.atan2(wx, wz),
+    pitch: -Math.atan2(y1, Math.hypot(wx, wz)),
+  };
+}
 export function edgeTurn(x: number, width: number, band = 0.1) {
   const margin = width * band;
   if (!(margin > 0) || x < 0 || x > width) return 0;

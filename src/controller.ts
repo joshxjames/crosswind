@@ -39,6 +39,8 @@ export type View = {
   anim?: () => string;
   assets?: string;
   quality?: (q: import("./quality").Quality) => void;
+  // Where the held gun's barrel ends, relative to the player, as last drawn.
+  muzzle?: () => Point | undefined;
   // Change only the render resolution, for adaptive resolution.
   scale?: (level: number) => void;
   software?: boolean;
@@ -105,7 +107,7 @@ const afloat = 1.45,
 function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
   const t = p.tr;
   t.swim = true;
-  t.glide = t.dive = false;
+  t.dive = t.blinked = false;
   t.roll = 0;
   p.grounded = false;
   p.height = 1.81;
@@ -184,6 +186,39 @@ const softUnder = (p: Player) =>
       Math.abs(p.x - b.x) <= b.w / 2 + radius &&
       Math.abs(p.z - b.z) <= b.d / 2 + radius,
   );
+// Blink: press jump while already in the air to vanish in a mist and
+// reappear up to this far ahead where the camera faces, once per jump.
+// The way is swept in short steps, so it stops short of walls.
+export const blinkRange = 5,
+  blinkCost = 15;
+function blink(p: Player, yaw: number) {
+  const t = p.tr;
+  if (t.blinked || t.action || t.dive || t.carry || p.stamina < blinkCost)
+    return;
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw),
+    from = { x: p.x, y: p.y, z: p.z };
+  let moved = 0;
+  for (let d = 0.1; d <= blinkRange + 1e-9; d += 0.1) {
+    const at = { ...p, x: from.x + dx * d, z: from.z + dz * d };
+    if (Math.abs(at.x) > 125 || Math.abs(at.z) > 125 || blocked(at, at.y))
+      break;
+    moved = d;
+  }
+  p.x = from.x + dx * moved;
+  p.z = from.z + dz * moved;
+  // Arrive with a little forward speed and no fall yet built up.
+  p.vx = dx * 6;
+  p.vz = dz * 6;
+  p.vy = Math.max(p.vy, 0);
+  p.facing = yaw;
+  p.stamina -= blinkCost;
+  p.recovery = 0.65;
+  t.blinked = true;
+  t.warps++;
+  t.warpFrom = from;
+  t.blink = 10;
+}
 const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function move(
   p: Player,
@@ -192,7 +227,10 @@ export function move(
   jump: boolean,
   ground?: (p: Player) => number | undefined,
 ) {
+  if (p.tr.blink) p.tr.blink--;
   if (tick(p, keys, yaw, jump, blocked)) {
+    // Holding on or riding gives the blink back for the next jump.
+    p.tr.blinked = false;
     // Holding a wall or riding: not swimming, but the lungs still count.
     p.tr.swim = false;
     breathe(p, headUnder(p));
@@ -211,6 +249,8 @@ export function move(
   if (pool) return swim(p, keys, yaw, pool);
   t.swim = false;
   breathe(p, false);
+  // Already in the air, a jump press is a blink.
+  if (!p.grounded && jump) blink(p, yaw);
   const rolling = ["Roll", "Slide"].includes(t.action);
   const beam = p.grounded && surface(p)?.feature === "beam";
   const side = +keys.has("KeyD") - +keys.has("KeyA");
@@ -240,9 +280,8 @@ export function move(
             : sprint
               ? 9
               : 6;
-  // A glide always carries forward. Steering comes from the camera.
-  const ahead = t.glide ? 1 : forward,
-    pace = (t.glide ? 8 : speed) * (t.carry ? 0.75 : 1);
+  const ahead = forward,
+    pace = speed * (t.carry ? 0.75 : 1);
   const scale = pace / Math.max(1, Math.hypot(side, ahead));
   const dx = scale * (side * Math.cos(yaw) + ahead * Math.sin(yaw)) - p.vx;
   const dz = scale * (ahead * Math.cos(yaw) - side * Math.sin(yaw)) - p.vz;
@@ -296,28 +335,8 @@ export function move(
       p.vy = 0;
     }
   }
-  // Press jump again in mid-air, and keep holding it, to glide: a slow,
-  // steerable descent that spends stamina. The jump that left the ground
-  // never counts, so jumping off something with the key held just falls.
-  if (!keys.has("Space") || p.grounded) t.arm = false;
-  else if (jump) t.arm = true;
-  t.glide =
-    (t.glide || t.arm) &&
-    keys.has("Space") &&
-    !p.grounded &&
-    !t.action &&
-    !t.dive &&
-    p.vy < -2.2 &&
-    p.y - floor > 2 &&
-    p.stamina > 0;
-  if (t.glide) {
-    p.vy = -2.2;
-    next = p.y + p.vy * dt;
-    p.stamina = Math.max(0, p.stamina - 9 * dt);
-    p.recovery = 0.65;
-  }
   p.grounded = p.vy <= 0 && next <= floor + (p.grounded ? 0.28 : 0);
-  if (p.grounded) t.glide = t.arm = false;
+  if (p.grounded) t.blinked = false;
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;
@@ -354,7 +373,7 @@ export function move(
             : "Run";
   if (t.action) p.state = t.action;
   else if (t.dive) p.state = "Dive";
-  else if (t.glide) p.state = "Glide";
+  else if (t.blink) p.state = "Blink";
   else if (beam && p.grounded) p.state = "Balance";
   else if (!p.grounded && p.vy > 0 && walking) p.state = "PrecisionJump";
   if (!p.health || p.y < -15)

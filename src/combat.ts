@@ -145,6 +145,9 @@ export class Combat {
   events: GameEvent[] = [];
   // Sounds and notices wait here for the presentation layer to collect.
   cues: SoundCue[] = [];
+  // Where the gun's barrel ends, relative to the player, from the renderer.
+  // Shots leave from there. Without it they leave from the chest.
+  muzzle?: Point;
   // Set by the debug tools to record every ray cast.
   rays?: [Point, Point][];
   notes: string[] = [];
@@ -328,6 +331,10 @@ export class Combat {
     }
     this.ammo.loaded--;
     this.recoil = 8;
+    // From the barrel, if the renderer says where it is and it is near.
+    const m = this.muzzle;
+    if (m && Math.hypot(m.x, m.y - p.height * 0.66, m.z) < 1.4)
+      Object.assign(start, { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
     const aim = this.sight(eye, start, yaw, pitch, w.range + 9);
     const dir = unit(start, aim.point);
     if (w.mode === "arrow") {

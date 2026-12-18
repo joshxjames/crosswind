@@ -73,7 +73,7 @@ Choose Combat range for a fresh round with a pistol. Training yard begins in the
 
 # The Yard
 
-Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so and switches to free look. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
+Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so: the crosshair then follows the cursor, shots and building aim where it points, and resting the cursor near an edge of the screen turns the camera. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
 
 ## Rooftop route
 
@@ -119,7 +119,7 @@ The gadget course stands on the east side of the yard, past the construction are
 - Zip line: press E near the post on the tower roof. Space or E lets go early and keeps your speed.
 - Grapple: face the gold ring from 4 to 18 metres away and press E. You are pulled up to the perch beside it. Space cuts the line. When a climbable wall is directly in front, E climbs instead.
 - Ferry: the gold platform between the two high perches carries you across. It waits at each end.
-- Glide: after jumping or stepping off something more than two metres up, press Space again in the air and keep holding it. Holding the jump key from the take-off is only a fall. The descent slows, you travel forward where the camera faces and stamina drains. Landing from a glide does no damage.
+- Blink: press Space again while already in the air. You vanish in a puff of mist and reappear up to five metres ahead, where the camera faces, stopping short of any wall. It costs 15 stamina and works once per jump; landing or grabbing a ledge gives it back.
 
 Moving platforms stop rather than move into you.
 

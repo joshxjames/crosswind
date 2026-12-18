@@ -350,7 +350,7 @@ missions.push({
   kind: "Side",
   category: "Traversal gadgets",
   brief:
-    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, take the ferry across, then jump off and press Space again in the air, holding it, to glide down.",
+    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, take the ferry across, then jump off and press Space again in the air to blink forward.",
   mode: "yard",
   xp: 200,
   requires: "first-run",
@@ -380,8 +380,8 @@ missions.push({
     },
     {
       on: "state",
-      states: ["Glide"],
-      text: "Glide down: press Space again in mid-air and hold it",
+      states: ["Blink"],
+      text: "Blink: jump off, then press Space again in mid-air",
       stage: 4,
     },
   ],

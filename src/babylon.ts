@@ -407,7 +407,9 @@ export async function create(
   const software = /swiftshader|llvmpipe|software|basic render/i.test(
     engine.getGlInfo().renderer ?? "",
   );
-  let debugLines: Mesh[] = [];
+  let muzzle: { x: number; y: number; z: number } | undefined;
+  let debugLines: Mesh[] = [],
+    seenWarps = 0;
   const counters = new SceneInstrumentation(scene),
     probe = new EngineInstrumentation(engine),
     renderer = String(engine.getGlInfo().renderer ?? "");
@@ -435,6 +437,7 @@ export async function create(
     assets: library.summary,
     quality,
     scale: (level) => engine.setHardwareScalingLevel(level),
+    muzzle: () => muzzle,
     // One line mesh per debug layer, rebuilt on each call.
     debug(shapes: Shapes) {
       for (const m of debugLines) m.dispose();
@@ -538,6 +541,13 @@ export async function create(
       const pose = animator.update(seconds, motion);
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
+      // A blink: mist where the player vanished and where they reappear.
+      if (p.tr.warps !== seenWarps) {
+        seenWarps = p.tr.warps;
+        const from = p.tr.warpFrom;
+        if (from) effects.burst("mist", { ...from, y: from.y + 0.9 }, 45);
+        effects.burst("mist", { x: p.x, y: p.y + 0.9, z: p.z }, 45);
+      }
       for (const event of animator.events) {
         if (event.startsWith("foot")) {
           if (p.state === "Sprint") effects.burst("dust", p, 3);
@@ -602,7 +612,11 @@ export async function create(
       };
       hero.root.position.set(origin.x, origin.y, origin.z);
       hero.root.rotation.set(mount.tilt * m, p.facing, 0);
-      hero.root.setEnabled(Math.hypot(v.x - p.x, v.z - p.z) >= 0.62);
+      // Hidden in the first moments of a blink, and when the camera is
+      // pressed up against the figure.
+      hero.root.setEnabled(
+        Math.hypot(v.x - p.x, v.z - p.z) >= 0.62 && p.tr.blink <= 6,
+      );
       hero.apply(pose);
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
@@ -619,7 +633,7 @@ export async function create(
         turn,
       };
       renderAgents(combat.patrol, seconds);
-      renderCombat(p, combat, t, hand);
+      muzzle = renderCombat(p, combat, t, hand);
       buildings.draw(combat.build);
       scene.render();
     },

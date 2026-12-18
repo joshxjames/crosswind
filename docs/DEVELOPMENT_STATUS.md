@@ -1,3 +1,14 @@
+# Play-testing fixes, second round
+
+- The glide still started when the jump key stayed held off a building: the take-off press counted as a mid-air press in the same tick. The glide is gone. In its place, pressing Space while already in the air blinks: the player vanishes in a mist and reappears up to five metres ahead, swept so it stops short of walls. It costs 15 stamina and works once per jump. The gadget course's last objective is now a blink.
+- Shots, tracers and arrows left from the player's chest. They now leave from the held weapon's muzzle, worked out each frame from the muzzle point in the weapon model, and travel to whatever is under the crosshair.
+- Without mouse capture, as in the preview pane, the crosshair now sits on the cursor, and shots, grenades and building aim through it. Resting the cursor near an edge of the screen turns the camera. With the mouse captured nothing changed.
+- Walls could not meet at right angles: at a corner their ends overlap by the wall thickness and the builder refused it. Built pieces may now overlap where the shared footprint is no more than a quarter of a metre square, which allows corners, T-junctions and crossings while still refusing a second wall along the same line.
+
+What this does not deliver: the blink has no animation of its own, only the mist and a brief disappearance. The muzzle position comes from the previous drawn frame. Cursor aiming turns the camera only at the screen edges, so looking around is slower than with a captured mouse.
+
+TypeScript, lint and 279 automated tests passed, including new tests for the blink, cursor aim, firing from the muzzle and wall joints. Chrome ran the local production suite and the standalone file. In the preview pane, the crosshair was seen on the cursor, a shot hit the crate under it, and a blink moved the player five metres with mist left behind.
+
 # Play-testing fixes: clicks, glide and climbing
 
 - Clicking did nothing when the mouse was not captured, as in the preview pane: weapons would not fire and build pieces would not place. Babylon cancels pointerdown on the canvas, and browsers then never send the mousedown the game listened for. The game now reads mouse buttons from pointer events, including a second button pressed while another is held. The automated suite had missed it because the mouse was captured there. It now has a test that clicks with capture refused; that test fails on the old code.

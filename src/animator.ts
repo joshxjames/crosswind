@@ -62,7 +62,7 @@ const table: { [state: string]: string } = {
   Ladder: "climb",
   Zipline: "hang",
   Grapple: "grapple",
-  Glide: "glide",
+  Blink: "fall",
   Push: "push",
   Rope: "swing",
   Swim: "swim",
