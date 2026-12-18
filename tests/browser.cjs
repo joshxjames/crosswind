@@ -29,11 +29,12 @@ async function run() {
     channel: process.env.CHANNEL,
     args: ["--enable-unsafe-swiftshader"],
   });
+  let page;
+  const errors = [];
   try {
-    const page = await browser.newPage({
+    page = await browser.newPage({
       viewport: { width: 900, height: 600 },
     });
-    const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -75,14 +76,16 @@ async function run() {
         .querySelector("#tracker")
         .textContent.includes("\u25b8 Mantle onto the roof steps"),
     );
-    assert.ok(await page.locator("#minimap").isVisible());
+    // These parts of the HUD change when the next frame is drawn, so wait
+    // for them rather than checking at once.
+    await page.locator("#minimap").waitFor({ state: "visible" });
     assert.match(await text("#resources"), /Wood\s*180/i);
     assert.match(await text("#healthText"), /^100$/);
     await page.keyboard.press("p");
     await page.getByText("Paused").waitFor();
-    assert.equal(await page.locator("#minimap").isVisible(), false);
+    await page.locator("#minimap").waitFor({ state: "hidden" });
     await page.locator("#yard").click();
-    assert.equal(await page.locator("#tracker").isVisible(), false);
+    await page.locator("#tracker").waitFor({ state: "hidden" });
     // Models from the asset pipeline are loaded before play starts.
     assert.match(await status(), /ASSETS {2}8 models \/ 12 files/);
     // The graphics preset and the time of day are on the telemetry panel.
@@ -551,7 +554,7 @@ async function run() {
     assert.ok(await page.locator("#menu").isVisible());
     await page.locator("#resume").click();
     assert.match(await text("#rank"), /LV 2 +245 \/ 450 XP/);
-    assert.equal(await page.locator("#tracker").isVisible(), false);
+    await page.locator("#tracker").waitFor({ state: "hidden" });
     console.log("Main menu continue and new game confirmation passed");
 
     // A damaged save is set aside and replaced without stopping the game.
@@ -756,6 +759,33 @@ async function run() {
     console.log("Rebinding, shared keys, layouts and persistence passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
+  } catch (e) {
+    // Keep what the page looked like, so a failure that does not repeat
+    // can still be diagnosed.
+    if (page) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const base = path.join("test-results", "failure-" + stamp);
+      fs.mkdirSync("test-results", { recursive: true });
+      await page.screenshot({ path: base + ".png" }).catch(() => {});
+      const state = await page
+        .evaluate(() => ({
+          telemetry: document.querySelector("pre")?.textContent,
+          text: document.body.innerText,
+        }))
+        .catch((error) => ({ telemetry: String(error), text: "" }));
+      fs.writeFileSync(
+        base + ".txt",
+        [
+          process.env.FILE ? "standalone file" : "hosted build",
+          e.stack,
+          "Page errors: " + JSON.stringify(errors),
+          "Telemetry:\n" + state.telemetry,
+          "Visible text:\n" + state.text,
+        ].join("\n\n"),
+      );
+      console.error("Failure details saved to " + base + ".txt and .png");
+    }
+    throw e;
   } finally {
     await browser.close();
   }
