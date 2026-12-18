@@ -6,34 +6,34 @@ Main missions unlock in order. Roof courier is a side mission that opens after t
 
 R restarts the current mission. Dying returns to the last checkpoint. After a failure, Retry returns to the last checkpoint and Restart begins the mission again. When a timed mission runs out of time, Retry starts it again from the beginning, and no checkpoint is saved with less than 15 seconds left. B or any practice area button abandons the mission. Closing the page keeps the checkpoint. Use Continue on the menu to return to it.
 
-Levels two to six unlock Quick hands, Light feet, Field medic, Long reach and Scavenger. Each level also grants one upgrade point. Spend points on the career screen for weapon damage, structure health or material cost, up to three ranks each. Erase progress asks for a second click.
+Levels two to six unlock Quick hands (nock arrows faster), Light feet, Field medic, Long reach and Scavenger. Each level also grants one upgrade point. Spend points on the career screen for weapon damage, structure health or material cost, up to three ranks each. Erase progress asks for a second click.
 
 # Patrol district
 
-Choose Patrol district. The goal is to defeat four hostiles. You start with the pistol facing the guard. The civilian is not a target. The original range bots remain at their stations and do not count towards district progress.
+Choose Patrol district. The goal is to defeat four hostiles. You start with the bow and fifteen arrows, facing the guard. The civilian is not a target. The original range bots remain at their stations and do not count towards district progress.
 
 | Colour | Role | Behaviour |
 |---|---|---|
 | Orange | Guard | Patrols the central approach and closes to melee range |
 | Teal | Civilian | Flees nearby threats and loud noises |
 | Red | Melee | Pursues quickly and strikes at close range |
-| Blue | Ranged | Fires from a distance and tries to back away when approached |
+| Blue | Archer | Draws a bow and looses arrows from a distance, and tries to back away when approached |
 | Purple | Elite | Uses the low hurdles and east staircase to reach the roof |
 
-The upper-left display shows the nearest hostile's state and alert level. A gold diamond means the character has become alert. A gold chest flash warns of an imminent strike. Press F to roll, or guard with right mouse while holding a melee weapon. Guards can be parried. Break line of sight to avoid ranged shots.
+The upper-left display shows the nearest hostile's state and alert level. A gold diamond means the character has become alert. A gold chest flash warns of an imminent strike. Press F to roll, or guard with right mouse while holding a melee weapon. Guards can be parried. Break line of sight to avoid arrows: the archer's draw takes most of a second, and a gold bar over its head shows it.
 
-Hold C to reduce visibility and move quietly. To see the difference, restart with R and crouch immediately. Sprint or fire to make noise. Watch the nearest guard investigate your last known location. Press Z to put up cover. Building a wall may force a detour. An open doorway can restore the route. The patrol remains active while you build.
+Hold C to reduce visibility and move quietly. To see the difference, restart with R and crouch immediately. Sprint, shoot or throw a bomb to make noise. Watch the nearest guard investigate your last known location. Press Z to put up cover. Building a wall may force a detour. An open doorway can restore the route. The patrol remains active while you build.
 
 P pauses and I opens the pack. B switches to the practice range and resets the round. Use the menu to start a fresh patrol.
 
 # Supply depot
 
-Select Supply depot and press G. The gold chest adds eight pistol rounds, two bandages and a medkit. Move right along the row of pallets and tap G at the timber, stone and scrap metal prompts. Each pile has three harvests. Press Z to check the construction budget.
+Select Supply depot and press G. The gold chest adds six saltpetre, two bandages and a medkit. Move right along the row of pallets and tap G at the timber, stone and scrap metal prompts, then the pale saltpetre and yellow sulfur piles at the end of the row. Each pile has three harvests. Press Z to check the construction budget.
 
 - I opens the field pack and suspends gameplay. Select a slot with the mouse. Equip, use, drop a bundle or drop the whole supply stack. I or Return resumes. Finish any active traversal action before changing equipment.
-- G interacts with the closest available pickup, chest or pile in range. Dropped items are at your feet. When dropping a weapon its loaded magazine travels with it. Spare rounds stay in your pack. Fists are permanent.
+- G interacts with the closest available pickup, chest or pile in range. Dropped items are at your feet. When dropping the bow its nocked arrow travels with it. Spare arrows stay in your pack. Fists are permanent.
 - Y uses a bandage first, then a medkit when bandages run out. A bandage restores up to 25 HP and a medkit up to 65 HP. Full health never consumes a supply. Select the specific item in the pack to override the automatic preference.
-- Four gold chests are distributed across the depot, starting yard, shooting range and east roof. Contents are fixed. Each opens once per round. Item rarity is colour coded. It does not multiply weapon damage.
+- Four gold chests are distributed across the depot, starting yard, combat range and east roof. Contents are fixed. Each opens once per round. No chest holds a bomb. Item rarity is colour coded. It does not multiply weapon damage.
 
 Walk between areas to retain loot. Death, restart, B and choosing another start create a fresh round. The pack is not saved across browser sessions.
 
@@ -57,23 +57,25 @@ Select Construction yard. Leave the mouse facing forward. Press 6 and click twic
 
 Aim at the ground or a flat surface to snap on a 2 m grid. Aim at a structure to use its top socket. Aim near a deck edge with floor or roof selected to extend it. Teal previews are valid. Red previews show the rejection reason. The highlighted structure is the target for edits, repair and removal. It shows red when Delete would remove it and amber when it is aimed at but more than 11 m from you, and the panel names its health and either Delete Remove or why it cannot be removed. Delete with nothing aimed at says Aim at a built piece. Removing a piece that holds others up asks first: the panel warns how many pieces it holds up, the piece glows brighter red, and a second Delete within about two and a half seconds removes it and brings them down. Only the removed piece is salvaged; what collapses is lost. The preview shows new placement, not the in-place edit. U will not close a doorway occupied by the player.
 
-Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 2.4 and 4 respectively: a wood wall has 300 health, stone 720 and metal 1200. Editing a piece into another shape or material credits the old cost and charges the new one, both scaled by the health the piece has left, and the health carries across. Turning, moving or opening a piece is free. An edit that would leave other pieces without support is refused. Dismantling returns at most half the original cost. Destroying a piece by shooting it gives no refund.
+Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 2.4 and 4 respectively: a wood wall has 300 health, stone 720 and metal 1200. Editing a piece into another shape or material credits the old cost and charges the new one, both scaled by the health the piece has left, and the health carries across. Turning, moving or opening a piece is free. An edit that would leave other pieces without support is refused. Dismantling returns at most half the original cost. Destroying a piece gives no refund. The construction yard starts you with three bombs to try on your own walls.
 
 The building budget and structures last for one round. Restart, defeat or switching starts resets the round. Walk between the three areas to preserve progress.
 
 # Combat range
 
-Choose Combat range for a fresh round with a pistol. Training yard begins in the yard with a sword. B switches starts and resets the session. R restarts at the same start. To bring collected weapons onto the rooftops, travel there on foot. Defeat resets the round.
+Choose Combat range for a fresh round with the bow drawn, twelve spare arrows and three practice bombs. Training yard begins in the yard with a sword. B switches starts and resets the session. R restarts at the same start. To bring collected weapons onto the rooftops, travel there on foot. Defeat resets the round.
 
-- Press 1 for fists, 2 for sword, 3 for dagger, 4 for bow, 5 for pistol and 6 for rifle. Press G near a teal pad to collect and equip its weapon. The dagger is left, the bow centre and the rifle right when facing the bots from spawn.
-- Left click for a light strike or shot. Hold for rifle fire. Chain three timed melee hits for bonus damage on the third. H delivers a slower heavy strike. Both spend stamina.
-- Right mouse aims with ranged weapons or guards with melee weapons. Stand facing the bot and block in the final 0.2 seconds of its raised-arm warning to parry. Earlier blocks reduce damage. Press F to roll through a strike.
-- T reloads from reserve. The bow automatically nocks another arrow after firing. Arrows drop with distance. Firearms use instant line-of-sight checks. When reserves run out, use another weapon or reset.
-- Try three spaced pistol shots on the centre bot. Fire twice at a wooden crate to open a lane. Approach a side bot for melee practice. A defeated bot stops attacking. The goal is all three bots in one round.
+There are no guns. The weapons are fists, the sword, the dagger and the bow, and the thrown weapon is the bomb.
+
+- Press 1 for fists, 2 for sword, 3 for dagger and 4 for bow. Press G near a teal pad to collect and equip its weapon. The dagger is left and the bow centre when facing the bots from spawn. The bow's pad comes with twelve arrows.
+- Left click for a light strike or an arrow. Chain three timed melee hits for bonus damage on the third. H delivers a slower heavy strike. Both spend stamina.
+- Right mouse aims the bow or guards with melee weapons. Stand facing the bot and block in the final 0.2 seconds of its raised-arm warning to parry. Earlier blocks reduce damage. Press F to roll through a strike.
+- The bow nocks its next arrow by itself about half a second after each shot, while the HUD reads Nocking. There is no reload key. Arrows fly in an arc and drop with distance. When the quiver is empty the bow says No arrows: craft more at the workbench, find them in chests, or use another weapon.
+- Two arrows bring down a bot. Two arrows also open a lane through a wooden crate. Approach a side bot for melee practice, or lob a bomb among them. A defeated bot stops attacking. The goal is all three bots in one round.
 
 # The Yard
 
-Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so, but looking works as usual: moving the mouse turns the camera at the same sensitivity, the cursor is hidden and the crosshair stays in the middle of the screen, where shots and building aim. The free cursor can still stop at the edge of the window. While it rests there after moving towards that edge, the camera keeps turning that way; move the mouse back to stop. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
+Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so, but looking works as usual: moving the mouse turns the camera at the same sensitivity, the cursor is hidden and the crosshair stays in the middle of the screen, where arrows, bombs and building aim. The free cursor can still stop at the edge of the window. While it rests there after moving towards that edge, the camera keeps turning that way; move the mouse back to stop. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
 
 ## Rooftop route
 
@@ -125,7 +127,19 @@ Moving platforms stop rather than move into you.
 
 # Crafting
 
-Open the field pack with I. The Workbench row turns materials into bandages, medkits, arrows and rounds. A recipe is greyed out until you hold every ingredient.
+Open the field pack with I. The Workbench row turns materials into bandages, medkits, arrows, charcoal, fuses, black powder and bombs. A recipe is greyed out until you hold every ingredient, and nothing is spent unless you hold them all.
+
+| Recipe | Makes | Ingredients |
+| --- | --- | --- |
+| Bandage | 1 | 10 wood |
+| Medkit | 1 | 2 bandages, 6 metal |
+| Arrows | 4 | 4 wood, 2 stone |
+| Charcoal | 2 | 6 wood |
+| Fuse | 2 | 2 wood, 1 saltpetre |
+| Black powder | 1 | 3 saltpetre, 1 sulfur, 1 charcoal |
+| Bomb | 1 | 1 black powder, 2 metal, 1 fuse |
+
+Bombs are never found, only made. Saltpetre (the pale pile) and sulfur (the yellow pile) are gathered with G at the end of the yard's harvest row east of the depot chest, and beside the city's piles south of the market. Each pile gives three harvests a round: three saltpetre or two sulfur at a time. The depot chest, the east roof chest and a chest in the city hold some saltpetre, the combat range chest some sulfur, and the vault holds two black powder and two fuses. Two harvests of saltpetre and one of sulfur are enough for a first bomb: burn six wood into charcoal, twist a fuse, mix the powder, then pack it into a shell. The yard's piles make two or three bombs a round.
 
 # Structural support
 
@@ -133,11 +147,11 @@ Built pieces need support. A piece stands if it rests on the world, on a standin
 
 # Destroying structures
 
-Built pieces are sturdy. Bullets and arrows do about a third of their damage to them, melee a quarter, and blasts three times theirs. A pistol takes 25 shots to bring down a wood wall, 60 for stone and 100 for metal; the rifle 38, 90 and 150 rounds; a sword 38, 90 and 150 strikes. A grenade bursting against a wall takes up to 270 health, so a wood wall needs two, stone three and metal five, but one breaks a wood floor or window. Blasts are measured from the nearest face of a piece and pass through other pieces. A ranged guard whose shot is blocked by your cover hits the cover instead. Pieces darken as they wear down, puff dust where they are hit and crumble into dust and smoke when destroyed. A destroyed piece drops no materials, and whatever it held up collapses with it, also without salvage. K in build mode repairs a damaged piece. Damage carries through checkpoints.
+Built pieces are sturdy. Arrows do about a third of their damage to them, melee a quarter, and blasts three times theirs. The bow takes 16 arrows to bring down a wood wall, 38 for stone and 64 for metal; a sword 38, 90 and 150 strikes. Bombs are the tool for the job. A bomb bursting right against a wall takes up to 270 health; one thrown at a wall drops at its foot and takes about 200, so a wood wall needs two, stone about four and metal about six, but one breaks a wood floor or window. Blasts are measured from the nearest face of a piece and pass through other pieces. An archer whose arrow is blocked by your cover hits the cover instead. Pieces darken as they wear down, puff dust where they are hit and crumble into dust and smoke when destroyed. A destroyed piece drops no materials, and whatever it held up collapses with it, also without salvage. K in build mode repairs a damaged piece. Damage carries through checkpoints.
 
-# Grenades and props
+# Bombs and props
 
-K throws a grenade where the camera aims, in an arc. It bursts on impact and damages everything within four metres, including you, structures and props. You start with one. More come from the vault chest or the Workbench.
+K lights a bomb and throws it where the camera aims, in an arc. It is an old black iron ball with a short fuse that sparks and hisses as it burns. It bounces off what it hits, rolls a little and goes off three seconds after it leaves your hand, wherever it has come to rest, damaging everything within four metres, including you, structures and props: up to 90 at its centre, less further out. Throw it and step away. You start with none outside the combat range and the construction yard: craft them at the Workbench (see Crafting).
 
 Red barrels explode when broken and can set each other off. Glass panes shatter in one hit.
 
@@ -157,7 +171,7 @@ Guards and elites raise the alarm when they first engage, sending nearby allies 
 
 The water tank stands west of the yard. Stairs on its east side lead to a deck level with the rim.
 
-- Swimming: in deep water you float. WASD swims, Shift swims faster and costs stamina. Weapons cannot be used in the water.
+- Swimming: in deep water you float. WASD swims, Shift swims faster and costs stamina. Weapons and bombs cannot be used in the water.
 - Diving: hold C to sink and Space to rise. An AIR figure appears beside the stamina reading while your head is under. Air lasts twenty seconds, then health drains. It returns within a second at the surface.
 - Getting out: swim onto the steps in the north-east corner and walk up them, or climb a wall from ledge to ledge.
 - Falling into deep water does no damage.
@@ -186,8 +200,8 @@ Sound starts with the first click or key press, because browsers do not allow it
 - Below it: the mission tracker, when a mission is running.
 - Top centre: notices. Up to four stack, each for about two and a half seconds.
 - Lower centre: the prompt for whatever is in reach, such as a chest, a ladder or the power cell.
-- Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and grenades, and your level.
-- Bottom right: warnings, the weapon in hand with its ammunition, and the weapon bar.
+- Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and bombs, and your level.
+- Bottom right: warnings, the weapon in hand with the bow's nocked and spare arrows, and the weapon bar.
 - F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine, frame timings, draw calls, mesh counts, render scale and memory.
 
 # Changing the keys
@@ -197,7 +211,7 @@ The Controls tab lists every action. Click the key beside one and press the key 
 - This guide and the mission briefings were written for the default keys. On screen the names are swapped for yours. In this guide they are not.
 - Two actions may share a key. Shared keys are shown in amber. In build mode a build action on a key takes it from a play action on the same key, which is how Q is both the camera shoulder and rotate.
 - Default layout restores the keys used throughout this guide.
-- Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X, walk to Z and restart to O.
+- Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R rotate, Tab field pack and V camera shoulder. Dive moves to X, walk to Z and restart to O. The specification's reload on R has gone with the guns.
 - Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
 - Ctrl also crouches and slides alongside the crouch key, until Ctrl is bound to an action.
 - Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Pressing Ctrl while W is already held, as in a slide, is safe; pressing W while Ctrl is held is not. Alt can open the browser menu on some systems.
@@ -209,7 +223,7 @@ Developer mode is on in development builds (npm run dev), and in any build when 
 F4 opens the developer panel and pauses the game. F4 or Escape returns.
 
 - Teleport: a list of places in the yard and the city, typed coordinates, or the point under the crosshair.
-- Resources: every weapon loaded with spare ammunition, 200 of each building material, five each of bandages, medkits and grenades, and full health and stamina.
+- Resources: every weapon with 40 arrows, five bombs and bomb materials (saltpetre, sulfur, charcoal, black powder and fuses), 200 of each building material, five each of bandages, medkits and bombs, and full health and stamina.
 - Rules: take no damage, unlimited stamina, freeze enemies, force rain and set the hour.
 - Test: an explosion at the aim point, defeat every enemy, and take 25 damage.
 - Debug drawing, each layer on its own: physics colliders, raycasts, shape casts, navigation, ledges and climbable surfaces, construction sockets, enemy detection areas and world chunk boundaries.

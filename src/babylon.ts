@@ -33,7 +33,6 @@ import {
   Grounding,
   PlayerDriver,
   gripHands,
-  supportHand,
   swingMount,
 } from "./characterMotion";
 import { euler, index, makeRig, multiply, rotate, solve } from "./skeleton";
@@ -212,7 +211,7 @@ export async function create(
     paint: (colour) => materials.paint(colour, "detail"),
   });
   const renderAgents = patrolVisuals(mesh, scene, flare, atmosphere.cast);
-  const renderCombat = combatVisuals(mesh, scene, library, flare);
+  const renderCombat = combatVisuals(mesh, scene, library, flare, paint);
   // Moving platforms are drawn each frame and carry no static physics body.
   // The controller supports the player on them geometrically.
   const riding = [...movers.map((m) => m.box), ...shifting];
@@ -380,7 +379,6 @@ export async function create(
     driver = new PlayerDriver(),
     grounding = new Grounding();
   atmosphere.cast(hero.mesh);
-  let support = 0;
   const mount = { x: 0, y: 0, z: 0, tilt: 0, weight: 0 };
   // Graphics quality: shadows, grass, resolution and post-processing.
   let pipeline: DefaultRenderingPipeline | undefined;
@@ -422,7 +420,8 @@ export async function create(
   const seenBlasts = new WeakSet<object>(),
     seenTraces = new WeakSet<object>();
   let wasSwimming = false,
-    drift = 0;
+    drift = 0,
+    sparkTurn = 0;
   return {
     name: "Babylon.js / Havok",
     sync: buildings.sync,
@@ -583,9 +582,14 @@ export async function create(
       for (const trace of combat.traces) {
         if (seenTraces.has(trace)) continue;
         seenTraces.add(trace);
-        // Shots only: ropes and distractions also draw traces.
-        if (trace.life >= 3 && trace.life <= 7)
+        // Shots only: ropes, distractions and arrows also draw traces.
+        if (!trace.arrow && trace.life >= 3 && trace.life <= 7)
           effects.burst("sparks", trace.to, 7);
+      }
+      // A lit fuse spits sparks: one bomb a frame, in turn.
+      if (combat.bombs.length) {
+        const b = combat.bombs[sparkTurn++ % combat.bombs.length].origin;
+        effects.burst("fuse", { x: b.x, y: b.y + 0.2, z: b.z }, 4);
       }
       if (p.tr.swim && !wasSwimming) {
         const pool = waters.find(
@@ -606,9 +610,6 @@ export async function create(
           p.state,
           p.grounded && !p.tr.action,
         );
-      const aimed = !gripping && !!motion.upper?.match(/^(aim|shoot)/);
-      support += ((aimed ? 1 : 0) - support) * Math.min(1, seconds * 10);
-      supportHand(rig, pose, combat.slot, t, support);
       // Hang the figure from a swing bar, easing in and out of the mount.
       const swing = swingMount(p, rig);
       if (swing) Object.assign(mount, swing);

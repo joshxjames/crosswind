@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { edgePush, mouseDelta, through } from "../../src/camera";
 import { Combat, restoreRange } from "../../src/combat";
 import { spawn } from "../../src/controller";
+import { bowSlot, ids } from "../../src/inventory";
 
 it("aims through the cursor with the camera's own field of view", () => {
   // The middle of the screen is straight ahead.
@@ -60,20 +61,24 @@ it("keeps turning while the free cursor rests on the edge it moved to", () => {
   expect(edgePush(-1, 800, -1)).toBe(0);
   expect(edgePush(0, 0, -1)).toBe(0);
 });
-it("fires from the barrel the renderer reports", () => {
+it("shoots arrows from the bow where the renderer reports it", () => {
   restoreRange();
   const c = new Combat(),
     p = { ...spawn(), x: 30, z: 30 };
-  c.equip(4);
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.pack.give(ids.arrows, 10);
+  c.equip(bowSlot);
   c.muzzle = { x: 0.35, y: 1.3, z: 0.6 };
   c.step(p, new Set(["Fire"]), 0, 0, { x: 30, y: 2.5, z: 25 });
-  expect(c.traces[0].from).toEqual({ x: 30.35, y: 1.3, z: 30.6 });
-  // A muzzle far from the player is not trusted.
+  expect(c.arrows[0].origin).toEqual({ x: 30.35, y: 1.3, z: 30.6 });
+  // A bow far from the player is not trusted.
   c.muzzle = { x: 9, y: 1.3, z: 0 };
-  c.cooldown = 0;
+  c.cooldown = c.reload = 0;
+  c.bag[bowSlot].loaded = 1;
   c.step(p, new Set(), 0, 0, { x: 30, y: 2.5, z: 25 });
   c.step(p, new Set(["Fire"]), 0, 0, { x: 30, y: 2.5, z: 25 });
-  expect(c.traces.at(-1)!.from.x).toBe(30);
+  expect(c.arrows.at(-1)!.origin.x).toBe(30);
   restoreRange();
 });
 it("lets walls meet at corners, T-junctions and crossings", () => {

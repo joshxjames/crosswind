@@ -88,7 +88,7 @@ async function run() {
     await page.locator("#yard").click();
     await page.locator("#tracker").waitFor({ state: "hidden" });
     // Models from the asset pipeline are loaded before play starts.
-    assert.match(await status(), /ASSETS {2}8 models \/ 12 files/);
+    assert.match(await status(), /ASSETS {2}6 models \/ 8 files/);
     // The graphics preset and the time of day are on the telemetry panel.
     assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:0\d/);
     console.log(
@@ -283,22 +283,28 @@ async function run() {
         text,
         { timeout: 4000 },
       );
-    await hud("8 / 32");
+    // The range starts with the bow drawn: one arrow nocked, twelve spare.
+    await hud("1 / 12");
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("ANIM  idle + aim"),
     );
     await page.waitForTimeout(250);
-    for (const value of ["65 HP", "30 HP", "Bots 1/3"]) {
+    for (const value of ["45 HP", "Bots 1/3"]) {
       await page.mouse.down();
       await page.mouse.up();
       await hud(value);
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(900);
     }
-    await page.keyboard.press("t");
-    await hud("Reloading");
-    await hud("8 / 29");
-    await page.keyboard.press("g");
-    await hud("1 / 4");
+    await hud("1 / 10");
+    // A practice bomb: lit, thrown in an arc, and one fewer left.
+    await page.keyboard.press("k");
+    await hud("Bomb lit");
+    await page.waitForFunction(() =>
+      /Bomb\s*2/i.test(document.querySelector("#resources").innerText),
+    );
+    await page.waitForFunction(() =>
+      document.querySelector("pre").textContent.includes("+ throw"),
+    );
     await page.keyboard.press("2");
     await page.waitForFunction(() =>
       document.querySelector("strong").textContent.startsWith("Sword"),
@@ -375,18 +381,18 @@ async function run() {
     await place();
     await built("1 built");
     await page.keyboard.press("z");
-    await page.keyboard.press("5");
-    await hud("8 / 32");
-    // Built walls are sturdy: a wood wall takes 25 pistol rounds.
-    for (let i = 0; i < 25; i++) {
-      if (i && i % 8 === 0) {
-        await page.keyboard.press("t");
-        await page.waitForTimeout(1300);
-      }
-      await place();
-      await page.waitForTimeout(360);
+    // Built walls are sturdy: a wood wall takes two bombs at its foot. Each
+    // burns for three seconds before it goes off.
+    let destroyed = false;
+    for (let i = 0; i < 3 && !destroyed; i++) {
+      await page.keyboard.press("k");
+      await hud("Bomb lit");
+      destroyed = await hud("Structure destroyed").then(
+        () => true,
+        () => false,
+      );
     }
-    await hud("Structure destroyed");
+    assert.ok(destroyed, "Bombs brought the wall down");
     await page.keyboard.press("z");
     await built("0 built");
     console.log("Placement, edit, removal and destruction passed");
@@ -398,7 +404,7 @@ async function run() {
     await page.keyboard.press("i");
     const card = (name) =>
       page.locator("#pack main button").filter({ hasText: name });
-    assert.match(await card("Pistol rounds").textContent(), /40$/);
+    assert.match(await card("Saltpetre").textContent(), /6$/);
     assert.match(await card("Bandage").textContent(), /4$/);
     await card("Wood").click();
     await page.locator("#discard").click();
@@ -427,14 +433,17 @@ async function run() {
     await hud("+12 Wood");
     await page.keyboard.press("i");
     assert.match(await card("Wood").textContent(), /192$/);
-    await card("Pistol rounds").click();
+    await card("Saltpetre").click();
     await page.locator("#all").click();
-    await card("Pistol").filter({ hasNotText: "rounds" }).click();
+    assert.match(await card("Saltpetre").textContent(), /× 0$/);
+    await card("Fists").click();
     await page.locator("#use").click();
     await page.keyboard.press("i");
-    await hud("8 / 0");
+    await page.waitForFunction(() =>
+      document.querySelector("strong").textContent.startsWith("Fists"),
+    );
     await page.keyboard.press("g");
-    await hud("8 / 40");
+    await hud("+6 Saltpetre");
     console.log(
       "Chest, drop, recovery, harvesting, equipment and shared counts passed",
     );
@@ -456,9 +465,20 @@ async function run() {
     );
     await page.keyboard.press("r");
     await state("Suspicious");
-    for (let i = 0; i < 3; i++) {
+    // Two arrows bring the guard down. Allow for one that misses.
+    for (let i = 0; i < 5; i++) {
       await place();
-      await page.waitForTimeout(330);
+      const down = await page
+        .waitForFunction(
+          () => document.querySelector("strong").innerText.includes("3/4"),
+          null,
+          { timeout: 900 },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+      if (down) break;
     }
     await hud("Hostiles 3/4");
     await page.keyboard.press("b");
@@ -528,17 +548,17 @@ async function run() {
     );
     await page.locator("#missions").click();
     assert.match(await job("Rooftop circuit").innerText(), /Complete/i);
-    const pistol = page.locator("#shop button").filter({ hasText: "Pistol" });
-    await pistol.click();
-    assert.match(await pistol.innerText(), /Rank 1 \/ 3/i);
-    assert.ok(await pistol.isDisabled());
+    const bow = page.locator("#shop button").filter({ hasText: "Bow" });
+    await bow.click();
+    assert.match(await bow.innerText(), /Rank 1 \/ 3/i);
+    assert.ok(await bow.isDisabled());
     await job("Clear the range").click();
     await page.locator("#begin").click();
-    await hud("8 / 32");
+    await hud("1 / 12");
     await page.waitForTimeout(250);
     await place();
-    // An upgraded pistol hits for 40 instead of 35.
-    await hud("60 HP");
+    // An upgraded bow hits for 63 instead of 55.
+    await hud("37 HP");
     console.log("Mission completion, levelling, unlocks and upgrades passed");
 
     // Closing the page mid-mission keeps the career and the checkpoint.
@@ -548,12 +568,12 @@ async function run() {
       document.querySelector("#tracker").textContent.includes("bots  0/3"),
     );
     assert.match(await text("#rank"), /LV 2 +245 \/ 450 XP/);
-    await hud("8 / 32");
+    await hud("1 / 12");
     await page.waitForTimeout(250);
-    for (const value of ["60 HP", "20 HP", "Bots 1/3"]) {
+    for (const value of ["37 HP", "Bots 1/3"]) {
       await place();
       await hud(value);
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(900);
     }
     await page.waitForFunction(() =>
       document.querySelector("#tracker").textContent.includes("bots  1/3"),
@@ -561,7 +581,7 @@ async function run() {
     await page.keyboard.press("b");
     await page.keyboard.press("p");
     assert.equal(await page.locator("#resume").isVisible(), false);
-    console.log("Reload, continue and abandon passed");
+    console.log("Page reload, continue and abandon passed");
 
     // With a career and no checkpoint the main menu offers a plain
     // Continue, and New game asks before it erases anything.
@@ -610,22 +630,25 @@ async function run() {
     assert.match(await card("Wood").textContent(), /170$/);
     assert.ok(await page.locator("#craft button").nth(1).isEnabled());
     assert.ok(await page.locator("#craft button").nth(2).isEnabled());
-    await page.keyboard.press("i");
-    // The starting grenade leaves the hand and the count drops.
-    await page.keyboard.press("k");
-    await hud("Grenade out");
-    await page.waitForFunction(() =>
-      document.querySelector("pre").textContent.includes("+ throw"),
+    // Bombs are made at the workbench, from powder the yard does not
+    // start with, so the recipe waits and there is none to throw.
+    assert.ok(
+      await page
+        .locator("#craft button")
+        .filter({ hasText: "Bomb ×1" })
+        .isDisabled(),
     );
+    assert.match(await text("#craft"), /Black powder ×1 +\/ +3 Saltpetre/);
+    await page.keyboard.press("i");
     await page.keyboard.press("k");
-    await hud("No grenades");
+    await hud("No bombs - craft them in the field pack");
     await page.keyboard.press("p");
     await page.locator("#missions").click();
     assert.match(await job("Wire and wing").innerText(), /Locked/i);
     assert.match(await job("Break in").innerText(), /Locked/i);
     assert.match(await job("Salvage").innerText(), /Locked/i);
     await page.locator("#closeBoard").click();
-    console.log("Crafting, grenade and side mission listing passed");
+    console.log("Crafting, bombs and side mission listing passed");
 
     // The graphics setting applies at once and is remembered.
     await page
@@ -815,10 +838,10 @@ async function run() {
       /Wood\s*380/i.test(document.querySelector("#resources").innerText),
     );
     assert.match(await text("#healthText"), /^75$/);
-    // Every weapon is owned now: 6 selects the rifle.
-    await page.keyboard.press("6");
+    // Every weapon is owned now: 4 selects the bow.
+    await page.keyboard.press("4");
     await page.waitForFunction(() =>
-      document.querySelector("strong").textContent.startsWith("Rifle"),
+      document.querySelector("strong").textContent.startsWith("Bow"),
     );
     // The telemetry reports the debug lines and the new detail.
     await page.keyboard.press("F3");
@@ -835,7 +858,7 @@ async function run() {
     );
 
     // With the mouse not captured, as in an embedded preview, real clicks on
-    // the game view still place pieces and fire weapons.
+    // the game view still place pieces and swing weapons.
     const free = await browser.newPage({
       viewport: { width: 900, height: 600 },
     });
@@ -867,25 +890,25 @@ async function run() {
     assert.ok(Math.abs(centre.x - 450) < 4 && Math.abs(centre.y - 300) < 4);
     await free.mouse.move(450, 330, { steps: 4 });
     await free.keyboard.press("z");
-    await free.keyboard.press("5");
     await free.waitForFunction(() =>
-      document.querySelector("strong").textContent.startsWith("Pistol"),
+      document.querySelector("strong").textContent.startsWith("Sword"),
     );
     await free.mouse.click(450, 330);
     await free.waitForFunction(() =>
-      document.querySelector("strong").textContent.includes("7 / 32"),
+      document.querySelector("#toasts").innerText.includes("Combo 1"),
     );
-    // A second button pressed while the first is held still registers.
-    // Wait out the pistol's cooldown from the last shot first.
-    await free.waitForTimeout(400);
-    await free.mouse.down({ button: "right" });
-    await free.waitForTimeout(150);
+    // A second button pressed while the first is held still registers:
+    // with the left button down, the right one raises the guard. Wait out
+    // the sword's recovery from the last swing first.
+    await free.waitForTimeout(600);
     await free.mouse.down();
-    await free.mouse.up();
-    await free.mouse.up({ button: "right" });
+    await free.waitForTimeout(250);
+    await free.mouse.down({ button: "right" });
     await free.waitForFunction(() =>
-      document.querySelector("strong").textContent.includes("6 / 32"),
+      document.querySelector("strong").textContent.includes("Guard"),
     );
+    await free.mouse.up({ button: "right" });
+    await free.mouse.up();
     await free.close();
     console.log("Clicks without mouse capture passed");
     assert.deepEqual(errors, []);

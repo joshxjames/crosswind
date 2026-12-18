@@ -1,12 +1,12 @@
 type Weapon = {
   name: string;
-  mode: "melee" | "arrow" | "ray";
+  mode: "melee" | "arrow";
   damage: number;
   range: number;
   interval: number;
   capacity: number;
+  // Ticks to nock the next arrow. Melee weapons have none.
   reload: number;
-  auto?: boolean;
 };
 export const weapons: Weapon[] = [
   {
@@ -44,25 +44,6 @@ export const weapons: Weapon[] = [
     interval: 38,
     capacity: 1,
     reload: 32,
-  },
-  {
-    name: "Pistol",
-    mode: "ray",
-    damage: 35,
-    range: 32,
-    interval: 16,
-    capacity: 8,
-    reload: 66,
-  },
-  {
-    name: "Rifle",
-    mode: "ray",
-    damage: 22,
-    range: 55,
-    interval: 6,
-    capacity: 24,
-    reload: 96,
-    auto: true,
   },
 ];
 // Multipliers and offsets earned through progression. The defaults are neutral.
@@ -103,7 +84,6 @@ export type SoundCue = {
 export const pickups = [
   { slot: 2, x: -21, z: -16.4 },
   { slot: 3, x: -19, z: -15.9 },
-  { slot: 5, x: -17, z: -16.4 },
 ];
 export const materials = [
   { name: "Wood", colour: "#cb854d", hp: 1, stock: 180 },

@@ -107,103 +107,6 @@
       "provenance": "Generated procedurally. Recurve bow held upright. Origin at the grip, arrow along +Z."
     },
     {
-      "id": "weapon.pistol",
-      "category": "weapons",
-      "model": "models/weapons/pistol.glb",
-      "lods": [
-        {
-          "model": "models/weapons/pistol.lod1.glb",
-          "distance": 22,
-          "triangles": 24,
-          "bytes": 3248
-        }
-      ],
-      "dimensions": [
-        0.12,
-        0.325,
-        0.43
-      ],
-      "scale": 1,
-      "triangles": 36,
-      "bytes": 4668,
-      "sha256": "0d18585be75f94068f5701023f28342289e215e035dd2ff46d39273c22448d7f",
-      "collision": null,
-      "materials": [
-        "#192e40",
-        "#ffac37",
-        "#c0e1eb"
-      ],
-      "sockets": {
-        "grip": [
-          0,
-          0,
-          0
-        ],
-        "muzzle": [
-          0,
-          0,
-          0.345
-        ]
-      },
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Pistol. Origin at the grip, barrel along +Z."
-    },
-    {
-      "id": "weapon.rifle",
-      "category": "weapons",
-      "model": "models/weapons/rifle.glb",
-      "lods": [
-        {
-          "model": "models/weapons/rifle.lod1.glb",
-          "distance": 22,
-          "triangles": 48,
-          "bytes": 5368
-        }
-      ],
-      "dimensions": [
-        0.14,
-        0.43,
-        1.275
-      ],
-      "scale": 1,
-      "triangles": 60,
-      "bytes": 6020,
-      "sha256": "70a5e7a1ffc77ced418a76f7fbbdbfc5f6e38b63c1c3e76e0936adf913685ff9",
-      "collision": null,
-      "materials": [
-        "#192e40",
-        "#c0e1eb",
-        "#ffac37"
-      ],
-      "sockets": {
-        "grip": [
-          0,
-          0,
-          0
-        ],
-        "muzzle": [
-          0,
-          0,
-          0.895
-        ],
-        "support": [
-          0,
-          -0.03,
-          0.3
-        ]
-      },
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Rifle. Origin at the trigger grip, barrel along +Z."
-    },
-    {
       "id": "prop.barrel",
       "category": "props",
       "model": "models/props/barrel.glb",
@@ -339,8 +242,8 @@
       ],
       "scale": 1,
       "triangles": 700,
-      "bytes": 478860,
-      "sha256": "8190b7dfe9cf025a139433edf23211e821372e061b64ee47a5e560125c4c3b13",
+      "bytes": 466940,
+      "sha256": "13328e954b6b2d7f5cc1d6ca58cd8f643d0c19fcaa7ffccb7cf5bf55243b27a8",
       "collision": null,
       "materials": [
         "vertex"
@@ -397,10 +300,8 @@
         "block",
         "parry",
         "aim",
-        "aimLong",
         "shoot",
-        "shootLong",
-        "reload",
+        "nock",
         "switch",
         "takedown",
         "hurt"

@@ -1,5 +1,6 @@
 import { materials } from "./catalog";
 import type { Combat } from "./combat";
+import { ids } from "./inventory";
 
 // Notices stack for a few seconds each instead of replacing one another.
 export class Toasts {
@@ -36,8 +37,8 @@ export class Toasts {
 export function resources(c: Combat) {
   return [
     ...materials.map((m, i) => ({ name: m.name, count: c.pack.stock[i] })),
-    { name: "Bandage", count: c.pack.count(12) },
-    { name: "Medkit", count: c.pack.count(13) },
-    { name: "Grenade", count: c.pack.count(14) },
+    { name: "Bandage", count: c.pack.count(ids.bandage) },
+    { name: "Medkit", count: c.pack.count(ids.medkit) },
+    { name: "Bomb", count: c.pack.count(ids.bomb) },
   ];
 }

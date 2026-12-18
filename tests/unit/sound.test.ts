@@ -14,6 +14,7 @@ import {
 import { project, reach } from "../../src/minimap";
 import { Toasts, resources } from "../../src/hud";
 import { Combat, restoreRange } from "../../src/combat";
+import { bowSlot, ids } from "../../src/inventory";
 import { Patrol } from "../../src/patrol";
 import { move, spawn, type Player } from "../../src/controller";
 import { surface } from "../../src/traversal";
@@ -148,21 +149,27 @@ it("has combat, building and pickups report their sounds", () => {
     c.step(p, new Set(), 0, 0, eye);
     heard.push(...names(c.cues.splice(0)));
   };
-  // A sword swing, then the pistol from the rack fired until it runs dry.
+  // A sword swing, then the bow shot until the quiver is empty.
   tick("Fire");
   expect(heard).toContain("whoosh");
-  c.bag[4].owned = true;
-  c.equip(4);
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.equip(bowSlot);
   expect(names(c.cues.splice(0))).toEqual(["equip"]);
   c.cooldown = 0;
   tick("Fire");
-  expect(heard).toContain("pistol");
+  expect(heard).toContain("bow");
   c.ammo.loaded = 0;
   c.cooldown = 0;
   tick("Fire");
   expect(heard).toContain("dry");
-  tick("KeyT");
-  expect(heard).toContain("reload");
+  // A lit bomb hisses as it leaves the hand and while its fuse burns.
+  c.pack.give(ids.bomb, 1);
+  tick("KeyK");
+  expect(heard).toContain("fuse");
+  for (let i = 0; i < 60; i++) tick();
+  expect(heard.filter((n) => n === "fuse").length).toBeGreaterThan(3);
+  c.bombs.length = 0;
   // Damage sounds at the target, and a kill sounds different from a hit.
   const bot = c.targets[0];
   c.damage({ target: bot, amount: 10 });
@@ -193,6 +200,11 @@ it("has combat, building and pickups report their sounds", () => {
   expect(c.notes.length).toBeLessThanOrEqual(16);
   for (let i = 0; i < 100; i++) c.cue("hit");
   expect(c.cues.length).toBeLessThanOrEqual(64);
+});
+it("has no gun sounds left", () => {
+  for (const name of ["pistol", "rifle", "reload"])
+    expect(recipes[name], name).toBeUndefined();
+  expect(recipes.fuse.reach).toBeGreaterThan(10);
 });
 it("defines a playable recipe for every surface and cue name", () => {
   for (const s of surfaces) expect(recipes["step." + s]).toBeTruthy();
@@ -289,8 +301,8 @@ it("counts carried resources", () => {
     { name: "Metal", count: 90 },
     { name: "Bandage", count: 2 },
     { name: "Medkit", count: 0 },
-    { name: "Grenade", count: 1 },
+    { name: "Bomb", count: 0 },
   ]);
-  c.pack.spend(14);
-  expect(resources(c)[5].count).toBe(0);
+  c.pack.give(ids.bomb, 2);
+  expect(resources(c)[5].count).toBe(2);
 });

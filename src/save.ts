@@ -1,6 +1,6 @@
-import { weapons } from "./catalog";
+import { materials, weapons } from "./catalog";
 import { plans } from "./building";
-import { items, sites } from "./inventory";
+import { items, sites, supplies } from "./inventory";
 import { landmarks } from "./district";
 import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
@@ -20,7 +20,7 @@ import {
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 6;
+export const VERSION = 7;
 export type Save = {
   version: number;
   profile: Profile;
@@ -91,7 +91,50 @@ export const migrations: { [from: number]: Step } = {
     version: 6,
     settings: { ...(old.settings as Dict), bindings: defaultBindings() },
   }),
+  // Version 7 took out the pistol, the rifle and their rounds, turned
+  // grenades into crafted bombs, added the bomb materials and put four
+  // mineral piles at the end of the loot sites.
+  6: (old) => {
+    const out: Dict = { ...old, version: 7 };
+    const profile = old.profile as Dict | undefined;
+    // Ranks bought for the guns are dropped, which hands the points back.
+    if (profile && Array.isArray(profile.weapons))
+      out.profile = { ...profile, weapons: profile.weapons.slice(0, 4) };
+    const settings = old.settings as Dict | undefined;
+    const keys = settings?.bindings as Dict | undefined;
+    if (keys && typeof keys === "object" && "grenade" in keys) {
+      const { grenade, ...rest } = keys;
+      out.settings = { ...settings, bindings: { ...rest, bomb: grenade } };
+    }
+    const run = old.run as Dict | undefined;
+    if (run && typeof run === "object") out.run = sevenRun(run);
+    return out;
+  },
 };
+// Version 6 item ids in version 7, or -1 for a gun or its rounds.
+export const itemsSix = [0, 1, 2, 3, -1, -1, 4, 5, 6, 7, -1, -1, 8, 9, 10];
+function sevenRun(run: Dict): Dict {
+  const out = { ...run };
+  // A gun in hand gives way to bare fists.
+  if (typeof run.slot === "number") out.slot = run.slot > 3 ? 0 : run.slot;
+  if (Array.isArray(run.gear)) out.gear = run.gear.slice(0, 4);
+  // Arrows, pistol rounds, rifle rounds, bandages, medkits, grenades become
+  // arrows, bandages, medkits, bombs and five empty bomb materials.
+  const o = run.other;
+  if (Array.isArray(o) && o.length === 6)
+    out.other = [o[0], o[3], o[4], o[5], 0, 0, 0, 0, 0];
+  if (Array.isArray(run.remaining))
+    out.remaining = [...run.remaining, 3, 3, 3, 3];
+  if (Array.isArray(run.drops))
+    out.drops = run.drops.flatMap((d) => {
+      if (!d || typeof d !== "object") return [d];
+      const id = (d as Dict).id;
+      if (typeof id !== "number") return [d];
+      const next = itemsSix[id] ?? -1;
+      return next < 0 ? [] : [{ ...d, id: next }];
+    });
+  return out;
+}
 export const blank = (): Save => ({
   version: VERSION,
   profile: fresh(),
@@ -175,7 +218,9 @@ function run(raw: unknown): Run {
     pitch: num(r.pitch, -0.12, 1.15),
     slot: int(r.slot, 0, weapons.length - 1),
     stock: list(r.stock, 3, (n) => int(n, 0, big)),
-    other: list(r.other, 6, (n) => int(n, 0, big)),
+    other: list(r.other, supplies.length - materials.length, (n) =>
+      int(n, 0, big),
+    ),
     gear: list(r.gear, weapons.length, (g) => ({
       owned: dict(g).owned === true,
       loaded: int(dict(g).loaded, 0, 999),

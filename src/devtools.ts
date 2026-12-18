@@ -5,6 +5,7 @@ import type { Weather } from "./weather";
 import { layerNames, layers, type Layer } from "./debugShapes";
 import { landmarks } from "./district";
 import { weapons } from "./catalog";
+import { ids } from "./inventory";
 
 // Developer mode: a panel for testing. It is loaded only in development
 // builds or with ?dev in the address, so normal play never sees it.
@@ -118,16 +119,21 @@ export function devTools(h: DevHooks) {
   });
   // Resources.
   const give = section("Resources");
-  button(give, "All weapons and ammunition", () => {
+  button(give, "All weapons, arrows and bombs", () => {
     const c = h.combat();
     c.bag.forEach((g, i) => {
       g.owned = true;
       g.loaded = weapons[i].capacity;
     });
-    c.pack.other[0] += 40;
-    c.pack.other[1] += 80;
-    c.pack.other[2] += 120;
-    return "Every weapon, loaded, with spare ammunition";
+    c.pack.give(ids.arrows, 40);
+    c.pack.give(ids.bomb, 5);
+    // Powder and fuses for five more, and minerals to make more powder.
+    c.pack.give(ids.saltpetre, 20);
+    c.pack.give(ids.sulfur, 5);
+    c.pack.give(ids.charcoal, 5);
+    c.pack.give(ids.powder, 5);
+    c.pack.give(ids.fuse, 5);
+    return "Every weapon, 40 arrows, 5 bombs and bomb materials";
   }).id = "devArm";
   button(give, "+200 of each material", () => {
     const c = h.combat();
@@ -137,10 +143,10 @@ export function devTools(h: DevHooks) {
     }
     return "+200 wood, stone and metal";
   }).id = "devMaterials";
-  button(give, "+5 medkits, bandages, grenades", () => {
+  button(give, "+5 medkits, bandages, bombs", () => {
     const c = h.combat();
-    for (const i of [3, 4, 5]) c.pack.other[i] += 5;
-    return "+5 bandages, medkits and grenades";
+    for (const id of [ids.bandage, ids.medkit, ids.bomb]) c.pack.give(id, 5);
+    return "+5 bandages, medkits and bombs";
   }).id = "devSupplies";
   button(give, "Full health and stamina", () => {
     const p = h.player();

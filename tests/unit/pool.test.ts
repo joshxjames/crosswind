@@ -11,6 +11,7 @@ import {
 import { candidate, ropes } from "../../src/rides";
 import { move, spawn, type Player } from "../../src/controller";
 import { Combat } from "../../src/combat";
+import { bowSlot } from "../../src/inventory";
 import { solids, waters } from "../../src/world";
 import { mission, Tracker } from "../../src/missions";
 import { baseClip } from "../../src/animator";
@@ -115,9 +116,11 @@ it("leaves the water by the steps and cannot attack while swimming", () => {
   const p = at(-22.6, float, 13.4),
     c = new Combat();
   move(p, new Set(), north, false);
-  c.slot = 4;
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.slot = bowSlot;
   c.step(p, new Set(["Fire"]), north, 0, p);
-  expect(c.ammo.loaded).toBe(8);
+  expect(c.ammo.loaded).toBe(1);
   // The steps rise southwards from the north-east corner.
   expect(
     hold(p, ["KeyW"], south, () => !p.tr.swim && p.grounded, 400),
@@ -129,7 +132,7 @@ it("leaves the water by the steps and cannot attack while swimming", () => {
   expect(p.state).not.toBe("Swim");
   for (let i = 0; i < 30; i++) c.step(p, new Set(), south, 0, p);
   c.step(p, new Set(["Fire"]), south, 0, p);
-  expect(c.ammo.loaded).toBe(7);
+  expect(c.ammo.loaded).toBe(0);
 });
 it("grabs the rope from a running jump and swings as a pendulum", () => {
   const rope = ropes[0];

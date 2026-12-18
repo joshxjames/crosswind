@@ -140,21 +140,13 @@ const guard = {
   foreL: [-118] as Angles,
   chest: [4, -8] as Angles,
 };
-const pistol = {
+// The bow held out at arm's length, the other hand at the string.
+const drawn = {
   armR: [-84, -6, 2] as Angles,
   foreR: [-4] as Angles,
   armL: [-76, 30, -4] as Angles,
   foreL: [-26] as Angles,
   chest: [2, 6] as Angles,
-};
-const long = {
-  armR: [10, -40, 14] as Angles,
-  foreR: [-120] as Angles,
-  armL: [-80, 22, -4] as Angles,
-  foreL: [-18] as Angles,
-  chest: [3, 24] as Angles,
-  spine: [0, 12] as Angles,
-  head: [0, -30] as Angles,
 };
 // Hanging from a ledge: both arms up, the body drawn a quarter metre lower
 // than gameplay holds it so the arms are nearly straight to the hands on
@@ -1621,28 +1613,20 @@ const sources: { [name: string]: Source } = {
       },
     ],
   },
-  aim: { seconds: 1, loop: true, keys: [{ t: 0, ...pistol }] },
-  aimLong: { seconds: 1, loop: true, keys: [{ t: 0, ...long }] },
+  aim: { seconds: 1, loop: true, keys: [{ t: 0, ...drawn }] },
   shoot: {
     seconds: 0.13,
     events: [[0, "shot"]],
     keys: [
-      { t: 0, ...pistol, armR: [-98, -6, 2], foreR: [-22], chest: [-4, 6] },
-      { t: 1, ...pistol },
+      { t: 0, ...drawn, armR: [-98, -6, 2], foreR: [-22], chest: [-4, 6] },
+      { t: 1, ...drawn },
     ],
   },
-  shootLong: {
-    seconds: 0.13,
-    events: [[0, "shot"]],
-    keys: [
-      { t: 0, ...long, armR: [16, -40, 16], chest: [-3, 26], spine: [-3, 12] },
-      { t: 1, ...long },
-    ],
-  },
-  reload: {
+  // Drawing the next arrow from the quiver and nocking it.
+  nock: {
     seconds: 0.7,
     loop: true,
-    events: [[0.5, "reload"]],
+    events: [[0.5, "nock"]],
     keys: [
       {
         t: 0,

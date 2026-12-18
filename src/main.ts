@@ -39,7 +39,7 @@ import { Vault, browserStore, notices } from "./save";
 import { board, standing, trackerText } from "./missionHud";
 import { cityMap } from "./cityMap";
 import { Patrol } from "./patrol";
-import { installSites, sites } from "./inventory";
+import { bowSlot, ids, installSites, sites } from "./inventory";
 import { packScreen } from "./packScreen";
 import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
@@ -338,10 +338,20 @@ async function launch() {
     pitch = 0.31;
     survey = new Survey();
     expanded = false;
+    // The fighting starts hand out the bow and a quiver, the practice
+    // areas a few bombs to try on targets and structures.
+    const arm = (arrows: number, bombs: number) => {
+      const bow = combat.bag[bowSlot];
+      bow.owned = true;
+      bow.loaded = 1;
+      combat.pack.give(ids.arrows, arrows);
+      combat.pack.give(ids.bomb, bombs);
+      combat.equip(bowSlot);
+    };
     if (cityStart) {
       Object.assign(p, districtSpawn);
       pitch = 0.16;
-      combat.slot = 4;
+      arm(15, 0);
       combat.patrol = new Patrol(combat, true);
     }
     if (stealthStart) {
@@ -357,7 +367,7 @@ async function launch() {
       pitch = 0.04;
       rig.offset = rig.restingOffset = 0.8;
       yaw = -0.06;
-      combat.slot = 4;
+      arm(15, 0);
       combat.patrol = new Patrol(combat);
     }
     if (depotStart) {
@@ -370,6 +380,7 @@ async function launch() {
       p.z = -18;
       pitch = 0.29;
       combat.build.active = true;
+      combat.pack.give(ids.bomb, 3);
     }
     if (arena) {
       p.x = -19;
@@ -377,7 +388,7 @@ async function launch() {
       rig.offset = rig.restingOffset = 0.82;
       yaw = -0.149;
       pitch = 0.04;
-      combat.slot = 4;
+      arm(12, 3);
     }
     jump = false;
     keys.clear();
@@ -823,15 +834,12 @@ async function launch() {
         "KeyC",
         "KeyV",
         "KeyH",
-        "KeyT",
         "KeyG",
         "KeyY",
         "Digit1",
         "Digit2",
         "Digit3",
         "Digit4",
-        "Digit5",
-        "Digit6",
       ].includes(code)
     )
       taps.add(code);
@@ -1424,7 +1432,7 @@ async function launch() {
       w.name +
       "   " +
       (combat.reload
-        ? "Reloading"
+        ? "Nocking"
         : w.capacity
           ? a.loaded + " / " + a.reserve
           : combat.guard

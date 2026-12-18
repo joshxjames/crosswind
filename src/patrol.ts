@@ -3,7 +3,7 @@ import type { Player, Point } from "./controller";
 import { box } from "./world";
 import { Navigation, type Node } from "./navigation";
 
-type Role = "Civilian" | "Guard" | "Melee" | "Ranged" | "Elite";
+type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite";
 type State =
   | "Idle"
   | "Patrol"
@@ -24,7 +24,7 @@ const roles = {
   Civilian: { colour: "#35d6bc", hp: 60, speed: 3.6, range: 0, damage: 0 },
   Guard: { colour: "#ec8c2d", hp: 100, speed: 3.2, range: 1.9, damage: 14 },
   Melee: { colour: "#df495a", hp: 115, speed: 4.4, range: 2, damage: 18 },
-  Ranged: { colour: "#396ade", hp: 80, speed: 3.1, range: 13, damage: 10 },
+  Archer: { colour: "#396ade", hp: 80, speed: 3.1, range: 13, damage: 10 },
   Elite: { colour: "#9357da", hp: 155, speed: 4, range: 2.2, damage: 24 },
 };
 export class Agent {
@@ -100,7 +100,7 @@ export class Patrol {
     new Agent("Guard", [pt(0, -9), pt(0, -15), pt(4, -15), pt(4, -9)]),
     new Agent("Civilian", [pt(-4, -13), pt(-9, -13), pt(-9, -18)]),
     new Agent("Melee", [pt(-9, -6), pt(-5, -10), pt(-10, -12)]),
-    new Agent("Ranged", [pt(14, -8), pt(13, -16), pt(18, -10)]),
+    new Agent("Archer", [pt(14, -8), pt(13, -16), pt(18, -10)]),
     new Agent("Elite", [pt(7, -11), pt(9, 5, 4), pt(10, 9, 4)]),
   ];
   nav = new Navigation();
@@ -176,7 +176,7 @@ export class Patrol {
     a.injured = false;
     a.visible = sight;
     const distance = dist(a.pos, p),
-      ranged = a.role === "Ranged";
+      ranged = a.role === "Archer";
     if (sight || hit) {
       a.last = copy(p);
       a.lost = 0;
@@ -301,14 +301,15 @@ export class Patrol {
       case "Attack":
         a.yaw = facing(a.pos, p);
         if (!a.cooldown && !a.target.windup && !a.traversing)
-          a.target.windup = ranged ? 39 : 30;
+          // An archer draws the bow for longer than a blow winds up.
+          a.target.windup = ranged ? 48 : 30;
         break;
     }
   }
   private strike(a: Agent, p: Player, yaw: number) {
-    a.cooldown = a.role === "Ranged" ? 84 : 54;
-    if (a.role === "Ranged" && dist(a.pos, p) <= a.profile.range + 0.2) {
-      // A shot at a player behind built cover hits the cover instead.
+    a.cooldown = a.role === "Archer" ? 96 : 54;
+    if (a.role === "Archer" && dist(a.pos, p) <= a.profile.range + 0.2) {
+      // An arrow at a player behind built cover hits the cover instead.
       const c = this.combat,
         from = pt(a.pos.x, a.pos.z, a.pos.y + 1.52),
         aim = pt(p.x, p.z, p.y + p.height * 0.68),
@@ -327,12 +328,13 @@ export class Patrol {
         c.traces.push({
           from: pt(from.x, from.z, from.y - 0.12),
           to: hit.point,
-          life: 7,
+          life: 10,
+          arrow: true,
         });
-        c.cue("pistol", a.pos);
+        c.cue("bow", a.pos);
         c.damage({
           target: hit.target,
-          // A pistol round, as the player's.
+          // A war arrow, a little lighter than the player's.
           amount: 35,
           source: "shot",
           at: hit.point,
@@ -347,15 +349,16 @@ export class Patrol {
     )
       return;
     const c = this.combat;
-    if (a.role === "Ranged")
+    if (a.role === "Archer")
       c.traces.push({
         from: pt(a.pos.x, a.pos.z, a.pos.y + 1.4),
         to: pt(p.x, p.z, p.y + 1.1),
-        life: 7,
+        life: 10,
+        arrow: true,
       });
-    c.cue(a.role === "Ranged" ? "pistol" : "whoosh", a.pos);
+    c.cue(a.role === "Archer" ? "bow" : "whoosh", a.pos);
     const blocked =
-      c.guard && Math.cos(facing(p, a.pos) - yaw) > 0.15 && a.role !== "Ranged";
+      c.guard && Math.cos(facing(p, a.pos) - yaw) > 0.15 && a.role !== "Archer";
     if (blocked && c.guard <= 12) {
       a.target.stun = 95;
       c.notify("Parried " + a.role);

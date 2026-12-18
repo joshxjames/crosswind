@@ -1,6 +1,6 @@
 import { takedown, distract } from "./stealth";
 import { Patrol } from "./patrol";
-import { Inventory } from "./inventory";
+import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
 import { barrels, breakables } from "./props";
@@ -37,7 +37,7 @@ export type Target = {
   windup: number;
   stun: number;
 };
-// What dealt the damage. Built pieces shrug off bullets and blows and give
+// What dealt the damage. Built pieces shrug off arrows and blows and give
 // way to blasts. Damage with no source is applied as it is.
 export type Source = "shot" | "melee" | "blast";
 export const structureDamage: { [k in Source]: number } = {
@@ -52,8 +52,19 @@ type Shot = {
   remaining: number;
   damage: number;
 };
-type Effect = { from: Point; to: Point; life: number };
-type Bomb = { origin: Point; velocity: Point; fuse: number };
+// A line drawn for a few ticks. An arrow trace is an archer's arrow in
+// flight, drawn as a short shaft moving from one end to the other.
+type Effect = { from: Point; to: Point; life: number; arrow?: boolean };
+// A black powder bomb: it bounces and rolls until its fuse burns down.
+export type Bomb = {
+  origin: Point;
+  velocity: Point;
+  fuse: number;
+  resting?: boolean;
+};
+// Ticks a lit fuse burns before the bomb goes off, and the bomb's radius.
+export const fuseTicks = 180,
+  bombRadius = 0.13;
 type Blast = Point & { radius: number; power: number; life: number };
 function plus(a: Point, d: Point, k: number) {
   return { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k };
@@ -167,8 +178,8 @@ export class Combat {
   events: GameEvent[] = [];
   // Sounds and notices wait here for the presentation layer to collect.
   cues: SoundCue[] = [];
-  // Where the gun's barrel ends, relative to the player, from the renderer.
-  // Shots leave from there. Without it they leave from the chest.
+  // Where the nocked arrow sits, relative to the player, from the renderer.
+  // Arrows leave from there. Without it they leave from the chest.
   muzzle?: Point;
   // Set by the debug tools to record every ray cast.
   rays?: [Point, Point][];
@@ -295,9 +306,9 @@ export class Combat {
     const w = this.weapon,
       melee = w.mode === "melee";
     if (!melee && !this.ammo.loaded) {
-      this.notify("Empty - press T");
+      this.notify("No arrows");
       this.cue("dry", p);
-      // A held trigger clicks a few times a second, not every tick.
+      // A held button tries a few times a second, not every tick.
       this.cooldown = 20;
       return;
     }
@@ -310,22 +321,11 @@ export class Combat {
       p.stamina -= cost;
       p.recovery = 0.6;
     }
-    this.patrol?.hear(p, melee ? 5 : w.mode === "arrow" ? 7 : 24);
+    this.patrol?.hear(p, melee ? 5 : 7);
     this.cooldown = Math.round(w.interval * (heavy ? 1.65 : 1));
     this.heavy = heavy;
     this.swing = heavy ? 24 : 12;
-    this.cue(
-      melee
-        ? heavy
-          ? "swingHeavy"
-          : "whoosh"
-        : w.mode === "arrow"
-          ? "bow"
-          : w.auto
-            ? "rifle"
-            : "pistol",
-      p,
-    );
+    this.cue(melee ? (heavy ? "swingHeavy" : "whoosh") : "bow", p);
     p.facing = yaw;
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     const f = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
@@ -364,32 +364,21 @@ export class Combat {
     }
     this.ammo.loaded--;
     this.recoil = 8;
-    // From the barrel, if the renderer says where it is and it is near.
+    // From the bow, if the renderer says where it is and it is near.
     const m = this.muzzle;
     if (m && Math.hypot(m.x, m.y - p.height * 0.66, m.z) < 1.4)
       Object.assign(start, { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
     const aim = this.sight(eye, start, yaw, pitch, w.range + 9);
     const dir = unit(start, aim.point);
-    if (w.mode === "arrow") {
-      this.arrows.push({
-        origin: start,
-        velocity: plus({ x: 0, y: 0, z: 0 }, dir, 26),
-        remaining: w.range,
-        damage: Math.round(this.power),
-      });
-      if (this.ammo.reserve)
-        this.reload = Math.round(w.reload * this.perks.reload);
-    } else {
-      const hit = this.cast(start, dir, w.range);
-      this.traces.push({ from: start, to: hit.point, life: 4 });
-      if (hit.target)
-        this.damage({
-          target: hit.target,
-          amount: Math.round(this.power),
-          source: "shot",
-          at: hit.point,
-        });
-    }
+    this.arrows.push({
+      origin: start,
+      velocity: plus({ x: 0, y: 0, z: 0 }, dir, 26),
+      remaining: w.range,
+      damage: Math.round(this.power),
+    });
+    // The next arrow is nocked straight away when there is one.
+    if (this.ammo.reserve)
+      this.reload = Math.round(w.reload * this.perks.reload);
   }
   // Damage everything within the radius, falling off with distance. A blast
   // that breaks a barrel sets that one off too.
@@ -434,9 +423,10 @@ export class Combat {
     );
     return this.cast(plus(eye, d, skip), d, Math.max(1, range - skip));
   }
-  lobGrenade(p: Player, yaw: number, pitch: number, eye: Point) {
-    if (!this.pack.spend(14)) {
-      this.notify("No grenades");
+  // Light a bomb and lob it where the camera aims, in an arc.
+  throwBomb(p: Player, yaw: number, pitch: number, eye: Point) {
+    if (!this.pack.spend(ids.bomb)) {
+      this.notify("No bombs - craft them in the field pack");
       return;
     }
     const start = { x: p.x, y: p.y + p.height * 0.78, z: p.z };
@@ -444,25 +434,63 @@ export class Combat {
     const dir = unit(start, aim.point);
     this.bombs.push({
       origin: start,
-      velocity: { x: dir.x * 15, y: dir.y * 15 + 4.5, z: dir.z * 15 },
-      fuse: 180,
+      velocity: { x: dir.x * 13, y: dir.y * 13 + 4.5, z: dir.z * 13 },
+      fuse: fuseTicks,
     });
     this.lob = 18;
     this.cue("whoosh", p);
+    this.cue("fuse", start, 0.8);
     p.facing = yaw;
     this.patrol?.hear(p, 4);
-    this.notify("Grenade out  /  " + this.pack.count(14) + " left");
+    this.notify("Bomb lit  /  " + this.pack.count(ids.bomb) + " left");
+  }
+  // One tick of a bomb in the world: gravity, then each axis in turn, so it
+  // bounces off whatever it meets and rolls to a stop on the ground.
+  private roll(b: Bomb) {
+    const v = b.velocity,
+      o = b.origin,
+      r = bombRadius;
+    v.y -= 14 / 60;
+    let floor = false;
+    for (const axis of ["y", "x", "z"] as const) {
+      const step = v[axis] / 60;
+      if (!step) continue;
+      const d = { x: 0, y: 0, z: 0 };
+      d[axis] = Math.sign(step);
+      const hit = this.cast(o, d, Math.abs(step) + r);
+      if (!hit.body) {
+        o[axis] += step;
+        continue;
+      }
+      // Stop at the surface, less the bomb's own radius, and bounce.
+      const reach = Math.abs(hit.point[axis] - o[axis]);
+      o[axis] += Math.sign(step) * Math.max(0, reach - r);
+      if (axis === "y" && step < 0) {
+        floor = true;
+        // A hard landing bounces a little and scrubs off speed.
+        if (v.y < -2) {
+          v.y *= -0.3;
+          v.x *= 0.6;
+          v.z *= 0.6;
+        } else v.y = 0;
+      } else v[axis] *= -0.1;
+    }
+    // On the ground it rolls, slowing quickly.
+    b.resting = floor && !v.y;
+    if (b.resting) {
+      v.x *= 0.9;
+      v.z *= 0.9;
+      if (Math.hypot(v.x, v.z) < 0.05) v.x = v.z = 0;
+    }
   }
   projectiles() {
     this.traces = this.traces.filter((e) => --e.life > 0);
     this.bombs = this.bombs.filter((b) => {
-      const v = b.velocity,
-        length = Math.hypot(v.x, v.y, v.z) / 60;
-      const hit = this.cast(b.origin, unit({ x: 0, y: 0, z: 0 }, v), length);
-      b.origin = hit.point;
-      v.y -= 14 / 60;
-      if (!hit.body && --b.fuse > 0) return true;
-      this.explode(hit.point);
+      this.roll(b);
+      // The fuse hisses while it burns.
+      if (b.fuse % 24 === 0) this.cue("fuse", b.origin, 0.8);
+      if (--b.fuse > 0) return true;
+      this.explode(b.origin);
       return false;
     });
     this.arrows = this.arrows.filter((a) => {
@@ -521,7 +549,7 @@ export class Combat {
     else if (this.patrol && free && tap("KeyN")) distract(this.patrol, p, yaw);
     this.aiming = free && keys.has("Aim");
     if (!free) {
-      // A reload waits through a roll or a climb and carries on after.
+      // Nocking an arrow waits through a roll or a climb and carries on after.
       this.swing = this.guard = 0;
     } else {
       if (tap("KeyG")) {
@@ -532,10 +560,13 @@ export class Combat {
         if (result.gained || result.slot !== undefined) this.cue("collect", p);
         this.notify(result.message);
       } else if (tap("KeyK")) {
-        this.lobGrenade(p, yaw, pitch, eye);
+        this.throwBomb(p, yaw, pitch, eye);
       } else if (tap("KeyY")) {
         const before = p.health;
-        this.notify(this.pack.heal(p, this.pack.count(12) ? 12 : 13));
+        const { bandage, medkit } = ids;
+        this.notify(
+          this.pack.heal(p, this.pack.count(bandage) ? bandage : medkit),
+        );
         if (p.health > before) this.cue("heal", p);
       } else {
         const n = weapons.findIndex((_, i) => tap("Digit" + (i + 1)));
@@ -552,10 +583,6 @@ export class Combat {
         a.loaded += add;
         a.reserve -= add;
       }
-      if (tap("KeyT") && !this.reload && a.loaded < w.capacity && a.reserve) {
-        this.reload = Math.round(w.reload * this.perks.reload);
-        this.cue("reload", p);
-      }
       const melee = w.mode === "melee";
       this.guard =
         melee && keys.has("Aim") && !this.swing && p.stamina > 0
@@ -567,7 +594,7 @@ export class Combat {
         !this.cooldown &&
         !this.reload &&
         !this.guard &&
-        (tap("Fire") || heavy || (w.auto && keys.has("Fire")))
+        (tap("Fire") || heavy)
       )
         this.attack(p, yaw, pitch, eye, heavy);
     }

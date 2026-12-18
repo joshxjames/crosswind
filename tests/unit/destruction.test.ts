@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import { Combat, structureDamage, weapons } from "../../src/combat";
+import { Combat, fuseTicks, structureDamage, weapons } from "../../src/combat";
+import { bowSlot, ids } from "../../src/inventory";
 import { spawn } from "../../src/controller";
 import { solids } from "../../src/world";
 import {
@@ -28,21 +29,36 @@ afterEach(() => {
   c.build.clear();
   c = new Combat();
 });
-// Fire the pistol from in front of the wall until it falls.
-function shotsToBreak(mat: number) {
+// Shoot arrows from in front of the wall until it falls.
+function arrowsToBreak(mat: number) {
   const p = make(),
     s = c.build.place(wall(mat), p)!;
-  c.slot = 4;
-  c.bag[4].owned = true;
+  c.bag[bowSlot].owned = true;
+  c.equip(bowSlot);
   let shots = 0;
   while (s.target.hp && shots < 500) {
-    c.bag[4].loaded = 8;
+    c.bag[bowSlot].loaded = 1;
     c.cooldown = c.reload = 0;
     c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1.2, z: p.z - 4 });
-    c.step(p, new Set(), 0, 0, p);
+    for (let i = 0; i < 15; i++) c.step(p, new Set(), 0, 0, p);
     shots++;
   }
   return { shots, s };
+}
+// Throw lit bombs at the wall, each left to burn down, until it falls.
+function bombsToBreak(mat: number) {
+  const p = make(),
+    s = c.build.place(wall(mat), p)!;
+  let thrown = 0;
+  while (s.target.hp && thrown < 20) {
+    c.pack.give(ids.bomb, 1);
+    p.health = 100;
+    c.step(p, new Set(["KeyK"]), 0, 0.12, { x: p.x, y: p.y + 2, z: p.z - 4 });
+    for (let i = 0; i < fuseTicks + 5; i++) c.step(p, new Set(), 0, 0, p);
+    expect(c.bombs.length).toBe(0);
+    thrown++;
+  }
+  return thrown;
 }
 it("gives each material a sturdy wall", () => {
   const p = make();
@@ -53,15 +69,23 @@ it("gives each material a sturdy wall", () => {
   expect(maxes).toEqual([300, 720, 1200]);
 });
 it.each([
-  ["wood", 0, 20, 30],
-  ["stone", 1, 50, 70],
-  ["metal", 2, 90, 110],
-])("takes dozens of pistol shots to break a %s wall", (_, mat, lo, hi) => {
-  const { shots, s } = shotsToBreak(mat);
-  expect(shots).toBeGreaterThanOrEqual(lo);
-  expect(shots).toBeLessThanOrEqual(hi);
+  ["wood", 0, 16],
+  ["stone", 1, 38],
+  ["metal", 2, 64],
+])("takes many arrows to break a %s wall", (_, mat, arrows) => {
+  const { shots, s } = arrowsToBreak(mat);
+  expect(shots).toBe(arrows);
   expect(c.build.pieces.includes(s)).toBe(false);
   expect(s.bodies.some((b) => solids.includes(b))).toBe(false);
+});
+it.each([
+  ["wood", 0, 2, 2],
+  ["stone", 1, 3, 5],
+  ["metal", 2, 5, 8],
+])("takes several thrown bombs to break a %s wall", (_, mat, lo, hi) => {
+  const bombs = bombsToBreak(mat);
+  expect(bombs).toBeGreaterThanOrEqual(lo);
+  expect(bombs).toBeLessThanOrEqual(hi);
 });
 it("shrugs off melee", () => {
   const p = make(),
@@ -73,7 +97,7 @@ it("shrugs off melee", () => {
   expect(lost).toBe(Math.round(weapons[1].damage * structureDamage.melee));
   expect(lost).toBeLessThan(12);
 });
-it("lets a grenade break a wood floor but only dent walls, falling off with distance", () => {
+it("lets a bomb break a wood floor but only dent walls, falling off with distance", () => {
   const p = make();
   const floor = c.build.place(
     { ...wall(0), slot: 1, x: 28, z: -18 },
@@ -181,7 +205,7 @@ it("damages pieces from patrol shots that hit built cover", async () => {
   const p = make(),
     b = c.build;
   c.patrol = new Patrol(c);
-  const agent = c.patrol.agents.find((a) => a.role === "Ranged")!;
+  const agent = c.patrol.agents.find((a) => a.role === "Archer")!;
   const s = b.place(wall(1), p)!;
   agent.pos = { x: 20, y: 0, z: -6 };
   (c.patrol as unknown as { strike: (...a: unknown[]) => void }).strike(
@@ -191,6 +215,9 @@ it("damages pieces from patrol shots that hit built cover", async () => {
   );
   expect(s.target.hp).toBe(s.max - Math.round(35 * structureDamage.shot));
   expect(p.health).toBe(100);
+  // An arrow, seen in flight and heard leaving the bow.
+  expect(c.traces.at(-1)).toMatchObject({ arrow: true, life: 10 });
+  expect(c.cues.map((q) => q.name)).toContain("bow");
 });
 it("keeps a damaged piece's health through a checkpoint", () => {
   const p = make(),

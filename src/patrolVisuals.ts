@@ -11,7 +11,7 @@ const builds = {
   Civilian: { height: 1.68, shoulders: 0.92 },
   Guard: { height: 1.81, shoulders: 1 },
   Melee: { height: 1.86, shoulders: 1.08 },
-  Ranged: { height: 1.76, shoulders: 0.96 },
+  Archer: { height: 1.76, shoulders: 0.96 },
   Elite: { height: 1.96, shoulders: 1.16 },
 };
 // Seconds a defeated figure stays on the ground before it is removed.
@@ -48,7 +48,16 @@ export function patrolVisuals(
     const hand = figure.socket("RightHand", 0, -0.07, 0.02);
     // Gear lies along the forearm, which the aim and strike clips point.
     hand.rotation.x = Math.PI / 2;
-    if (a.role === "Ranged") part(box(0, 0, 0.3, 0.12, 0.14, 0.78, ink), hand);
+    if (a.role === "Archer") {
+      // A bow held upright across the forearm: the stave with its curved
+      // limbs, and the string a hand's width behind it.
+      const bow = "#b9834d";
+      part(box(0, 0, 0.06, 0.05, 0.62, 0.06, bow), hand);
+      for (const s of [-1, 1])
+        part(box(0, s * 0.44, -0.01, 0.045, 0.3, 0.045, bow), hand).rotation.x =
+          -s * 0.5;
+      part(box(0, 0, -0.1, 0.012, 1.08, 0.012, "#e8e4d8"), hand);
+    }
     if (a.role === "Melee") {
       hand.rotation.x = 0.7;
       part(box(0, 0, 0.45, 0.075, 0.08, 0.9, "#c6d9de"), hand);

@@ -81,7 +81,8 @@ it("offers the layout from the specification", () => {
   expect(tokens(map, "KeyE").sort()).toEqual(["KeyE", "KeyG"]);
   expect(tokens(map, "KeyF")).toEqual(["KeyJ"]);
   expect(tokens(map, "KeyQ")).toEqual(["KeyZ"]);
-  expect(tokens(map, "KeyR")).toEqual(["KeyT"]);
+  // R rotates in build mode. There is no reload, so in play it is free.
+  expect(tokens(map, "KeyR")).toEqual([]);
   expect(tokens(map, "KeyR", true)).toEqual(["KeyQ"]);
   expect(tokens(map, "Tab")).toEqual(["KeyI"]);
   expect(tokens(map, "KeyV")).toEqual(["KeyQ"]);
@@ -114,7 +115,7 @@ it("rewrites key names in messages written for the default keys", () => {
     collect: "KeyX",
     jump: "KeyB",
     crouch: "ControlLeft",
-    reload: "Mouse1",
+    bomb: "Mouse1",
     forward: "ArrowUp",
     assist: "KeyO",
     takedown: "KeyF",
@@ -128,7 +129,7 @@ it("rewrites key names in messages written for the default keys", () => {
     "Up / S  Climb   /   B  Jump off",
   );
   expect(map.relabel("E  Climb ladder")).toBe("O  Climb ladder");
-  expect(map.relabel("Empty - press T")).toBe("Empty - press Middle mouse");
+  expect(map.relabel("Throw with K")).toBe("Throw with Middle mouse");
   expect(map.relabel("Dropped at your feet. Press G to recover.")).toBe(
     "Dropped at your feet. Press X to recover.",
   );

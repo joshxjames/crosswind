@@ -58,11 +58,10 @@ export const actions: Action[] = [
   act("Combat", "play", "attack", "Attack or fire", "Fire", "Attack", "Mouse0"),
   act("Combat", "play", "aim", "Aim or block", "Aim", "Aim / block", "Mouse2"),
   act("Combat", "play", "heavy", "Heavy strike", "KeyH", "Heavy"),
-  act("Combat", "play", "reload", "Reload", "KeyT", "Reload"),
-  ...[1, 2, 3, 4, 5, 6].map((n) =>
+  ...[1, 2, 3, 4].map((n) =>
     act("Combat", "play", "weapon" + n, "Weapon " + n, "Digit" + n),
   ),
-  act("Combat", "play", "grenade", "Throw grenade", "KeyK", "Grenade"),
+  act("Combat", "play", "bomb", "Throw bomb", "KeyK", "Bomb"),
   act("Combat", "play", "takedown", "Takedown", "KeyJ"),
   act("Combat", "play", "distract", "Distract", "KeyN"),
   act(
@@ -133,7 +132,6 @@ export const roadmapLayout = (): Bindings => ({
   collect: "KeyE",
   takedown: "KeyF",
   build: "KeyQ",
-  reload: "KeyR",
   rotate: "KeyR",
   pack: "Tab",
   shoulder: "KeyV",
@@ -267,7 +265,7 @@ export class Keymap {
       : rows.join(" | ");
   }
   // Rewrite the key names inside a message written for the default keys:
-  // "G  Open supply chest", "Empty - press T", "Hold W + E", "C to hide".
+  // "G  Open supply chest", "Throw with K", "Hold W + E", "C to hide".
   relabel(text: string) {
     if (this.unchanged) return text;
     const swap = (name: string) => {

@@ -5,6 +5,8 @@ import {
   supplies,
   recipes,
   recipeText,
+  ids,
+  bowSlot,
 } from "./inventory";
 import type { Player } from "./controller";
 import type { Combat } from "./combat";
@@ -44,8 +46,8 @@ export function packScreen(say = (text: string) => text) {
     cards.forEach((el, id) => {
       const item = items[id],
         qty = pack.count(id),
-        gun = pack.gear[id];
-      const label = gun
+        weapon = pack.gear[id];
+      const label = weapon
         ? combat.slot === id
           ? "Equipped"
           : qty
@@ -64,15 +66,15 @@ export function packScreen(say = (text: string) => text) {
       el.className = qty ? "" : "empty";
     });
     const owned = !!pack.count(selected),
-      weapon = selected < 6;
-    const supply = supplies[selected - 6];
+      weapon = selected < ids.wood;
+    const supply = supplies[selected - ids.wood];
     const canHeal = !!supply?.heal;
     const busy = !!(player.tr.grip || player.tr.action || player.tr.dive);
     action.textContent = weapon
       ? "Equip"
       : canHeal
         ? "Heal +" + supply.heal
-        : selected === 14
+        : selected === ids.bomb
           ? say("Throw with K")
           : "Used automatically";
     action.disabled =
@@ -87,11 +89,11 @@ export function packScreen(say = (text: string) => text) {
     all.hidden = weapon;
     all.disabled = discard.disabled;
     const detail =
-      weapon && selected >= 3 && owned
+      selected === bowSlot && owned
         ? pack.gear[selected].loaded +
-          " loaded / " +
+          " nocked / " +
           pack.gear[selected].reserve +
-          " reserve"
+          " arrows"
         : items[selected].name;
     status.textContent =
       say(note) ||
@@ -100,7 +102,7 @@ export function packScreen(say = (text: string) => text) {
         : detail + "   /   " + Math.ceil(player.health) + " HP");
   }
   action.onclick = () => {
-    if (selected < 6) {
+    if (selected < ids.wood) {
       combat.equip(selected);
       refresh();
     } else refresh(combat.pack.heal(player, selected));

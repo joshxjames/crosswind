@@ -31,7 +31,7 @@ export function level(xp: number) {
 }
 // Abilities unlock automatically on reaching their level.
 export const abilities = [
-  { level: 2, name: "Quick hands", text: "Reload 20% faster" },
+  { level: 2, name: "Quick hands", text: "Nock arrows 20% faster" },
   { level: 3, name: "Light feet", text: "Movement noise carries 40% less far" },
   { level: 4, name: "Field medic", text: "Healing supplies restore 40% more" },
   {

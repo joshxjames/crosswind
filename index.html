@@ -613,6 +613,11 @@
         margin: 10px 0;
         color: #bdece5;
       }
+      #bombHelp {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: #bdece5;
+      }
       #craft {
         display: flex;
         flex-wrap: wrap;
@@ -995,9 +1000,8 @@
       </div>
     </section>
     <footer>
-      I PACK | G COLLECT | Y HEAL | Z BUILD | B RANGE | 1-6 EQUIP | LMB ATTACK |
-      H HEAVY | K GRENADE | L LIFT | RMB AIM / BLOCK | T RELOAD | F ROLL | P
-      PAUSE | R RESET
+      I PACK | G COLLECT | Y HEAL | Z BUILD | B RANGE | 1-4 EQUIP | LMB ATTACK |
+      H HEAVY | K BOMB | L LIFT | RMB AIM / BLOCK | F ROLL | P PAUSE | R RESET
     </footer>
     <div id="pack" hidden>
       <div>
@@ -1008,6 +1012,11 @@
         <output></output><button id="use"></button><button id="discard"></button
         ><button id="all">Drop stack</button>
         <h3>Workbench</h3>
+        <p id="bombHelp">
+          Bombs are made, never found. Gather saltpetre and sulfur from the
+          pale and yellow piles, burn wood into charcoal and twist a fuse, mix
+          black powder, then pack it into an iron shell.
+        </p>
         <div id="craft"></div>
       </div>
     </div>

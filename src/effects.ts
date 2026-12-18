@@ -16,7 +16,8 @@ import { dot, scorch } from "./textures";
 // pooled particle system. Bursts queue so that several in one frame each get
 // their own position.
 type Point = { x: number; y: number; z: number };
-export type Burst = "dust" | "smoke" | "sparks" | "splash" | "flash" | "mist";
+export type Burst =
+  "dust" | "smoke" | "sparks" | "fuse" | "splash" | "flash" | "mist";
 const looks: {
   [K in Burst]: {
     capacity: number;
@@ -28,6 +29,8 @@ const looks: {
     spread: number;
     lift: number;
     add?: boolean;
+    // Half the width of the box particles start in. 0.12 m if not given.
+    box?: number;
   };
 } = {
   dust: {
@@ -88,6 +91,23 @@ const looks: {
     lift: 0.6,
     add: true,
   },
+  // The lit fuse of a bomb: a few tiny, short-lived sparks.
+  fuse: {
+    capacity: 80,
+    colours: [
+      [1, 0.95, 0.6, 1],
+      [1, 0.55, 0.15, 1],
+      [0.5, 0.1, 0, 0],
+    ],
+    size: [0.04, 0.09],
+    life: [0.1, 0.25],
+    power: [0.6, 1.8],
+    gravity: -6,
+    spread: 0.8,
+    lift: 0.8,
+    add: true,
+    box: 0.02,
+  },
   splash: {
     capacity: 160,
     colours: [
@@ -137,8 +157,9 @@ export function createEffects(scene: Scene) {
     const s = new ParticleSystem(kind, look.capacity, scene);
     s.particleTexture = round;
     s.emitter = Vector3.Zero();
-    s.minEmitBox = new Vector3(-0.12, 0, -0.12);
-    s.maxEmitBox = new Vector3(0.12, 0.1, 0.12);
+    const half = look.box ?? 0.12;
+    s.minEmitBox = new Vector3(-half, 0, -half);
+    s.maxEmitBox = new Vector3(half, half * 0.8, half);
     const [a, b, dead] = look.colours.map(
       (c) => new Color4(c[0], c[1], c[2], c[3]),
     );
@@ -193,6 +214,14 @@ export function createEffects(scene: Scene) {
       slot.m.setEnabled(true);
     },
     update(seconds: number) {
+      // The game draws with scene.render from its own frame loop, so the
+      // engine never measures the frame and Babylon's animation ratio sits
+      // at its floor (one millisecond a frame). Step the particles by the
+      // frame's real time instead, or they live and drift sixteen times too
+      // long and a pool fills up and stops emitting.
+      const ratio = scene.getAnimationRatio() || 1;
+      for (const s of Object.values(systems))
+        s.updateSpeed = Math.min(seconds, 0.1) / ratio;
       // One burst per system per frame, so each keeps its own position.
       const busy = new Set<Burst>();
       for (let i = 0; i < queue.length;) {

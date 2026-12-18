@@ -343,26 +343,14 @@ export const recipes: { [name: string]: Recipe } = {
       noise(1800, 700, 0.12, 0.3, "bandpass", 3),
     ],
   },
-  pistol: {
-    layers: [
-      noise(5000, 400, 0.16, 0.8, "lowpass"),
-      tone("sine", 240, 50, 0.12, 0.8),
-    ],
-    reach: 90,
-  },
-  rifle: {
-    layers: [
-      noise(6000, 600, 0.1, 0.9, "lowpass"),
-      tone("square", 180, 60, 0.07, 0.3),
-    ],
-    reach: 100,
-  },
   dry: { layers: [tone("square", 1800, 1700, 0.02, 0.2)] },
-  reload: {
+  // A bomb's lit fuse: a dry, crackling hiss, repeated while it burns.
+  fuse: {
     layers: [
-      noise(2200, 2000, 0.03, 1.2, "bandpass", 5),
-      noise(1500, 1300, 0.04, 1.2, "bandpass", 5, { delay: 0.18 }),
+      noise(5200, 4200, 0.42, 0.35, "highpass", 0.8, { attack: 0.02 }),
+      noise(2600, 2200, 0.3, 0.15, "bandpass", 4, { delay: 0.1 }),
     ],
+    reach: 25,
   },
   equip: { layers: [noise(1500, 1100, 0.05, 0.9, "bandpass", 3)] },
   parry: {

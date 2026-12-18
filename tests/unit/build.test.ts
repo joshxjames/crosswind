@@ -1,5 +1,6 @@
 import { afterEach, it, expect } from "vitest";
 import { Combat } from "../../src/combat";
+import { bowSlot } from "../../src/inventory";
 import { move, spawn } from "../../src/controller";
 import { solids } from "../../src/world";
 import { plans, materials } from "../../src/building";
@@ -98,12 +99,15 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);
   expect(p.z).toBeGreaterThan(-15.8);
-  c.slot = 4;
-  // Built walls are sturdy: a wood wall takes 25 pistol rounds.
-  for (let i = 0; i < 25; i++) {
-    c.bag[4].loaded = 8;
+  c.bag[bowSlot].owned = true;
+  c.equip(bowSlot);
+  // Built walls are sturdy: a wood wall takes 16 arrows.
+  for (let i = 0; i < 16; i++) {
+    expect(wall.target.hp, "arrow " + i).toBeGreaterThan(0);
+    c.bag[bowSlot].loaded = 1;
+    c.cooldown = c.reload = 0;
     c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1, z: p.z - 0.1 });
-    for (let j = 0; j < 18; j++) c.step(p, new Set(), 0, 0, p);
+    for (let j = 0; j < 40; j++) c.step(p, new Set(), 0, 0, p);
   }
   expect(wall.target.hp).toBe(0);
   expect(b.pieces.length).toBe(3);

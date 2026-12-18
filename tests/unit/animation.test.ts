@@ -28,10 +28,10 @@ import {
   PlayerDriver,
   floorAt,
   gripHands,
-  supportHand,
   swingMount,
 } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
+import { bowSlot } from "../../src/inventory";
 import { Patrol } from "../../src/patrol";
 import { spawn } from "../../src/controller";
 import { box, solids } from "../../src/world";
@@ -150,7 +150,7 @@ it("ships every animation the design lists, with valid data", () => {
     "parry",
     "aim",
     "shoot",
-    "reload",
+    "nock",
     "switch",
     "takedown",
     "hurt",
@@ -410,23 +410,6 @@ it("puts both hands on the ledge while hanging", () => {
     2,
   );
 });
-it("brings the support hand to a long gun", () => {
-  const a = new Animator(rig);
-  run(a, { state: "Idle", speed: 0, upper: "aimLong", pitch: 0 }, 0.4);
-  const pose = a.pose;
-  const before = solve(rig, pose);
-  supportHand(rig, pose, 1, 0, 1);
-  expect(solve(rig, pose).at[index.LeftHand]).toEqual(
-    before.at[index.LeftHand],
-  );
-  supportHand(rig, pose, 5, 0, 1);
-  const s = solve(rig, pose);
-  expect(gap(s.at[index.RightHand], [0.12, 1.33, 0.2])).toBeLessThan(1e-3);
-  expect(s.at[index.LeftHand][2] - s.at[index.RightHand][2]).toBeCloseTo(
-    0.3,
-    2,
-  );
-});
 it("translates player combat state into upper-body actions", () => {
   const c = new Combat(),
     p = spawn(),
@@ -445,7 +428,8 @@ it("translates player combat state into upper-body actions", () => {
   c.guard = 40;
   expect(upper().upper).toBe("block");
   c.guard = 0;
-  c.equip(4);
+  c.bag[bowSlot].owned = true;
+  c.equip(bowSlot);
   expect(upper()).toMatchObject({ upper: "switch" });
   for (let i = 0; i < 20; i++) upper();
   expect(upper().upper).toBe("aim");
@@ -453,7 +437,7 @@ it("translates player combat state into upper-body actions", () => {
   expect(upper()).toMatchObject({ upper: "shoot", scrub: 0 });
   c.recoil = 0;
   c.reload = 30;
-  expect(upper().upper).toBe("reload");
+  expect(upper().upper).toBe("nock");
   c.reload = 0;
   c.finisher = 15;
   expect(upper()).toMatchObject({ upper: "takedown", scrub: 0.5 });
@@ -476,7 +460,9 @@ it("translates player combat state into upper-body actions", () => {
 it("sets the combat presentation timers from real actions", () => {
   const c = new Combat(),
     p = { ...spawn(), x: -19, z: -17 };
-  c.equip(4);
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.equip(bowSlot);
   c.step(p, new Set(["Fire", "Aim"]), 0, 0, { x: p.x, y: 1.2, z: p.z });
   expect([c.recoil, c.aiming]).toEqual([8, true]);
   c.step(p, new Set(), 0, 0, p);

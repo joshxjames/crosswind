@@ -1,5 +1,6 @@
 import type { GameEvent } from "./catalog";
 import { districtSpawn, landmarks } from "./district";
+import { ids } from "./inventory";
 
 export type Mode =
   "yard" | "range" | "workshop" | "depot" | "patrol" | "city" | "stealth";
@@ -98,7 +99,7 @@ export const missions: Mission[] = [
     kind: "Main",
     category: "Enemy elimination",
     brief:
-      "Three training bots hold the combat range. Put all of them down with any weapon.",
+      "Three training bots hold the combat range. Put all of them down with the bow, a blade or a bomb.",
     mode: "range",
     xp: 150,
     requires: "first-run",
@@ -111,8 +112,8 @@ export const missions: Mission[] = [
       },
       {
         on: "collect",
-        item: 5,
-        text: "Retrieve the rifle from the rack",
+        item: 2,
+        text: "Retrieve the dagger from the rack",
         side: true,
         bonus: 40,
       },
@@ -129,12 +130,12 @@ export const missions: Mission[] = [
     xp: 150,
     requires: "range-clear",
     objectives: [
-      { on: "collect", item: 6, count: 24, text: "Gather wood" },
-      { on: "collect", item: 7, count: 18, text: "Gather stone" },
-      { on: "collect", item: 8, count: 12, text: "Gather metal" },
+      { on: "collect", item: ids.wood, count: 24, text: "Gather wood" },
+      { on: "collect", item: ids.stone, count: 18, text: "Gather stone" },
+      { on: "collect", item: ids.metal, count: 12, text: "Gather metal" },
       {
         on: "collect",
-        item: 13,
+        item: ids.medkit,
         text: "Open the supply chest",
         side: true,
         bonus: 40,
@@ -292,7 +293,7 @@ export const missions: Mission[] = [
       },
       {
         on: "collect",
-        item: 12,
+        item: ids.bandage,
         count: 2,
         text: "Recover bandages from the Exchange chest",
         stage: 1,
@@ -328,7 +329,7 @@ export const missions: Mission[] = [
     objectives: [
       {
         on: "collect",
-        item: 8,
+        item: ids.metal,
         count: 24,
         text: "Collect the roof cache",
         checkpoint: true,
@@ -429,9 +430,9 @@ missions.push({
   objectives: [
     {
       on: "collect",
-      item: 14,
+      item: ids.powder,
       count: 2,
-      text: "Take the grenades from the vault chest",
+      text: "Take the black powder from the vault chest",
     },
     {
       on: "defeat",

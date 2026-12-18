@@ -1,5 +1,6 @@
 import { expect, it, afterEach } from "vitest";
 import { Combat } from "../../src/combat";
+import { bowSlot } from "../../src/inventory";
 import { spawn } from "../../src/controller";
 import { Patrol } from "../../src/patrol";
 import { Navigation } from "../../src/navigation";
@@ -89,6 +90,36 @@ it("fires and backs off when approached", () => {
   run(12);
   expect(agent.state).toBe("Defend");
 });
+it("has archers draw a bow and loose arrows at a steady pace", () => {
+  const { agent, p } = round(3);
+  expect(agent.role).toBe("Archer");
+  p.x = 14;
+  p.z = -18;
+  const hits: number[] = [],
+    heard = new Set<string>();
+  let arrows = 0,
+    drawn = 0;
+  for (let i = 0; i < 420; i++) {
+    const before = p.health;
+    combat.step(p, new Set(), 0, 0, p);
+    if (agent.target.windup) drawn++;
+    for (const q of combat.cues.splice(0)) heard.add(q.name);
+    arrows += combat.traces.filter((t) => t.arrow && t.life === 9).length;
+    if (p.health < before) {
+      expect(before - p.health).toBe(10);
+      hits.push(i);
+    }
+    // Keep the archer from backing off so its pace can be measured.
+    p.health = Math.max(p.health, 50);
+  }
+  expect(hits.length).toBeGreaterThanOrEqual(3);
+  expect(arrows).toBe(hits.length);
+  for (let i = 1; i < hits.length; i++)
+    expect(hits[i] - hits[i - 1]).toBeGreaterThanOrEqual(96);
+  expect(drawn).toBeGreaterThan(hits.length * 40);
+  expect(heard.has("bow")).toBe(true);
+  expect(heard.has("pistol")).toBe(false);
+});
 it("civilian flees a noise without attacking", () => {
   const { agent, patrol, p, run } = round(1);
   p.x = -4;
@@ -173,14 +204,16 @@ it("counts only living hostiles and stops defeated agents attacking", () => {
   expect(patrol.remaining).toBe(0);
   expect(p.health).toBe(health);
 });
-it("hears gunfire behind its back but ignores crouched movement", () => {
+it("hears a bow shot behind its back but ignores crouched movement", () => {
   const { agent, p, run } = round();
   p.z = -5;
   p.height = 1.12;
   p.vx = 2;
   run(18);
   expect(agent.state).toBe("Idle");
-  combat.slot = 4;
+  combat.bag[bowSlot].owned = true;
+  combat.bag[bowSlot].loaded = 1;
+  combat.slot = bowSlot;
   combat.attack(p, 0, 0, { x: 0, y: 1.2, z: -7 }, false);
   run(7);
   expect(agent.state).toBe("Investigate");

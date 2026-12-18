@@ -7,8 +7,7 @@ import { solids } from "./world";
 import { shimmyPhase } from "./traversal";
 
 // Translate gameplay state into animation requests. Read-only on gameplay.
-// The rifle is shouldered. The bow and pistol are held at arm's length.
-const longGuns = new Set([5]);
+// The bow is held out at arm's length.
 export class PlayerDriver {
   private slot = -1;
   private health = 100;
@@ -56,8 +55,7 @@ export class PlayerDriver {
     const free =
       !p.tr.grip && !p.tr.action && !p.tr.dive && !p.tr.swim && !c.build.active;
     if (!free) return m;
-    const ranged = c.weapon.mode !== "melee",
-      long = longGuns.has(c.slot);
+    const ranged = c.weapon.mode !== "melee";
     if (this.hurt) {
       m.upper = "hurt";
       m.scrub = 1 - this.hurt / 0.3;
@@ -71,14 +69,14 @@ export class PlayerDriver {
       m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
       m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);
     } else if (c.guard) m.upper = c.guard <= 12 ? "parry" : "block";
-    else if (c.reload) m.upper = "reload";
+    else if (c.reload) m.upper = "nock";
     else if (c.recoil) {
-      m.upper = long ? "shootLong" : "shoot";
+      m.upper = "shoot";
       m.scrub = 1 - c.recoil / 8;
     } else if (this.swap) {
       m.upper = "switch";
       m.scrub = 1 - this.swap / 0.28;
-    } else if (ranged) m.upper = long ? "aimLong" : "aim";
+    } else if (ranged) m.upper = "aim";
     return m;
   }
 }
@@ -95,7 +93,7 @@ export class AgentDriver {
     }
     this.travelled = a.travelled;
     // A wind-up that reaches zero has struck: play the follow-through.
-    if (this.windup && !t.windup && t.hp && a.role !== "Ranged")
+    if (this.windup && !t.windup && t.hp && a.role !== "Archer")
       this.follow = 0.22;
     this.windup = t.windup;
     this.follow = Math.max(0, this.follow - dt);
@@ -113,7 +111,7 @@ export class AgentDriver {
       speed: this.speed,
     };
     if (!t.hp) return m;
-    const ranged = a.role === "Ranged";
+    const ranged = a.role === "Archer";
     if (t.flash || t.stun) {
       m.upper = "hurt";
       m.scrub = t.flash ? 1 - t.flash / 8 : 0.5;
@@ -332,45 +330,3 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
 // How high a hand lifts off the ledge at the middle of a shimmy reach.
 export const handLift = 0.06;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
-// Hand placement on the held weapon while aiming. A shouldered gun pins the
-// trigger hand in front of the chest, then the off hand reaches along the
-// barrel. Distances are metres on the reference figure.
-const holds: {
-  [slot: number]: { trigger?: Vec; along: number; below: number };
-} = {
-  4: { along: 0.02, below: 0.06 },
-  5: { trigger: [0.12, 1.33, 0.2], along: 0.3, below: 0.03 },
-};
-export function supportHand(
-  rig: Rig,
-  pose: Pose,
-  slot: number,
-  pitch: number,
-  weight: number,
-) {
-  const hold = holds[slot];
-  if (!hold || weight <= 0) return;
-  const k = rig.scale;
-  if (hold.trigger)
-    reach(
-      rig,
-      pose,
-      index.RightHand,
-      hold.trigger.map((n) => n * k) as Vec,
-      [0.6, -0.8, -0.2],
-      weight,
-    );
-  const hand = solve(rig, pose).at[index.RightHand];
-  reach(
-    rig,
-    pose,
-    index.LeftHand,
-    [
-      hand[0] - 0.03 * k,
-      hand[1] - (hold.along * Math.sin(pitch) + hold.below) * k,
-      hand[2] + hold.along * Math.cos(pitch) * k,
-    ],
-    [-0.6, -0.7, -0.2],
-    weight,
-  );
-}

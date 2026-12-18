@@ -4,19 +4,42 @@ import { box, solids } from "./world";
 
 export const rarity = ["Common", "Uncommon", "Rare", "Epic"];
 export const colours = ["#c9d6df", "#54dbb1", "#72baff", "#c7a1ff"];
+// Carried supplies after the weapons: the three building materials, then the
+// rest. `drop` is the bundle the pack drops at once.
 export const supplies = [
   ...materials.map((m, i) => ({ name: m.name, tier: i, drop: 10, heal: 0 })),
   { name: "Arrows", tier: 1, drop: 4, heal: 0 },
-  { name: "Pistol rounds", tier: 0, drop: 8, heal: 0 },
-  { name: "Rifle rounds", tier: 2, drop: 12, heal: 0 },
   { name: "Bandage", tier: 1, drop: 1, heal: 25 },
   { name: "Medkit", tier: 3, drop: 1, heal: 65 },
-  { name: "Grenade", tier: 2, drop: 1, heal: 0 },
+  { name: "Bomb", tier: 2, drop: 1, heal: 0 },
+  { name: "Saltpetre", tier: 1, drop: 3, heal: 0 },
+  { name: "Sulfur", tier: 1, drop: 2, heal: 0 },
+  { name: "Charcoal", tier: 0, drop: 2, heal: 0 },
+  { name: "Black powder", tier: 2, drop: 1, heal: 0 },
+  { name: "Fuse", tier: 0, drop: 2, heal: 0 },
 ];
 export const items = [
-  ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2, 0, 3][i] })),
+  ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2][i] })),
   ...supplies,
 ];
+export const bowSlot = weapons.findIndex((w) => w.mode === "arrow");
+// Item ids are indices into items: the weapons, then the supplies in order.
+// Saves store them, so a change here needs a save migration.
+const first = weapons.length;
+export const ids = {
+  wood: first,
+  stone: first + 1,
+  metal: first + 2,
+  arrows: first + 3,
+  bandage: first + 4,
+  medkit: first + 5,
+  bomb: first + 6,
+  saltpetre: first + 7,
+  sulfur: first + 8,
+  charcoal: first + 9,
+  powder: first + 10,
+  fuse: first + 11,
+};
 type Stack = { id: number; qty: number };
 type Site = Point & {
   name: string;
@@ -36,50 +59,65 @@ const cache = (x: number, z: number, loot: Stack[]): Site => ({
   loot,
   uses: 1,
 });
-const nodes: Site[] = materials.map((_, id) => ({
-  name: ["Timber", "Stone pile", "Scrap metal"][id],
-  kind: "node",
-  x: 15 + id * 3,
-  y: 0,
-  z: -20.5,
-  uses: 3,
-  loot: [{ id: id + 6, qty: [12, 9, 6][id] }],
-}));
+const node = (name: string, id: number, qty: number, x: number, z: number) =>
+  ({ name, kind: "node", x, y: 0, z, uses: 3, loot: [{ id, qty }] }) as Site;
+const nodes: Site[] = materials.map((_, i) =>
+  node(
+    ["Timber", "Stone pile", "Scrap metal"][i],
+    ids.wood + i,
+    [12, 9, 6][i],
+    15 + i * 3,
+    -20.5,
+  ),
+);
+// The powder minerals, gathered for bombs. Each pile has three harvests.
+const minerals = (x: number, z: number, dx: number, dz: number) => [
+  node("Saltpetre", ids.saltpetre, 3, x, z),
+  node("Sulfur", ids.sulfur, 2, x + dx, z + dz),
+];
+// Chests never hold bombs: they must be crafted. The order of this list is
+// stored in saves, so new sites go on the end.
 export const sites = [
   cache(12, -20.5, [
-    { id: 10, qty: 8 },
-    { id: 13, qty: 1 },
-    { id: 12, qty: 2 },
+    { id: ids.saltpetre, qty: 6 },
+    { id: ids.medkit, qty: 1 },
+    { id: ids.bandage, qty: 2 },
   ]),
   ...nodes,
   cache(-3, -1, [
-    { id: 6, qty: 16 },
-    { id: 9, qty: 6 },
-    { id: 12, qty: 1 },
+    { id: ids.wood, qty: 16 },
+    { id: ids.arrows, qty: 6 },
+    { id: ids.bandage, qty: 1 },
   ]),
   cache(-24, -16, [
-    { id: 11, qty: 24 },
-    { id: 13, qty: 1 },
+    { id: ids.sulfur, qty: 3 },
+    { id: ids.medkit, qty: 1 },
   ]),
   cache(9, 7, [
-    { id: 8, qty: 24 },
-    { id: 13, qty: 2 },
-    { id: 10, qty: 16 },
+    { id: ids.metal, qty: 24 },
+    { id: ids.medkit, qty: 2 },
+    { id: ids.saltpetre, qty: 6 },
   ]),
 ];
 sites[sites.length - 1].y = 4;
 sites.push(
   ...nodes.map((n, i) => ({ ...n, x: 72, z: -46 + i * 2 })),
-  cache(65.5, -52, [{ id: 10, qty: 12 }]),
-  cache(66, -12, [{ id: 12, qty: 2 }]),
-  { ...cache(74, -30, [{ id: 8, qty: 18 }]), y: 6 },
-  cache(-64, 66, [{ id: 13, qty: 2 }]),
+  cache(65.5, -52, [
+    { id: ids.saltpetre, qty: 6 },
+    { id: ids.arrows, qty: 8 },
+  ]),
+  cache(66, -12, [{ id: ids.bandage, qty: 2 }]),
+  { ...cache(74, -30, [{ id: ids.metal, qty: 18 }]), y: 6 },
+  cache(-64, 66, [{ id: ids.medkit, qty: 2 }]),
   // Inside the vault north-west of the yard.
   cache(-27.6, 27.6, [
-    { id: 14, qty: 2 },
-    { id: 11, qty: 24 },
-    { id: 13, qty: 1 },
+    { id: ids.powder, qty: 2 },
+    { id: ids.fuse, qty: 2 },
+    { id: ids.medkit, qty: 1 },
   ]),
+  // The end of the yard harvest row, and beside the city's piles.
+  ...minerals(24, -20.5, 3, 0),
+  ...minerals(74, -46, 0, 2),
 );
 // Bases persist after collection, leaving a physical empty container or pallet.
 export function installSites() {
@@ -90,41 +128,32 @@ const bases = sites.map((s) =>
 );
 const distance = (p: Point, q: Point) =>
   Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
-// Field crafting: turn gathered materials into supplies.
+const of = (id: number, qty: number) => ({ id, qty });
+// Field crafting: turn gathered materials into supplies. A bomb is built up
+// from charcoal, a fuse and black powder.
 export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
-  { makes: 12, qty: 1, cost: [{ id: 6, qty: 10 }] },
+  { makes: ids.bandage, qty: 1, cost: [of(ids.wood, 10)] },
   {
-    makes: 13,
+    makes: ids.medkit,
     qty: 1,
-    cost: [
-      { id: 12, qty: 2 },
-      { id: 8, qty: 6 },
-    ],
+    cost: [of(ids.bandage, 2), of(ids.metal, 6)],
+  },
+  { makes: ids.arrows, qty: 4, cost: [of(ids.wood, 4), of(ids.stone, 2)] },
+  { makes: ids.charcoal, qty: 2, cost: [of(ids.wood, 6)] },
+  {
+    makes: ids.fuse,
+    qty: 2,
+    cost: [of(ids.wood, 2), of(ids.saltpetre, 1)],
   },
   {
-    makes: 9,
-    qty: 4,
-    cost: [
-      { id: 6, qty: 4 },
-      { id: 7, qty: 2 },
-    ],
-  },
-  {
-    makes: 10,
-    qty: 8,
-    cost: [
-      { id: 8, qty: 4 },
-      { id: 7, qty: 2 },
-    ],
-  },
-  { makes: 11, qty: 12, cost: [{ id: 8, qty: 8 }] },
-  {
-    makes: 14,
+    makes: ids.powder,
     qty: 1,
-    cost: [
-      { id: 8, qty: 6 },
-      { id: 7, qty: 4 },
-    ],
+    cost: [of(ids.saltpetre, 3), of(ids.sulfur, 1), of(ids.charcoal, 1)],
+  },
+  {
+    makes: ids.bomb,
+    qty: 1,
+    cost: [of(ids.powder, 1), of(ids.metal, 2), of(ids.fuse, 1)],
   },
 ];
 export const recipeText = (r: (typeof recipes)[number]) =>
@@ -135,7 +164,10 @@ export const recipeText = (r: (typeof recipes)[number]) =>
   r.cost.map((c) => c.qty + " " + items[c.id].name).join(" + ");
 export class Inventory {
   stock = materials.map((m) => m.stock);
-  other = [0, 32, 0, 2, 0, 1];
+  // Carried supplies after the materials, in item order from Arrows.
+  other: number[] = supplies
+    .slice(materials.length)
+    .map((s) => (s.name === "Bandage" ? 2 : 0));
   remaining = sites.map((s) => s.uses);
   // Progression multipliers, set through Combat.apply.
   loot = 1;
@@ -148,33 +180,46 @@ export class Inventory {
     id: p.slot,
     qty: 1,
     loaded: weapons[p.slot].capacity,
-    bonus: weapons[p.slot].capacity * 4,
+    // The bow comes with a quiver.
+    bonus: weapons[p.slot].mode === "arrow" ? 12 : 0,
   }));
   gear = weapons.map((w, i) => {
-    const ammo = this.other,
-      owned = [0, 1, 4].includes(i);
+    const other = this.other,
+      arrow = w.mode === "arrow",
+      // Arrows lead the other supplies.
+      quiver = 0,
+      owned = i < 2;
     return {
       owned,
       loaded: owned ? w.capacity : 0,
+      // The bow draws from the carried arrows.
       get reserve() {
-        return w.capacity ? ammo[i - 3] : 0;
+        return arrow ? other[quiver] : 0;
       },
       set reserve(q: number) {
-        if (w.capacity && Number.isSafeInteger(q) && q >= 0) ammo[i - 3] = q;
+        if (arrow && Number.isSafeInteger(q) && q >= 0) other[quiver] = q;
       },
     };
   });
   count(id: number) {
-    if (id < 6) return Number(this.gear[id]?.owned ?? false);
-    return (id < 9 ? this.stock[id - 6] : this.other[id - 9]) ?? 0;
+    if (id < ids.wood) return Number(this.gear[id]?.owned ?? false);
+    return (
+      (id < ids.arrows
+        ? this.stock[id - ids.wood]
+        : this.other[id - ids.arrows]) ?? 0
+    );
   }
   private change(id: number, qty: number) {
     const next = this.count(id) + qty;
-    if (id < 6 || !items[id] || !Number.isSafeInteger(next) || next < 0)
+    if (id < ids.wood || !items[id] || !Number.isSafeInteger(next) || next < 0)
       return false;
-    if (id < 9) this.stock[id - 6] = next;
-    else this.other[id - 9] = next;
+    if (id < ids.arrows) this.stock[id - ids.wood] = next;
+    else this.other[id - ids.arrows] = next;
     return true;
+  }
+  // Add carried supplies, as a grant rather than a find.
+  give(id: number, qty: number) {
+    return this.change(id, qty);
   }
   // Use up carried supplies. Fails without spending if there are too few.
   spend(id: number, qty = 1) {
@@ -193,7 +238,7 @@ export class Inventory {
     return "Crafted " + r.qty + " " + items[r.makes].name;
   }
   heal(p: Player, id: number) {
-    const gain = supplies[id - 6]?.heal;
+    const gain = supplies[id - ids.wood]?.heal;
     if (!gain || !this.count(id)) return "No healing supply";
     // Health is shown rounded up, so judge and heal by that.
     const shown = Math.ceil(p.health);
@@ -207,21 +252,21 @@ export class Inventory {
   drop(p: Player, id: number, all = false) {
     if (!id || !this.count(id) || !p.grounded) return false;
     const position = { x: p.x, y: p.y, z: p.z };
-    if (id < 6) {
-      const gun = this.gear[id];
+    if (id < ids.wood) {
+      const weapon = this.gear[id];
       this.drops.push({
         ...position,
         id,
         qty: 1,
-        loaded: gun.loaded,
+        loaded: weapon.loaded,
         own: true,
       });
-      gun.loaded = 0;
-      gun.owned = false;
+      weapon.loaded = 0;
+      weapon.owned = false;
     } else {
       const qty = all
         ? this.count(id)
-        : Math.min(this.count(id), supplies[id - 6].drop);
+        : Math.min(this.count(id), supplies[id - ids.wood].drop);
       if (!this.change(id, -qty)) return false;
       const existing = this.drops.find(
         (d) => d.id === id && distance(d, p) < 0.45,
@@ -268,7 +313,7 @@ export class Inventory {
     const obj = this.nearby(p);
     if (!obj) return { message: "Nothing nearby" };
     if ("id" in obj) {
-      if (obj.id < 6) {
+      if (obj.id < ids.wood) {
         const gear = this.gear[obj.id];
         if (gear.owned) return { message: "Already equipped" };
         gear.owned = true;
@@ -279,7 +324,7 @@ export class Inventory {
       this.drops.splice(this.drops.indexOf(obj), 1);
       return {
         message: "+" + obj.qty + " " + items[obj.id].name,
-        slot: obj.id < 6 ? obj.id : undefined,
+        slot: obj.id < ids.wood ? obj.id : undefined,
         gained: obj.own ? [] : [{ id: obj.id, qty: obj.qty }],
       };
     }

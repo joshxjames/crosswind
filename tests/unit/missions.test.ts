@@ -5,7 +5,7 @@ import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { move, spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
-import { installSites, sites } from "../../src/inventory";
+import { ids, installSites, sites } from "../../src/inventory";
 import { plantCover } from "../../src/stealth";
 import { installRides } from "../../src/rides";
 import { solids } from "../../src/world";
@@ -131,9 +131,9 @@ it("filters events by target, item and material", () => {
   expect(sweep.progress[0]).toBe(2);
   const depot = new Tracker(get("supply-run"));
   depot.update(facts(), [
-    { type: "collect", id: 6, qty: 30 },
-    { type: "collect", id: 7, qty: 9 },
-    { type: "collect", id: 10, qty: 8 },
+    { type: "collect", id: ids.wood, qty: 30 },
+    { type: "collect", id: ids.stone, qty: 9 },
+    { type: "collect", id: ids.saltpetre, qty: 8 },
   ]);
   expect(depot.progress).toEqual([24, 9, 0, 0]);
   const tower = new Tracker(get("watchtower"));
@@ -155,9 +155,9 @@ it("fails on the clock, on detection and on civilian harm", () => {
   expect(timed.remaining).toBeCloseTo(1 / 60);
   timed.update(facts({ z: 30 }));
   expect([timed.status, timed.reason]).toEqual(["failed", "Time up"]);
-  expect(timed.update(facts(), [{ type: "collect", id: 8, qty: 24 }])).toEqual(
-    [],
-  );
+  expect(
+    timed.update(facts(), [{ type: "collect", id: ids.metal, qty: 24 }]),
+  ).toEqual([]);
   const quiet = new Tracker(get("silent-blade"));
   quiet.update(facts({ civilianHurt: true }));
   expect(quiet.status).toBe("active");
@@ -191,7 +191,8 @@ it("completes the range mission through real combat damage", () => {
   restoreRange();
   const c = new Combat(),
     t = new Tracker(get("range-clear"));
-  const p = { ...spawn(), x: -17, z: -17 };
+  // The dagger from its rack on the left.
+  const p = { ...spawn(), x: -21, z: -17 };
   c.step(p, new Set(["KeyG"]), 0, 0, p);
   t.update(facts(), c.events.splice(0));
   expect(t.done(1)).toBe(true);
@@ -221,7 +222,7 @@ it("reports harvests, patrol defeats, takedowns, distractions and builds", () =>
   const q = { ...spawn(), x: pile.x, z: pile.z - 1 };
   c.previous.clear();
   c.step(q, new Set(["KeyG"]), 0, 0, q);
-  expect(c.events).toEqual([{ type: "collect", id: 6, qty: 12 }]);
+  expect(c.events).toEqual([{ type: "collect", id: ids.wood, qty: 12 }]);
   c.events.length = 0;
   const builder = { ...spawn(), x: 20, z: -18 };
   const wall = { slot: 0, turn: 0, mat: 1, x: 20, z: -14, y: 0 };

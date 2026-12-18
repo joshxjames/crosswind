@@ -20,7 +20,7 @@ import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { opportunity } from "../../src/stealth";
 import { spawn } from "../../src/controller";
-import { sites } from "../../src/inventory";
+import { bowSlot, ids, sites } from "../../src/inventory";
 import { plans } from "../../src/building";
 
 function clear(id: string, ticks = 600, sides = false) {
@@ -103,12 +103,12 @@ it("awards discovery experience once per landmark", () => {
 it("derives neutral perks for a new career and every ability by its level", () => {
   expect(perks(fresh())).toEqual(basePerks());
   const p = { ...fresh(), xp: need(6), reinforced: 2, thrift: 1 };
-  p.weapons[4] = 2;
+  p.weapons[bowSlot] = 2;
   const k = perks(p);
   expect([k.reload, k.noise, k.heal, k.reach, k.loot]).toEqual([
     0.8, 0.6, 1.4, 0.6, 1.25,
   ]);
-  expect(k.damage[4]).toBeCloseTo(1.3);
+  expect(k.damage[bowSlot]).toBeCloseTo(1.3);
   expect(k.structure).toBeCloseTo(1.4);
   expect(k.cost).toBeCloseTo(0.9);
   expect(abilities.map((a) => a.level)).toEqual([2, 3, 4, 5, 6]);
@@ -117,20 +117,23 @@ it("applies perks inside combat, inventory, stealth and construction", () => {
   restoreRange();
   const p = { ...spawn(), x: -19, z: -17 };
   const profile = { ...fresh(), xp: need(6), reinforced: 1, thrift: 2 };
-  profile.weapons[4] = 2;
+  profile.weapons[bowSlot] = 2;
   const c = new Combat();
   c.apply(perks(profile));
-  // Pistol: 35 x 1.3 rounds to 46, and the reload shortens from 66 to 53.
-  c.slot = 4;
+  // Bow: 55 x 1.3 rounds to 72, and nocking shortens from 32 ticks to 26.
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.pack.give(ids.arrows, 4);
+  c.slot = bowSlot;
   const bot = c.targets[1];
   c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: 1.2, z: p.z });
-  expect(bot.hp).toBe(54);
-  c.step(p, new Set(["KeyT"]), 0, 0, p);
-  expect(c.reload).toBe(53);
+  expect(c.reload).toBe(26);
+  for (let i = 0; i < 15; i++) c.step(p, new Set(), 0, 0, p);
+  expect(bot.hp).toBe(28);
   // Scavenger and field medic.
-  expect(c.pack.collect(sites[1]).gained).toEqual([{ id: 6, qty: 15 }]);
+  expect(c.pack.collect(sites[1]).gained).toEqual([{ id: ids.wood, qty: 15 }]);
   p.health = 10;
-  expect(c.pack.heal(p, 12)).toBe("+35 HP");
+  expect(c.pack.heal(p, ids.bandage)).toBe("+35 HP");
   // Thrift and reinforced frames.
   const builder = { ...spawn(), x: 20, z: -18 };
   const wood = c.build.stock[0];

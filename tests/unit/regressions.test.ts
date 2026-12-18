@@ -22,7 +22,7 @@ import {
   stepMovers,
   onMover,
 } from "../../src/rides";
-import { installSites } from "../../src/inventory";
+import { bowSlot, ids, installSites } from "../../src/inventory";
 import { DayCycle, sky, skyLabel, startHour } from "../../src/daylight";
 import { Governor } from "../../src/profile";
 import { Cues } from "../../src/sound";
@@ -167,18 +167,22 @@ it("aims past anyone standing between the camera and the player", () => {
   const front = npc(0, -19, 100),
     behind = npc(0.45, -27.2);
   c.targets.push(front, behind);
-  c.slot = 4;
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.slot = bowSlot;
   c.step(p, new Set(["Fire"]), 0, 0.12, eye);
+  for (let i = 0; i < 30; i++) c.step(p, new Set(), 0, 0.12, eye);
   expect(behind.hp).toBe(60);
   expect(front.hp).toBeLessThan(100);
 });
-it("lets a reload wait through a roll and clicks a dry trigger slowly", () => {
+it("lets nocking an arrow wait through a roll and tries an empty bow slowly", () => {
   const p = spawn(),
     c = new Combat(),
     eye = { x: 0, y: 2, z: -7 };
-  c.equip(4);
-  c.ammo.loaded = 2;
-  c.step(p, new Set(["KeyT"]), 0, 0, eye);
+  c.bag[bowSlot].owned = true;
+  c.pack.give(ids.arrows, 3);
+  c.equip(bowSlot);
+  c.step(p, new Set(), 0, 0, eye);
   expect(c.reload).toBeGreaterThan(0);
   const left = c.reload;
   p.tr.action = "Roll";
@@ -186,7 +190,7 @@ it("lets a reload wait through a roll and clicks a dry trigger slowly", () => {
   expect(c.reload).toBe(left);
   p.tr.action = "";
   for (let i = 0; i < 200; i++) c.step(p, new Set(), 0, 0, eye);
-  expect(c.ammo.loaded).toBe(8);
+  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 2]);
   c.ammo.loaded = 0;
   c.ammo.reserve = 0;
   c.cues.length = 0;
@@ -280,7 +284,7 @@ it("does not count dropped and recollected supplies as gathering", () => {
   installSites();
   const c = new Combat(),
     p = { ...spawn(), x: 30, z: 30 };
-  c.discard(p, 6);
+  c.discard(p, ids.wood);
   c.events.length = 0;
   c.step(p, new Set(["KeyG"]), 0, 0, { x: 30, y: 2, z: 25 });
   expect(c.events.filter((e) => e.type === "collect")).toEqual([]);
@@ -289,18 +293,18 @@ it("does not count dropped and recollected supplies as gathering", () => {
 it("heals by the health shown and pays the loot bonus fairly", () => {
   const c = new Combat(),
     p = { ...spawn(), health: 99.4 };
-  expect(c.pack.heal(p, 12)).toBe("Health full");
+  expect(c.pack.heal(p, ids.bandage)).toBe("Health full");
   p.health = 95.5;
-  expect(c.pack.heal(p, 12)).toBe("+4 HP");
+  expect(c.pack.heal(p, ids.bandage)).toBe("+4 HP");
   expect(p.health).toBe(100);
   installSites();
   c.pack.loot = 1.25;
   // Four single medkits at +25% make five, not eight.
   let total = 0;
   for (let i = 0; i < 4; i++) {
-    const raw = 1 * c.pack.loot + (c.pack.carry[13] ?? 0);
+    const raw = 1 * c.pack.loot + (c.pack.carry[ids.medkit] ?? 0);
     const qty = Math.floor(raw + 1e-9);
-    c.pack.carry[13] = raw - qty;
+    c.pack.carry[ids.medkit] = raw - qty;
     total += qty;
   }
   expect(total).toBe(5);
@@ -318,7 +322,7 @@ it("refuses to drop items while riding a moving platform", () => {
   };
   expect(onMover(p)).toBe(true);
   const c = new Combat();
-  expect(c.discard(p, 6)).toBe(false);
+  expect(c.discard(p, ids.wood)).toBe(false);
   stepMovers();
   resetMovers();
 });

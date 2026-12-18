@@ -46,7 +46,7 @@ export type View = {
   anim?: () => string;
   assets?: string;
   quality?: (q: import("./quality").Quality) => void;
-  // Where the held gun's barrel ends, relative to the player, as last drawn.
+  // Where the bow's arrow sits, relative to the player, as last drawn.
   muzzle?: () => Point | undefined;
   // Change only the render resolution, for adaptive resolution.
   scale?: (level: number) => void;

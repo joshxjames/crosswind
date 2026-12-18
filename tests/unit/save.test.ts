@@ -17,7 +17,7 @@ import { mission, Tracker } from "../../src/missions";
 import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { spawn } from "../../src/controller";
-import { sites } from "../../src/inventory";
+import { bowSlot, ids, Inventory, sites } from "../../src/inventory";
 import { solids } from "../../src/world";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -54,10 +54,11 @@ function session() {
   c.damage({ target: c.targets[4], amount: 25 });
   c.damage({ target: c.patrol.agents[2].target, amount: 500 });
   c.pack.collect(sites[0]);
-  c.bag[5].owned = true;
-  c.bag[5].loaded = 7;
-  c.equip(5);
-  c.pack.drop(p, 7);
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.equip(bowSlot);
+  c.pack.give(ids.bomb, 2);
+  c.pack.drop(p, ids.stone);
   const wall = c.build.place(
     { slot: 8, turn: 1, mat: 2, x: 20, z: -14, y: 0 },
     p,
@@ -221,8 +222,9 @@ it("captures and restores a checkpoint through storage form", () => {
   const q = spawn();
   restore(save.run!, next, q);
   expect([q.x, q.z, q.health, q.stamina]).toEqual([20, -18, 64, 40]);
-  expect(next.slot).toBe(5);
-  expect(next.ammo.loaded).toBe(7);
+  expect(next.slot).toBe(bowSlot);
+  expect(next.ammo.loaded).toBe(1);
+  expect(next.pack.count(ids.bomb)).toBe(2);
   expect(next.pack.stock).toEqual(c.pack.stock);
   expect(next.pack.other).toEqual(c.pack.other);
   expect(next.pack.remaining[0]).toBe(0);
@@ -238,6 +240,92 @@ it("captures and restores a checkpoint through storage form", () => {
   expect(door.bodies.every((b) => solids.includes(b))).toBe(true);
   const resumed = new Tracker(mission(save.run!.mission)!, save.run);
   expect([resumed.progress, resumed.elapsed]).toEqual([[1, 0], 1234]);
+  next.build.clear();
+  restoreRange();
+});
+it("upgrades a version 6 save: guns out, grenades to bombs, ids shifted", () => {
+  const { c, p, t } = session();
+  const run = capture(c, p, 1.5, 0.3, t);
+  c.build.clear();
+  restoreRange();
+  const spot = { x: 20, y: 0, z: -18 };
+  // A save as version 6 wrote it: six weapons with the rifle in hand,
+  // arrows, pistol rounds, rifle rounds, bandages, medkits and grenades,
+  // fifteen loot sites, and dropped stacks numbered the old way.
+  const six = clone({
+    ...career(),
+    version: 6,
+    profile: { ...career().profile, weapons: [0, 1, 0, 0, 1, 0] },
+    settings: {
+      ...career().settings,
+      bindings: {
+        ...career().settings.bindings,
+        reload: "KeyT",
+        weapon5: "Digit5",
+        weapon6: "Digit6",
+        grenade: "KeyO",
+      },
+    },
+    run: {
+      ...run,
+      slot: 5,
+      gear: [
+        { owned: true, loaded: 0 },
+        { owned: true, loaded: 0 },
+        { owned: false, loaded: 0 },
+        { owned: true, loaded: 1 },
+        { owned: true, loaded: 6 },
+        { owned: true, loaded: 20 },
+      ],
+      other: [5, 24, 12, 3, 1, 2],
+      remaining: run.remaining.slice(0, 15),
+      drops: [
+        { ...spot, id: 3, qty: 1, loaded: 1, bonus: 0, own: true },
+        { ...spot, id: 4, qty: 1, loaded: 8, bonus: 32 },
+        { ...spot, id: 7, qty: 10, own: true },
+        { ...spot, id: 10, qty: 8 },
+        { ...spot, id: 11, qty: 24 },
+        { ...spot, id: 13, qty: 1 },
+        { ...spot, id: 14, qty: 1 },
+      ],
+    },
+  });
+  delete (six.settings.bindings as { bomb?: string }).bomb;
+  const save = parse(six).save!;
+  expect(save.version).toBe(VERSION);
+  expect(VERSION).toBe(7);
+  // Gun ranks are dropped and their points handed back.
+  expect(save.profile.weapons).toEqual([0, 1, 0, 0]);
+  // The grenade key carries over to the bomb.
+  expect(save.settings.bindings.bomb).toBe("KeyO");
+  expect(save.settings.bindings).not.toHaveProperty("reload");
+  const r = save.run!;
+  expect(r.slot).toBe(0);
+  expect(r.gear).toEqual(six.run.gear.slice(0, 4));
+  expect(r.other).toEqual([5, 3, 1, 2, 0, 0, 0, 0, 0]);
+  expect(r.remaining).toEqual([...run.remaining.slice(0, 15), 3, 3, 3, 3]);
+  expect(r.remaining.length).toBe(sites.length);
+  expect(r.drops.map((d) => [d.id, d.qty])).toEqual([
+    [bowSlot, 1],
+    [ids.stone, 10],
+    [ids.medkit, 1],
+    [ids.bomb, 1],
+  ]);
+  expect(r.drops[0]).toMatchObject({ loaded: 1, own: true });
+  // And it loads into a session as the new shape.
+  restoreRange();
+  const next = new Combat();
+  next.patrol = new Patrol(next);
+  restore(r, next, spawn());
+  expect(next.slot).toBe(0);
+  expect(next.bag.length).toBe(4);
+  expect(next.bag[bowSlot]).toMatchObject({ owned: true, loaded: 1 });
+  expect(
+    [ids.arrows, ids.bandage, ids.medkit, ids.bomb].map((id) =>
+      next.pack.count(id),
+    ),
+  ).toEqual([5, 3, 1, 2]);
+  expect(next.pack.other.length).toBe(new Inventory().other.length);
   next.build.clear();
   restoreRange();
 });

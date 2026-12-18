@@ -112,8 +112,6 @@ it("produces every model within the contract", () => {
     "weapon.sword",
     "weapon.dagger",
     "weapon.bow",
-    "weapon.pistol",
-    "weapon.rifle",
     "prop.barrel",
     "prop.crate",
     "prop.cell",
@@ -171,10 +169,8 @@ it("gives weapons a grip at the origin and their other sockets", () => {
     if (s.id !== "weapon.bow")
       expect(b.max[2], s.id).toBeGreaterThan(-b.min[2]);
   }
-  expect(entry("weapon.rifle").sockets).toMatchObject({
-    muzzle: [0, 0, 0.895],
-    support: [0, -0.03, 0.3],
-  });
+  // No guns: only blades and the bow.
+  expect(sources.filter((x) => x.category === "weapons").length).toBe(3);
 });
 it("generates simpler stand-ins only where they help", () => {
   const barrel = entry("prop.barrel");
@@ -268,6 +264,7 @@ it("stores each clip so that it plays back as the game samples it", () => {
 });
 it("catches broken models and manifests", () => {
   const sword = entry("weapon.sword");
+  const barrel = built.manifest.assets.findIndex((a) => a.id === "prop.barrel");
   const problems = (
     change: (m: Manifest, files: Map<string, Uint8Array>) => void,
   ) => {
@@ -289,14 +286,14 @@ it("catches broken models and manifests", () => {
   expect(problems((m) => (m.assets[0].triangles = 2))).toMatch(
     /triangle count/,
   );
-  expect(problems((m) => (m.assets[5].collision!.size = [1, 1, 1]))).toMatch(
-    /collision box/,
-  );
+  expect(
+    problems((m) => (m.assets[barrel].collision!.size = [1, 1, 1])),
+  ).toMatch(/collision box/);
   expect(problems((m) => (m.assets[0].sockets.pommel = [0, 0, -0.2]))).toMatch(
     /missing socket pommel/,
   );
   expect(problems((_, f) => f.delete(sword.model))).toMatch(/file is missing/);
-  expect(problems((m) => (m.assets[5].lods[0].triangles = 999))).toMatch(
+  expect(problems((m) => (m.assets[barrel].lods[0].triangles = 999))).toMatch(
     /not simpler/,
   );
   // Tamper with the file itself: reversed winding, then a changed byte.

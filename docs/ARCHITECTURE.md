@@ -9,9 +9,11 @@ The ground query uses a reusable Havok PhysicsRaycastResult. Geometric capsule c
 
 ## Combat
 
-src/combat.ts owns weapon definitions, six inventory slots, finite reserves, timing, target damage events and bot responses. One fixed simulation tick follows movement. Traversal cancels reloads and prevents attacks. Camera rays choose the aim point, then an independent player-origin ray checks obstruction. Arrows use swept segments with gravity. All melee definitions share a forward arc with visibility checks.
+src/combat.ts owns weapon use, timing, target damage events and bot responses. There are four weapons, defined in src/catalog.ts: fists, sword, dagger and bow. There are no guns. One fixed simulation tick follows movement. Traversal pauses the bow's nocking and prevents attacks. Camera rays choose the aim point, then an independent player-origin ray checks obstruction. Arrows use swept segments with gravity, and the bow nocks the next arrow from the carried stack by itself after each shot; there is no reload action. All melee definitions share a forward arc with visibility checks.
 
-src/combatVisuals.ts uses hand-relative transforms and a pool of tracer meshes. Target boxes share the movement and traversal solids list. Defeat removes the box and the renderer disposes its static Havok aggregate. Restart restores both. Built cover registers with both systems and shares the combat target list.
+Bombs are the thrown weapon. Combat.throwBomb spends one and lobs it at the aim point. Each tick Combat.roll applies gravity and moves the bomb one axis at a time with a short ray per axis, so it bounces off walls with a tenth of its speed, scrubs speed on a hard landing and rolls to a stop on the ground. The fuse burns for fuseTicks (180, three seconds) whatever happens, and then the bomb goes through Combat.explode. A fuse cue repeats every 24 ticks while it burns.
+
+src/combatVisuals.ts uses hand-relative transforms and a pool of tracer meshes. An archer's arrow is a trace flagged arrow, drawn as a short shaft flying from bow to mark over its life rather than a line. A lit bomb is a sphere with a collar, a fuse that shortens as it burns and a glowing tip; the renderer raises a few fuse sparks at one live bomb a frame. Target boxes share the movement and traversal solids list. Defeat removes the box and the renderer disposes its static Havok aggregate. Restart restores both. Built cover registers with both systems and shares the combat target list.
 
 ## Construction
 
@@ -21,13 +23,13 @@ The builder validates placement before charging inventory. A structure owns one 
 
 ## Inventory
 
-Each Combat instance owns one Inventory. src/catalog.ts defines weapon and material data. src/inventory.ts defines supply types, rarity, loot, sources and drop transactions. IDs 0 through 5 are fixed equipment slots. IDs 6 through 8 are the three material stacks. IDs 9 through 11 are ammunition reserves and 12 through 13 are healing supplies. Builder.stock and weapon reserve accessors share these quantities. The UI holds selection only.
+Each Combat instance owns one Inventory. src/catalog.ts defines weapon and material data. src/inventory.ts defines supply types, rarity, loot, sources, recipes and drop transactions. Item ids index one flat list: ids 0 to 3 are the weapons, 4 to 6 the three material stacks, then arrows, bandage, medkit, bomb, saltpetre, sulfur, charcoal, black powder and fuse. Use the named ids export rather than numbers. Builder.stock and the bow's reserve accessor share these quantities. Inventory.give adds supplies without counting as a find. The UI holds selection only.
 
-Initial pickup weapons include their starter ammunition once. Dropping a weapon transfers its loaded count to a world item and leaves reserve ammunition in its original stack. The inventory removes consumed drops and tracks depleted sites separately from static definitions. A new round replaces the inventory. src/packScreen.ts presents pause-time actions and src/combatVisuals.ts renders the available drops and remaining loot.
+The bow's pad includes twelve arrows once. Dropping a weapon transfers its nocked arrow to a world item and leaves the spare arrows in their stack. No chest or pile holds a bomb: bombs come only from the bomb recipe. Saltpetre and sulfur piles stand at the end of the yard's harvest row and beside the city's piles; they and any later sites are appended to the site list, whose order checkpoints store. The inventory removes consumed drops and tracks depleted sites separately from static definitions. A new round replaces the inventory. src/packScreen.ts presents pause-time actions and src/combatVisuals.ts renders the available drops and remaining loot.
 
 ## Local NPC simulation
 
-src/patrol.ts contains the routine, alert and engaged states, individual profiles, perception and attack timing. Agents update movement every simulation tick. Perception and decisions are distributed across six tick phases. Alert agents remember the last visible or audible location. Close-range attacks use facing, roll and parry checks. The ranged agent rechecks line of sight when its wind-up expires. Combat targets share the weapon damage path. The civilian never attacks and is excluded from hostile totals.
+src/patrol.ts contains the routine, alert and engaged states, individual profiles, perception and attack timing. Agents update movement every simulation tick. Perception and decisions are distributed across six tick phases. Alert agents remember the last visible or audible location. Close-range attacks use facing, roll and parry checks. The archer draws for 48 ticks, rechecks line of sight when the draw ends, looses an arrow resolved at once along the line (drawn as a flying arrow) and rests 96 ticks. An arrow blocked by built cover damages the cover. Combat targets share the weapon damage path. The civilian never attacks and is excluded from hostile totals.
 
 src/navigation.ts uses a one-metre grid graph with cached static edge clearance and a separate obstacle list for live builds. Breadth-first searches run on demand. A construction revision invalidates planned routes. Non-building collider changes refresh cached clearance. Unreachable destinations wait before retrying. The two elite vault links and the east stair and roof route are explicitly mapped to the training yard. Update these when moving the hurdles or building.
 
@@ -69,9 +71,9 @@ src/clips.ts holds the authored keyframes as joint angles in degrees with an opt
 
 src/animator.ts turns a Motion request into a pose. The base layer picks a whole-body clip from the movement state and scales its playback to ground speed. The upper layer plays combat actions through a joint mask that leaves the hips and legs to the base layer. A clip change freezes the current pose and fades from it, so no transition jumps. An upper clip can follow an external phase, which keeps attacks locked to the combat timers. Events crossed during an update are listed on the animator.
 
-src/characterMotion.ts reads gameplay and never writes it. PlayerDriver and AgentDriver translate player, combat and patrol state into Motion. Grounding samples the collision boxes under each foot, sinks the hips for the lower foot and solves each leg with two-bone inverse kinematics. gripHands places both hands on the gripped ledge, bar or swing point. A bar swing treats the feet as a pendulum bob that can hang further from the bar than the body is long, so swingMount lifts and tilts the drawn figure to hang from the bar while gameplay keeps its own position. supportHand pins the trigger hand of a shouldered gun and brings the off hand to the barrel.
+src/characterMotion.ts reads gameplay and never writes it. PlayerDriver and AgentDriver translate player, combat and patrol state into Motion. Grounding samples the collision boxes under each foot, sinks the hips for the lower foot and solves each leg with two-bone inverse kinematics. gripHands places both hands on the gripped ledge, bar or swing point. A bar swing treats the feet as a pendulum bob that can hang further from the bar than the body is long, so swingMount lifts and tilts the drawn figure to hang from the bar while gameplay keeps its own position.
 
-src/character.ts builds the Babylon figure for a rig: a transform node per joint, a linked Skeleton, and one skinned mesh of blocks whose vertices near a joint share weight with the parent. socket returns an attachment node on any joint. src/babylon.ts and src/patrolVisuals.ts own one animator per figure. Weapons follow the right palm computed from the solved pose. Patrol figures use the same clips on different proportions.
+src/character.ts builds the Babylon figure for a rig: a transform node per joint, a linked Skeleton, and one skinned mesh of blocks whose vertices near a joint share weight with the parent. socket returns an attachment node on any joint. src/babylon.ts and src/patrolVisuals.ts own one animator per figure. Weapons follow the right palm computed from the solved pose. Archers carry a bow built from boxes on their hand socket, and play aim while drawing. Patrol figures use the same clips on different proportions.
 
 Movement, collision and combat timing remain with the gameplay systems. To add an animation, add a clip and map a state or action to it. A rig imported from a modelling tool can replace the procedural mesh if it follows the joint names, or its clips can pass through retarget.
 
@@ -87,19 +89,19 @@ Builder.settle marks the pieces that rest on the world, then repeatedly adds pie
 
 Combat.damage takes an optional source (shot, melee or blast). Against a structure it scales the amount by structureDamage, which is what makes built pieces sturdy; with no source the amount is applied as it is, as unit tests and scripted damage expect. Explosions measure structures from their nearest face. Each hit on a structure leaves a chip on Builder.chips that src/buildVisuals.ts drains for dust; it also swaps the material of a worn piece for a darker one in four steps and raises dust and smoke for pieces that leave with no health. Checkpoints store structure health as a fraction of its maximum, so retuning health needs no save version.
 
-Inventory.craft checks every ingredient before spending any. Recipes are data in src/inventory.ts.
+Inventory.craft checks every ingredient before spending any. Recipes are data in src/inventory.ts. The bomb chain is wood into charcoal, wood and saltpetre into fuses, saltpetre, sulfur and charcoal into black powder, and powder, metal and a fuse into a bomb.
 
-## Props, grenades, weather and enemy abilities
+## Props, bombs, weather and enemy abilities
 
 src/props.ts defines the vault, glass, barrels, the pushable crate, the pressure plate and the gate. stepProps runs before movement each tick. A push needs the player grounded against a crate face and moving into it, moves the crate along one axis, and is refused if the crate would overlap any other collision box. The gate eases open while the plate is held and stays open while the player stands in the gateway. Crate and gate positions are not stored in checkpoints and return to their start on reset.
 
-Glass and barrels are combat targets of kind prop, listed after the bots and crates. Their order is fixed because the renderer and checkpoints address fixed targets by index. Combat.explode damages every target within a radius with linear falloff and records a blast, which hurts the player on its first tick. A barrel's destroy callback calls explode, so barrels chain. Grenades are swept projectiles with gravity that explode on contact.
+Glass and barrels are combat targets of kind prop, listed after the bots and crates. Their order is fixed because the renderer and checkpoints address fixed targets by index. Combat.explode damages every target within a radius with linear falloff and records a blast, which hurts the player on its first tick. A barrel's destroy callback calls explode, so barrels chain. Bombs explode where they lie when their fuse runs out, not on contact.
 
 src/weather.ts is a tick-counted cycle. The main loop copies its conditions onto Combat.conditions in the patrol and city areas only. Patrol sight range and every heard radius are multiplied by them. The renderer reads the rain amount for fog, sky and a pool of recycled streaks around the camera.
 
 Alarm calls and charges live in Patrol.decide and Patrol.walk, driven by three per-agent timers.
 
-The save format is at version 2. Version 1 checkpoints gain an empty grenade count and an unopened vault chest through the first migration step.
+The save format was at version 2 here. Version 1 checkpoints gain an empty grenade count and an unopened vault chest through the first migration step.
 
 ## Water, rope and carrying
 
@@ -121,7 +123,7 @@ src/textures.ts generates every texture as bytes from fixed seeds: tiling height
 
 src/materials.ts keeps one physically based material per palette colour and finish. Boxes are built with texture coordinates in metres so detail repeats evenly on any size. Large upright blocks take the window finish, whose glow rises after dark. Loaded models and figures have no texture coordinates and take the smooth finish. Markers, bars and tracers use unlit materials. There is no environment map: surfaces are lit by the sun or moon and a hemispheric fill only.
 
-src/atmosphere.ts owns the two lights, the shadow generator, the vertex-coloured sky dome, sun and moon discs, instanced stars and the fog. Only meshes near the player are drawn into the shadow map. src/effects.ts pools one particle system per kind of burst and a ring of scorch decals. The renderer raises bursts from animation events, new blasts, new shot traces and entering water, which is the first consumer of the animation events.
+src/atmosphere.ts owns the two lights, the shadow generator, the vertex-coloured sky dome, sun and moon discs, instanced stars and the fog. Only meshes near the player are drawn into the shadow map. src/effects.ts pools one particle system per kind of burst and a ring of scorch decals. The game calls scene.render from its own frame loop, so Babylon's animation ratio does not follow real time; Effects.update sets each system's step from the frame's seconds so particles live for their stated lifetimes. The renderer raises bursts from animation events, new blasts, new shot traces and entering water, which is the first consumer of the animation events.
 
 The quality presets change shadow map size, grass, render resolution, tone mapping and the post-processing pipeline. Version 3 of the save format added the graphics setting.
 
@@ -149,7 +151,9 @@ src/bindings.ts is pure. It lists every action with a label, a context of play o
 
 In src/main.ts every key and mouse event goes through one function that handles the fixed keys and looks the rest up in the keymap. No gameplay system reads a physical key. The tokens are still spelled like the original keys, for example KeyG for collect, so the simulation and its tests did not change. A controller or touch layer would produce the same tokens. Neither exists.
 
-src/controlsScreen.ts is the rebinding screen. It captures the next key or mouse button in the capture phase so the game never sees it. The save format is at version 6, which added the bindings. A stored binding is checked against the list of actions, and an action added later takes its default.
+src/controlsScreen.ts is the rebinding screen. It captures the next key or mouse button in the capture phase so the game never sees it. Version 6 of the save format added the bindings. A stored binding is checked against the list of actions, and an action added later takes its default.
+
+Version 7 removed the guns. Its migration drops the pistol and rifle from the gear list, their ranks from the profile (which hands the points back) and their rounds from the carried supplies, puts a player holding a gun back on fists, turns carried and dropped grenades into bombs, renumbers every other dropped item to its new id with itemsSix, adds empty stacks for the bomb materials and full uses for the four mineral piles, and moves a key bound to the grenade onto the bomb.
 
 ## Debug and developer tools
 

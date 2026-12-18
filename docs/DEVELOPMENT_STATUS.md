@@ -1,3 +1,14 @@
+# Guns out, crafted bombs in
+
+- The pistol and rifle are gone, with their rounds, models, sounds, poses, reload key (T) and upgrade ranks. The weapons are fists, sword, dagger and bow, on keys 1 to 4. The bow still nocks its own arrows; the HUD says Nocking while it does. Quick hands now nocks 20% faster.
+- Ranged guards are archers: they draw a bow for 0.8 s (gold bar over the head), loose an arrow drawn as a short shaft flying at you, then rest 1.6 s (was 1.4 s). Damage and range are as before, and an arrow that meets built cover damages it. They carry a bow.
+- Grenades are now bombs: a black iron ball with a short fuse that sparks, glows and hisses. K lights and throws it in the same arc; it bounces off what it hits, rolls a little and goes off 3 s after leaving the hand with the old blast (90 at the centre, 4 m, three times against built pieces).
+- Bombs are only crafted: charcoal from wood, fuses from wood and saltpetre, black powder from 3 saltpetre, 1 sulfur and 1 charcoal, then a bomb from powder, 2 metal and a fuse. New saltpetre and sulfur piles stand at the end of the yard harvest row and in the city; chests that held rounds or grenades now hold saltpetre, sulfur, arrows, or (the vault) black powder and fuses. The combat range starts with the bow, 12 arrows and three bombs; the construction yard with three bombs; the patrol district and the city with the bow and 15 arrows.
+- Save version 7 migrates older saves: guns and their rounds dropped, a gun in hand becomes fists, grenades become bombs, every item id is renumbered, and the grenade key moves to the bomb.
+- Particles lived and drifted about sixteen times longer than intended because the game renders outside Babylon's own loop; they now step by real frame time. Dust, smoke, sparks and blink mist are therefore shorter than before.
+
+What this does not deliver: the archer's bow, its flying arrow and the bomb's bounce were only glimpsed in still screenshots, not watched in play. The fuse hiss was not listened to.
+
 # Play-testing fixes, fourth round
 
 - A caught ledge stays held with no keys down. Before, E had to stay held and hanging drained stamina, dropping the player after about 12 s. Letting go is now C, S at the lowest ledge, Space to jump away, or running out of stamina on moves. E is still held for wall runs, blank-wall grips and swings.

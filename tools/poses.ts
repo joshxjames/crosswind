@@ -13,7 +13,6 @@ import { MeshBuilder } from "@babylonjs/core";
 import { createCharacter } from "../src/character";
 import { clips } from "../src/clips";
 import { sample } from "../src/animator";
-import { supportHand } from "../src/characterMotion";
 import { makeRig, restPose } from "../src/skeleton";
 
 const query = new URLSearchParams(location.search);
@@ -22,7 +21,7 @@ const page = Number(query.get("page") ?? 0),
 const perRow = 2,
   rows = 3,
   phases = [0, 0.4, 0.8];
-const names = [...Object.keys(clips), "rifle hold"];
+const names = Object.keys(clips);
 const shown = names.slice(page * perRow * rows, (page + 1) * perRow * rows);
 
 const canvas = document.querySelector("canvas")!;
@@ -59,10 +58,7 @@ shown.forEach((name, n) => {
       trim: "#ff672d",
     });
     const pose = restPose();
-    if (name === "rifle hold") {
-      sample(clips.aimLong, 0, rig, pose);
-      supportHand(rig, pose, 5, [0, 0.4, -0.4][i], 1);
-    } else sample(clips[name], phase, rig, pose);
+    sample(clips[name], phase, rig, pose);
     figure.apply(pose);
     figure.root.position.set(
       (slot * phases.length + i - (columns - 1) / 2) * spacing,

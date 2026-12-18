@@ -71,30 +71,6 @@ export const sources: Source[] = [
     ],
   },
   {
-    id: "weapon.pistol",
-    category: "weapons",
-    description: "Pistol. Origin at the grip, barrel along +Z.",
-    sockets: { ...grip, muzzle: [0, 0, 0.345] },
-    parts: [
-      part(0, 0, 0.13, 0.12, 0.14, 0.43, ink),
-      part(0, -0.1, 0, 0.1, 0.25, 0.11, gold),
-      part(0, 0.085, 0.3, 0.03, 0.03, 0.04, steel),
-    ],
-  },
-  {
-    id: "weapon.rifle",
-    category: "weapons",
-    description: "Rifle. Origin at the trigger grip, barrel along +Z.",
-    sockets: { ...grip, muzzle: [0, 0, 0.895], support: [0, -0.03, 0.3] },
-    parts: [
-      part(0, 0, 0.2, 0.14, 0.18, 0.71, ink),
-      part(0, 0, 0.7, 0.07, 0.075, 0.39, steel),
-      part(0, -0.13, 0.16, 0.115, 0.3, 0.14, gold),
-      part(0, 0, -0.26, 0.11, 0.15, 0.24, ink),
-      part(0, 0.12, 0.2, 0.04, 0.06, 0.2, steel),
-    ],
-  },
-  {
     id: "prop.barrel",
     category: "props",
     description: "Explosive barrel. Origin at the centre of its base.",

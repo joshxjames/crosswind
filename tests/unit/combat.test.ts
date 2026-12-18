@@ -1,5 +1,6 @@
 import { it, expect, beforeEach, afterEach } from "vitest";
-import { Combat, crates, restoreRange } from "../../src/combat";
+import { Combat, crates, restoreRange, weapons } from "../../src/combat";
+import { bowSlot, ids, items } from "../../src/inventory";
 import { spawn } from "../../src/controller";
 import { solids } from "../../src/world";
 beforeEach(restoreRange);
@@ -13,36 +14,46 @@ function round(z = -17, x = -19) {
   }
   return { p, c, run, bot: c.targets[1] };
 }
-it("requires pickups and preserves ammunition across switches", () => {
-  const { p, c, run } = round();
-  run(1, "Digit6");
+it("requires pickups and keeps the nocked arrow across switches", () => {
+  const { c, run } = round();
+  run(1, "Digit4");
   expect(c.slot).toBe(1);
-  p.x = -17;
+  expect(c.feedback).toBe("Find Bow in the yard");
   run(1, "KeyG");
-  expect(c.slot).toBe(5);
-  run(13, "Fire");
-  expect(c.ammo.loaded).toBe(21);
-  run(1, "Digit2");
-  run(1, "Digit6");
-  expect(c.ammo.loaded).toBe(21);
-});
-it("checks hitscan cooldown, defeat and magazine conservation", () => {
-  const { c, run, bot } = round();
-  run(1, "Digit5", "Fire");
-  run(1);
+  expect(c.slot).toBe(bowSlot);
+  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 12]);
   run(1, "Fire");
-  expect(bot.hp).toBe(65);
-  for (let i = 0; i < 2; i++) {
-    run(20);
-    run(1, "Fire");
-  }
-  expect(c.kills).toBe(1);
-  expect(solids.includes(bot.body)).toBe(false);
-  run(1, "KeyT");
-  run(65);
-  expect(c.ammo.loaded).toBe(5);
-  run(1);
-  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([8, 29]);
+  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([0, 12]);
+  run(40);
+  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 11]);
+  run(1, "Digit2");
+  run(1, "Digit4");
+  expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 11]);
+});
+it("has no guns: four weapons, the bow the only one that shoots", () => {
+  expect(weapons.map((w) => w.name)).toEqual([
+    "Fists",
+    "Sword",
+    "Dagger",
+    "Bow",
+  ]);
+  expect(weapons.filter((w) => w.mode !== "melee")).toEqual([weapons[bowSlot]]);
+  expect(items.map((i) => i.name).join()).not.toMatch(/pistol|rifle|round/i);
+});
+it("runs dry when the quiver is empty", () => {
+  const { c, run } = round();
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  run(1, "Digit4", "Fire");
+  expect(c.arrows.length).toBe(1);
+  run(60);
+  expect([c.ammo.loaded, c.reload]).toEqual([0, 0]);
+  c.cues = [];
+  run(1, "Fire");
+  expect(c.feedback).toBe("No arrows");
+  expect(c.cues.map((q) => q.name)).toContain("dry");
+  // A held button tries again a few times a second, not every tick.
+  expect(c.cooldown).toBe(20);
 });
 it("moves arrows over time, applies damage and nocks the next one", () => {
   const { c, run, bot } = round();
@@ -90,12 +101,17 @@ it.each([
   expect(p.health).toBe(expected);
   if (type === "late") expect(bot.stun).toBeGreaterThan(100);
 });
-it("breaks cover, clears the ray and restores collision on reset", () => {
+it("breaks cover with arrows and restores collision on reset", () => {
   const { c, run } = round(-17, -22);
-  run(1, "Digit5", "Fire");
-  expect(c.targets[3].hp).toBe(25);
-  run(17);
+  c.bag[bowSlot].owned = true;
+  c.bag[bowSlot].loaded = 1;
+  c.pack.give(ids.arrows, 5);
+  run(1, "Digit4", "Fire");
+  run(15);
+  expect(c.targets[3].hp).toBe(5);
+  run(60);
   run(1, "Fire");
+  run(15);
   expect(solids.includes(crates[0])).toBe(false);
   restoreRange();
   expect(solids.includes(crates[0])).toBe(true);
@@ -103,7 +119,8 @@ it("breaks cover, clears the ray and restores collision on reset", () => {
 it("prevents weapon switching and firing while traversing", () => {
   const { p, c, run } = round();
   p.tr.dive = true;
-  run(1, "Digit5", "Fire");
+  c.bag[bowSlot].owned = true;
+  run(1, "Digit4", "Fire");
   expect(c.slot).toBe(1);
   expect(c.cooldown).toBe(0);
 });
