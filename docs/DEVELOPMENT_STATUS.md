@@ -9,7 +9,9 @@
 - Built pieces are much harder to destroy. Stone has 2.4 times wood's health and metal 4 times. Bullets and arrows do 0.35 of their damage to pieces, melee 0.25, explosions 3 times. A wood wall takes 25 pistol shots, stone 60, metal 100; a grenade destroys a wood floor or window but no wall. Pieces darken as they weaken, chip dust where hit, crumble with dust, smoke and sound, and what they held up falls. Guards whose shots hit built cover damage it.
 - A second game tab opening while the first was still loading threw an error on the menu. It now waits for the menu.
 
-What this does not deliver: none of the new poses (shimmy, flip, dive roll, landing roll) or the destruction dust has been watched in play; they are checked by measured positions in tests. The removal highlight and Backspace removal were seen once in the preview pane. In one of four runs of the standalone-file suite the game was found paused after closing the pack, before the Ctrl crouch check, and the step timed out; the other three runs and the hosted suite passed.
+What this does not deliver: none of the new poses (shimmy, flip, dive roll, landing roll) or the destruction dust has been watched in play; they are checked by measured positions in tests. The removal highlight and Backspace removal were seen once in the preview pane.
+
+The standalone-file suite once timed out with the game paused just after closing the pack. Opening the pack releases the mouse, and the browser reports the release later; closing the pack quickly could resume play before that report arrived, and the late report was taken for the player pressing Escape. A release the game asked for, when opening the pack or the developer panel, is now not a pause. Opening and closing the pack 40 times paused once on the old build and 0 times in 80 on the new one; the standalone suite then passed three runs in a row.
 
 TypeScript, lint and 324 automated tests passed, including new tests for holding without keys, hand-over-hand shimmy, flips, dive and landing rolls, removal messages, destruction numbers, collapse and saved health. Chrome ran the local production suite and the standalone file.
 

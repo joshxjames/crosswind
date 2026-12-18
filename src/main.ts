@@ -665,8 +665,17 @@ async function launch() {
   canvas.onclick = () => {
     if (active && !document.pointerLockElement) play();
   };
+  // Opening the pack or the developer panel releases the mouse, and the
+  // browser reports that later. Closing them quickly can resume play before
+  // the report arrives, so a release the game asked for is not a pause.
+  let releasing = false;
+  function release() {
+    if (document.pointerLockElement) releasing = true;
+    document.exitPointerLock();
+  }
   document.onpointerlockchange = () => {
     if (document.pointerLockElement) freeLook = false;
+    else if (releasing) releasing = false;
     else pause();
   };
   document.onpointerlockerror = unlocked;
@@ -697,7 +706,7 @@ async function launch() {
     taps.clear();
     jump = false;
     debt = 0;
-    document.exitPointerLock();
+    release();
     hud.hidden = true;
     combat.previous.clear();
     pack.open(combat, p);
@@ -972,7 +981,7 @@ async function launch() {
     taps.clear();
     jump = false;
     debt = 0;
-    document.exitPointerLock();
+    release();
     devPanel.open();
   }
   let perf: string[] = [];
