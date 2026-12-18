@@ -5,7 +5,13 @@ import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
 import { barrels, breakables } from "./props";
 
-import { weapons, basePerks, type GameEvent, type Perks } from "./catalog";
+import {
+  weapons,
+  basePerks,
+  type GameEvent,
+  type Perks,
+  type SoundCue,
+} from "./catalog";
 export { weapons, pickups } from "./catalog";
 export const crates = [-22, -16].map((x) =>
   box(x, 0.72, -14, 1.45, 1.44, 1.45, "#aa6133"),
@@ -136,6 +142,13 @@ export class Combat {
   perks = basePerks();
   // Drained once per simulation tick by the mission tracker.
   events: GameEvent[] = [];
+  // Sounds and notices wait here for the presentation layer to collect.
+  cues: SoundCue[] = [];
+  notes: string[] = [];
+  cue(name: string, at?: Point, gain?: number) {
+    if (this.cues.length < 64)
+      this.cues.push({ name, at: at && { x: at.x, y: at.y, z: at.z }, gain });
+  }
   apply(perks: Perks) {
     this.perks = perks;
     this.pack.loot = perks.loot;
@@ -155,6 +168,7 @@ export class Combat {
   }
   equip(slot: number) {
     if (!this.bag[slot]?.owned) return false;
+    if (slot !== this.slot) this.cue("equip");
     this.slot = slot;
     this.reload = this.guard = this.combo = this.swing = this.window = 0;
     return true;
@@ -167,6 +181,7 @@ export class Combat {
   notify(message: string) {
     this.feedback = message;
     this.ttl = 48;
+    if (this.notes.length < 16) this.notes.push(message);
   }
   cast(origin: Point, d: Point, range: number, ignore?: Box) {
     let distance = range,
@@ -195,6 +210,16 @@ export class Combat {
     t.hp = Math.max(0, t.hp - amount);
     t.flash = 8;
     this.hit = 8;
+    this.cue(
+      t.hp
+        ? "hit"
+        : t.note === "Glass shattered"
+          ? "glass"
+          : t.kind === "bot" || t.kind === "npc"
+            ? "down"
+            : "break",
+      t.body,
+    );
     let fallen = 0;
     if (!t.hp) {
       this.events.push({ type: "defeat", kind: t.kind, role: t.role });
@@ -224,6 +249,7 @@ export class Combat {
       melee = w.mode === "melee";
     if (!melee && !this.ammo.loaded) {
       this.notify("Empty - press T");
+      this.cue("dry", p);
       return;
     }
     const cost = melee ? (heavy ? 22 : 7) : 0;
@@ -239,6 +265,18 @@ export class Combat {
     this.cooldown = Math.round(w.interval * (heavy ? 1.65 : 1));
     this.heavy = heavy;
     this.swing = heavy ? 24 : 12;
+    this.cue(
+      melee
+        ? heavy
+          ? "swingHeavy"
+          : "whoosh"
+        : w.mode === "arrow"
+          ? "bow"
+          : w.auto
+            ? "rifle"
+            : "pistol",
+      p,
+    );
     p.facing = yaw;
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     const f = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
@@ -306,6 +344,7 @@ export class Combat {
   // that breaks a barrel sets that one off too.
   explode(at: Point, radius = 4, power = 90) {
     this.blasts.push({ x: at.x, y: at.y, z: at.z, radius, power, life: 14 });
+    this.cue("blast", at);
     this.patrol?.hear(at, 26);
     for (const t of this.targets.slice()) {
       if (!t.hp) continue;
@@ -348,6 +387,7 @@ export class Combat {
       fuse: 180,
     });
     this.lob = 18;
+    this.cue("whoosh", p);
     p.facing = yaw;
     this.patrol?.hear(p, 4);
     this.notify("Grenade out  /  " + this.pack.count(14) + " left");
@@ -395,6 +435,7 @@ export class Combat {
         const d = Math.hypot(b.x - p.x, b.y - p.y - 0.9, b.z - p.z);
         const hurt = Math.round(b.power * 0.5 * (1 - d / b.radius));
         if (hurt > 0) {
+          this.cue("hurt", p);
           p.health = Math.max(0, p.health - hurt);
           this.notify("Blast  -" + hurt + " HP");
         }
@@ -420,11 +461,15 @@ export class Combat {
         if (result.slot !== undefined) this.equip(result.slot);
         for (const g of result.gained ?? [])
           this.events.push({ type: "collect", ...g });
+        if (result.gained?.length || result.slot !== undefined)
+          this.cue("collect", p);
         this.notify(result.message);
       } else if (tap("KeyK")) {
         this.lobGrenade(p, yaw, pitch, eye);
       } else if (tap("KeyY")) {
+        const before = p.health;
         this.notify(this.pack.heal(p, this.pack.count(12) ? 12 : 13));
+        if (p.health > before) this.cue("heal", p);
       } else {
         const n = weapons.findIndex((_, i) => tap("Digit" + (i + 1)));
         if (n >= 0 && !this.equip(n))
@@ -437,8 +482,10 @@ export class Combat {
         a.loaded += add;
         a.reserve -= add;
       }
-      if (tap("KeyT") && !this.reload && a.loaded < w.capacity && a.reserve)
+      if (tap("KeyT") && !this.reload && a.loaded < w.capacity && a.reserve) {
         this.reload = Math.round(w.reload * this.perks.reload);
+        this.cue("reload", p);
+      }
       const melee = w.mode === "melee";
       this.guard =
         melee && keys.has("Aim") && !this.swing && p.stamina > 0
@@ -477,6 +524,7 @@ export class Combat {
       if (guard && this.guard <= 12) {
         t.stun = 125;
         this.notify("Parry");
+        this.cue("parry", t.body);
         continue;
       }
       if (guard) {
@@ -485,6 +533,7 @@ export class Combat {
       }
       const damage = guard ? 4 : 20;
       p.health = Math.max(0, p.health - damage);
+      this.cue(guard ? "block" : "hurt", p);
       this.notify(guard ? "Block  -4 HP" : "Hit  -20 HP");
     }
     this.patrol?.step(p, yaw);

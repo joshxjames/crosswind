@@ -46,13 +46,18 @@ import { createAtmosphere } from "./atmosphere";
 import { createEffects } from "./effects";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
-import { landmarks } from "./district";
+import { lawns } from "./district";
 
-export async function create(canvas: HTMLCanvasElement): Promise<View> {
+export async function create(
+  canvas: HTMLCanvasElement,
+  report: (fraction: number, step: string) => void = () => {},
+): Promise<View> {
+  report(0.2, "Loading physics");
   const response = await fetch(wasm);
   if (!response.ok)
     throw Error("Havok WASM failed to load: " + response.status);
   const hk = await HavokPhysics({ wasmBinary: await response.arrayBuffer() });
+  report(0.45, "Building the world");
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.81, 0.89, 0.94, 1);
@@ -111,7 +116,9 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
   }
   // Loaded models carry no texture coordinates and take the smooth finish.
   const paint = (colour: string) => materials.paint(colour, "smooth");
+  report(0.7, "Loading models");
   const library = await loadAssets(scene, paint);
+  report(0.9, "Preparing the scene");
   // Dress a collision box with a model whose origin is the base centre.
   function dress(m: Mesh, b: Box, id: string) {
     m.isVisible = false;
@@ -252,12 +259,6 @@ export async function create(canvas: HTMLCanvasElement): Promise<View> {
   blade.isPickable = false;
   blade.receiveShadows = true;
   {
-    const lawns = [
-      ...landmarks
-        .filter((l) => l.kind === "park")
-        .map((l) => ({ x: l.x, z: l.z, r: 15, n: 800 })),
-      { x: 0, z: -27, r: 4.5, n: 260 },
-    ];
     const places: number[] = [];
     let seed = 91;
     const next = () =>

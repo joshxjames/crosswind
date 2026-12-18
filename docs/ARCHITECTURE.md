@@ -121,4 +121,12 @@ src/materials.ts keeps one physically based material per palette colour and fini
 
 src/atmosphere.ts owns the two lights, the shadow generator, the vertex-coloured sky dome, sun and moon discs, instanced stars and the fog. Only meshes near the player are drawn into the shadow map. src/effects.ts pools one particle system per kind of burst and a ring of scorch decals. The renderer raises bursts from animation events, new blasts, new shot traces and entering water, which is the first consumer of the animation events.
 
-The quality presets change shadow map size, grass, render resolution, tone mapping and the post-processing pipeline. The save format is at version 3, which added the graphics setting.
+The quality presets change shadow map size, grass, render resolution, tone mapping and the post-processing pipeline. Version 3 of the save format added the graphics setting.
+
+## Audio and interface
+
+src/sound.ts decides what should be heard and never touches the audio device, so it runs in unit tests. surfaceUnder names the material underfoot from the box stood on, the lawns and the water. Cues compares the player from one tick to the next and reports footsteps by distance walked, jumps, landings, grabs, climbing, rolls, dives, splashes and swim strokes, and gives patrol agents footsteps the same way. It reads gameplay and changes nothing. Combat, the patrol, stealth and the builder report their own moments through Combat.cue, which the main loop drains every tick alongside the mission events. The same file holds the recipes, which describe each sound as layers of filtered noise and plain waves with a pitch slide and a fade, the voice limiter, and the generated music phrases. There are no audio files.
+
+src/audio.ts is the Web Audio engine. It is created on the first click or key press. One-shot sounds are built from their recipe and placed with a panner node. The listener follows the camera, with z negated because Web Audio looks down negative z. Four gain nodes give the master, music, environment and effects volumes. World sounds pass a gain that closes behind menus and a low-pass filter that closes under water. Interface sounds skip both. Wind, rain, lapping water at the tank and night insects are loops on the environment bus. Music is scheduled a second ahead from the phrase generator. At most 24 one-shot voices play at once.
+
+src/hud.ts holds the notice stack, the resource counters and the list of controls. src/minimap.ts projects world points onto a map that turns with the camera and draws nearby boxes and markers on a canvas every third frame. Combat.notify queues each notice for the HUD. The menu, loading screen and HUD are HTML and CSS in index.html. The save format is at version 4, which added the four volumes.

@@ -42,10 +42,14 @@ async function run() {
       process.env.FILE ||
         "http://127.0.0.1:" + server.address().port + "/yard/",
     );
-    const status = () => page.locator("pre").innerText();
+    // Telemetry is hidden until F3, so read its text rather than what shows.
+    const status = () =>
+      page.evaluate(() => document.querySelector("pre").textContent);
+    const text = (selector) => page.locator(selector).innerText();
+    // The loading screen gives way to a main menu: New game, no Continue.
     await page
-      .getByText(/Start run/)
-      .click({ timeout: 12000 })
+      .locator("#loading")
+      .waitFor({ state: "hidden", timeout: 12000 })
       .catch(async (e) => {
         console.error(
           (await page.locator("body").innerText()).slice(0, 400),
@@ -53,6 +57,31 @@ async function run() {
         );
         throw e;
       });
+    assert.equal(await text("#start"), "New game");
+    assert.equal(await page.locator("#resume").isVisible(), false);
+    assert.equal(await page.locator("pre").isVisible(), false);
+    // Settings and Controls are tabs of the same menu.
+    await page.getByRole("tab", { name: "Controls" }).click();
+    assert.match(await text("#keys"), /Hold to climb and mantle/);
+    assert.equal(await page.locator("#start").isVisible(), false);
+    await page.getByRole("tab", { name: "Settings" }).click();
+    assert.equal(await page.locator("#volMusic").inputValue(), "50");
+    await page.getByRole("tab", { name: "Play" }).click();
+    // New game opens the first mission. Leaving for free play abandons it.
+    await page.locator("#start").click();
+    await page.waitForFunction(() =>
+      document
+        .querySelector("#tracker")
+        .textContent.includes("\u25b8 Mantle onto the roof steps"),
+    );
+    assert.ok(await page.locator("#minimap").isVisible());
+    assert.match(await text("#resources"), /Wood\s*180/i);
+    assert.match(await text("#healthText"), /^100$/);
+    await page.keyboard.press("p");
+    await page.getByText("Paused").waitFor();
+    assert.equal(await page.locator("#minimap").isVisible(), false);
+    await page.locator("#yard").click();
+    assert.equal(await page.locator("#tracker").isVisible(), false);
     // Models from the asset pipeline are loaded before play starts.
     assert.match(await status(), /ASSETS {2}8 models \/ 12 files/);
     // The graphics preset and the time of day are on the telemetry panel.
@@ -76,6 +105,11 @@ async function run() {
     await page.keyboard.up("w");
     console.log(await status());
     assert.match(await status(), /4\.1\d$/);
+    // Sound is running and the run to the step was heard as footsteps.
+    const played = async () =>
+      Number((await status()).match(/AUDIO {2}running .* (\d+) played/)?.[1]);
+    const steps = await played();
+    assert.ok(steps >= 4, "footsteps played: " + steps);
     await page.keyboard.press("Space");
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("AIR"),
@@ -91,7 +125,7 @@ async function run() {
     const before = (await status()).split("\n").pop();
     await page.waitForTimeout(200);
     assert.equal((await status()).split("\n").pop(), before);
-    await page.getByText("Restart").click();
+    await page.locator("#restart").click();
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.endsWith("-2.00"),
     );
@@ -124,8 +158,10 @@ async function run() {
     await page.keyboard.up("Shift");
     await page.keyboard.press("r");
     await page.keyboard.press("p");
+    await page.getByRole("tab", { name: "Settings" }).click();
     await page.locator("#field").focus();
     await page.keyboard.press("End");
+    await page.getByRole("tab", { name: "Play" }).click();
     await page.getByText("Resume").click();
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("90 FOV"),
@@ -235,7 +271,10 @@ async function run() {
     await page.keyboard.press("b");
     const hud = async (text) =>
       page.waitForFunction(
-        (value) => document.querySelector("article").innerText.includes(value),
+        (value) =>
+          ["article", "#toasts", "#prompt"].some((s) =>
+            document.querySelector(s).innerText.includes(value),
+          ),
         text,
         { timeout: 4000 },
       );
@@ -441,7 +480,6 @@ async function run() {
     console.log("Concealment, rear takedown and distraction passed");
 
     // Missions, progression and saved progress.
-    const text = (selector) => page.locator(selector).innerText();
     const job = (name) =>
       page.locator("#jobs button").filter({ hasText: name });
     await page.keyboard.press("p");
@@ -501,6 +539,20 @@ async function run() {
     assert.equal(await page.locator("#resume").isVisible(), false);
     console.log("Reload, continue and abandon passed");
 
+    // With a career and no checkpoint the main menu offers a plain
+    // Continue, and New game asks before it erases anything.
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    assert.equal(await text("#resume"), "Continue");
+    await page.locator("#start").click();
+    assert.match(await text("#start"), /Erase progress and start over/);
+    assert.ok(await page.locator("#menu").isVisible());
+    await page.locator("#resume").click();
+    assert.match(await text("#rank"), /LV 2 +245 \/ 450 XP/);
+    assert.equal(await page.locator("#tracker").isVisible(), false);
+    console.log("Main menu continue and new game confirmation passed");
+
     // A damaged save is set aside and replaced without stopping the game.
     const store = (value) =>
       page.evaluate(
@@ -519,14 +571,14 @@ async function run() {
       );
     await store({ version: 1, profile: "scrambled" });
     await page.reload();
-    await page.getByText(/Start run/).waitFor();
+    await page.locator("#loading").waitFor({ state: "hidden" });
     assert.match(await text("#career"), /LV 1 +0 \/ 150 XP/);
     assert.match(await text("#career"), /Saved progress was damaged/);
     assert.deepEqual(await store(), { version: 1, profile: "scrambled" });
     console.log("Corrupt save recovery passed");
 
     // Crafting spends materials and the gadget mission is on the board.
-    await page.getByText(/Start run/).click();
+    await page.locator("#yard").click();
     await page.keyboard.press("i");
     assert.match(await card("Bandage").textContent(), /2$/);
     await page.locator("#craft button").first().click();
@@ -556,21 +608,31 @@ async function run() {
       .locator("#closeBoard")
       .click()
       .catch(() => {});
+    await page.getByRole("tab", { name: "Settings" }).click();
     await page.selectOption("#graphics", "high");
+    // Volumes are set here too, and saved with the rest.
+    await page.locator("#volMusic").fill("0");
+    await page.locator("#volEffects").fill("35");
+    await page.getByRole("tab", { name: "Play" }).click();
     await page.getByText("Resume").click();
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("GFX  high"),
     );
     await page.waitForTimeout(500);
     await page.reload();
-    await page.getByText(/Start run/).waitFor();
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    await page.getByRole("tab", { name: "Settings" }).click();
     assert.equal(await page.locator("#graphics").inputValue(), "high");
+    assert.equal(await page.locator("#volMusic").inputValue(), "0");
+    assert.equal(await page.locator("#volEffects").inputValue(), "35");
+    assert.equal(await page.locator("#volMaster").inputValue(), "80");
     await page.selectOption("#graphics", "low");
-    await page.getByText(/Start run/).click();
+    await page.getByRole("tab", { name: "Play" }).click();
+    await page.locator("#yard").click();
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("GFX  low"),
     );
-    console.log("Graphics presets passed");
+    console.log("Graphics presets and volume settings passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

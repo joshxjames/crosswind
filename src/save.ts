@@ -8,13 +8,31 @@ import type { Run } from "./checkpoint";
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 3;
+export const VERSION = 4;
 export type Save = {
   version: number;
   profile: Profile;
-  settings: { sensitivity: number; field: number; graphics: Graphics };
+  settings: {
+    sensitivity: number;
+    field: number;
+    graphics: Graphics;
+    audio: Volumes;
+  };
   run?: Run;
 };
+// Each volume runs from 0 to 1.
+export type Volumes = {
+  master: number;
+  music: number;
+  environment: number;
+  effects: number;
+};
+export const defaultVolumes = (): Volumes => ({
+  master: 0.8,
+  music: 0.5,
+  environment: 0.7,
+  effects: 0.8,
+});
 export const graphicsLevels = ["auto", "low", "medium", "high"] as const;
 export type Graphics = (typeof graphicsLevels)[number];
 type Step = (old: Dict) => Dict;
@@ -42,11 +60,22 @@ export const migrations: { [from: number]: Step } = {
     version: 3,
     settings: { ...(old.settings as Dict), graphics: "auto" },
   }),
+  // Version 4 added the four volume settings.
+  3: (old) => ({
+    ...old,
+    version: 4,
+    settings: { ...(old.settings as Dict), audio: defaultVolumes() },
+  }),
 };
 export const blank = (): Save => ({
   version: VERSION,
   profile: fresh(),
-  settings: { sensitivity: 3, field: 65, graphics: "auto" },
+  settings: {
+    sensitivity: 3,
+    field: 65,
+    graphics: "auto",
+    audio: defaultVolumes(),
+  },
 });
 
 class Invalid extends Error {}
@@ -178,7 +207,8 @@ export function parse(
       data = dict(step(data));
       version++;
     }
-    const settings = dict(data.settings);
+    const settings = dict(data.settings),
+      audio = dict(settings.audio);
     const save: Save = {
       version: current,
       profile: profile(data.profile),
@@ -186,6 +216,12 @@ export function parse(
         sensitivity: num(settings.sensitivity, 1, 8),
         field: num(settings.field, 55, 90),
         graphics: preset(settings.graphics),
+        audio: {
+          master: num(audio.master, 0, 1),
+          music: num(audio.music, 0, 1),
+          environment: num(audio.environment, 0, 1),
+          effects: num(audio.effects, 0, 1),
+        },
       },
     };
     // A damaged checkpoint costs only the mission in progress.

@@ -237,6 +237,7 @@ export class Patrol {
         )
           b.noise = copy(a.last);
       this.combat.notify(a.role + " raises the alarm");
+      this.combat.cue("alarm", a.pos);
     }
     // Melee fighters cover the last stretch in a burst of speed.
     if (
@@ -317,11 +318,13 @@ export class Patrol {
         to: pt(p.x, p.z, p.y + 1.1),
         life: 7,
       });
+    c.cue(a.role === "Ranged" ? "pistol" : "whoosh", a.pos);
     const blocked =
       c.guard && Math.cos(facing(p, a.pos) - yaw) > 0.15 && a.role !== "Ranged";
     if (blocked && c.guard <= 12) {
       a.target.stun = 95;
       c.notify("Parried " + a.role);
+      c.cue("parry", a.pos);
       return;
     }
     if (blocked) {
@@ -330,6 +333,7 @@ export class Patrol {
     }
     const damage = blocked ? 3 : a.profile.damage;
     p.health = Math.max(0, p.health - damage);
+    c.cue(blocked ? "block" : "hurt", p);
     c.notify(a.role + "  -" + damage + " HP");
   }
   private walk(a: Agent, p: Player) {

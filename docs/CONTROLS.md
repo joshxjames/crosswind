@@ -63,7 +63,7 @@ The building budget and structures last for one round. Restart, defeat or switch
 
 # Combat range
 
-Choose Combat range for a fresh round with a pistol. Start run begins in the yard with a sword. B switches starts and resets the session. R restarts at the same start. To bring collected weapons onto the rooftops, travel there on foot. Defeat resets the round.
+Choose Combat range for a fresh round with a pistol. Training yard begins in the yard with a sword. B switches starts and resets the session. R restarts at the same start. To bring collected weapons onto the rooftops, travel there on foot. Defeat resets the round.
 
 - Press 1 for fists, 2 for sword, 3 for dagger, 4 for bow, 5 for pistol and 6 for rifle. Press G near a teal pad to collect and equip its weapon. The dagger is left, the bow centre and the rifle right when facing the bots from spawn.
 - Left click for a light strike or shot. Hold for rifle fire. Chain three timed melee hits for bonus damage on the third. H delivers a slower heavy strike. Both spend stamina.
@@ -73,7 +73,7 @@ Choose Combat range for a fresh round with a pistol. Start run begins in the yar
 
 # The Yard
 
-Start run locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so and switches to free look. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
+Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so and switches to free look. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
 
 ## Rooftop route
 
@@ -164,3 +164,23 @@ The water tank stands west of the yard. Stairs on its east side lead to a deck l
 The menu has a Graphics setting. Low turns off shadows, grass and tone mapping and renders at a lower resolution. Medium adds shadows, grass and tone mapping. High uses a larger shadow map and adds anti-aliasing, bloom and a vignette. Auto chooses Medium, or Low when the browser is drawing in software. The choice is saved and applies at once.
 
 A full day takes ten minutes of play and carries on through restarts within a session. A session starts at 09:00. Add ?hour=22 to the address to start at another hour. F3 shows the preset and the clock. In the patrol district and the city, enemies see about a fifth less far at dusk and two fifths less far at night, and the stealth line says so.
+
+# Menu, settings and sound
+
+The game opens on a loading screen and then the main menu. The menu has three tabs.
+
+- Play. New game starts the first mission. When a career is saved, New game asks for a second click before it erases anything. Continue returns to the saved checkpoint, or to the training yard with the saved career when there is no checkpoint. Missions opens the mission board. The practice areas start free play. While paused, the same panel shows Resume and Restart.
+- Settings. Look sensitivity, field of view, graphics quality, and four volumes: Master, Music, Environment and Effects. Every setting is saved in the browser.
+- Controls. The list of keys.
+
+Sound starts with the first click or key press, because browsers do not allow it earlier. Footsteps change with the surface: concrete, metal, wood, grass, the soft mat and shallow water. Enemies have footsteps too, placed where they walk. The world goes quiet behind the menu and is muffled under water. Music carries on in the menu, and a low drone joins it while enemies are engaged.
+
+# The screen during play
+
+- Top right: the minimap. The way the camera looks is up, and N marks north. Grey blocks are buildings, brown blocks are your own structures. Orange dots are enemies and range bots, red dots are enemies that have seen you, pale dots are civilians, blue dots are supplies. A gold diamond is the live mission waypoint and stays on the rim when it is out of range. The map covers 38 metres around you.
+- Below it: the mission tracker, when a mission is running.
+- Top centre: notices. Up to four stack, each for about two and a half seconds.
+- Lower centre: the prompt for whatever is in reach, such as a chest, a ladder or the power cell.
+- Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and grenades, and your level.
+- Bottom right: warnings, the weapon in hand with its ammunition, and the weapon bar.
+- F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine.

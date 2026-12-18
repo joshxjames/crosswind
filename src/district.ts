@@ -17,6 +17,13 @@ export const landmarks = [
   { name: "West Arcade", x: -64, z: 0, kind: "plaza" },
   { name: "Salt Tower", x: 0, z: 80, kind: "plaza" },
 ];
+// Grass grows in the parks and south of the yard. n is the blade count.
+export const lawns = [
+  ...landmarks
+    .filter((l) => l.kind === "park")
+    .map((l) => ({ x: l.x, z: l.z, r: 15, n: 800 })),
+  { x: 0, z: -27, r: 4.5, n: 260 },
+];
 export const route = landmarks.filter((l) => l.kind === "route");
 export class Survey {
   visited = new Set<string>();

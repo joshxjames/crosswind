@@ -40,10 +40,10 @@
       section {
         left: 5%;
         bottom: 12%;
-        padding: 30px;
+        padding: 26px 30px;
         background: #102335f5;
         border-top: 4px solid coral;
-        width: min(420px, 90vw);
+        width: min(560px, 92vw);
       }
       h1 {
         font-size: clamp(38px, 6vw, 65px);
@@ -73,6 +73,186 @@
         color: white;
         margin-left: 10px;
       }
+      .row button + button,
+      #tabs button + button {
+        margin-left: 0;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid white;
+        outline-offset: 2px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .row button[hidden] {
+        display: none;
+      }
+      .areas button,
+      #restart {
+        background: #31475b;
+        color: white;
+        padding: 10px 14px;
+      }
+      #tabs {
+        display: flex;
+        gap: 4px;
+        margin: 4px 0 14px;
+        border-bottom: 2px solid #31475b;
+      }
+      #tabs button {
+        background: none;
+        color: #c6d4de;
+        padding: 9px 16px;
+        font: bold 12px monospace;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      #tabs button[aria-selected="true"] {
+        background: #31475b;
+        color: white;
+      }
+      section h3 {
+        margin: 18px 0 8px;
+        font: bold 12px monospace;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #8fa5b5;
+      }
+      #keys {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 5px 16px;
+        margin: 0;
+        font-size: 13px;
+      }
+      #keys dt {
+        font: bold 12px monospace;
+        color: #ffcf70;
+      }
+      #keys dd {
+        margin: 0;
+        color: #c6d4de;
+      }
+      #keys h3 {
+        grid-column: 1 / -1;
+        margin: 10px 0 2px;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: grid;
+        place-items: center;
+        background: #142638;
+      }
+      #loading[hidden] {
+        display: none;
+      }
+      #loading > div {
+        width: min(360px, 80vw);
+      }
+      #loading h2 {
+        font-size: 34px;
+        letter-spacing: -0.04em;
+        margin: 10px 0;
+      }
+      #loading span {
+        display: block;
+        margin-top: 10px;
+        font: bold 12px monospace;
+        color: #c6d4de;
+      }
+      #minimap {
+        position: fixed;
+        top: 3%;
+        right: 4%;
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        border: 2px solid #31475b;
+        background: #102335c8;
+        pointer-events: none;
+      }
+      #minimap[hidden] {
+        display: none;
+      }
+      #toasts {
+        position: fixed;
+        top: 12%;
+        left: 50%;
+        transform: translateX(-50%);
+        display: grid;
+        gap: 4px;
+        justify-items: center;
+        pointer-events: none;
+        z-index: 3;
+        font: bold 13px monospace;
+      }
+      #toasts div {
+        background: #102335ed;
+        border-left: 3px solid #7aefdd;
+        padding: 7px 12px;
+        color: #ffe1a1;
+        animation: toast 0.15s ease-out;
+      }
+      @keyframes toast {
+        from {
+          opacity: 0;
+          transform: translateY(-6px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #toasts div {
+          animation: none;
+        }
+      }
+      #prompt {
+        position: fixed;
+        left: 50%;
+        bottom: 32%;
+        z-index: 2;
+        transform: translateX(-50%);
+        padding: 9px 14px;
+        background: #102335ed;
+        border-bottom: 2px solid #ffcf70;
+        font: bold 13px monospace;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      .bar {
+        display: grid;
+        grid-template-columns: 62px 1fr 30px;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 11px;
+      }
+      .bar progress {
+        margin: 0;
+      }
+      #resources {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 9px;
+        font-size: 11px;
+      }
+      #resources span {
+        background: #1e354a;
+        padding: 4px 7px;
+      }
+      #resources b {
+        color: white;
+        margin-left: 5px;
+      }
       button:hover {
         background: white;
         color: #142638;
@@ -83,9 +263,13 @@
         padding: 12px 16px;
       }
       pre {
-        top: 3%;
-        right: 4%;
+        top: 27%;
+        left: 5%;
         line-height: 1.6;
+        pointer-events: none;
+      }
+      pre[hidden] {
+        display: none;
       }
       footer {
         bottom: 2%;
@@ -97,7 +281,6 @@
       }
       @media (max-width: 650px) {
         pre {
-          top: 8%;
           font-size: 10px;
         }
         section {
@@ -112,6 +295,7 @@
         background: #102335dc;
         font: bold 13px monospace;
         text-transform: uppercase;
+        max-width: min(300px, 60vw);
       }
       progress {
         display: block;
@@ -119,6 +303,24 @@
         width: 100%;
         height: 10px;
         accent-color: #ff763f;
+        appearance: none;
+        border: 0;
+        background: #31475b;
+      }
+      progress::-webkit-progress-bar {
+        background: #31475b;
+      }
+      progress::-webkit-progress-value {
+        background: #ff763f;
+      }
+      progress::-moz-progress-bar {
+        background: #ff763f;
+      }
+      #stamina::-webkit-progress-value {
+        background: #46d6c1;
+      }
+      #stamina::-moz-progress-bar {
+        background: #46d6c1;
       }
       #stamina {
         accent-color: #46d6c1;
@@ -190,10 +392,6 @@
         background: #ff763f;
         color: #102335;
       }
-      #range {
-        background: #52d9c5;
-        color: #102335;
-      }
       @media (max-width: 900px) {
         article {
           bottom: 26%;
@@ -233,11 +431,6 @@
       }
       #builder small {
         display: block;
-      }
-      #workshop {
-        margin-top: 10px;
-        background: #ffcf70;
-        color: #102335;
       }
       @media (max-width: 900px) {
         #builder {
@@ -329,21 +522,10 @@
       #closePack {
         float: right;
       }
-      #depot {
-        background: #ffcb70;
-        color: #102335;
-        margin-top: 8px;
-      }
       @media (max-width: 660px) {
         #pack main {
           grid-template-columns: repeat(2, 1fr);
         }
-      }
-      #district,
-      #city {
-        margin-top: 8px;
-        background: #67e2cf;
-        color: #102335;
       }
       #guide {
         position: fixed;
@@ -354,11 +536,6 @@
         background: #102335e8;
         font: bold 13px monospace;
         pointer-events: none;
-      }
-      #stealth {
-        background: #ffcf70;
-        color: #102335;
-        margin-top: 8px;
       }
       #intel {
         position: fixed;
@@ -396,7 +573,7 @@
       }
       #tracker {
         position: fixed;
-        top: 150px;
+        top: calc(3% + 166px);
         right: 4%;
         max-width: min(430px, 60vw);
         padding: 10px 14px;
@@ -440,7 +617,6 @@
       }
       #missions,
       #resume {
-        margin-top: 8px;
         background: #ffcf70;
         color: #102335;
       }
@@ -531,16 +707,36 @@
     <canvas></canvas
     ><canvas hidden id="atlas" width="768" height="768"></canvas>
     <div hidden id="survey"></div>
+    <div id="loading">
+      <div>
+        <small><b>///</b> CROSSWIND</small>
+        <h2>Loading</h2>
+        <progress id="loadBar" max="1" value="0.05"></progress>
+        <span id="loadStep">Starting</span>
+      </div>
+    </div>
     <header><b>///</b> CROSSWIND</header>
-    <pre></pre>
+    <pre hidden></pre>
+    <canvas hidden id="minimap" width="176" height="176"></canvas>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="prompt" hidden></div>
     <div id="guide" hidden></div>
     <div id="intel" hidden></div>
     <div id="tracker" hidden></div>
     <div id="banner" hidden></div>
     <aside hidden>
-      <output></output
-      ><progress aria-label="Health" id="health" max="100"></progress
-      ><progress aria-label="Stamina" id="stamina" max="100"></progress>
+      <output></output>
+      <div class="bar">
+        <span>Health</span
+        ><progress aria-label="Health" id="health" max="100"></progress
+        ><span id="healthText"></span>
+      </div>
+      <div class="bar">
+        <span>Stamina</span
+        ><progress aria-label="Stamina" id="stamina" max="100"></progress
+        ><span id="staminaText"></span>
+      </div>
+      <div id="resources"></div>
       <div id="rank"></div>
     </aside>
     <article hidden>
@@ -555,54 +751,106 @@
       <div></div>
     </div>
     <i hidden>+</i>
-    <section>
-      <small>14 / GRAPHICS</small>
+    <section id="menu">
+      <small>15 / AUDIO AND INTERFACE</small>
       <h1>Crosswind</h1>
-      <p>
-        Open Missions for objectives, experience and upgrades. Progress is
-        saved in this browser. The practice areas below stay open for free
-        play. Explore city opens the district with M for the map.
-      </p>
-      <label
-        >Look sensitivity<input
-          id="sensitivity"
-          type="range"
-          min="1"
-          max="8"
-          step=".25"
-          value="3"
-      /></label>
-      <label
-        >Field of view<input
-          id="field"
-          type="range"
-          min="55"
-          max="90"
-          value="65"
-      /></label>
-      <label
-        >Graphics<select id="graphics">
-          <option value="auto">Auto</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select></label
-      >
-      <button disabled>Loading…</button><button hidden>Restart</button
-      ><button id="range" disabled>Combat range</button
-      ><button id="workshop" disabled>Construction yard</button
-      ><button id="depot" disabled>Supply depot</button
-      ><button disabled id="district">Patrol district</button
-      ><button id="city" disabled>Explore city</button
-      ><button id="stealth" disabled>Stealth training</button
-      ><button id="missions" disabled>Missions</button
-      ><button id="resume" hidden></button>
-      <div id="career"></div>
+      <div id="tabs" role="tablist">
+        <button role="tab" data-tab="play" aria-selected="true">Play</button
+        ><button role="tab" data-tab="settings" aria-selected="false">
+          Settings</button
+        ><button role="tab" data-tab="controls" aria-selected="false">
+          Controls
+        </button>
+      </div>
+      <div id="tab-play" role="tabpanel">
+        <p>
+          New game starts the first mission. Missions lists every objective,
+          with experience and upgrades. Progress is saved in this browser. The
+          practice areas stay open for free play.
+        </p>
+        <div class="row">
+          <button id="start" disabled>Loading…</button
+          ><button id="resume" hidden></button
+          ><button id="restart" hidden>Restart</button
+          ><button id="missions" disabled>Missions</button>
+        </div>
+        <h3>Practice areas</h3>
+        <div class="row areas">
+          <button id="yard" disabled>Training yard</button
+          ><button id="range" disabled>Combat range</button
+          ><button id="workshop" disabled>Construction yard</button
+          ><button id="depot" disabled>Supply depot</button
+          ><button id="district" disabled>Patrol district</button
+          ><button id="city" disabled>Explore city</button
+          ><button id="stealth" disabled>Stealth training</button>
+        </div>
+        <div id="career"></div>
+      </div>
+      <div id="tab-settings" role="tabpanel" hidden>
+        <h3>Camera</h3>
+        <label
+          >Look sensitivity<input
+            id="sensitivity"
+            type="range"
+            min="1"
+            max="8"
+            step=".25"
+            value="3"
+        /></label>
+        <label
+          >Field of view<input
+            id="field"
+            type="range"
+            min="55"
+            max="90"
+            value="65"
+        /></label>
+        <h3>Graphics</h3>
+        <label
+          >Quality<select id="graphics">
+            <option value="auto">Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select></label
+        >
+        <h3>Audio</h3>
+        <label
+          >Master volume<input
+            id="volMaster"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+        /></label>
+        <label
+          >Music<input id="volMusic" type="range" min="0" max="100" step="5"
+        /></label>
+        <label
+          >Environment<input
+            id="volEnvironment"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+        /></label>
+        <label
+          >Effects<input
+            id="volEffects"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+        /></label>
+      </div>
+      <div id="tab-controls" role="tabpanel" hidden>
+        <dl id="keys"></dl>
+      </div>
     </section>
     <footer>
       I PACK | G COLLECT | Y HEAL | Z BUILD | B RANGE | 1-6 EQUIP | LMB ATTACK |
-      H HEAVY | K GRENADE | L LIFT | RMB AIM / BLOCK | T RELOAD | F ROLL | P PAUSE | R
-      RESET
+      H HEAVY | K GRENADE | L LIFT | RMB AIM / BLOCK | T RELOAD | F ROLL | P
+      PAUSE | R RESET
     </footer>
     <div id="pack" hidden>
       <div>
@@ -627,7 +875,9 @@
         <output id="skills"></output>
         <main id="shop"></main>
         <button id="erase"></button>
-        <small>Abilities unlock with levels. Each level grants one point.</small>
+        <small
+          >Abilities unlock with levels. Each level grants one point.</small
+        >
       </div>
     </div>
     <script type="module" src="./src/main.ts"></script>

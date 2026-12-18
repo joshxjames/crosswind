@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   blank,
+  defaultVolumes,
   memoryStore,
   migrations,
   parse,
@@ -25,7 +26,12 @@ function career() {
   save.profile.reinforced = 1;
   save.profile.missions["first-run"] = { runs: 2, best: 480 };
   save.profile.found = ["Bell Court"];
-  save.settings = { sensitivity: 4.5, field: 80, graphics: "high" };
+  save.settings = {
+    sensitivity: 4.5,
+    field: 80,
+    graphics: "high",
+    audio: { master: 1, music: 0, environment: 0.35, effects: 0.6 },
+  };
   return save;
 }
 // A mid-mission session with something changed in every stored system.
@@ -98,7 +104,12 @@ it("upgrades old data one version at a time", () => {
     2: (old: { [key: string]: unknown }) => ({
       version: 3,
       profile: old.profile,
-      settings: { sensitivity: old.look, field: 65, graphics: "low" },
+      settings: {
+        sensitivity: old.look,
+        field: 65,
+        graphics: "low",
+        audio: defaultVolumes(),
+      },
     }),
   };
   const save = parse(legacy, steps, 3).save!;
@@ -119,10 +130,24 @@ it("upgrades old data one version at a time", () => {
     sensitivity: 6,
     field: 70,
     graphics: "auto",
+    audio: defaultVolumes(),
   });
   expect(
     parse({ ...blank(), settings: { ...blank().settings, graphics: "ultra" } }),
   ).toEqual({ issue: "corrupt" });
+  // A version 3 save had no volumes and gains the defaults.
+  const { audio: _, ...silent } = blank().settings;
+  const three = { ...blank(), version: 3, settings: { ...silent, field: 72 } };
+  expect(parse(three).save?.settings).toEqual({
+    ...blank().settings,
+    field: 72,
+  });
+  // A volume outside 0 to 1 is not trusted.
+  const loud = {
+    ...blank().settings,
+    audio: { ...defaultVolumes(), music: 4 },
+  };
+  expect(parse({ ...blank(), settings: loud })).toEqual({ issue: "corrupt" });
   // The shipped chain has a step for every version before the current one.
   for (let v = 1; v < VERSION; v++)
     expect(migrations[v]).toBeTypeOf("function");

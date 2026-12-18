@@ -353,6 +353,7 @@ export class Builder {
     this.stock[d.mat] -= this.cost(d.slot);
     const s = this.add(d, old ? old.target.hp / old.max : 1);
     this.notify((old ? "Edited " : "Built ") + plans[d.slot].name);
+    this.combat.cue(old && d.slot === 8 ? "door" : "build", s.target.body);
     if (!old)
       this.combat.events.push({ type: "build", slot: d.slot, mat: d.mat });
     this.cursor = undefined;
@@ -408,6 +409,7 @@ export class Builder {
       this.notify(
         this.fallen ? "Removed  /  " + this.fallen + " collapsed" : "Removed",
       );
+      this.combat.cue(this.fallen ? "break" : "remove", s.target.body);
       return;
     }
     if (action === "KeyK") {
@@ -417,6 +419,7 @@ export class Builder {
       this.stock[s.mat] -= price;
       s.target.hp = s.max;
       this.notify(price ? "Repaired" : "Full health");
+      if (price) this.combat.cue("repair", s.target.body);
     }
   }
   aim(p: Player, eye: Point, yaw: number, pitch: number) {

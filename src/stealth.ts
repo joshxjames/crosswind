@@ -136,6 +136,7 @@ export function takedown(patrol: Patrol, p: Player, yaw: number) {
   c.swing = 12;
   c.finisher = 30;
   c.notify(hit.kind + " takedown");
+  c.cue("takedown", p);
   c.events.push({ type: "takedown", method: hit.kind });
   patrol.hear(hit.a.pos, hit.kind === "Aerial" ? 6 : 2.5);
 }
@@ -160,5 +161,6 @@ export function distract(patrol: Patrol, p: Player, yaw: number) {
   patrol.hear(hit.point, 11);
   patrol.lure = 180;
   c.notify("Distraction sent");
+  c.cue("whistle", p);
   c.events.push({ type: "distract" });
 }

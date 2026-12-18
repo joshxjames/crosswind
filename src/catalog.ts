@@ -94,6 +94,12 @@ export type GameEvent =
   | { type: "build"; slot: number; mat: number }
   | { type: "distract" }
   | { type: "deliver" };
+// Moments that make a sound, drained once per tick by the audio layer.
+export type SoundCue = {
+  name: string;
+  at?: { x: number; y: number; z: number };
+  gain?: number;
+};
 export const pickups = [
   { slot: 2, x: -21, z: -16.4 },
   { slot: 3, x: -19, z: -15.9 },

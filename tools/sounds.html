@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Crosswind sound board</title>
+    <style>
+      body {
+        margin: 24px;
+        background: #142638;
+        color: white;
+        font: 14px system-ui;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        padding: 4px 12px;
+        text-align: left;
+        font: 12px monospace;
+      }
+      th {
+        color: #ffcf70;
+      }
+      button {
+        background: #ff763f;
+        border: 0;
+        padding: 5px 12px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .bad {
+        color: #ff8d89;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Development only. Open through the dev server at /tools/sounds.html.
+         Each sound is rendered offline and measured, and plays on click. -->
+    <h1>Sound board</h1>
+    <p id="summary">Rendering…</p>
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>Name</th>
+          <th>Seconds</th>
+          <th>Peak</th>
+          <th>RMS</th>
+          <th>Layers</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <script type="module" src="./sounds.ts"></script>
+  </body>
+</html>

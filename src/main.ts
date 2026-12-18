@@ -7,8 +7,14 @@ import { DayCycle, clock, sky, skyLabel, startHour } from "./daylight";
 import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
+import { createAudio } from "./audio";
+import { Cues, surfaceUnder } from "./sound";
+import { minimap, type Blip } from "./minimap";
+import { Toasts, controls, resources } from "./hud";
+import { waters } from "./world";
 import {
   mission as findMission,
+  missions,
   Tracker,
   type Facts,
   type Mission,
@@ -20,7 +26,7 @@ import { Vault, browserStore, notices } from "./save";
 import { board, standing, trackerText } from "./missionHud";
 import { cityMap } from "./cityMap";
 import { Patrol } from "./patrol";
-import { installSites } from "./inventory";
+import { installSites, sites } from "./inventory";
 import { packScreen } from "./packScreen";
 import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
@@ -76,10 +82,49 @@ const choices = plans.map((plan, i) => {
   panel.querySelector("div")!.append(el);
   return el;
 });
-const [start, restart, range, workshop] = Array.from(
-  document.querySelectorAll("button"),
+const button = (id: string) =>
+  document.querySelector<HTMLButtonElement>("#" + id)!;
+const start = button("start"),
+  restart = button("restart"),
+  range = button("range"),
+  workshop = button("workshop");
+const loading = document.querySelector<HTMLElement>("#loading")!;
+const loadBar = document.querySelector<HTMLProgressElement>("#loadBar")!;
+const loadStep = document.querySelector<HTMLElement>("#loadStep")!;
+const report = (fraction: number, step: string) => {
+  loadBar.value = fraction;
+  loadStep.textContent = step;
+};
+const toastBox = document.querySelector<HTMLElement>("#toasts")!;
+const prompt = document.querySelector<HTMLElement>("#prompt")!;
+const healthText = document.querySelector<HTMLElement>("#healthText")!;
+const staminaText = document.querySelector<HTMLElement>("#staminaText")!;
+const resourceRow = document.querySelector<HTMLElement>("#resources")!;
+// Menu tabs: Play, Settings and Controls.
+const tabs = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("#tabs button"),
 );
+function showTab(name: string) {
+  for (const t of tabs) {
+    const on = t.dataset.tab === name;
+    t.setAttribute("aria-selected", String(on));
+    document.querySelector<HTMLElement>("#tab-" + t.dataset.tab)!.hidden = !on;
+  }
+}
+for (const t of tabs) t.onclick = () => showTab(t.dataset.tab!);
+{
+  const list = document.querySelector<HTMLElement>("#keys")!;
+  const el = (tag: string, text: string) =>
+    Object.assign(document.createElement(tag), { textContent: text });
+  for (const [group, rows] of controls) {
+    list.append(el("h3", group));
+    for (const [key, action] of rows)
+      list.append(el("dt", key), el("dd", action));
+  }
+}
 function fail(reason: unknown) {
+  loading.hidden = true;
+  showTab("play");
   menu.hidden = false;
   title.textContent = "Start failed";
   blurb.textContent = String(reason);
@@ -105,6 +150,7 @@ async function launch() {
   const district = document.querySelector<HTMLButtonElement>("#district")!;
   const intel = document.querySelector<HTMLElement>("#intel")!;
   restoreRange();
+  report(0.1, "Reading saved progress");
   const vault = await Vault.open(browserStore());
   const profile = () => vault.save.profile;
   sensitivity.value = String(vault.save.settings.sensitivity);
@@ -119,6 +165,37 @@ async function launch() {
     };
     vault.commit();
   };
+  // Sound starts on the first click or key press, as browsers require.
+  const audio = createAudio(vault.save.settings.audio);
+  const wake = () => audio.start();
+  window.addEventListener("pointerdown", wake);
+  window.addEventListener("keydown", wake);
+  document.addEventListener("click", (e) => {
+    if ((e.target as Element).closest?.("button"))
+      audio.play({ name: "ui.click" });
+  });
+  for (const key of ["master", "music", "environment", "effects"] as const) {
+    const slider = document.querySelector<HTMLInputElement>(
+      "#vol" + key[0].toUpperCase() + key.slice(1),
+    )!;
+    slider.value = String(Math.round(vault.save.settings.audio[key] * 100));
+    slider.oninput = () => {
+      const volumes = {
+        ...vault.save.settings.audio,
+        [key]: Number(slider.value) / 100,
+      };
+      vault.save.settings = { ...vault.save.settings, audio: volumes };
+      audio.set(volumes);
+    };
+    slider.onchange = () => {
+      vault.commit();
+      audio.play({ name: "ui.click" });
+    };
+  }
+  let cues = new Cues();
+  const toasts = new Toasts();
+  const drawMini = minimap();
+  let shownResources = "";
   let combat = new Combat();
   combat.conditions.hour = day.hour;
   combat.apply(perks(profile()));
@@ -133,7 +210,7 @@ async function launch() {
   let arena = false,
     construction = false;
   let lastEye = { x: 0, y: 2, z: -7 };
-  const view = await create(canvas);
+  const view = await create(canvas, report);
   // Auto picks the lightest preset on a software renderer.
   const level = () =>
     vault.save.settings.graphics === "auto"
@@ -172,6 +249,7 @@ async function launch() {
     resetProps();
     resetPool();
     weather = new Weather();
+    cues = new Cues();
     combat = new Combat();
     combat.conditions.hour = day.hour;
     combat.apply(perks(profile()));
@@ -229,6 +307,8 @@ async function launch() {
   }
   function play() {
     pack.root.hidden = true;
+    started = true;
+    armed = false;
     active = true;
     menu.hidden = true;
     hud.hidden = false;
@@ -322,6 +402,7 @@ async function launch() {
   function credit(gain: ReturnType<typeof award>, headline: string) {
     combat.apply(perks(profile()));
     vault.commit();
+    audio.play({ name: gain.levelled ? "levelup" : "objective" });
     return (
       headline +
       "   +" +
@@ -337,12 +418,21 @@ async function launch() {
         : "")
     );
   }
+  // The main menu offers New game and Continue until play begins. After
+  // that the same panel is the pause menu.
+  let started = false,
+    armed = false;
+  const hasCareer = () => {
+    const c = profile();
+    return c.xp > 0 || c.found.length > 0 || Object.keys(c.missions).length > 0;
+  };
   function advance(events: GameEvent[]) {
     const t = tracker;
     if (!t || t.status !== "active") return;
     for (const i of t.update(facts(), events)) {
       const o = t.mission.objectives[i];
       combat.notify((o.side ? "Side objective: " : "Objective: ") + o.text);
+      audio.play({ name: "objective" });
       if (o.checkpoint) due = true;
     }
     const status = t.status as Tracker["status"];
@@ -371,13 +461,16 @@ async function launch() {
     ) {
       checkpoint();
       combat.notify("Checkpoint saved");
+      audio.play({ name: "checkpoint" });
     }
   }
   function menuState() {
     const run = tracker ? undefined : vault.save.run;
     const saved = run && findMission(run.mission);
-    resumeButton.hidden = !saved;
-    if (saved) resumeButton.textContent = "Continue: " + saved.name;
+    resumeButton.hidden = !saved && (started || !hasCareer());
+    resumeButton.textContent = saved ? "Continue: " + saved.name : "Continue";
+    if (!started)
+      start.textContent = armed ? "Erase progress and start over" : "New game";
     const spare = points(profile());
     careerLine.textContent = [
       standing(profile()) +
@@ -400,6 +493,15 @@ async function launch() {
     readout.hidden = true;
     title.textContent = heading;
     blurb.textContent = detail;
+    showTab("play");
+    audio.play({
+      name:
+        heading === "Mission complete"
+          ? "complete"
+          : heading === "Mission failed"
+            ? "failed"
+            : "ui.back",
+    });
     start.textContent =
       tracker?.status === "failed"
         ? "Retry"
@@ -434,20 +536,34 @@ async function launch() {
     menuState();
   };
   resumeButton.onclick = () => {
-    if (!vault.save.run) return;
+    if (!vault.save.run) return free("yard");
     resume(vault.save.run);
     play();
   };
   menuState();
   start.disabled = false;
-  start.textContent = "Start run  →";
   start.onclick = () => {
+    if (!started) {
+      // Starting over erases the career, so it takes a second click.
+      if ((hasCareer() || vault.save.run) && !armed) {
+        armed = true;
+        return menuState();
+      }
+      if (armed) {
+        abandon();
+        vault.erase();
+        combat.apply(perks(profile()));
+      }
+      return begin(missions[0]);
+    }
     if (tracker?.status === "failed") {
       if (vault.save.run) resume(vault.save.run);
       else return begin(tracker.mission);
     } else if (tracker?.status === "complete") tracker = undefined;
     play();
   };
+  button("yard").disabled = false;
+  button("yard").onclick = () => free("yard");
   workshop.disabled = false;
   workshop.onclick = () => free("workshop");
   range.disabled = false;
@@ -493,6 +609,7 @@ async function launch() {
     hud.hidden = true;
     combat.previous.clear();
     pack.open(combat, p);
+    audio.play({ name: "ui.open" });
   }
   window.onkeydown = (e) => {
     if (e.repeat) return;
@@ -669,6 +786,14 @@ async function launch() {
       };
       const hp = p.health;
       combat.step(p, input, yaw, pitch, lastEye);
+      // Sound: what the movement did this tick, then what combat reported.
+      for (const cue of cues.watch(
+        p,
+        surfaceUnder(p, surface(p)),
+        combat.patrol?.agents.filter((a) => a.target.hp && !a.traversing),
+      ))
+        audio.play(cue);
+      for (const cue of combat.cues.splice(0)) audio.play(cue);
       // Draw the grapple rope while it reels the player in.
       if (p.tr.ride?.kind === "grapple")
         combat.traces.push({
@@ -696,6 +821,7 @@ async function launch() {
       if (carried === "delivered") {
         events.push({ type: "deliver" });
         combat.notify("Power cell delivered");
+        audio.play({ name: "objective" });
       }
       if (cityStart)
         for (const l of landmarks) {
@@ -712,6 +838,21 @@ async function launch() {
     if (outcome) {
       pause(outcome.heading, outcome.detail);
       outcome = undefined;
+    }
+    {
+      let changed = false;
+      for (const note of combat.notes.splice(0))
+        changed = toasts.push(note, now) || changed;
+      changed = toasts.expire(now) || changed;
+      if (changed)
+        toastBox.replaceChildren(
+          ...toasts.items.map((t) =>
+            Object.assign(document.createElement("div"), {
+              textContent: t.text,
+            }),
+          ),
+        );
+      toastBox.hidden = !active;
     }
     banner.hidden = !active || now > bannerUntil;
     objectives.hidden = !active || !tracker || !pack.root.hidden || expanded;
@@ -785,6 +926,55 @@ async function launch() {
       expanded,
     );
     view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
+    const agents = combat.patrol?.agents.filter((a) => a.target.hp) ?? [];
+    audio.update({
+      eye,
+      yaw,
+      pitch,
+      active,
+      outdoors: patrolStart || cityStart,
+      rain: combat.conditions.rain,
+      night: sky(day.hour).night,
+      underwater: waters.some(
+        (w) =>
+          eye.y < w.surface &&
+          Math.abs(eye.x - w.x) < w.w / 2 &&
+          Math.abs(eye.z - w.z) < w.d / 2,
+      ),
+      tension: agents.some(
+        (a) => a.role !== "Civilian" && a.group === "Engaged",
+      )
+        ? 1
+        : 0,
+    });
+    // Minimap: enemies, range bots, supplies and the live waypoint.
+    const mapped = active && pack.root.hidden && !expanded;
+    const blips: Blip[] = [];
+    if (mapped) {
+      combat.pack.remaining.forEach((left, i) => {
+        if (left) blips.push({ ...sites[i], colour: "#90caff" });
+      });
+      for (const t of combat.targets)
+        if (t.kind === "bot" && t.hp)
+          blips.push({ x: t.body.x, z: t.body.z, colour: "#ffb44a" });
+      for (const a of agents)
+        blips.push({
+          x: a.pos.x,
+          z: a.pos.z,
+          colour:
+            a.role === "Civilian"
+              ? "#c6d4de"
+              : a.group === "Engaged"
+                ? "#ff5d5d"
+                : "#ffb44a",
+        });
+      const goal = tracker?.mission.objectives.find(
+        (o, i) => o.on === "reach" && tracker!.live(i),
+      );
+      if (goal?.on === "reach")
+        blips.push({ x: goal.x, z: goal.z, colour: "#ffcf70", edge: true });
+    }
+    drawMini(mapped, p, yaw, blips);
     reticle.hidden =
       !active || (!build.active && !aim && combat.weapon.mode === "melee");
     reticle.textContent = combat.hit ? "X" : "+";
@@ -877,18 +1067,35 @@ async function launch() {
       ? "Attack incoming - roll or take cover"
       : warning
         ? "Incoming strike - block or roll"
-        : combat.ttl
-          ? combat.feedback
-          : fixture
-            ? fixture
-            : drop
-              ? drop
-              : combat.kills === 3
-                ? "Range clear - R to restart"
-                : "";
+        : combat.kills === 3
+          ? "Range clear - R to restart"
+          : "";
+    const ask = fixture || drop || "";
+    prompt.hidden = !active || !ask || !pack.root.hidden;
+    if (ask && prompt.textContent !== ask) prompt.textContent = ask;
+    const carried = resources(combat),
+      counts = carried.map((r) => r.count).join();
+    if (counts !== shownResources) {
+      shownResources = counts;
+      resourceRow.replaceChildren(
+        ...carried.map((r) => {
+          const el = Object.assign(document.createElement("span"), {
+            textContent: r.name,
+          });
+          el.append(
+            Object.assign(document.createElement("b"), {
+              textContent: String(r.count),
+            }),
+          );
+          return el;
+        }),
+      );
+    }
 
     health.value = p.health;
     stamina.value = p.stamina;
+    healthText.textContent = String(Math.ceil(p.health));
+    staminaText.textContent = String(Math.ceil(p.stamina));
     mode.textContent =
       (p.tr.grip
         ? "Traversal"
@@ -924,6 +1131,7 @@ async function launch() {
       fps + " FPS   /   " + (p.grounded ? "GROUND" : "AIR"),
       ...(view.anim ? ["ANIM  " + view.anim()] : []),
       ...(view.assets ? ["ASSETS  " + view.assets] : []),
+      "AUDIO  " + audio.status,
       ...(view.quality
         ? ["GFX  " + level() + "   /   " + clock(day.hour)]
         : []),
@@ -934,6 +1142,7 @@ async function launch() {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) view.dispose();
   });
+  loading.hidden = true;
   frame(previous);
 }
 launch().catch(fail);
