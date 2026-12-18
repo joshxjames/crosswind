@@ -1,7 +1,8 @@
 import { city, landmarks, route, type Survey } from "./district";
 import type { Point } from "./controller";
 import { sites } from "./inventory";
-export function cityMap() {
+// `say` rewrites key names for the player's own bindings.
+export function cityMap(say = (text: string) => text) {
   const panel = document.querySelector<HTMLElement>("#survey")!;
   const canvas = document.querySelector<HTMLCanvasElement>("#atlas")!;
   const ctx = canvas.getContext("2d")!;
@@ -34,16 +35,18 @@ export function cityMap() {
     canvas.hidden = !show || !expanded;
     if (!show) return;
     const next = route.find((l) => !s.visited.has(l.name));
-    panel.textContent = next
-      ? "M  MAP   /   " +
-        s.visited.size +
-        "/3   " +
-        next.name +
-        "  " +
-        Math.round(Math.hypot(next.x - p.x, next.z - p.z)) +
-        " m" +
-        (next.height ? "   ·   West stairs ↑" : "")
-      : "M  MAP   /   3/3   Survey complete   +30 timber";
+    panel.textContent = say(
+      next
+        ? "M  MAP   /   " +
+            s.visited.size +
+            "/3   " +
+            next.name +
+            "  " +
+            Math.round(Math.hypot(next.x - p.x, next.z - p.z)) +
+            " m" +
+            (next.height ? "   ·   West stairs ↑" : "")
+        : "M  MAP   /   3/3   Survey complete   +30 timber",
+    );
     if (!expanded) return;
     ctx.drawImage(base, 0, 0);
     ctx.font = "bold 17px sans-serif";

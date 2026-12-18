@@ -85,8 +85,13 @@ export function controlsScreen(map: Keymap, changed: () => void) {
   window.addEventListener(
     "mousedown",
     (e) => {
-      // A click on the same button toggles waiting off through onclick.
-      if (!waiting || e.target === buttons.get(waiting)) return;
+      // A click on any button, a tab or a layout or another key, works as
+      // usual. Other mouse buttons, and clicks elsewhere, are bound.
+      if (
+        !waiting ||
+        (e.button === 0 && (e.target as Element).closest?.("button"))
+      )
+        return;
       e.preventDefault();
       e.stopImmediatePropagation();
       swallow = true;

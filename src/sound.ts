@@ -94,7 +94,13 @@ export class Cues {
         this.walked = 0;
         out.push({ name: "stroke", at });
       }
-    } else if (now.grounded && !hanging && !now.action) {
+    } else if (
+      now.grounded &&
+      !hanging &&
+      !now.action &&
+      // Standing on a moving platform is not walking.
+      !["Idle", "Crouch"].includes(now.state)
+    ) {
       this.walked += flat;
       const length = stride[now.state] ?? 0.9;
       if (this.walked >= length) {

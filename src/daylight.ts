@@ -5,7 +5,11 @@ export const dayMinutes = 10,
   startHour = 9;
 // The clock advances in simulation ticks, so it pauses with the game.
 export class DayCycle {
-  constructor(public hour = startHour) {}
+  hour: number;
+  // Any hour wraps into 0 to 24. Anything that is not a number is the start.
+  constructor(hour = startHour) {
+    this.hour = Number.isFinite(hour) ? ((hour % 24) + 24) % 24 : startHour;
+  }
   step() {
     this.hour = (this.hour + 24 / (dayMinutes * 3600)) % 24;
     return this.hour;
@@ -101,4 +105,10 @@ function unit(v: Rgb): Rgb {
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 export const skyLabel = (s: Sky) =>
-  s.night > 0.6 ? "Night: enemies see less far" : s.night > 0.2 ? "Dusk" : "";
+  s.night > 0.6
+    ? "Night: enemies see less far"
+    : s.night > 0.2
+      ? (s.hour % 24) % 24 < 12
+        ? "Dawn"
+        : "Dusk"
+      : "";

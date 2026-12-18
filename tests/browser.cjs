@@ -689,14 +689,14 @@ async function run() {
     assert.match(await text("#keyNote"), /F3 cannot be bound/);
     // The key being assigned never reaches the game.
     assert.equal(await page.locator("pre").isVisible(), shown);
-    await bind("jump", () => page.keyboard.press("x"));
-    assert.equal(await text('[data-action="jump"]'), "X");
+    await bind("jump", () => page.keyboard.press("o"));
+    assert.equal(await text('[data-action="jump"]'), "O");
     await bind("collect", () =>
       page.mouse.click(450, 300, { button: "middle" }),
     );
     assert.equal(await text('[data-action="collect"]'), "Middle mouse");
     // Sharing a key is allowed and pointed out.
-    await bind("heal", () => page.keyboard.press("x"));
+    await bind("heal", () => page.keyboard.press("o"));
     assert.match(await text("#keyNote"), /shared/);
     await bind("heal", () => page.keyboard.press("y"));
     assert.match(await text("#keyNote"), /Click a key/);
@@ -713,7 +713,7 @@ async function run() {
     await page.keyboard.press("Space");
     await page.waitForTimeout(250);
     assert.match(await stance(), /^Ground/i);
-    await page.keyboard.press("x");
+    await page.keyboard.press("o");
     await page.waitForFunction(() =>
       /^Air/i.test(document.querySelector("aside output").textContent),
     );
@@ -731,7 +731,7 @@ async function run() {
     await page.reload();
     await page.locator("#loading").waitFor({ state: "hidden" });
     await page.getByRole("tab", { name: "Controls" }).click();
-    assert.equal(await text('[data-action="jump"]'), "X");
+    assert.equal(await text('[data-action="jump"]'), "O");
     assert.equal(await text('[data-action="collect"]'), "Middle mouse");
     await page.locator("#keysRoadmap").click();
     assert.equal(await text('[data-action="crouch"]'), "Ctrl");
@@ -778,7 +778,7 @@ async function run() {
     await page.keyboard.press("F4");
     await page.locator("#dev").waitFor({ state: "hidden" });
     await page.waitForFunction(() =>
-      / 4\.00 +7\.00$/.test(document.querySelector("pre").textContent),
+      / 4\.00 +9\.00$/.test(document.querySelector("pre").textContent),
     );
     // Grants show on the HUD counters.
     await page.keyboard.press("F4");

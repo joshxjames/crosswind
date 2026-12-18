@@ -15,12 +15,12 @@ export type DevState = {
 };
 export const places: { name: string; at: Point }[] = [
   { name: "Yard start", at: { x: 0, y: 0, z: -2 } },
-  { name: "Rooftop course end", at: { x: 0, y: 0, z: 30 } },
-  { name: "East roof", at: { x: 9, y: 4, z: 7 } },
+  { name: "Rooftop course end", at: { x: 0, y: 0, z: 34 } },
+  { name: "East roof", at: { x: 10.5, y: 4, z: 9 } },
   { name: "Combat range", at: { x: -19, y: 0, z: -17 } },
   { name: "Construction yard", at: { x: 20, y: 0, z: -18 } },
   { name: "Supply depot", at: { x: 11.05, y: 0, z: -22 } },
-  { name: "Gadget tower ladder", at: { x: 25.5, y: 0, z: 2 } },
+  { name: "Gadget tower ladder", at: { x: 24.2, y: 0, z: 2 } },
   { name: "Grapple landing", at: { x: 28.9, y: 5.2, z: 14 } },
   { name: "Water tank deck", at: { x: -20.8, y: 2.8, z: 9.5 } },
   { name: "Vault plate", at: { x: -21.5, y: 0, z: 21 } },

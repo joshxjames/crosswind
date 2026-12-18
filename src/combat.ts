@@ -84,6 +84,7 @@ function intersect(a: Point, d: Point, b: Box) {
   return near;
 }
 import { Builder } from "./building";
+import { onMover } from "./rides";
 export class Combat {
   patrol?: Patrol;
   pack = new Inventory();
@@ -176,7 +177,8 @@ export class Combat {
     return true;
   }
   discard(p: Player, id: number, all = false) {
-    if (!this.pack.drop(p, id, all)) return false;
+    // Nothing is left behind in mid-air when the platform moves on.
+    if (onMover(p) || !this.pack.drop(p, id, all)) return false;
     if (id === this.slot) this.equip(0);
     return true;
   }
@@ -233,6 +235,11 @@ export class Combat {
       fallen = this.build.fallen;
       const i = solids.indexOf(t.body);
       if (i !== -1) solids.splice(i, 1);
+      // A crate or prop gone from under built pieces brings them down.
+      if (t.kind !== "structure" && i !== -1 && this.build.pieces.length) {
+        this.build.settle();
+        fallen = this.build.fallen;
+      }
     }
     this.notify(
       t.hp
@@ -255,6 +262,8 @@ export class Combat {
     if (!melee && !this.ammo.loaded) {
       this.notify("Empty - press T");
       this.cue("dry", p);
+      // A held trigger clicks a few times a second, not every tick.
+      this.cooldown = 20;
       return;
     }
     const cost = melee ? (heavy ? 22 : 7) : 0;
@@ -319,15 +328,7 @@ export class Combat {
     }
     this.ammo.loaded--;
     this.recoil = 8;
-    const aim = this.cast(
-      eye,
-      {
-        x: f.x * Math.cos(pitch),
-        y: -Math.sin(pitch),
-        z: f.z * Math.cos(pitch),
-      },
-      w.range + 9,
-    );
+    const aim = this.sight(eye, start, yaw, pitch, w.range + 9);
     const dir = unit(start, aim.point);
     if (w.mode === "arrow") {
       this.arrows.push({
@@ -370,21 +371,27 @@ export class Combat {
         });
     }
   }
+  // What the crosshair is on. The ray starts level with the player, so
+  // nothing between the camera and the player can be the aim point.
+  sight(eye: Point, from: Point, yaw: number, pitch: number, range: number) {
+    const d = {
+      x: Math.sin(yaw) * Math.cos(pitch),
+      y: -Math.sin(pitch),
+      z: Math.cos(yaw) * Math.cos(pitch),
+    };
+    const skip = Math.max(
+      0,
+      (from.x - eye.x) * d.x + (from.y - eye.y) * d.y + (from.z - eye.z) * d.z,
+    );
+    return this.cast(plus(eye, d, skip), d, Math.max(1, range - skip));
+  }
   lobGrenade(p: Player, yaw: number, pitch: number, eye: Point) {
     if (!this.pack.spend(14)) {
       this.notify("No grenades");
       return;
     }
     const start = { x: p.x, y: p.y + p.height * 0.78, z: p.z };
-    const aim = this.cast(
-      eye,
-      {
-        x: Math.sin(yaw) * Math.cos(pitch),
-        y: -Math.sin(pitch),
-        z: Math.cos(yaw) * Math.cos(pitch),
-      },
-      40,
-    );
+    const aim = this.sight(eye, start, yaw, pitch, 40);
     const dir = unit(start, aim.point);
     this.bombs.push({
       origin: start,
@@ -454,20 +461,20 @@ export class Combat {
       !p.tr.action &&
       !p.tr.swim &&
       !p.tr.carry;
-    if (this.patrol && !this.build.active && tap("KeyJ"))
+    if (this.patrol && !this.build.active && !p.tr.carry && tap("KeyJ"))
       takedown(this.patrol, p, yaw);
     else if (this.patrol && free && tap("KeyN")) distract(this.patrol, p, yaw);
     this.aiming = free && keys.has("Aim");
     if (!free) {
-      this.reload = this.swing = this.guard = 0;
+      // A reload waits through a roll or a climb and carries on after.
+      this.swing = this.guard = 0;
     } else {
       if (tap("KeyG")) {
         const result = this.pack.collect(p);
         if (result.slot !== undefined) this.equip(result.slot);
         for (const g of result.gained ?? [])
           this.events.push({ type: "collect", ...g });
-        if (result.gained?.length || result.slot !== undefined)
-          this.cue("collect", p);
+        if (result.gained || result.slot !== undefined) this.cue("collect", p);
         this.notify(result.message);
       } else if (tap("KeyK")) {
         this.lobGrenade(p, yaw, pitch, eye);
@@ -482,6 +489,9 @@ export class Combat {
       }
       const w = this.weapon,
         a = this.ammo;
+      // The bow nocks its next arrow by itself whenever it is empty.
+      if (w.mode === "arrow" && !a.loaded && a.reserve && !this.reload)
+        this.reload = Math.round(w.reload * this.perks.reload);
       if (this.reload && !--this.reload) {
         const add = Math.min(w.capacity - a.loaded, a.reserve);
         a.loaded += add;
@@ -516,7 +526,24 @@ export class Combat {
       }
       const dx = t.body.x - p.x,
         dz = t.body.z - p.z;
-      const close = Math.hypot(dx, dz) < 2.25 && p.y < 1.65;
+      const reach = Math.hypot(dx, dz, p.y + 0.9 - t.body.y);
+      const close =
+        Math.hypot(dx, dz) < 2.25 &&
+        p.y < 1.65 &&
+        // Not through a wall.
+        !solids.some(
+          (b) =>
+            b !== t.body &&
+            intersect(
+              t.body,
+              {
+                x: -dx / reach,
+                y: (p.y + 0.9 - t.body.y) / reach,
+                z: -dz / reach,
+              },
+              b,
+            ) < reach,
+        );
       if (!t.windup) {
         if (close) t.windup = 44;
         continue;

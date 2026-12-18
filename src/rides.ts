@@ -137,6 +137,28 @@ export function installRides() {
     if (!solids.includes(b)) solids.push(b);
   for (const b of trim) if (!decor.includes(b)) decor.push(b);
 }
+// The whole space each platform moves through, for keeping it clear.
+export function sweeps() {
+  return movers.map((m) => ({
+    x: (m.a.x + m.b.x) / 2,
+    y: (m.a.y + m.b.y) / 2,
+    z: (m.a.z + m.b.z) / 2,
+    w: m.box.w + Math.abs(m.b.x - m.a.x),
+    h: m.box.h + Math.abs(m.b.y - m.a.y),
+    d: m.box.d + Math.abs(m.b.z - m.a.z),
+    colour: "",
+    angle: 0,
+  }));
+}
+// Whether the player is standing on a moving platform.
+export const onMover = (p: Player) =>
+  movers.some(
+    ({ box: b }) =>
+      p.grounded &&
+      Math.abs(p.x - b.x) <= b.w / 2 + 0.1 &&
+      Math.abs(p.z - b.z) <= b.d / 2 + 0.1 &&
+      Math.abs(p.y - (b.y + b.h / 2)) < 0.06,
+  );
 export function resetMovers() {
   for (const m of movers) {
     m.clock = 0;
@@ -357,9 +379,14 @@ export function rideTick(p: Player, c: Controls) {
         v * Math.sin(r.angle) + (c.jump ? 2 : 0),
         dz * v * Math.cos(r.angle),
       );
+    // Pumping past the top of the arc holds the rope there instead of
+    // throwing the player off.
+    if (Math.abs(r.angle) > 1.35) {
+      r.angle = Math.sign(r.angle) * 1.35;
+      r.omega = 0;
+    }
     const swing = r.reach * Math.sin(r.angle);
     if (
-      Math.abs(r.angle) > 1.35 ||
       c.advance({
         x: rope.x + dx * swing,
         y: rope.y - r.reach * Math.cos(r.angle),

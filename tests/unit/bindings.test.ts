@@ -25,7 +25,9 @@ it("maps the default keys to the tokens gameplay reads", () => {
   expect(tokens(map, "Mouse0")).toEqual(["Fire"]);
   expect(tokens(map, "Mouse2")).toEqual(["Aim"]);
   expect(tokens(map, "ShiftRight")).toEqual(["ShiftLeft"]);
-  expect(tokens(map, "KeyX")).toEqual([]);
+  expect(tokens(map, "KeyO")).toEqual([]);
+  // Walk is bound, so the controller's walk key is reachable.
+  expect(tokens(map, "KeyX")).toEqual(["KeyX"]);
   expect(normalise("ControlRight")).toBe("ControlLeft");
   expect(normalise("KeyA")).toBe("KeyA");
 });
@@ -48,20 +50,20 @@ it("lets build mode take over its own keys and no others", () => {
   expect(map.tokens("KeyU", true)).toEqual([{ token: "KeyU", build: false }]);
 });
 it("follows a rebinding and frees the old key", () => {
-  const map = new Keymap({ ...defaults(), jump: "KeyX", attack: "KeyO" });
-  expect(tokens(map, "KeyX")).toEqual(["Space"]);
+  const map = new Keymap({ ...defaults(), jump: "KeyO", attack: "Numpad5" });
+  expect(tokens(map, "KeyO")).toEqual(["Space"]);
   expect(tokens(map, "Space")).toEqual([]);
-  expect(tokens(map, "KeyO")).toEqual(["Fire"]);
+  expect(tokens(map, "Numpad5")).toEqual(["Fire"]);
   expect(tokens(map, "Mouse0")).toEqual([]);
-  expect(map.label("jump")).toBe("X");
+  expect(map.label("jump")).toBe("O");
   // A weapon moved to a letter does not pick a piece in build mode.
-  const armed = new Keymap({ ...defaults(), weapon1: "KeyX" });
-  expect(armed.tokens("KeyX", true)).toEqual([
+  const armed = new Keymap({ ...defaults(), weapon1: "KeyO" });
+  expect(armed.tokens("KeyO", true)).toEqual([
     { token: "Digit1", build: false },
   ]);
   // Releasing a key releases every token it could have pressed.
   expect(new Keymap().held("KeyQ").sort()).toEqual(["KeyQ", "KeyQ"]);
-  expect(map.held("KeyX")).toEqual(["Space"]);
+  expect(map.held("KeyO")).toEqual(["Space"]);
 });
 it("allows a shared key and reports it", () => {
   const map = new Keymap({ ...defaults(), collect: "KeyE" });

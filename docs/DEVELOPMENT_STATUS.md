@@ -1,3 +1,35 @@
+# Debug tools, developer mode and a bug hunt | Roadmap section 24
+
+## Debug and developer tools
+
+- F3 telemetry, in every build, now also shows physics ticks per frame, movement state, velocity, traversal actions in reach, entity counts, every patrol character's state and alert, and in build mode whether the placement is valid.
+- Eight debug drawing layers: physics colliders, raycasts, shape casts, navigation, ledges and climbable surfaces, construction sockets, enemy detection areas and world chunk boundaries.
+- A developer panel on F4 with teleport, resource grants, no damage, unlimited stamina, frozen enemies, forced rain, the hour, and subsystem tests. It loads only in development builds or with ?dev in the address. The hosted build keeps it in a separate file that normal play never fetches.
+
+What the roadmap asks for and this does not deliver: shape casts are shown as the camera boom and the player's collision box, not every swept test the controller makes. The ledge layer shows boxes the climbing code would consider, not the exact face it would pick. There is no separate developer-only build; ?dev works in the production build, and changes made with it are saved like any other play.
+
+## Bug hunt
+
+Twelve agents each took one area of the game, read the code and ran their own experiments in an ignored scratch folder: movement, gadgets, water, combat, building, inventory, enemy AI, missions, saving, the interface, audio and tools, and the city and rendering. A verifier for each area then tried to reproduce or refute every finding. 52 findings came back. Verifiers rejected 4 and confirmed 48, which several areas had found twice, leaving 44 distinct bugs. All 44 are fixed:
+
+- Movement: pausing, opening the pack or the developer panel, or losing focus while hanging dropped the player; held movement keys now also come back from key repeat after a pause. Landing on the rounded edge of the soft pad counted as a hard landing. Shimmying or wall running along a row of built walls let go at every seam. Lowering off an edge with S + E did nothing on thin roofs and floors.
+- Gadgets: pumping the rope threw the player off at full speed. Taking the rope while carrying the power cell left the cell hanging in mid-air; a dropped cell now settles on whatever is below.
+- Water: holding a wall under water stopped the air timer and drowning. The swim flag stuck after climbing out. Shift used stamina while swimming with the cell. The pedestal prompt showed where the lift key would only put the cell down. Drowning now costs whole points.
+- Combat: shots, arrows and grenades went backwards when someone stood between the camera and the player. A roll or a hard landing cancelled a reload and left the bow empty. An empty rifle clicked and posted a notice every tick. Range bots struck through walls. A stealth takedown worked while carrying the cell.
+- Building: editing refunded the full cost, beating the half refund for removal. An edit could leave pieces floating. Pieces on a crate stayed up after the crate broke or was pushed away. The lift and the vault gate passed through built pieces.
+- Inventory: dropping supplies and picking them back up counted as gathering for missions. Healing at 99.6 health used a bandage. The Scavenger perk doubled single-item rewards. Items dropped on a moving platform floated in mid-air.
+- Missions and saving: Retry after running out of time resumed a checkpoint with seconds left, so it failed again. Two open tabs overwrote each other's career; the older tab now stops saving and says so. A checkpoint saved below 1 health was dropped on reload.
+- Interface: the walk key was unreachable after rebinding was added; walk is now its own action on X. While waiting for a key, clicking a tab or a layout bound the left mouse button. Binding mouse button 4 sent the browser back. The city map line did not show a rebound map key. Heal notices showed long decimals.
+- Enemy AI: the Elite froze halfway over a vault or the stairs when the player stood in its way. Two agents could block each other for good. Navigation cached clearance around the gate, the crates and the platforms.
+- World: the sky jumped in colour four times a day. A non-numeric ?hour broke the clock and gave enemies unlimited sight. Market stalls in West Arcade stuck through the hall walls. The stealth line said Dusk at dawn. With shadows off, every chunk mesh ever loaded stayed referenced.
+- Tools: no-damage mode did not stop a fatal fall. Teleporting to the aim point, and to three named places, put the player inside geometry. Adaptive resolution undid every step instead of one. Footsteps played while standing on the ferry. Paused frames were charged to the first frame after resuming.
+
+What was rejected: hanging ramp and stair pieces off any socket follows the documented socket rule; a storage write slower than four seconds turning saving off is a deliberate fail-safe with a notice; movement bound to a number or arrow key not working in build mode is documented; and a cell put down in mid-air was not a softlock, since it can be lifted again in mid-air. The dropped cell now settles anyway, because of the rope case.
+
+This hunt read the code and ran experiments; it did not play the game by hand, and areas it did not think to probe may still hide bugs. The agents' scratch tests are kept in tests/scratch, which git ignores.
+
+TypeScript, lint and 271 automated tests passed, including 21 new regression tests for the fixes above and tests of the debug shapes and teleport places. Chrome ran the local production suite and the standalone file, which now also cover developer mode. The pause-while-hanging fix was also confirmed in Chrome with the hunting agent's own script.
+
 # Configurable controls | Roadmap section 22
 
 Every action can be rebound.

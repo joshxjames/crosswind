@@ -59,6 +59,15 @@ let weather = new Weather();
 const day = new DayCycle(
   Number(new URLSearchParams(location.search).get("hour") ?? startHour),
 );
+// Mouse buttons 4 and 5 are browser Back and Forward. They may be bound,
+// so they must never leave the game.
+window.addEventListener(
+  "mouseup",
+  (e) => {
+    if (e.button === 3 || e.button === 4) e.preventDefault();
+  },
+  true,
+);
 const canvas = document.querySelector("canvas")!;
 const menu = document.querySelector("section")!;
 const title = document.querySelector("h1")!;
@@ -146,7 +155,7 @@ async function launch() {
   let cityStart = false,
     expanded = false,
     survey = new Survey();
-  const drawMap = cityMap();
+  const drawMap = cityMap((text) => keymap.relabel(text));
   let depotStart = false,
     patrolStart = false;
   const district = document.querySelector<HTMLButtonElement>("#district")!;
@@ -155,6 +164,16 @@ async function launch() {
   report(0.1, "Reading saved progress");
   const vault = await Vault.open(browserStore());
   const profile = () => vault.save.profile;
+  // One tab saves at a time: the newest. An older tab hears about it and
+  // stops writing, so two tabs cannot overwrite each other's career.
+  if (typeof BroadcastChannel !== "undefined") {
+    const channel = new BroadcastChannel("crosswind-save");
+    channel.onmessage = () => {
+      if (vault.writable) vault.status = "elsewhere";
+      menuState();
+    };
+    channel.postMessage("opened");
+  }
   sensitivity.value = String(vault.save.settings.sensitivity);
   field.value = String(vault.save.settings.field);
   const graphics = document.querySelector<HTMLSelectElement>("#graphics")!;
@@ -484,7 +503,9 @@ async function launch() {
       const o = t.mission.objectives[i];
       combat.notify((o.side ? "Side objective: " : "Objective: ") + o.text);
       audio.play({ name: "objective" });
-      if (o.checkpoint) due = true;
+      // No checkpoint so late in a timed mission that it cannot be won.
+      if (o.checkpoint && (t.remaining === undefined || t.remaining > 15))
+        due = true;
     }
     const status = t.status as Tracker["status"];
     if (status === "complete") {
@@ -536,7 +557,7 @@ async function launch() {
   function pause(heading = "Paused", detail = intro) {
     if (!active) return;
     active = false;
-    keys.clear();
+    letGo();
     taps.clear();
     jump = false;
     menu.hidden = false;
@@ -609,7 +630,9 @@ async function launch() {
       return begin(missions[0]);
     }
     if (tracker?.status === "failed") {
-      if (vault.save.run) resume(vault.save.run);
+      // Out of time: a checkpoint would only run out again.
+      if (vault.save.run && tracker.reason !== "Time up")
+        resume(vault.save.run);
       else return begin(tracker.mission);
     } else if (tracker?.status === "complete") tracker = undefined;
     play();
@@ -653,7 +676,7 @@ async function launch() {
     }
     if (!active) return;
     active = false;
-    keys.clear();
+    letGo();
     taps.clear();
     jump = false;
     debt = 0;
@@ -791,9 +814,22 @@ async function launch() {
   const up = (code: string) => {
     for (const token of keymap.held(code)) keys.delete(token);
   };
+  // Keys held through a pause keep repeating. Take the held movement
+  // keys back from those repeats, since their first press was cleared.
+  const holds = ["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "KeyC", "KeyE"];
   window.onkeydown = (e) => {
-    if (!e.repeat) down(normalise(e.code), e);
+    if (!e.repeat) return down(normalise(e.code), e);
+    if (!active || rebinding.capturing()) return;
+    for (const h of keymap.tokens(normalise(e.code), combat.build.active))
+      if (!h.build && holds.includes(h.token)) keys.add(h.token);
   };
+  // Leaving play forgets held keys, except the grip on a wall or a ride,
+  // which would otherwise drop the player on the next tick.
+  function letGo() {
+    const gripping = (p.tr.grip || p.tr.ride) && keys.has("KeyE");
+    keys.clear();
+    if (gripping) keys.add("KeyE");
+  }
   window.onkeyup = (e) => up(e.code);
   canvas.oncontextmenu = (e) => e.preventDefault();
   window.onmousedown = (e) => down("Mouse" + e.button, e);
@@ -852,7 +888,14 @@ async function launch() {
           },
           80,
         );
-        return hit.body ? hit.point : undefined;
+        // Stand off the surface, so the player is not put inside it.
+        if (!hit.body) return undefined;
+        const back = 0.45;
+        return {
+          x: hit.point.x - Math.sin(yaw) * Math.cos(pitch) * back,
+          y: hit.point.y + Math.sin(pitch) * back,
+          z: hit.point.z - Math.cos(yaw) * Math.cos(pitch) * back,
+        };
       },
       close: () => toggleDev(),
       changed: () => audio.play({ name: "ui.click" }),
@@ -864,7 +907,7 @@ async function launch() {
     if (!devPanel.root.hidden) return play();
     if (!active) return;
     active = false;
-    keys.clear();
+    letGo();
     taps.clear();
     jump = false;
     debt = 0;
@@ -975,6 +1018,8 @@ async function launch() {
       stepMovers(p);
       const pushing = stepProps(p, input, yaw);
       const carried = stepCarry(p, input);
+      // No damage: health high enough that one fall cannot empty it.
+      if (dev.god) p.health = 1e6;
       move(p, input, yaw, jump, view.ground);
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;

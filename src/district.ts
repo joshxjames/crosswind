@@ -207,7 +207,7 @@ export function generate(seed = 812) {
     block(x, 6, 10, 12, 12, s < 0 ? shell : rust, true);
     stall(64 + s * 5.6, -44, s < 0 ? rust : teal);
     stall(64 + s * 5.6, -39, s < 0 ? teal : rust);
-    tree(64 + s * 6, 8);
+    tree(64 + s * 5.4, 8);
     tower(64 + s * 11, 40, 18);
     paint(64 + s * 3.2, 0.035, -28, 0.17, 0.025, 45, white);
   }
@@ -260,7 +260,8 @@ export function generate(seed = 812) {
     }
   for (const x of [-87, -41])
     for (const z of [-10, 10, 40, 60]) block(x, z, 13, 13, 9, teal, true);
-  for (const x of [-70, -58]) for (const z of [-7, 7]) stall(x, z, rust);
+  // Clear of the hall walls either side.
+  for (const x of [-70, -58]) for (const z of [-8.2, 8.2]) stall(x, z, rust);
   for (const x of [42, 86])
     for (const z of [-44, -24, 0, 22, 44]) block(x, z, 6, 12, 9, white, true);
   return chunks;

@@ -32,7 +32,7 @@ export const pushables = [
   box(crateStart.x, crateStart.y, crateStart.z, 1.2, 1.2, 1.2, "#b9834d"),
 ];
 const gateShut = 1.5,
-  gateTravel = 3.2;
+  travel = 3.2;
 export const plate = { x: -21.5, z: 23, radius: 0.75 };
 export const gate = box(-23.85, gateShut, 26.5, 0.3, 3, 2, "#ffcf70");
 // How far the gate has opened, 0 to 1.
@@ -41,6 +41,12 @@ const pad = box(plate.x, 0.03, plate.z, 1.6, 0.06, 1.6, "#ffcf70");
 // Boxes that move during play. They are drawn each frame and have no static
 // physics body.
 export const shifting = [...pushables, gate];
+// The space the gate moves through.
+export const gateTravel = () => ({
+  ...gate,
+  y: gateShut - travel / 2,
+  h: gate.h + travel,
+});
 export function installProps() {
   for (const b of [...structure, ...breakables, ...shifting])
     if (!solids.includes(b)) solids.push(b);
@@ -83,7 +89,16 @@ function push(p: Player, keys: Set<string>, yaw: number) {
     const step = (sign * 1.8) / 60;
     const x = b.x + (alongX ? step : 0),
       z = b.z + (alongX ? 0 : step);
+    // A crate with something built on it stays put.
+    const loaded = solids.some(
+      (s) =>
+        s.built &&
+        Math.abs(s.y - s.h / 2 - (b.y + b.h / 2)) < 0.01 &&
+        Math.abs(s.x - b.x) < (s.w + b.w) / 2 &&
+        Math.abs(s.z - b.z) < (s.d + b.d) / 2,
+    );
     if (
+      loaded ||
       Math.abs(x) > 125 ||
       Math.abs(z) > 125 ||
       solids.some((s) => s !== b && overlaps(b, x, z, s))
@@ -110,6 +125,6 @@ export function stepProps(p: Player, keys: Set<string>, yaw: number) {
     p.y < 3;
   if (puzzle.pressed) puzzle.open = Math.min(1, puzzle.open + 1 / 45);
   else if (!inGateway) puzzle.open = Math.max(0, puzzle.open - 1 / 45);
-  gate.y = gateShut - gateTravel * puzzle.open;
+  gate.y = gateShut - travel * puzzle.open;
   return pushing;
 }

@@ -19,6 +19,10 @@ import { Patrol } from "../../src/patrol";
 import { Navigation } from "../../src/navigation";
 import { spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
+import { installRides } from "../../src/rides";
+import { installProps } from "../../src/props";
+import { installPool } from "../../src/pool";
+import { installSites } from "../../src/inventory";
 
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 it("draws a box with the edges the renderer and collision give it", () => {
@@ -142,8 +146,30 @@ it("collects only the layers asked for, near the player", () => {
   };
   close(reach(low), reach(shapes) * 0.62);
 });
-it("lists teleport places inside the world", () => {
+it("lists teleport places inside the world and clear of geometry", () => {
+  installCity();
+  installRides();
+  installProps();
+  installPool();
+  installSites();
   for (const place of places) {
+    const { x, y, z } = place.at;
+    // The player's body, standing there, overlaps no solid.
+    const inside = solids.filter((b) => {
+      if (b.w >= 200) return false;
+      const k = corners(b),
+        lo = (axis: "x" | "y" | "z") => Math.min(...k.map((c) => c[axis])),
+        hi = (axis: "x" | "y" | "z") => Math.max(...k.map((c) => c[axis]));
+      return (
+        x + 0.32 > lo("x") &&
+        x - 0.32 < hi("x") &&
+        z + 0.32 > lo("z") &&
+        z - 0.32 < hi("z") &&
+        y + 0.01 < hi("y") &&
+        y + 1.81 > lo("y")
+      );
+    });
+    expect(inside, place.name).toEqual([]);
     expect(Math.abs(place.at.x)).toBeLessThan(126);
     expect(Math.abs(place.at.z)).toBeLessThan(126);
     expect(place.at.y).toBeGreaterThanOrEqual(0);

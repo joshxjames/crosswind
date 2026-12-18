@@ -1,5 +1,12 @@
 import type { Point } from "./controller";
 import { solids, type Box } from "./world";
+import { shifting } from "./props";
+import { movers } from "./rides";
+
+// Boxes that move: the vault gate, the pushable crates and the platforms.
+// Their clearance is tested live like built pieces, never cached.
+const moving = new Set<Box>([...shifting, ...movers.map((m) => m.box)]);
+const live = (b: Box) => b.built || moving.has(b);
 
 export type Node = Point & { link?: "Vault" | "Stairs" };
 const key = (x: number, z: number) => x * 512 + z;
@@ -29,7 +36,7 @@ function overlaps(a: Node, b: Node, o: Box) {
 }
 // Cache static edge clearance. Runtime geometry is tested separately per route.
 export class Navigation {
-  private fixed = solids.filter((b) => !b.built);
+  private fixed = solids.filter((b) => !live(b));
   private nearby = new Map<number, Box[]>();
   private local(a: Node) {
     const x = Math.floor(a.x / 8) * 8 + 4,
@@ -54,8 +61,8 @@ export class Navigation {
     if (revision === this.version && this.count === solids.length) return false;
     this.version = revision;
     this.count = solids.length;
-    this.runtime = solids.filter((b) => b.built);
-    const fixed = solids.filter((b) => !b.built);
+    this.runtime = solids.filter(live);
+    const fixed = solids.filter((b) => !live(b));
     if (
       fixed.length !== this.fixed.length ||
       fixed.some((b, i) => b !== this.fixed[i])

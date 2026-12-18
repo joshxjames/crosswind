@@ -4,7 +4,7 @@ Open Missions on the menu. Select a mission to read its briefing, then Start mis
 
 Main missions unlock in order. Roof courier is a side mission that opens after the first. Completing a mission pays its experience once in full and a fifth on replays. The best time is recorded.
 
-R restarts the current mission. Dying returns to the last checkpoint. After a failure, Retry returns to the last checkpoint and Restart begins the mission again. B or any practice area button abandons the mission. Closing the page keeps the checkpoint. Use Continue on the menu to return to it.
+R restarts the current mission. Dying returns to the last checkpoint. After a failure, Retry returns to the last checkpoint and Restart begins the mission again. When a timed mission runs out of time, Retry starts it again from the beginning, and no checkpoint is saved with less than 15 seconds left. B or any practice area button abandons the mission. Closing the page keeps the checkpoint. Use Continue on the menu to return to it.
 
 Levels two to six unlock Quick hands, Light feet, Field medic, Long reach and Scavenger. Each level also grants one upgrade point. Spend points on the career screen for weapon damage, structure health or material cost, up to three ranks each. Erase progress asks for a second click.
 
@@ -57,7 +57,7 @@ Select Construction yard. Leave the mouse facing forward. Press 6 and click twic
 
 Aim at the ground or a flat surface to snap on a 2 m grid. Aim at a structure to use its top socket. Aim near a deck edge with floor or roof selected to extend it. Teal previews are valid. Red previews show the rejection reason. The highlighted structure is the target for edits, repair and removal. The preview shows new placement, not the in-place edit. U will not close a doorway occupied by the player.
 
-Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 1.7 and 2.5 respectively. Editing credits the old material, charges the new cost and carries across the fraction of health remaining. Dismantling returns at most half the original cost. Destroying a piece by shooting it gives no refund.
+Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 1.7 and 2.5 respectively. Editing a piece into another shape or material credits the old cost and charges the new one, both scaled by the health the piece has left, and the health carries across. Turning, moving or opening a piece is free. An edit that would leave other pieces without support is refused. Dismantling returns at most half the original cost. Destroying a piece by shooting it gives no refund.
 
 The building budget and structures last for one round. Restart, defeat or switching starts resets the round. Walk between the three areas to preserve progress.
 
@@ -192,7 +192,7 @@ The Controls tab lists every action. Click the key beside one and press the key 
 - This guide and the mission briefings were written for the default keys. On screen the names are swapped for yours. In this guide they are not.
 - Two actions may share a key. Shared keys are shown in amber. In build mode a build action on a key takes it from a play action on the same key, which is how Q is both the camera shoulder and rotate.
 - Default layout restores the keys used throughout this guide.
-- Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X and restart to O.
+- Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X, walk to Z and restart to O.
 - Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
 - Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Alt can open the browser menu on some systems.
 

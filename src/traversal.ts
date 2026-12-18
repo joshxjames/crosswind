@@ -34,6 +34,36 @@ export function surface(p: Player) {
       Math.abs(p.z - b.z) <= b.d / 2 + 0.1,
   );
 }
+// The plane of a box's face that a grip facing (x, z) holds.
+const front = (a: Box, x: number, z: number) =>
+  x * a.x + z * a.z - Math.abs(x * a.w + z * a.d) / 2;
+// Another box flush with the gripped face, at the same height, that carries
+// on past the end of it: the next piece of a built wall, for instance.
+function continuing(b: Box, p: Point, x: number, z: number, dir: number) {
+  const qx = p.x + z * dir * 0.12,
+    qz = p.z - x * dir * 0.12;
+  return solids.find(
+    (a) =>
+      a !== b &&
+      !a.angle &&
+      !a.feature &&
+      Math.abs(top(a) - top(b)) < 0.005 &&
+      Math.abs(front(a, x, z) - front(b, x, z)) < 0.005 &&
+      Math.abs((qx - a.x) * z - (qz - a.z) * x) <
+        Math.abs(z * a.w + x * a.d) / 2,
+  );
+}
+// Whether there is a real drop below an edge: nothing stands within 1.6 m
+// under the point just past it.
+const sheer = (b: Box, out: Point) =>
+  !solids.some(
+    (a) =>
+      a !== b &&
+      top(a) < top(b) - 0.01 &&
+      top(a) > top(b) - 1.6 &&
+      Math.abs(out.x - a.x) <= a.w / 2 &&
+      Math.abs(out.z - a.z) <= a.d / 2,
+  );
 const point = (p: Point, x: number, y: number, z: number) => ({
   x: p.x + x,
   y,
@@ -167,14 +197,32 @@ export function tick(
     return true;
   if (p.grounded && hold && forward < 0 && !t.grip && !t.lock && !t.action) {
     const b = surface(p);
-    if (b && !b.feature && b.h > 1.6 && !b.angle) {
+    if (b && !b.feature && !b.angle && top(b) > 1.6) {
       const x = Math.abs(Math.sin(yaw)) > 0.707 ? Math.sign(Math.sin(yaw)) : 0;
       const z = x ? 0 : Math.sign(Math.cos(yaw));
       const edge =
         Math.abs(x * b.w + z * b.d) / 2 + (p.x - b.x) * x + (p.z - b.z) * z;
-      if (edge >= -0.1 && edge < 0.68) {
+      // Step out far enough to clear anything below the edge that sticks
+      // out past it, such as a wall under a built roof.
+      let reach = edge + 0.4;
+      for (const a of solids) {
+        if (a.w >= 100 || a.d >= 100 || top(a) > top(b) + 0.01) continue;
+        if (top(a) < top(b) - 3.4 || a.y - a.h / 2 >= top(b)) continue;
+        if (
+          Math.abs((p.x - a.x) * z - (p.z - a.z) * x) >=
+          Math.abs(z * a.w + x * a.d) / 2 + 0.32
+        )
+          continue;
+        // Only what starts at the edge, not something further out.
+        const centre = (a.x - p.x) * -x + (a.z - p.z) * -z,
+          half = Math.abs(x * a.w + z * a.d) / 2;
+        if (centre - half > edge + 0.4) continue;
+        reach = Math.max(reach, centre + half + 0.34);
+      }
+      const out = point(p, -x * reach, p.y, -z * reach);
+      // Thin roofs and floors count too, as long as the drop is real.
+      if (edge >= -0.1 && edge < 0.68 && sheer(b, out)) {
         const grip = attach({ b, x, z }, "wall");
-        const out = point(p, -x * (edge + 0.4), p.y, -z * (edge + 0.4));
         grip.path = [out, { ...out, y: top(b) - 1.58 }];
         p.state = "ControlledDrop";
       }
@@ -309,8 +357,11 @@ export function tick(
       if (
         Math.abs((p.x - b.x) * z - (p.z - b.z) * x) >
         Math.abs(z * b.w + x * b.d) / 2
-      )
-        return release(z * side * 6, 2, -x * side * 6);
+      ) {
+        const next = continuing(b, p, x, z, side);
+        if (!next) return release(z * side * 6, 2, -x * side * 6);
+        g.b = next;
+      }
       return true;
     }
     if (side && keys.has("ShiftLeft") && p.y >= hang - 0.001 && b.h > 1.65) {
@@ -325,7 +376,13 @@ export function tick(
       p.state = "Shimmy";
       const span = Math.abs(z * b.w + x * b.d) / 2;
       const along = ((p.x - b.x) * z - (p.z - b.z) * x) * side;
-      if (along >= span) {
+      const next = along >= span - 0.06 && continuing(b, p, x, z, side);
+      if (next) {
+        // Carry straight on across the seam.
+        g.b = next;
+        if (advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0)
+          return release();
+      } else if (along >= span) {
         const tx = z * side,
           tz = -x * side;
         const corner = point(
@@ -345,14 +402,12 @@ export function tick(
     } else if (forward > 0 && p.y >= hang - 0.001) {
       // Follow a continuous built face through storey seams before pulling up.
       if (b.built) {
-        const front = (a: Box) =>
-          x * a.x + z * a.z - Math.abs(x * a.w + z * a.d) / 2;
         const above = solids.find(
           (a) =>
             a.built &&
             !a.angle &&
             Math.abs(a.y - a.h / 2 - h) < 0.005 &&
-            Math.abs(front(a) - front(b)) < 0.005 &&
+            Math.abs(front(a, x, z) - front(b, x, z)) < 0.005 &&
             Math.abs((p.x - a.x) * z - (p.z - a.z) * x) <
               Math.abs(z * a.w + x * a.d) / 2,
         );

@@ -37,6 +37,7 @@ export const actions: Action[] = [
     "Space",
   ),
   act("Movement", "play", "sprint", "Sprint", "ShiftLeft"),
+  act("Movement", "play", "walk", "Walk. Shorter, more precise jumps", "KeyX"),
   act("Movement", "play", "crouch", "Crouch. Sink when swimming", "KeyC"),
   act(
     "Movement",
@@ -129,6 +130,7 @@ export const roadmapLayout = (): Bindings => ({
   pack: "Tab",
   shoulder: "KeyV",
   dive: "KeyX",
+  walk: "KeyZ",
   reset: "KeyO",
 });
 // Right-hand modifiers count as the left ones.

@@ -115,6 +115,7 @@ it("shortens enemy sight in the dark and says so", () => {
   expect(sky(18).sight).toBeCloseTo(0.8);
   expect(skyLabel(sky(12))).toBe("");
   expect(skyLabel(sky(18))).toBe("Dusk");
+  expect(skyLabel(sky(6))).toBe("Dawn");
   expect(skyLabel(sky(23))).toBe("Night: enemies see less far");
   // The guard who spots a player 12 m ahead at noon misses them at night.
   const c = new Combat(),

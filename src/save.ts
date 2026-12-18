@@ -190,6 +190,7 @@ function run(raw: unknown): Run {
         z: num(v.z, -world, world),
         id,
         qty: int(v.qty, 1, big),
+        ...(v.own === true ? { own: true } : {}),
         ...(id < weapons.length
           ? {
               loaded: int(v.loaded ?? 0, 0, 999),
@@ -323,7 +324,8 @@ const patient = <T>(work: Promise<T>, ms = 4000) =>
       setTimeout(() => reject(Error("Save storage timed out")), ms),
     ),
   ]);
-export type Status = "new" | "ready" | "recovered" | "newer" | "unavailable";
+export type Status =
+  "new" | "ready" | "recovered" | "newer" | "unavailable" | "elsewhere";
 export const notices: { [S in Status]: string } = {
   new: "",
   ready: "",
@@ -332,6 +334,8 @@ export const notices: { [S in Status]: string } = {
     "Saved progress comes from a newer version. This session will not be saved.",
   unavailable:
     "Browser storage is unavailable. This session will not be saved.",
+  elsewhere:
+    "Crosswind was opened in another tab, which now does the saving. This tab will not save.",
 };
 export class Vault {
   save = blank();
@@ -361,7 +365,11 @@ export class Vault {
     return vault;
   }
   get writable() {
-    return this.status !== "newer" && this.status !== "unavailable";
+    return (
+      this.status !== "newer" &&
+      this.status !== "unavailable" &&
+      this.status !== "elsewhere"
+    );
   }
   // Writes run one at a time, each storing the state at the moment it starts.
   commit() {

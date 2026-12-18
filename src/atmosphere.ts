@@ -93,6 +93,11 @@ export function createAtmosphere(scene: Scene) {
     // Meshes that may cast a shadow. Disposed ones drop out on their own.
     cast(m: AbstractMesh) {
       casters.push(m);
+      // Forget it once it is gone, whether or not shadows are on.
+      m.onDisposeObservable.addOnce(() => {
+        const i = casters.indexOf(m);
+        if (i >= 0) casters.splice(i, 1);
+      });
     },
     // A shadow map of the given size, or none for size zero.
     setShadows(size: number) {
@@ -125,6 +130,7 @@ export function createAtmosphere(scene: Scene) {
       scene.fogEnd = underwater ? 16 : 59 - 21 * rain;
       // Repaint the dome a few times a second: it changes slowly.
       if (frame % 6 === 0) {
+        const glow = [1, 0.82 + 0.16 * s.daylight, 0.55 + 0.35 * s.daylight];
         for (let i = 0; i < at.length; i += 3) {
           const l = Math.hypot(at[i], at[i + 1], at[i + 2]) || 1,
             up = at[i + 1] / l;
@@ -134,8 +140,9 @@ export function createAtmosphere(scene: Scene) {
             (at[i] * s.sun[0] + at[i + 1] * s.sun[1] + at[i + 2] * s.sun[2]) /
               l,
           );
-          const halo =
-            near ** 24 * 0.55 * (1 - rain) * (s.daylight > 0.05 ? 1 : 0);
+          // The glow around the sun fades with daylight instead of
+          // switching, and keeps the sun's colour after the moon takes over.
+          const halo = near ** 24 * 0.55 * (1 - rain) * s.daylight;
           for (let c = 0; c < 3; c++)
             colours[(i / 3) * 4 + c] =
               up < 0
@@ -144,7 +151,7 @@ export function createAtmosphere(scene: Scene) {
                     1,
                     s.horizon[c] +
                       (s.zenith[c] - s.horizon[c]) * k +
-                      halo * s.lightColour[c],
+                      halo * glow[c],
                   );
         }
         dome.updateVerticesData(VertexBuffer.ColorKind, colours);

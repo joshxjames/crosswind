@@ -88,21 +88,38 @@ export function stepCarry(p: Player, keys: Set<string>) {
       z: p.z + 0.42 * Math.cos(p.facing),
     });
 }
+// The cell comes to rest on whatever is below it, so letting go in the air
+// or in the water never leaves it hanging.
 function drop(p: Player) {
   cell.held = false;
-  Object.assign(cell.box, {
-    x: p.x + 0.5 * Math.sin(p.facing),
-    y: Math.max(0, p.y) + 0.25,
-    z: p.z + 0.5 * Math.cos(p.facing),
-  });
+  const x = p.x + 0.5 * Math.sin(p.facing),
+    z = p.z + 0.5 * Math.cos(p.facing);
+  let floor = 0;
+  for (const s of solids) {
+    if (s === cell.box || s.angle) continue;
+    const top = s.y + s.h / 2;
+    if (
+      top <= Math.max(0, p.y) + 0.05 &&
+      top > floor &&
+      Math.abs(x - s.x) <= s.w / 2 &&
+      Math.abs(z - s.z) <= s.d / 2
+    )
+      floor = top;
+  }
+  Object.assign(cell.box, { x, y: floor + 0.25, z });
 }
+// Where the lift key would set the cell down: on the pedestal if it is in
+// reach, as stepCarry decides.
+const onPedestal = (p: Player) =>
+  Math.hypot(
+    p.x + 0.5 * Math.sin(p.facing) - pedestal.x,
+    p.z + 0.5 * Math.cos(p.facing) - pedestal.z,
+  ) < reach && p.y < 1;
 export function carryPrompt(p: Player) {
   if (cell.placed) return "";
   const b = cell.box;
   if (cell.held)
-    return Math.hypot(p.x - pedestal.x, p.z - pedestal.z) < reach + 0.4
-      ? "L  Set the cell on the pedestal"
-      : "L  Put down";
+    return onPedestal(p) ? "L  Set the cell on the pedestal" : "L  Put down";
   return Math.hypot(b.x - p.x, b.z - p.z) < reach &&
     Math.abs(b.y - 0.25 - p.y) < 0.6
     ? "L  Lift power cell"

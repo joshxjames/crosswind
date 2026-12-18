@@ -48,7 +48,8 @@ export function capture(
       x: p.x,
       y: p.y,
       z: p.z,
-      health: p.health,
+      // Whole points, never below one, as the save format expects.
+      health: Math.min(100, Math.max(1, Math.ceil(p.health))),
       stamina: p.stamina,
       facing: p.facing,
     },
@@ -59,12 +60,13 @@ export function capture(
     other: [...c.pack.other],
     gear: c.bag.map((g) => ({ owned: g.owned, loaded: g.loaded })),
     remaining: [...c.pack.remaining],
-    drops: c.pack.drops.map(({ x, y, z, id, qty, loaded, bonus }) => ({
+    drops: c.pack.drops.map(({ x, y, z, id, qty, loaded, bonus, own }) => ({
       x,
       y,
       z,
       id,
       qty,
+      ...(own ? { own: true } : {}),
       ...(id < c.bag.length ? { loaded: loaded ?? 0, bonus: bonus ?? 0 } : {}),
     })),
     targets: fixed(c).map((t) => t.hp),

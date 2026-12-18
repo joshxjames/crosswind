@@ -50,6 +50,8 @@ export class Agent {
   travelled = 0;
   traversing = "";
   visible = false;
+  // Ticks spent waiting for another agent to move out of the way.
+  blocked = 0;
   get profile() {
     return roles[this.role];
   }
@@ -366,8 +368,13 @@ export class Patrol {
       a.destination = undefined;
       return;
     }
-    if (dist(next, p) < 0.78 && dist(next, p) < dist(o, p)) return;
+    // Stop short of the player, but never halfway over a vault or stairs.
+    if (!a.traversing && dist(next, p) < 0.78 && dist(next, p) < dist(o, p))
+      return;
+    // Give way to another agent, but not for ever: after half a second the
+    // agent squeezes past, so two cannot block each other for good.
     if (
+      a.blocked < 30 &&
       this.agents.some(
         (b) =>
           b !== a &&
@@ -375,8 +382,11 @@ export class Patrol {
           dist(b.pos, next) < 0.7 &&
           dist(b.pos, next) < dist(b.pos, o),
       )
-    )
+    ) {
+      a.blocked++;
       return;
+    }
+    a.blocked = 0;
     a.yaw = a.state === "Defend" ? facing(a.pos, a.last) : facing(o, n);
     a.pos = next;
     a.travelled += step;

@@ -55,6 +55,8 @@ export class Profiler {
   // Start timing. Each end() charges the time since the last mark to a
   // section, and a section may be charged several times in one frame.
   begin() {
+    // Work charged while no frame was being recorded is dropped.
+    this.spent = {};
     this.started = this.clock();
   }
   end(section: Section) {
@@ -141,7 +143,7 @@ export class Governor {
       this.trialSum += interval;
       if (--this.trial) return false;
       if (this.trialSum / 45 > this.before * 0.92) {
-        this.scale = this.base;
+        this.scale = Math.max(this.base, this.scale - 0.25);
         this.hold = 3600;
         this.slow = this.fast = this.slowSum = 0;
         return true;

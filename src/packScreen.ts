@@ -97,7 +97,7 @@ export function packScreen(say = (text: string) => text) {
       say(note) ||
       (busy
         ? "Finish your movement to change equipment"
-        : detail + "   /   " + player.health + " HP");
+        : detail + "   /   " + Math.ceil(player.health) + " HP");
   }
   action.onclick = () => {
     if (selected < 6) {

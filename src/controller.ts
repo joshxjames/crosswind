@@ -16,6 +16,8 @@ export const spawn = () => ({
   health: 100,
   stamina: 100,
   breath: 100,
+  // Ticks spent without air. Drowning costs a whole point every sixth.
+  choke: 0,
   exhausted: false,
   recovery: 0,
   state: "Idle",
@@ -144,16 +146,44 @@ function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
   if (p.y === bed || p.y === float) p.vy = 0;
   const moving = Math.hypot(p.vx, p.vz) > 0.4;
   if (moving) p.facing += shortest(Math.atan2(p.vx, p.vz) - p.facing) * 0.2;
-  if (under) {
-    p.breath = Math.max(0, p.breath - 100 / (breathSeconds * 60));
-    if (!p.breath) p.health = Math.max(0, p.health - 10 * dt);
-  } else p.breath = Math.min(100, p.breath + 2);
-  if (keys.has("ShiftLeft") && moving)
+  breathe(p, under);
+  if (keys.has("ShiftLeft") && moving && !t.carry)
     p.stamina = Math.max(0, p.stamina - 8 * dt);
   else p.stamina = Math.min(100, p.stamina + 10 * dt);
   p.state = under ? "Underwater" : moving ? "Swim" : "Tread";
   if (!p.health) Object.assign(p, spawn(), { respawns: p.respawns + 1 });
 }
+// Air runs out while the head is under water, then health drains in whole
+// points, ten a second, until the player surfaces or drowns.
+function breathe(p: Player, under: boolean) {
+  if (!under) {
+    p.breath = Math.min(100, p.breath + 2);
+    p.choke = 0;
+    return;
+  }
+  p.breath = Math.max(0, p.breath - 100 / (breathSeconds * 60));
+  if (!p.breath && ++p.choke % 6 === 0) p.health = Math.max(0, p.health - 1);
+}
+const headUnder = (p: Player) =>
+  waters.some(
+    (w) =>
+      Math.abs(p.x - w.x) < w.w / 2 &&
+      Math.abs(p.z - w.z) < w.d / 2 &&
+      p.y + 1.6 < w.surface &&
+      p.y > w.floor - 0.5,
+  );
+// A soft pad under any part of the player's footprint, not just the centre,
+// matching what collision lets the player stand on.
+const softUnder = (p: Player) =>
+  solids.some(
+    (b) =>
+      b.feature === "soft" &&
+      // On the rounded edge the feet settle up to 0.32 m below the top.
+      b.y + b.h / 2 >= p.y - 0.035 &&
+      b.y + b.h / 2 <= p.y + 0.33 &&
+      Math.abs(p.x - b.x) <= b.w / 2 + radius &&
+      Math.abs(p.z - b.z) <= b.d / 2 + radius,
+  );
 const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function move(
   p: Player,
@@ -162,7 +192,13 @@ export function move(
   jump: boolean,
   ground?: (p: Player) => number | undefined,
 ) {
-  if (tick(p, keys, yaw, jump, blocked)) return;
+  if (tick(p, keys, yaw, jump, blocked)) {
+    // Holding a wall or riding: not swimming, but the lungs still count.
+    p.tr.swim = false;
+    breathe(p, headUnder(p));
+    if (!p.health) Object.assign(p, spawn(), { respawns: p.respawns + 1 });
+    return;
+  }
   const t = p.tr;
   // Deep enough to float: the surface is above the chest.
   const pool = waters.find(
@@ -174,7 +210,7 @@ export function move(
   );
   if (pool) return swim(p, keys, yaw, pool);
   t.swim = false;
-  p.breath = Math.min(100, p.breath + 2);
+  breathe(p, false);
   const rolling = ["Roll", "Slide"].includes(t.action);
   const beam = p.grounded && surface(p)?.feature === "beam";
   const side = +keys.has("KeyD") - +keys.has("KeyA");
@@ -282,7 +318,7 @@ export function move(
     const impact = -p.vy;
     p.y = floor;
     if (impact > 4) {
-      const soft = surface(p)?.feature === "soft";
+      const soft = softUnder(p);
       const brace = t.roll > 0 && !soft;
       const damage = Math.ceil(
         Math.max(0, impact - 12) * 13 * (soft ? 0.08 : brace ? 0.5 : 1),

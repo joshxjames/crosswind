@@ -24,7 +24,9 @@ type Site = Point & {
   loot: Stack[];
   uses: number;
 };
-export type Drop = Point & Stack & { loaded?: number; bonus?: number };
+// `own` marks what the player dropped. Picking it back up is not gathering.
+export type Drop = Point &
+  Stack & { loaded?: number; bonus?: number; own?: boolean };
 const cache = (x: number, z: number, loot: Stack[]): Site => ({
   name: "Supply chest",
   kind: "cache",
@@ -138,6 +140,8 @@ export class Inventory {
   // Progression multipliers, set through Combat.apply.
   loot = 1;
   healing = 1;
+  // Fractions of loot bonus not yet paid out, by item.
+  carry: { [id: number]: number } = {};
   drops: Drop[] = pickups.map((p) => ({
     ...p,
     y: 0,
@@ -191,11 +195,13 @@ export class Inventory {
   heal(p: Player, id: number) {
     const gain = supplies[id - 6]?.heal;
     if (!gain || !this.count(id)) return "No healing supply";
-    if (p.health >= 100) return "Health full";
+    // Health is shown rounded up, so judge and heal by that.
+    const shown = Math.ceil(p.health);
+    if (shown >= 100) return "Health full";
     if (p.health <= 0) return "Cannot heal";
-    const restored = Math.min(Math.round(gain * this.healing), 100 - p.health);
+    const restored = Math.min(Math.round(gain * this.healing), 100 - shown);
     this.change(id, -1);
-    p.health += restored;
+    p.health = shown + restored;
     return "+" + restored + " HP";
   }
   drop(p: Player, id: number, all = false) {
@@ -203,7 +209,13 @@ export class Inventory {
     const position = { x: p.x, y: p.y, z: p.z };
     if (id < 6) {
       const gun = this.gear[id];
-      this.drops.push({ ...position, id, qty: 1, loaded: gun.loaded });
+      this.drops.push({
+        ...position,
+        id,
+        qty: 1,
+        loaded: gun.loaded,
+        own: true,
+      });
       gun.loaded = 0;
       gun.owned = false;
     } else {
@@ -214,8 +226,10 @@ export class Inventory {
       const existing = this.drops.find(
         (d) => d.id === id && distance(d, p) < 0.45,
       );
-      if (existing) existing.qty += qty;
-      else this.drops.push({ ...position, id, qty });
+      if (existing) {
+        existing.qty += qty;
+        existing.own = true;
+      } else this.drops.push({ ...position, id, qty, own: true });
     }
     return true;
   }
@@ -266,15 +280,19 @@ export class Inventory {
       return {
         message: "+" + obj.qty + " " + items[obj.id].name,
         slot: obj.id < 6 ? obj.id : undefined,
-        gained: [{ id: obj.id, qty: obj.qty }],
+        gained: obj.own ? [] : [{ id: obj.id, qty: obj.qty }],
       };
     }
     const index = sites.indexOf(obj);
     this.remaining[index]--;
-    const gained = obj.loot.map((s) => ({
-      id: s.id,
-      qty: Math.ceil(s.qty * this.loot),
-    }));
+    // The loot bonus adds up across chests instead of rounding every
+    // stack up, so a single medkit does not become two.
+    const gained = obj.loot.map((s) => {
+      const raw = s.qty * this.loot + (this.carry[s.id] ?? 0),
+        qty = Math.floor(raw + 1e-9);
+      this.carry[s.id] = raw - qty;
+      return { id: s.id, qty };
+    });
     for (const stack of gained) this.change(stack.id, stack.qty);
     return {
       message: gained

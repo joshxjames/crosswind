@@ -3,6 +3,8 @@ import type { Point, Player } from "./controller";
 import type { Combat, Target } from "./combat";
 
 import { materials } from "./catalog";
+import { sweeps } from "./rides";
+import { gateTravel } from "./props";
 export { materials } from "./catalog";
 type Part = [number, number, number, number, number, number, number?];
 type Plan = {
@@ -235,10 +237,8 @@ export class Builder {
       Math.abs(d.z) > 125
     )
       return "Outside yard";
-    if (
-      this.stock[d.mat] + (old?.mat === d.mat ? this.cost(old.slot) : 0) <
-      this.cost(d.slot)
-    )
+    const { credit, charge } = this.exchange(d, old);
+    if (this.stock[d.mat] + (old?.mat === d.mat ? credit : 0) < charge)
       return "Not enough " + materials[d.mat].name;
     const player = box(p.x, p.y + p.height / 2, p.z, 0.7, p.height, 0.7, "");
     if (parts.some((a) => overlap(a, player))) return "Move clear";
@@ -252,6 +252,11 @@ export class Builder {
     const others = solids.filter((b) => !old?.bodies.includes(b));
     if (parts.some((a) => others.some((b) => overlap(a, b))))
       return "Space occupied";
+    // Nothing in the path of the lift, the ferry or the vault gate.
+    if (
+      parts.some((a) => [...sweeps(), gateTravel()].some((b) => overlap(a, b)))
+    )
+      return "In the way of moving parts";
     if (plan.rule === "ground" && d.y !== 0) return "Ground only";
     const onTop = others.some(
       (b) =>
@@ -288,7 +293,21 @@ export class Builder {
   fallen = 0;
   // Structural support: a piece stands if it rests on the world, on a
   // standing piece, or on a socket of one. Anything else comes down.
-  settle() {
+  // What an edit refunds and costs. Health carries across an edit, so both
+  // sides scale with it, which keeps editing from beating the half refund
+  // for removal. Moving or turning a piece without changing it is free.
+  exchange(d: Draft, old?: Structure) {
+    if (!old) return { credit: 0, charge: this.cost(d.slot) };
+    if (old.slot === d.slot && old.mat === d.mat)
+      return { credit: 0, charge: 0 };
+    const f = old.target.hp / old.max;
+    return {
+      credit: Math.floor(this.cost(old.slot) * f),
+      charge: Math.ceil(this.cost(d.slot) * f),
+    };
+  }
+  // With `dry` set, count what would fall without bringing anything down.
+  settle(dry = false) {
     const built = new Set(this.pieces.flatMap((s) => s.bodies));
     const standing = new Set<Structure>(),
       firm = new Set<Box>();
@@ -325,6 +344,7 @@ export class Builder {
         }
     }
     const loose = this.pieces.filter((s) => !standing.has(s));
+    if (dry) return loose.length;
     for (const s of loose) {
       s.target.hp = 0;
       this.unlink(s);
@@ -346,12 +366,19 @@ export class Builder {
       this.notify(error);
       return;
     }
-    if (old) {
-      this.unlink(old);
-      this.stock[old.mat] += this.cost(old.slot);
+    const { credit, charge } = this.exchange(d, old);
+    const health = old ? old.target.hp / old.max : 1;
+    if (old) this.unlink(old);
+    const s = this.add(d, health);
+    // An edit may not pull support from under other pieces.
+    if (old && this.settle(true)) {
+      this.unlink(s);
+      this.add(old, health);
+      this.notify("Supports other pieces");
+      return;
     }
-    this.stock[d.mat] -= this.cost(d.slot);
-    const s = this.add(d, old ? old.target.hp / old.max : 1);
+    if (old) this.stock[old.mat] += credit;
+    this.stock[d.mat] -= charge;
     this.notify((old ? "Edited " : "Built ") + plans[d.slot].name);
     this.combat.cue(old && d.slot === 8 ? "door" : "build", s.target.body);
     if (!old)
