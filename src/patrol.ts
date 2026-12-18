@@ -387,7 +387,10 @@ export class Patrol {
     }
     Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
   }
+  // Set by the developer tools to hold every agent still.
+  frozen = false;
   step(p: Player, yaw: number) {
+    if (this.frozen) return;
     this.frame++;
     if (this.lure) this.lure--;
     const dirty = this.nav.sync(this.combat.build.revision);

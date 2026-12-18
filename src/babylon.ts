@@ -53,6 +53,11 @@ import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { lawns } from "./district";
 import { presets, type Quality } from "./quality";
+import {
+  colours as debugColours,
+  type Layer,
+  type Shapes,
+} from "./debugShapes";
 
 export async function create(
   canvas: HTMLCanvasElement,
@@ -398,6 +403,7 @@ export async function create(
   const software = /swiftshader|llvmpipe|software|basic render/i.test(
     engine.getGlInfo().renderer ?? "",
   );
+  let debugLines: Mesh[] = [];
   const counters = new SceneInstrumentation(scene),
     probe = new EngineInstrumentation(engine),
     renderer = String(engine.getGlInfo().renderer ?? "");
@@ -425,6 +431,32 @@ export async function create(
     assets: library.summary,
     quality,
     scale: (level) => engine.setHardwareScalingLevel(level),
+    // One line mesh per debug layer, rebuilt on each call.
+    debug(shapes: Shapes) {
+      for (const m of debugLines) m.dispose();
+      debugLines = [];
+      for (const [layer, segments] of Object.entries(shapes)) {
+        if (!segments?.length) continue;
+        const colour = Color3.FromHexString(debugColours[layer as Layer]),
+          tint = new Color4(colour.r, colour.g, colour.b, 1);
+        const lines = MeshBuilder.CreateLineSystem(
+          "debug " + layer,
+          {
+            lines: segments.map(([a, b]) => [
+              new Vector3(a.x, a.y, a.z),
+              new Vector3(b.x, b.y, b.z),
+            ]),
+            colors: segments.map(() => [tint, tint]),
+          },
+          scene,
+        );
+        lines.isPickable = false;
+        // Drawn over the scene, so colliders inside walls still show.
+        lines.renderingGroupId = 1;
+        lines.applyFog = false;
+        debugLines.push(lines);
+      }
+    },
     software,
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;

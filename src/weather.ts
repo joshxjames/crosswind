@@ -8,11 +8,16 @@ export class Weather {
   clock = 0;
   // 0 is clear, 1 is full rain.
   rain = 0;
+  // Set by the developer tools to hold the rain at one amount.
+  force?: number;
   step() {
     this.clock++;
     const t = ((this.clock / 60) % (clearSeconds + rainSeconds)) - clearSeconds;
     this.rain =
-      t < 0 ? 0 : Math.min(1, t / fadeSeconds, (rainSeconds - t) / fadeSeconds);
+      this.force ??
+      (t < 0
+        ? 0
+        : Math.min(1, t / fadeSeconds, (rainSeconds - t) / fadeSeconds));
     return this.conditions;
   }
   get conditions() {

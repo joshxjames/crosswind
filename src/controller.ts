@@ -51,6 +51,8 @@ export type View = {
     renderer: string;
   };
   ground?: (p: Player) => number | undefined;
+  // Draw debug line segments, one colour per layer. Empty clears them.
+  debug?: (shapes: import("./debugShapes").Shapes) => void;
   sync?: (build: import("./building").Builder) => void;
   dispose: () => void;
   name: string;

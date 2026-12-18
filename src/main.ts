@@ -8,6 +8,10 @@ import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
 import { Governor, Profiler } from "./profile";
+import { climbable, collect, count, type Layer } from "./debugShapes";
+import type { DevState } from "./devtools";
+import { Navigation } from "./navigation";
+import { traversal } from "./traversal";
 import {
   label as presetName,
   resolve,
@@ -353,6 +357,7 @@ async function launch() {
   }
   function play() {
     pack.root.hidden = true;
+    if (devPanel) devPanel.root.hidden = true;
     started = true;
     armed = false;
     active = true;
@@ -684,6 +689,14 @@ async function launch() {
       e.preventDefault();
       stats.hidden = !stats.hidden;
     }
+    if (
+      devPanel &&
+      (code === "F4" || (code === "Escape" && !devPanel.root.hidden))
+    ) {
+      e.preventDefault();
+      return toggleDev();
+    }
+    if (devPanel && !devPanel.root.hidden) return;
     if (!active) return;
     if (code === "Escape") return pause();
     // Bound keys must not also scroll the page or move the focus.
@@ -804,6 +817,60 @@ async function launch() {
     );
   };
   const profiler = new Profiler();
+  let ticks = 0;
+  // Developer mode: a development build, or ?dev in the address. Its code
+  // is loaded only then.
+  const dev: DevState = {
+    god: false,
+    stamina: false,
+    layers: new Set<Layer>(),
+  };
+  let devPanel: { root: HTMLElement; open(): void } | undefined,
+    devNav: Navigation | undefined,
+    drawn = false,
+    debugCount = 0;
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has("dev")) {
+    const { devTools } = await import("./devtools");
+    devPanel = devTools({
+      state: dev,
+      player: () => p,
+      combat: () => combat,
+      day,
+      weather: () => weather,
+      teleport(at) {
+        Object.assign(p, { ...at, vx: 0, vy: 0, vz: 0, grounded: false });
+        p.tr = traversal();
+        rig = new Rig();
+      },
+      aim() {
+        const hit = combat.cast(
+          lastEye,
+          {
+            x: Math.sin(yaw) * Math.cos(pitch),
+            y: -Math.sin(pitch),
+            z: Math.cos(yaw) * Math.cos(pitch),
+          },
+          80,
+        );
+        return hit.body ? hit.point : undefined;
+      },
+      close: () => toggleDev(),
+      changed: () => audio.play({ name: "ui.click" }),
+    });
+    document.querySelector("header")!.append(" / DEV  F4");
+  }
+  function toggleDev() {
+    if (!devPanel) return;
+    if (!devPanel.root.hidden) return play();
+    if (!active) return;
+    active = false;
+    keys.clear();
+    taps.clear();
+    jump = false;
+    debt = 0;
+    document.exitPointerLock();
+    devPanel.open();
+  }
   let perf: string[] = [];
   // ?bench exposes the measurements to the benchmark script.
   const bench = new URLSearchParams(location.search).has("bench");
@@ -814,8 +881,86 @@ async function launch() {
         reset: () => profiler.reset(),
       },
     });
+  // Live detail for the telemetry panel, worked out only while it shows.
+  function inspect() {
+    const b = combat.build,
+      agents = combat.patrol?.agents ?? [];
+    const near = nearFixture(p, yaw)?.prompt,
+      carry = carryPrompt(p),
+      pick = combat.pack.prompt(p),
+      opening = combat.patrol && opportunity(combat.patrol, p, yaw);
+    const actions = [
+      near,
+      carry,
+      pick,
+      opening ? opening.kind + " takedown" : "",
+    ].filter(Boolean);
+    const short = (n: number) => n.toFixed(2);
+    return [
+      "STEP  " + ticks + " ticks this frame",
+      "MOVE  " +
+        p.state +
+        (p.tr.action ? " / " + p.tr.action : "") +
+        (p.tr.ride ? " / ride " + p.tr.ride.kind : "") +
+        (p.tr.grip ? " / grip " + p.tr.grip.kind : "") +
+        (p.tr.swim ? " / swim" : "") +
+        " / " +
+        (p.grounded ? "grounded" : "airborne"),
+      "VEL  " +
+        [p.vx, p.vy, p.vz].map(short).join("   ") +
+        "   /   " +
+        Math.hypot(p.vx, p.vz).toFixed(2) +
+        " m/s",
+      "TRAV  " +
+        (actions.length ? actions.join("   /   ") : "none") +
+        "   /   " +
+        climbable(p, 1.5).length +
+        " climbable in reach",
+      "ENT  " +
+        agents.filter((a) => a.target.hp).length +
+        "/" +
+        agents.length +
+        " agents   /   " +
+        combat.targets.filter((t) => t.hp).length +
+        " targets   /   " +
+        (combat.bombs.length + combat.arrows.length) +
+        " projectiles   /   " +
+        b.pieces.length +
+        " pieces",
+      ...(agents.length
+        ? [
+            "NPC  " +
+              agents
+                .map(
+                  (a) =>
+                    a.role +
+                    " " +
+                    (a.target.hp ? a.traversing || a.state : "down") +
+                    " " +
+                    Math.round(a.alert * 100) +
+                    "%",
+                )
+                .join("  |  "),
+          ]
+        : []),
+      ...(b.active
+        ? ["BUILD  " + b.snap + "   /   " + (b.reason || "valid placement")]
+        : []),
+      ...(devPanel
+        ? [
+            "DEV  " +
+              (dev.god ? "no damage   " : "") +
+              (dev.stamina ? "unlimited stamina   " : "") +
+              (dev.layers.size
+                ? dev.layers.size + " layers / " + debugCount + " lines"
+                : "no layers"),
+          ]
+        : []),
+    ];
+  }
   function frame(now: number) {
     if (active) profiler.commit(now - previous);
+    ticks = 0;
     if (active && adaptive && governor.step(now - previous))
       view.scale?.(governor.scale);
     profiler.begin();
@@ -831,11 +976,17 @@ async function launch() {
       const pushing = stepProps(p, input, yaw);
       const carried = stepCarry(p, input);
       move(p, input, yaw, jump, view.ground);
+      if (dev.god) p.health = 100;
+      if (dev.stamina) p.stamina = 100;
+      ticks++;
       if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
       // Weather turns only where there are enemies to notice it.
       const hour = day.step(),
         outdoors = patrolStart || cityStart;
-      const air = outdoors ? weather.step() : { sight: 1, hearing: 1, rain: 0 };
+      const air =
+        outdoors || weather.force !== undefined
+          ? weather.step()
+          : { sight: 1, hearing: 1, rain: 0 };
       // Darkness shortens enemy sight too.
       combat.conditions = {
         ...air,
@@ -844,6 +995,7 @@ async function launch() {
       };
       const hp = p.health;
       combat.step(p, input, yaw, pitch, lastEye);
+      if (dev.god) p.health = 100;
       // Sound: what the movement did this tick, then what combat reported.
       for (const cue of cues.watch(
         p,
@@ -984,6 +1136,26 @@ async function launch() {
       cityStart && active && pack.root.hidden && !build.active,
       expanded,
     );
+    // Debug drawing, rebuilt every sixth frame, before the scene renders.
+    combat.rays = dev.layers.has("rays") ? (combat.rays ?? []) : undefined;
+    if (dev.layers.size && frames % 6 === 0) {
+      const shapes = collect(dev.layers, {
+        p,
+        eye,
+        combat,
+        rays: combat.rays?.splice(0) ?? [],
+        links: dev.layers.has("navigation")
+          ? (combat.patrol?.nav ?? (devNav ??= new Navigation())).around(p)
+          : undefined,
+      });
+      debugCount = count(shapes);
+      view.debug?.(shapes);
+      drawn = true;
+    } else if (!dev.layers.size && drawn) {
+      view.debug?.({});
+      drawn = false;
+      debugCount = 0;
+    }
     profiler.end("hud");
     view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
     profiler.end("draw");
@@ -1235,6 +1407,7 @@ async function launch() {
       ...(view.assets ? ["ASSETS  " + view.assets] : []),
       "AUDIO  " + audio.status,
       ...perf,
+      ...(stats.hidden ? [] : inspect()),
       ...(view.quality
         ? ["GFX  " + level() + "   /   " + clock(day.hour)]
         : []),

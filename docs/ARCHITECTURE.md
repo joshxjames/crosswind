@@ -148,3 +148,9 @@ src/bindings.ts is pure. It lists every action with a label, a context of play o
 In src/main.ts every key and mouse event goes through one function that handles the fixed keys and looks the rest up in the keymap. No gameplay system reads a physical key. The tokens are still spelled like the original keys, for example KeyG for collect, so the simulation and its tests did not change. A controller or touch layer would produce the same tokens. Neither exists.
 
 src/controlsScreen.ts is the rebinding screen. It captures the next key or mouse button in the capture phase so the game never sees it. The save format is at version 6, which added the bindings. A stored binding is checked against the list of actions, and an action added later takes its default.
+
+## Debug and developer tools
+
+src/debugShapes.ts is pure. It turns gameplay state into line segments for eight layers: box edges with the same rotation the renderer and collision use, recorded raycasts, the camera boom and the player's collision box, navigation links and agent paths, the top edges of boxes the climbing code would consider, construction sockets, sight cones that follow Patrol.canSee, and the chunk grid. The renderer draws each layer as one line mesh in its own colour, over the scene, rebuilt every sixth frame while any layer is on. Combat.cast records rays only while that layer is on.
+
+src/devtools.ts is the developer panel. main.ts loads it with a dynamic import only in a development build or with ?dev, so the hosted build keeps it in a separate file that normal play never fetches. The single-file edition contains it but does not run it. Patrol.frozen and Weather.force are the two hooks it adds to gameplay.

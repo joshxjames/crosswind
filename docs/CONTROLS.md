@@ -195,3 +195,19 @@ The Controls tab lists every action. Click the key beside one and press the key 
 - Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X and restart to O.
 - Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
 - Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Alt can open the browser menu on some systems.
+
+# Developer mode
+
+Developer mode is on in development builds (npm run dev), and in any build when the address ends in ?dev, for example Crosswind.html?dev. The header then reads DEV F4. Normal play never loads it.
+
+F4 opens the developer panel and pauses the game. F4 or Escape returns.
+
+- Teleport: a list of places in the yard and the city, typed coordinates, or the point under the crosshair.
+- Resources: every weapon loaded with spare ammunition, 200 of each building material, five each of bandages, medkits and grenades, and full health and stamina.
+- Rules: take no damage, unlimited stamina, freeze enemies, force rain and set the hour.
+- Test: an explosion at the aim point, defeat every enemy, and take 25 damage.
+- Debug drawing, each layer on its own: physics colliders, raycasts, shape casts, navigation, ledges and climbable surfaces, construction sockets, enemy detection areas and world chunk boundaries.
+
+Changes made in developer mode are saved like any other play, including into a mission checkpoint.
+
+F3 shows the telemetry panel in every build. Alongside frame timings it shows physics ticks this frame, the movement state, velocity, the traversal actions in reach, entity counts, every patrol character's state and alert, and in build mode whether the placement is valid.

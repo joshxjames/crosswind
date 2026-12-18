@@ -144,6 +144,8 @@ export class Combat {
   events: GameEvent[] = [];
   // Sounds and notices wait here for the presentation layer to collect.
   cues: SoundCue[] = [];
+  // Set by the debug tools to record every ray cast.
+  rays?: [Point, Point][];
   notes: string[] = [];
   cue(name: string, at?: Point, gain?: number) {
     if (this.cues.length < 64)
@@ -197,8 +199,11 @@ export class Combat {
     for (const t of this.targets)
       if (t.hp && (t.kind === "bot" || t.kind === "npc") && t.body !== ignore)
         check(t.body);
+    const point = plus(origin, d, distance);
+    if (this.rays && this.rays.length < 2000)
+      this.rays.push([{ ...origin }, point]);
     return {
-      point: plus(origin, d, distance),
+      point,
       body,
       target: this.targets.find(
         (t) => body && (t.body === body || t.parts?.includes(body)) && t.hp > 0,

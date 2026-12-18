@@ -154,6 +154,25 @@ export class Navigation {
     }
     return [];
   }
+  // Walkable links between grid cells near a point, for debug drawing.
+  around(p: Point, radius = 8) {
+    const out: [Point, Point][] = [];
+    const cx = Math.round(p.x),
+      cz = Math.round(p.z);
+    for (let x = cx - radius; x <= cx + radius; x++)
+      for (let z = cz - radius; z <= cz + radius; z++) {
+        if (Math.abs(x) > 126 || Math.abs(z) > 126) continue;
+        const a = cell(x, z);
+        for (const b of this.adjacent(a))
+          // Each link once, except one-way and authored ones.
+          if (b.link || b.x > a.x || b.z > a.z)
+            out.push([
+              { x: a.x, y: a.y + 0.08, z: a.z },
+              { x: b.x, y: b.y + 0.08, z: b.z },
+            ]);
+      }
+    return out;
+  }
   clear(a: Node, b: Node) {
     if (this.runtime.some((o) => overlaps(a, b, o))) return false;
     if (a.link || b.link) return true;

@@ -4,9 +4,10 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const server = http.createServer((req, res) => {
-  const file = path.resolve("dist", req.url.slice(6) || "index.html");
+  const url = req.url.split("?")[0];
+  const file = path.resolve("dist", url.slice(6) || "index.html");
   if (
-    !req.url.startsWith("/yard/") ||
+    !url.startsWith("/yard/") ||
     !file.startsWith(path.resolve("dist") + path.sep) ||
     !fs.existsSync(file)
   ) {
@@ -39,10 +40,10 @@ async function run() {
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await page.goto(
+    const home =
       process.env.FILE ||
-        "http://127.0.0.1:" + server.address().port + "/yard/",
-    );
+      "http://127.0.0.1:" + server.address().port + "/yard/";
+    await page.goto(home);
     // Telemetry is hidden until F3, so read its text rather than what shows.
     const status = () =>
       page.evaluate(() => document.querySelector("pre").textContent);
@@ -757,6 +758,62 @@ async function run() {
     assert.equal(await text('[data-action="jump"]'), "Space");
     assert.equal(await text('[data-action="collect"]'), "G");
     console.log("Rebinding, shared keys, layouts and persistence passed");
+
+    // Developer mode is absent from a production build unless asked for.
+    await page.getByRole("tab", { name: "Play" }).click();
+    await page.locator("#yard").click();
+    await page.keyboard.press("F4");
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator("#dev").count(), 0);
+    assert.doesNotMatch(await text("header"), /DEV/);
+    await page.goto(home + "?dev");
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    assert.match(await text("header"), /DEV/);
+    await page.locator("#yard").click();
+    await page.keyboard.press("F4");
+    await page.locator("#dev").waitFor({ state: "visible" });
+    // Teleport to the east roof, four metres up.
+    await page.selectOption("#devPlace", { label: "East roof" });
+    await page.locator("#devGo").click();
+    await page.keyboard.press("F4");
+    await page.locator("#dev").waitFor({ state: "hidden" });
+    await page.waitForFunction(() =>
+      / 4\.00 +7\.00$/.test(document.querySelector("pre").textContent),
+    );
+    // Grants show on the HUD counters.
+    await page.keyboard.press("F4");
+    await page.locator("#devMaterials").click();
+    await page.locator("#devArm").click();
+    await page.locator("#devGod").check();
+    await page.locator("#devHurt").click();
+    assert.match(await text("#devStatus"), /Take no damage is on/);
+    await page.locator("#devGod").uncheck();
+    await page.locator("#devHurt").click();
+    for (const layer of ["colliders", "ledges", "chunks", "casts"])
+      await page.locator("#devLayer-" + layer).check();
+    await page.keyboard.press("F4");
+    await page.waitForFunction(() =>
+      /Wood\s*380/i.test(document.querySelector("#resources").innerText),
+    );
+    assert.match(await text("#healthText"), /^75$/);
+    // Every weapon is owned now: 6 selects the rifle.
+    await page.keyboard.press("6");
+    await page.waitForFunction(() =>
+      document.querySelector("strong").textContent.startsWith("Rifle"),
+    );
+    // The telemetry reports the debug lines and the new detail.
+    await page.keyboard.press("F3");
+    await page.waitForFunction(() =>
+      /DEV {2}4 layers \/ [1-9]\d* lines/.test(
+        document.querySelector("pre").textContent,
+      ),
+    );
+    assert.match(await status(), /MOVE {2}\w+/);
+    assert.match(await status(), /VEL {2}/);
+    assert.match(await status(), /TRAV {2}/);
+    console.log(
+      "Developer mode, teleport, grants, rules and debug drawing passed",
+    );
     assert.deepEqual(errors, []);
     console.log("PASS");
   } catch (e) {

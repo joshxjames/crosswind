@@ -475,6 +475,84 @@
           padding: 5px;
         }
       }
+      #dev {
+        position: fixed;
+        top: 3%;
+        right: 2%;
+        bottom: 3%;
+        width: min(420px, 94vw);
+        overflow: auto;
+        z-index: 7;
+        background: #102335f2;
+        border-top: 4px solid #b18cff;
+        padding: 16px 20px;
+        font-size: 13px;
+      }
+      #dev[hidden] {
+        display: none;
+      }
+      #dev section {
+        position: static;
+        width: auto;
+        max-height: none;
+        overflow: visible;
+        padding: 0;
+        background: none;
+        border: 0;
+      }
+      #dev .devHead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      #dev h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+      #dev h3 {
+        margin: 14px 0 6px;
+        font: bold 11px monospace;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #b18cff;
+      }
+      #dev button {
+        margin: 3px 4px 3px 0;
+        padding: 7px 10px;
+        background: #31475b;
+        color: white;
+        font-size: 12px;
+      }
+      #dev .devHead button {
+        background: #b18cff;
+        color: #102335;
+      }
+      #dev label {
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      #dev select {
+        max-width: 230px;
+      }
+      #dev .devCoords {
+        display: flex;
+        gap: 4px;
+        margin-top: 6px;
+      }
+      #dev .devCoords input {
+        width: 70px;
+        background: #1e354a;
+        color: white;
+        border: 0;
+        padding: 4px;
+      }
+      #devStatus {
+        display: block;
+        min-height: 1.4em;
+        margin-top: 8px;
+        color: #7aefdd;
+        font: bold 12px monospace;
+      }
       #pack {
         position: fixed;
         inset: 0;
