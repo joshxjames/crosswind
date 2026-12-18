@@ -10,6 +10,7 @@
     "lint": "oxlint src tests tools",
     "test": "vitest run tests/unit",
     "e2e": "node tests/browser.cjs",
+    "bench": "node tests/bench.cjs",
     "assets": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts",
     "assets:check": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts --check"
   },

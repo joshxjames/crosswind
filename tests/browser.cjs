@@ -609,7 +609,16 @@ async function run() {
       .click()
       .catch(() => {});
     await page.getByRole("tab", { name: "Settings" }).click();
+    // Custom shows its own options. They are saved even when another
+    // level is chosen afterwards.
+    assert.equal(await page.locator("#customGraphics").isVisible(), false);
+    await page.selectOption("#graphics", "custom");
+    assert.ok(await page.locator("#customGraphics").isVisible());
+    await page.selectOption("#gfxShadows", "off");
+    await page.locator("#gfxResolution").fill("75");
+    await page.locator("#gfxResolution").dispatchEvent("change");
     await page.selectOption("#graphics", "high");
+    assert.equal(await page.locator("#customGraphics").isVisible(), false);
     // Volumes are set here too, and saved with the rest.
     await page.locator("#volMusic").fill("0");
     await page.locator("#volEffects").fill("35");
@@ -618,6 +627,14 @@ async function run() {
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("GFX  high"),
     );
+    // F3 shows the telemetry panel with frame timings and renderer counters.
+    await page.keyboard.press("F3");
+    await page.waitForFunction(() =>
+      /TIME {2}[\d.]+ ms[\s\S]*GPU .* \d+ calls .* \d+ of \d+ meshes .* scale 1\b/.test(
+        document.querySelector("pre").textContent,
+      ),
+    );
+    assert.ok(await page.locator("pre").isVisible());
     await page.waitForTimeout(500);
     await page.reload();
     await page.locator("#loading").waitFor({ state: "hidden" });
@@ -626,6 +643,20 @@ async function run() {
     assert.equal(await page.locator("#volMusic").inputValue(), "0");
     assert.equal(await page.locator("#volEffects").inputValue(), "35");
     assert.equal(await page.locator("#volMaster").inputValue(), "80");
+    assert.equal(await page.locator("#gfxShadows").inputValue(), "off");
+    assert.equal(await page.locator("#gfxResolution").inputValue(), "75");
+    // Custom at 75% resolution renders at a hardware scale of 1.33.
+    await page.selectOption("#graphics", "custom");
+    await page.getByRole("tab", { name: "Play" }).click();
+    await page.locator("#yard").click();
+    await page.keyboard.press("F3");
+    await page.waitForFunction(() =>
+      /scale 1\.33[\s\S]*GFX {2}custom/.test(
+        document.querySelector("pre").textContent,
+      ),
+    );
+    await page.keyboard.press("p");
+    await page.getByRole("tab", { name: "Settings" }).click();
     await page.selectOption("#graphics", "low");
     await page.getByRole("tab", { name: "Play" }).click();
     await page.locator("#yard").click();

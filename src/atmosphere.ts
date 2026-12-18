@@ -167,10 +167,12 @@ export function createAtmosphere(scene: Scene) {
       if (shadows && frame % 20 === 0) {
         casters = casters.filter((m) => !m.isDisposed());
         shadows.getShadowMap()!.renderList = casters.filter((m) => {
-          const c = m.getBoundingInfo().boundingSphere.centerWorld;
+          // A batch can be wide, so allow for its size.
+          const sphere = m.getBoundingInfo().boundingSphere,
+            c = sphere.centerWorld,
+            reach = shadowReach + 8 + sphere.radiusWorld;
           return (
-            Math.abs(c.x - focus.x) < shadowReach + 8 &&
-            Math.abs(c.z - focus.z) < shadowReach + 8
+            Math.abs(c.x - focus.x) < reach && Math.abs(c.z - focus.z) < reach
           );
         });
       }

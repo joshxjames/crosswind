@@ -129,4 +129,14 @@ src/sound.ts decides what should be heard and never touches the audio device, so
 
 src/audio.ts is the Web Audio engine. It is created on the first click or key press. One-shot sounds are built from their recipe and placed with a panner node. The listener follows the camera, with z negated because Web Audio looks down negative z. Four gain nodes give the master, music, environment and effects volumes. World sounds pass a gain that closes behind menus and a low-pass filter that closes under water. Interface sounds skip both. Wind, rain, lapping water at the tank and night insects are loops on the environment bus. Music is scheduled a second ahead from the phrase generator. At most 24 one-shot voices play at once.
 
-src/hud.ts holds the notice stack, the resource counters and the list of controls. src/minimap.ts projects world points onto a map that turns with the camera and draws nearby boxes and markers on a canvas every third frame. Combat.notify queues each notice for the HUD. The menu, loading screen and HUD are HTML and CSS in index.html. The save format is at version 4, which added the four volumes.
+src/hud.ts holds the notice stack, the resource counters and the list of controls. src/minimap.ts projects world points onto a map that turns with the camera and draws nearby boxes and markers on a canvas every third frame. Combat.notify queues each notice for the HUD. The menu, loading screen and HUD are HTML and CSS in index.html. Version 4 of the save format added the four volumes.
+
+## Performance
+
+src/profile.ts is pure. Meter keeps a ring of recent samples. Profiler charges the time between marks to the simulation, drawing or interface work of a frame and records the gap between frames. Governor decides the render scale for adaptive resolution: about a second of slow frames lowers it one step, a longer run of fast frames restores it, a step that does not shorten frames is undone and followed by a wait, and each time sharpening makes frames slow again the next attempt waits twice as long.
+
+src/quality.ts is pure. It holds the four presets and resolves the saved graphics level, the Custom options and whether the renderer is software into the settings the renderer applies.
+
+In src/babylon.ts, batch builds the meshes for a list of static boxes, merges those that share a material within one 32 metre cell, freezes their transforms and, when asked, adds every box as a child shape of one static physics body. The yard, the decoration and each city chunk go through it. Moving and breakable boxes keep their own meshes. View.stats reports draw calls, mesh counts, loaded chunks, render scale and GPU time where the browser exposes it.
+
+The ?bench address parameter exposes the profiler to tests/bench.cjs. The save format is at version 5, which added the Custom graphics options.

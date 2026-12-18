@@ -5,10 +5,17 @@ import { landmarks } from "./district";
 import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
 import type { Run } from "./checkpoint";
+import {
+  defaultCustom,
+  graphicsLevels,
+  shadowChoices,
+  type Custom,
+  type Graphics,
+} from "./quality";
 
 // Raise this with every change to the stored shape and add a step to
 // migrations that turns the previous version into the new one.
-export const VERSION = 4;
+export const VERSION = 5;
 export type Save = {
   version: number;
   profile: Profile;
@@ -16,6 +23,7 @@ export type Save = {
     sensitivity: number;
     field: number;
     graphics: Graphics;
+    custom: Custom;
     audio: Volumes;
   };
   run?: Run;
@@ -33,8 +41,7 @@ export const defaultVolumes = (): Volumes => ({
   environment: 0.7,
   effects: 0.8,
 });
-export const graphicsLevels = ["auto", "low", "medium", "high"] as const;
-export type Graphics = (typeof graphicsLevels)[number];
+export { graphicsLevels, type Graphics };
 type Step = (old: Dict) => Dict;
 type Dict = { [key: string]: unknown };
 export const migrations: { [from: number]: Step } = {
@@ -66,6 +73,12 @@ export const migrations: { [from: number]: Step } = {
     version: 4,
     settings: { ...(old.settings as Dict), audio: defaultVolumes() },
   }),
+  // Version 5 added the custom graphics options.
+  4: (old) => ({
+    ...old,
+    version: 5,
+    settings: { ...(old.settings as Dict), custom: defaultCustom() },
+  }),
 };
 export const blank = (): Save => ({
   version: VERSION,
@@ -74,6 +87,7 @@ export const blank = (): Save => ({
     sensitivity: 3,
     field: 65,
     graphics: "auto",
+    custom: defaultCustom(),
     audio: defaultVolumes(),
   },
 });
@@ -208,7 +222,10 @@ export function parse(
       version++;
     }
     const settings = dict(data.settings),
-      audio = dict(settings.audio);
+      audio = dict(settings.audio),
+      custom = dict(settings.custom);
+    if (!shadowChoices.includes(custom.shadows as Custom["shadows"]))
+      throw new Invalid();
     const save: Save = {
       version: current,
       profile: profile(data.profile),
@@ -216,6 +233,13 @@ export function parse(
         sensitivity: num(settings.sensitivity, 1, 8),
         field: num(settings.field, 55, 90),
         graphics: preset(settings.graphics),
+        custom: {
+          shadows: custom.shadows as Custom["shadows"],
+          grass: custom.grass === true,
+          post: custom.post === true,
+          resolution: num(custom.resolution, 50, 100),
+          adaptive: custom.adaptive === true,
+        },
         audio: {
           master: num(audio.master, 0, 1),
           music: num(audio.music, 0, 1),

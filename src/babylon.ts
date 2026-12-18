@@ -8,13 +8,18 @@ import {
   Color3,
   Color4,
   DefaultRenderingPipeline,
+  EngineInstrumentation,
+  SceneInstrumentation,
   ImageProcessingConfiguration,
   Matrix,
   PBRMaterial,
   Quaternion,
   MeshBuilder,
-  PhysicsAggregate,
-  PhysicsShapeType,
+  PhysicsBody,
+  PhysicsMotionType,
+  PhysicsShapeBox,
+  PhysicsShapeContainer,
+  TransformNode,
   PhysicsRaycastResult,
   HavokPlugin,
 } from "@babylonjs/core";
@@ -47,6 +52,7 @@ import { createEffects } from "./effects";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { lawns } from "./district";
+import { presets, type Quality } from "./quality";
 
 export async function create(
   canvas: HTMLCanvasElement,
@@ -77,7 +83,7 @@ export async function create(
     throw Error("Havok failed to start");
   scene.getPhysicsEngine()!.setTimeStep(dt);
   const scrap = new Vector4(0, 0, 0.02, 0.02);
-  function mesh(b: Box) {
+  function mesh(b: Box, cast = true) {
     // Texture coordinates follow real size, so detail repeats every few
     // metres on any box. Large upright blocks get a windowed face.
     const building =
@@ -104,8 +110,78 @@ export async function create(
     m.material = materials.paint(b.colour, building ? "facade" : "detail");
     m.receiveShadows = true;
     // The ground and the boundary walls are too large to cast usefully.
-    if (Math.max(b.w, b.d) < 100) atmosphere.cast(m);
+    if (cast && Math.max(b.w, b.d) < 100) atmosphere.cast(m);
     return m;
+  }
+  // Static geometry is drawn in batches: every box that shares a material
+  // within one 32 metre cell becomes a single mesh, and all of the boxes
+  // share one physics body. Returns the function that removes the batch.
+  function batch(boxes: Box[], collide: boolean) {
+    const groups = new Map<string, Mesh[]>();
+    for (const b of boxes) {
+      const m = mesh(b, false);
+      // The ground and boundary walls stay apart and cast no shadow.
+      const key =
+        Math.max(b.w, b.d) >= 100
+          ? "wide" + m.uniqueId
+          : Math.floor(b.x / 32) +
+            "," +
+            Math.floor(b.z / 32) +
+            "," +
+            m.material!.uniqueId;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(m);
+    }
+    const meshes: Mesh[] = [];
+    for (const [key, group] of groups) {
+      const merged =
+        group.length > 1 ? Mesh.MergeMeshes(group, true, true)! : group[0];
+      merged.receiveShadows = true;
+      merged.isPickable = false;
+      merged.freezeWorldMatrix();
+      if (!key.startsWith("wide")) atmosphere.cast(merged);
+      meshes.push(merged);
+    }
+    let release = () => {};
+    if (collide && boxes.length) {
+      const node = new TransformNode("static", scene),
+        shape = new PhysicsShapeContainer(scene),
+        parts = boxes.map((b) => {
+          const part = new PhysicsShapeBox(
+            Vector3.Zero(),
+            Quaternion.Identity(),
+            new Vector3(b.w, b.h, b.d),
+            scene,
+          );
+          shape.addChild(
+            part,
+            new Vector3(b.x, b.y, b.z),
+            Quaternion.RotationYawPitchRoll(
+              b.cross ? Math.PI / 2 : 0,
+              b.angle,
+              0,
+            ),
+          );
+          return part;
+        });
+      const body = new PhysicsBody(
+        node,
+        PhysicsMotionType.STATIC,
+        false,
+        scene,
+      );
+      body.shape = shape;
+      release = () => {
+        body.dispose();
+        shape.dispose();
+        for (const part of parts) part.dispose();
+        node.dispose();
+      };
+    }
+    return () => {
+      release();
+      for (const m of meshes) m.dispose();
+    };
   }
   // Markers, bars and tracers ignore lighting so they read at night.
   function flare(b: Box) {
@@ -135,10 +211,12 @@ export async function create(
   const platforms = riding.map((b) => ({ b, m: mesh(b) }));
   for (const { b, m } of platforms)
     if (pushables.includes(b)) dress(m, b, "prop.crate");
-  for (const b of solids)
-    if (![...bots, ...crates, ...breakables, ...riding].includes(b))
-      new PhysicsAggregate(mesh(b), PhysicsShapeType.BOX, { mass: 0 }, scene);
-  decor.forEach(mesh);
+  const moving = new Set([...bots, ...crates, ...breakables, ...riding]);
+  batch(
+    solids.filter((b) => !moving.has(b)),
+    true,
+  );
+  batch(decor, false);
   installCity();
   const loaded = new Map<string, () => void>();
   let previousCell = "";
@@ -154,53 +232,39 @@ export async function create(
       }
     for (const c of chunks) {
       if (loaded.has(c.id)) continue;
-      const groups = new Map<string, Mesh[]>();
-      const bodies: PhysicsAggregate[] = [];
-      const meshes: Mesh[] = [];
-      for (const b of [...c.solid, ...c.detail]) {
-        const m = mesh(b);
-        if (c.solid.includes(b)) {
-          bodies.push(
-            new PhysicsAggregate(m, PhysicsShapeType.BOX, { mass: 0 }, scene),
-          );
-          meshes.push(m);
-        } else {
-          if (!groups.has(b.colour)) groups.set(b.colour, []);
-          groups.get(b.colour)!.push(m);
-        }
-      }
-      for (const group of groups.values()) {
-        const merged = Mesh.MergeMeshes(group, true, true)!;
-        merged.receiveShadows = true;
-        atmosphere.cast(merged);
-        meshes.push(merged);
-      }
+      const solid = batch(c.solid, true),
+        detail = batch(c.detail, false);
       loaded.set(c.id, () => {
-        for (const b of bodies) b.dispose();
-        for (const m of meshes) m.dispose();
+        solid();
+        detail();
       });
     }
   }
   // Rain: a recycled pool of streaks around the camera.
+  // One streak drawn many times, so the rain costs one draw call.
+  const streak = MeshBuilder.CreateBox(
+    "rain",
+    { width: 0.012, height: 0.55, depth: 0.012 },
+    scene,
+  );
+  streak.material = materials.glow("#cedae0");
+  streak.isPickable = false;
+  streak.alwaysSelectAsActiveMesh = true;
+  streak.setEnabled(false);
   const streaks = Array.from({ length: 140 }, (_, i) => {
-    const m = MeshBuilder.CreateBox(
-      "rain",
-      { width: 0.012, height: 0.55, depth: 0.012 },
-      scene,
-    );
-    m.material = materials.glow("#cedae0");
-    m.isPickable = false;
-    m.setEnabled(false);
     // Fixed scatter: each streak keeps its own column and phase.
     const a = i * 2.399963,
       r = 1.5 + ((i * 7) % 23) * 0.55;
     return {
-      m,
       x: Math.cos(a) * r,
       z: Math.sin(a) * r,
       phase: (i * 0.618) % 1,
     };
   });
+  const drops = new Float32Array(streaks.length * 16);
+  for (let i = 0; i < drops.length; i += 16)
+    drops[i] = drops[i + 5] = drops[i + 10] = drops[i + 15] = 1;
+  streak.thinInstanceSetBuffer("matrix", drops, 16, false);
   let fall = 0;
   function rain(
     amount: number,
@@ -209,12 +273,17 @@ export async function create(
   ) {
     fall = (fall + seconds * 1.6) % 1;
     const shown = Math.round(streaks.length * amount);
-    streaks.forEach((s, i) => {
-      s.m.setEnabled(i < shown);
-      if (i >= shown) return;
-      const t = (s.phase + fall) % 1;
-      s.m.position.set(eye.x + s.x, eye.y + 6 - t * 11, eye.z + s.z);
-    });
+    streak.setEnabled(shown > 0);
+    if (!shown) return;
+    for (let i = 0; i < shown; i++) {
+      const s = streaks[i],
+        t = (s.phase + fall) % 1;
+      drops[i * 16 + 12] = eye.x + s.x;
+      drops[i * 16 + 13] = eye.y + 6 - t * 11;
+      drops[i * 16 + 14] = eye.z + s.z;
+    }
+    streak.thinInstanceCount = shown;
+    streak.thinInstanceBufferUpdated("matrix");
   }
   // Water: a dim volume under a glossy, rippling surface. The carried cell
   // and the ropes are drawn each frame from gameplay state.
@@ -301,19 +370,18 @@ export async function create(
   // Graphics quality: shadows, grass, resolution and post-processing.
   let pipeline: DefaultRenderingPipeline | undefined;
   const imaging = scene.imageProcessingConfiguration;
-  function quality(level: "low" | "medium" | "high") {
-    atmosphere.setShadows(
-      level === "high" ? 2048 : level === "medium" ? 1024 : 0,
-    );
-    blade.setEnabled(level !== "low");
-    engine.setHardwareScalingLevel(level === "low" ? 1.25 : 1);
-    imaging.toneMappingEnabled = level !== "low";
+  function quality(q: Quality) {
+    atmosphere.setShadows(q.shadows);
+    blade.setEnabled(q.grass);
+    engine.setHardwareScalingLevel(q.scale);
+    imaging.toneMappingEnabled = q.tone;
     imaging.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    imaging.exposure = level === "low" ? 1 : 1.1;
+    imaging.exposure = q.tone ? 1.1 : 1;
     pipeline?.dispose();
     pipeline = undefined;
-    if (level === "high") {
+    if (q.post) {
       pipeline = new DefaultRenderingPipeline("post", true, scene, [camera]);
+      pipeline.samples = q.samples;
       pipeline.fxaaEnabled = true;
       pipeline.bloomEnabled = true;
       pipeline.bloomThreshold = 0.82;
@@ -323,13 +391,16 @@ export async function create(
       pipeline.imageProcessing.vignetteWeight = 1.1;
     }
   }
-  quality("medium");
+  quality(presets.medium);
   // Development builds expose the scene for inspection in the console.
   if (import.meta.env.DEV) Object.assign(window, { scene });
   // Software renderers cannot afford shadows.
   const software = /swiftshader|llvmpipe|software|basic render/i.test(
     engine.getGlInfo().renderer ?? "",
   );
+  const counters = new SceneInstrumentation(scene),
+    probe = new EngineInstrumentation(engine),
+    renderer = String(engine.getGlInfo().renderer ?? "");
   const seenBlasts = new WeakSet<object>(),
     seenTraces = new WeakSet<object>();
   let wasSwimming = false,
@@ -353,13 +424,31 @@ export async function create(
     anim: () => animator.label,
     assets: library.summary,
     quality,
+    scale: (level) => engine.setHardwareScalingLevel(level),
     software,
+    stats(gpu) {
+      if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
+      return {
+        calls: counters.drawCallsCounter.current,
+        meshes: scene.meshes.length,
+        active: scene.getActiveMeshes().length,
+        chunks: loaded.size,
+        // Nanoseconds, averaged over the last second. Zero when the
+        // browser does not expose GPU timers.
+        gpu: Math.max(0, probe.gpuFrameTimeCounter.lastSecAverage) / 1e6,
+        scale: engine.getHardwareScalingLevel(),
+        renderer,
+      };
+    },
     draw(p, v, y, t, fov, combat, seconds = 0) {
       stream(p);
       camera.fov = (fov * Math.PI) / 180;
+      // Compare at the current render scale, or a scaled preset would
+      // resize on every frame.
+      const scaling = engine.getHardwareScalingLevel();
       if (
-        engine.getRenderWidth() !== canvas.clientWidth ||
-        engine.getRenderHeight() !== canvas.clientHeight
+        engine.getRenderWidth() !== Math.floor(canvas.clientWidth / scaling) ||
+        engine.getRenderHeight() !== Math.floor(canvas.clientHeight / scaling)
       )
         engine.resize();
       camera.position.set(v.x, v.y, v.z);

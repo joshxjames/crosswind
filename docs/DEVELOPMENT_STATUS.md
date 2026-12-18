@@ -1,3 +1,33 @@
+# Phase 16 | Performance engineering
+
+Performance was measured first, and the work followed the measurements.
+
+- A profiler times the simulation, drawing and interface work of every frame. F3 now also shows frame time, draw calls, active meshes, loaded chunks, render scale and memory.
+- A benchmark, `npm run bench`, plays five fixed scenarios on each preset against the production build and prints the timings.
+- The baseline showed the simulation costs 0.1 to 0.3 ms a frame and that drawing dominated, in step with the number of draw calls.
+- Static geometry is now merged per material within 32 metre cells, and the boxes of the yard and of each city chunk share one physics body. Draw calls roughly halved.
+- Rain is one instanced mesh instead of 140.
+- The Low preset no longer resizes the render surface every frame.
+- Graphics gained Ultra and Custom. Custom sets shadows, grass, post-processing, resolution and adaptive resolution separately.
+- Adaptive resolution lowers the resolution when frames run long, on Auto and on Custom when chosen. It undoes a step that did not help.
+
+On the development machine's integrated graphics, at 1280 by 720 with the frame cap off, average frame time fell from 8.9 to 6.0 ms in the yard on Medium and from 13.4 to 8.5 ms in the patrol fight on High. Every preset averaged under 16.7 ms. docs/PERFORMANCE.md has the full table, the method and its limits.
+
+What the roadmap lists and this phase does not deliver, or delivers only in part:
+
+- Benchmarks come from one machine, one browser and one run per scenario. No discrete GPU, low-powered device or phone was measured, so the 30 frames a second fallback target is untested.
+- GPU time could not be read, because the browser did not expose GPU timers. Only CPU-side time and frame intervals were measured.
+- Adaptive resolution was tested as logic and seen to back off correctly under a 30 frames a second cap. It has not been seen to rescue a slow GPU.
+- No spatial index for collision or ray tests. They still scan every box. That measured at well under a millisecond, so it was left alone.
+- No lazy or progressive loading, no mesh compression and no compressed textures. The download is 10.5 MB and there are no texture files.
+- Batches are split by material, and the city uses many colour tints, so further merging is possible.
+- Memory is displayed but not monitored over time. No long-session leak test was run.
+- The development overlay and debug drawing of roadmap section 24 are not built beyond the F3 panel.
+
+TypeScript, lint and 235 automated tests passed. The new tests cover the sample meter, the profiler, the resolution governor including the case where lowering resolution does not help, the graphics presets and the save migration to version 5. Chrome ran the local production suite and the standalone file, which still pass the exact-position parkour checks on the shared physics bodies, and now cover the Custom options, their persistence and the telemetry lines. Screenshots were inspected of the yard and the city after batching and of rain as instances. Ultra was benchmarked but not looked at. GitHub Pages has not been deployed.
+
+All sixteen phases of the roadmap now have an implementation. The items each phase left out are listed in its section below.
+
 # Phase 15 | Audio and user interface
 
 The game has sound and a complete menu and HUD.
@@ -41,8 +71,6 @@ What the roadmap lists and this phase does not deliver, or delivers only in part
 - The interface has not been tried with a screen reader or on a touch device.
 
 TypeScript, lint and 229 automated tests passed. The new tests cover surface detection, footstep timing and loudness, jump and landing cues, swimming cues, patrol footsteps, the sounds reported by combat and building, recipe validity, the voice limit, the music generator, the minimap projection, the notice stack, the resource counters and the save migration to version 4. Chrome ran the local production suite and the standalone file. The suite now covers the loading screen, the menu tabs, New game, Continue, the confirmation before erasing, the minimap and counters, footsteps being played by the running audio engine, and volumes that survive a reload. Every sound recipe was rendered offline in Chrome and measured: all 50 produce a signal and none exceeds the expected level. A rendered stereo test confirmed that a source to the right of the view plays in the right channel and that level falls with distance. Screenshots were inspected of the three menu tabs and of play in the patrol district and the supply depot. The pause, mission result and loading screens were only exercised by the automated suite, not looked at. GitHub Pages has not been deployed.
-
-Phase 16 covers performance engineering.
 
 # Phase 14 | Graphics and environmental immersion
 

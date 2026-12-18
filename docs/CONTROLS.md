@@ -161,7 +161,7 @@ The water tank stands west of the yard. Stairs on its east side lead to a deck l
 
 # Graphics and time of day
 
-The menu has a Graphics setting. Low turns off shadows, grass and tone mapping and renders at a lower resolution. Medium adds shadows, grass and tone mapping. High uses a larger shadow map and adds anti-aliasing, bloom and a vignette. Auto chooses Medium, or Low when the browser is drawing in software. The choice is saved and applies at once.
+The Settings tab has a graphics Quality setting. Low turns off shadows, grass and tone mapping and renders at a lower resolution. Medium adds shadows, grass and tone mapping. High uses a larger shadow map and adds anti-aliasing, bloom and a vignette. Ultra uses the largest shadow map and multisample anti-aliasing. Custom shows its own options: shadows, grass, anti-aliasing and bloom, resolution from 50 to 100 per cent, and adaptive resolution. Auto chooses Medium, or Low when the browser is drawing in software, and lets the resolution adapt: when frames run long the picture is drawn at a lower resolution, and it sharpens again when there is headroom. The choice is saved and applies at once.
 
 A full day takes ten minutes of play and carries on through restarts within a session. A session starts at 09:00. Add ?hour=22 to the address to start at another hour. F3 shows the preset and the clock. In the patrol district and the city, enemies see about a fifth less far at dusk and two fifths less far at night, and the stealth line says so.
 
@@ -183,4 +183,4 @@ Sound starts with the first click or key press, because browsers do not allow it
 - Lower centre: the prompt for whatever is in reach, such as a chest, a ladder or the power cell.
 - Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and grenades, and your level.
 - Bottom right: warnings, the weapon in hand with its ammunition, and the weapon bar.
-- F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine.
+- F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine, frame timings, draw calls, mesh counts, render scale and memory.

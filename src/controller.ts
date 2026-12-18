@@ -36,8 +36,20 @@ export type View = {
   ) => void;
   anim?: () => string;
   assets?: string;
-  quality?: (level: "low" | "medium" | "high") => void;
+  quality?: (q: import("./quality").Quality) => void;
+  // Change only the render resolution, for adaptive resolution.
+  scale?: (level: number) => void;
   software?: boolean;
+  // Renderer counters for the telemetry panel. `gpu` asks for GPU timing.
+  stats?: (gpu: boolean) => {
+    calls: number;
+    meshes: number;
+    active: number;
+    chunks: number;
+    gpu: number;
+    scale: number;
+    renderer: string;
+  };
   ground?: (p: Player) => number | undefined;
   sync?: (build: import("./building").Builder) => void;
   dispose: () => void;

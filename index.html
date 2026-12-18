@@ -752,7 +752,7 @@
     </div>
     <i hidden>+</i>
     <section id="menu">
-      <small>15 / AUDIO AND INTERFACE</small>
+      <small>16 / PERFORMANCE</small>
       <h1>Crosswind</h1>
       <div id="tabs" role="tablist">
         <button role="tab" data-tab="play" aria-selected="true">Play</button
@@ -812,8 +812,35 @@
             <option value="low">Low</option>
             <option value="medium">Medium</option>
             <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+            <option value="custom">Custom</option>
           </select></label
         >
+        <div id="customGraphics" hidden>
+          <label
+            >Shadows<select id="gfxShadows">
+              <option value="off">Off</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select></label
+          >
+          <label>Grass<input id="gfxGrass" type="checkbox" /></label>
+          <label
+            >Anti-aliasing and bloom<input id="gfxPost" type="checkbox"
+          /></label>
+          <label
+            >Resolution<input
+              id="gfxResolution"
+              type="range"
+              min="50"
+              max="100"
+              step="5"
+          /></label>
+          <label
+            >Adaptive resolution<input id="gfxAdaptive" type="checkbox"
+          /></label>
+        </div>
         <h3>Audio</h3>
         <label
           >Master volume<input

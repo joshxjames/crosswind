@@ -10,6 +10,7 @@ import {
   type Store,
 } from "../../src/save";
 import { capture, restore } from "../../src/checkpoint";
+import { defaultCustom } from "../../src/quality";
 import { fresh, need } from "../../src/progression";
 import { mission, Tracker } from "../../src/missions";
 import { Combat, restoreRange } from "../../src/combat";
@@ -29,7 +30,14 @@ function career() {
   save.settings = {
     sensitivity: 4.5,
     field: 80,
-    graphics: "high",
+    graphics: "ultra",
+    custom: {
+      shadows: "high",
+      grass: false,
+      post: true,
+      resolution: 75,
+      adaptive: false,
+    },
     audio: { master: 1, music: 0, environment: 0.35, effects: 0.6 },
   };
   return save;
@@ -108,6 +116,7 @@ it("upgrades old data one version at a time", () => {
         sensitivity: old.look,
         field: 65,
         graphics: "low",
+        custom: defaultCustom(),
         audio: defaultVolumes(),
       },
     }),
@@ -130,11 +139,34 @@ it("upgrades old data one version at a time", () => {
     sensitivity: 6,
     field: 70,
     graphics: "auto",
+    custom: defaultCustom(),
     audio: defaultVolumes(),
   });
   expect(
-    parse({ ...blank(), settings: { ...blank().settings, graphics: "ultra" } }),
+    parse({ ...blank(), settings: { ...blank().settings, graphics: "epic" } }),
   ).toEqual({ issue: "corrupt" });
+  // A version 4 save had no custom graphics options and gains the defaults.
+  const { custom: __, ...plain } = blank().settings;
+  const four = {
+    ...blank(),
+    version: 4,
+    settings: { ...plain, graphics: "high" },
+  };
+  expect(parse(four).save?.settings).toEqual({
+    ...blank().settings,
+    graphics: "high",
+  });
+  // Custom options are checked like everything else.
+  for (const bad of [{ shadows: "epic" }, { resolution: 20 }])
+    expect(
+      parse({
+        ...blank(),
+        settings: {
+          ...blank().settings,
+          custom: { ...defaultCustom(), ...bad },
+        },
+      }),
+    ).toEqual({ issue: "corrupt" });
   // A version 3 save had no volumes and gains the defaults.
   const { audio: _, ...silent } = blank().settings;
   const three = { ...blank(), version: 3, settings: { ...silent, field: 72 } };

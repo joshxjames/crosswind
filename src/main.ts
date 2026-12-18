@@ -7,6 +7,13 @@ import { DayCycle, clock, sky, skyLabel, startHour } from "./daylight";
 import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
 import { anchors, installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
+import { Governor, Profiler } from "./profile";
+import {
+  label as presetName,
+  resolve,
+  type Custom,
+  type Graphics,
+} from "./quality";
 import { createAudio } from "./audio";
 import { Cues, surfaceUnder } from "./sound";
 import { minimap, type Blip } from "./minimap";
@@ -211,22 +218,57 @@ async function launch() {
     construction = false;
   let lastEye = { x: 0, y: 2, z: -7 };
   const view = await create(canvas, report);
-  // Auto picks the lightest preset on a software renderer.
-  const level = () =>
-    vault.save.settings.graphics === "auto"
-      ? view.software
-        ? "low"
-        : "medium"
-      : vault.save.settings.graphics;
-  view.quality?.(level());
-  graphics.onchange = () => {
-    vault.save.settings = {
-      ...vault.save.settings,
-      graphics: graphics.value as typeof vault.save.settings.graphics,
-    };
-    vault.commit();
-    view.quality?.(level());
-  };
+  // Graphics: a preset, or the player's own mix under Custom. Auto and
+  // adaptive Custom lower the resolution when frames run long.
+  const level = () => presetName(vault.save.settings.graphics, !!view.software);
+  let governor = new Governor(),
+    adaptive = false;
+  const customBox = document.querySelector<HTMLElement>("#customGraphics")!;
+  const option = <T extends HTMLElement>(id: string) =>
+    document.querySelector<T>("#" + id)!;
+  const shadowPick = option<HTMLSelectElement>("gfxShadows"),
+    grassPick = option<HTMLInputElement>("gfxGrass"),
+    postPick = option<HTMLInputElement>("gfxPost"),
+    resolutionPick = option<HTMLInputElement>("gfxResolution"),
+    adaptivePick = option<HTMLInputElement>("gfxAdaptive");
+  function applyGraphics() {
+    const s = vault.save.settings,
+      q = resolve(s.graphics, s.custom, !!view.software);
+    view.quality?.(q);
+    governor = new Governor(q.scale, Math.max(2, q.scale));
+    adaptive = q.adaptive;
+    customBox.hidden = s.graphics !== "custom";
+  }
+  {
+    const c = vault.save.settings.custom;
+    shadowPick.value = c.shadows;
+    grassPick.checked = c.grass;
+    postPick.checked = c.post;
+    resolutionPick.value = String(c.resolution);
+    adaptivePick.checked = c.adaptive;
+  }
+  applyGraphics();
+  graphics.onchange =
+    shadowPick.onchange =
+    grassPick.onchange =
+    postPick.onchange =
+    resolutionPick.onchange =
+    adaptivePick.onchange =
+      () => {
+        vault.save.settings = {
+          ...vault.save.settings,
+          graphics: graphics.value as Graphics,
+          custom: {
+            shadows: shadowPick.value as Custom["shadows"],
+            grass: grassPick.checked,
+            post: postPick.checked,
+            resolution: Number(resolutionPick.value),
+            adaptive: adaptivePick.checked,
+          },
+        };
+        vault.commit();
+        applyGraphics();
+      };
   const keys = new Set<string>();
   const taps = new Set<string>();
   let p = spawn(),
@@ -760,7 +802,22 @@ async function launch() {
       Math.min(1.15, pitch + e.movementY * Number(sensitivity.value) * 0.001),
     );
   };
+  const profiler = new Profiler();
+  let perf: string[] = [];
+  // ?bench exposes the measurements to the benchmark script.
+  const bench = new URLSearchParams(location.search).has("bench");
+  if (bench)
+    Object.assign(window, {
+      crosswindBench: {
+        report: () => ({ ...profiler.report(), ...view.stats?.(true) }),
+        reset: () => profiler.reset(),
+      },
+    });
   function frame(now: number) {
+    if (active) profiler.commit(now - previous);
+    if (active && adaptive && governor.step(now - previous))
+      view.scale?.(governor.scale);
+    profiler.begin();
     const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
     if (active) debt += elapsed;
     previous = now;
@@ -835,6 +892,7 @@ async function launch() {
       jump = false;
       debt -= dt;
     }
+    profiler.end("sim");
     if (outcome) {
       pause(outcome.heading, outcome.detail);
       outcome = undefined;
@@ -925,7 +983,9 @@ async function launch() {
       cityStart && active && pack.root.hidden && !build.active,
       expanded,
     );
+    profiler.end("hud");
     view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
+    profiler.end("draw");
     const agents = combat.patrol?.agents.filter((a) => a.target.hp) ?? [];
     audio.update({
       eye,
@@ -1119,6 +1179,45 @@ async function launch() {
       fps = Math.round((frames * 1000) / (now - last));
       frames = 0;
       last = now;
+      // Timings are summarised twice a second, and only while shown.
+      perf = [];
+      if (!stats.hidden) {
+        const t = profiler.report(),
+          r = view.stats?.(true),
+          heap = (performance as { memory?: { usedJSHeapSize: number } })
+            .memory;
+        perf.push(
+          "TIME  " +
+            t.frame.mean.toFixed(1) +
+            " ms  p95 " +
+            t.frame.p95.toFixed(1) +
+            "   /   sim " +
+            t.sim.mean.toFixed(2) +
+            "  draw " +
+            t.draw.mean.toFixed(2) +
+            "  hud " +
+            t.hud.mean.toFixed(2),
+        );
+        if (r)
+          perf.push(
+            "GPU  " +
+              (r.gpu ? r.gpu.toFixed(1) + " ms" : "n/a") +
+              "   /   " +
+              r.calls +
+              " calls   /   " +
+              r.active +
+              " of " +
+              r.meshes +
+              " meshes   /   " +
+              r.chunks +
+              " chunks   /   scale " +
+              Math.round(r.scale * 100) / 100,
+          );
+        if (heap)
+          perf.push(
+            "MEM  " + Math.round(heap.usedJSHeapSize / 2 ** 20) + " MB",
+          );
+      } else view.stats?.(false);
     }
     stats.textContent = [
       view.name,
@@ -1132,11 +1231,13 @@ async function launch() {
       ...(view.anim ? ["ANIM  " + view.anim()] : []),
       ...(view.assets ? ["ASSETS  " + view.assets] : []),
       "AUDIO  " + audio.status,
+      ...perf,
       ...(view.quality
         ? ["GFX  " + level() + "   /   " + clock(day.hour)]
         : []),
       [p.x, p.y, p.z].map((n) => n.toFixed(2)).join("   "),
     ].join("\n");
+    profiler.end("hud");
     requestAnimationFrame(frame);
   }
   window.addEventListener("pagehide", (e) => {
