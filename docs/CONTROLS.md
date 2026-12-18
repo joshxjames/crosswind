@@ -39,7 +39,7 @@ Walk between areas to retain loot. Death, restart, B and choosing another start 
 
 # Construction yard
 
-Select Construction yard. Leave the mouse facing forward. Press 6 and click twice, allowing the preview to update between clicks. This stacks two platforms. Press 5, then Page Up, then click to add the roof. Press Z to leave build mode. Hold W + E against the central panel, then release near the roof. F3 toggles telemetry. The finished surface is 6.24 m high.
+Select Construction yard. Leave the mouse facing forward. Press 6 and click twice, allowing the preview to update between clicks. This stacks two platforms. Press 5, then Page Up, then click to add the roof. Press Z to leave build mode. Hold W + E against the central panel and press Space to jump for the first ledge. Keep W + E held to climb from ledge to ledge, then release near the roof. F3 toggles telemetry. The finished surface is 6.24 m high.
 
 | Input | Result |
 | --- | --- |
@@ -84,7 +84,8 @@ Starting play locks the mouse. Where the browser refuses the lock, such as an em
 
 ## Practice
 
-- Hold E at a wall. W climbs and pulls up, S descends, A/D shimmy around corners. Release E or press C to fall. Space jumps away. Near a roof edge with your back to the drop, hold S + E to lower yourself.
+- Climbing goes from ledge to ledge. Every roof edge and wall top is a ledge, and tall buildings have a ledge band at every storey, about three metres apart. Hold E to grab a ledge within reach: one up to about two and a half metres above your feet. Higher ones need a jump first, so hold W + E and press Space at the wall.
+- While hanging, W climbs to the next ledge above in one move, or pulls up onto the top from the last one. S drops to the ledge below, or lets go when there is none. A/D shimmy along the ledge and around corners. A blank stretch of wall with no ledge within about three metres cannot be climbed. Release E or press C to fall. Space jumps away. Near a roof edge with your back to the drop, hold S + E to lower yourself onto it.
 - At the twin walls east of spawn, hang near the right end of the left wall. Hold Shift + D with E for a lateral swing. Press Space on the upswing and keep E + D held to catch the adjacent wall. For a short wall run, approach a tall face moving sideways with Shift and hold E.
 - Behind spawn near X 7 hold E towards the hurdles. Approach at sprint speed for a faster vault.
 - C crouches or slides at speed. F rolls on the ground. Tap F during the last 0.3 seconds of a fall to reduce damage. Severe falls can still be fatal. V dives from height. R resets the yard.
@@ -102,7 +103,7 @@ You start in foliage facing a guard who pauses for about seven seconds. Hold C a
 - C in green shrubs conceals you. Guards can still find you within 1.25 m. Break sight first and move away from the last place they saw you.
 - N sends a noise up to 10 m forwards with a three-second recharge. Aim beside a guard to draw them away. Obstacles shorten the throw.
 - J takes down an unaware enemy from behind or ambushes a nearby enemy from concealment. Face the target and wait for the prompt. Leave build mode first.
-- For the rooftop patrol in training, climb the east face of the east roof near x 12.45, z 6 with E and W. Release W at the lip and keep E held. Press J as the elite passes.
+- For the rooftop patrol in training, climb the east face of the east roof near x 12.45, z 6: hold W + E and jump for the edge. Release W at the lip and keep E held. Press J as the elite passes.
 - For an aerial strike, jump above a hostile and press J while descending within 1.35 to 3.8 metres above their feet. You still need to land safely.
 
 # Animation
@@ -118,7 +119,7 @@ The gadget course stands on the east side of the yard, past the construction are
 - Zip line: press E near the post on the tower roof. Space or E lets go early and keeps your speed.
 - Grapple: face the gold ring from 4 to 18 metres away and press E. You are pulled up to the perch beside it. Space cuts the line. When a climbable wall is directly in front, E climbs instead.
 - Ferry: the gold platform between the two high perches carries you across. It waits at each end.
-- Glide: hold Space while falling from more than two metres up. The descent slows, you travel forward where the camera faces and stamina drains. Landing from a glide does no damage.
+- Glide: after jumping or stepping off something more than two metres up, press Space again in the air and keep holding it. Holding the jump key from the take-off is only a fall. The descent slows, you travel forward where the camera faces and stamina drains. Landing from a glide does no damage.
 
 Moving platforms stop rather than move into you.
 
@@ -154,7 +155,7 @@ The water tank stands west of the yard. Stairs on its east side lead to a deck l
 
 - Swimming: in deep water you float. WASD swims, Shift swims faster and costs stamina. Weapons cannot be used in the water.
 - Diving: hold C to sink and Space to rise. An AIR figure appears beside the stamina reading while your head is under. Air lasts twenty seconds, then health drains. It returns within a second at the surface.
-- Getting out: swim onto the steps in the north-east corner and walk up them, or climb a wall with W + E.
+- Getting out: swim onto the steps in the north-east corner and walk up them, or climb a wall from ledge to ledge.
 - Falling into deep water does no damage.
 - Rope: a rope hangs over the tank. Jump towards it from the platform at the south end and press E in the air to grab it. W and S pump the swing. Space lets go and keeps your speed, and E lets go without the extra lift.
 - Carrying: press L beside the power cell to lift it and L again to put it down. You move more slowly, cannot sprint or fight, and drop it if you grab a wall or a ride. Put it down beside the pedestal at the foot of the stairs to set it in place.

@@ -50,7 +50,7 @@ it("shimmies straight across the seams of a built wall row", () => {
   try {
     const p = { ...spawn(), x: 39, z: -41 };
     for (let i = 0; i < 200 && p.y < 3 - 1.58 - 0.001; i++)
-      move(p, new Set(p.y >= 1.36 ? ["KeyE"] : ["KeyE", "KeyW"]), 0, false);
+      move(p, new Set(p.y >= 1.36 ? ["KeyE"] : ["KeyE", "KeyW"]), 0, i === 0);
     const hang = p.y;
     let lowest = hang;
     for (let i = 0; i < 230; i++) {

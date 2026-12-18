@@ -177,7 +177,15 @@ it("glides from height instead of falling, at a stamina cost", () => {
     north,
     () => fall.z > 4.5 && fall.grounded,
   );
+  // Holding the key while stepping off a height is only a fall.
+  const held = at(27, 8, 3.9);
+  for (let i = 0; i < 40; i++) step(held, ["KeyW", "Space"], north);
+  expect(held.tr.glide).toBe(false);
+  expect(held.vy).toBeLessThan(-5);
+  // A press in mid-air, then holding, is a glide.
   let seen = false;
+  step(glide, ["KeyW"], north);
+  step(glide, ["KeyW", "Space"], north, true);
   const glided = until(glide, ["KeyW", "Space"], north, () => {
     seen ||= glide.state === "Glide";
     return glide.z > 4.5 && glide.grounded;
@@ -404,7 +412,9 @@ it("can complete the gadget course from start to finish", () => {
     () => t.done(3),
   );
   expect(p.y).toBeCloseTo(5.2);
-  // Step off the west edge and glide.
+  // Step off the west edge, then press jump again in the air and hold it.
+  go(["KeyW"], -east, () => !p.grounded && p.vy < -3);
+  step(p, ["KeyW", "Space"], -east, true);
   go(["KeyW", "Space"], -east, () => t.status === "complete");
   expect(p.health).toBe(100);
   expect(t.reward).toBe(200);

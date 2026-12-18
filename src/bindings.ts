@@ -33,7 +33,7 @@ export const actions: Action[] = [
     "Movement",
     "play",
     "jump",
-    "Jump, vault, let go. Hold while falling to glide",
+    "Jump, vault, let go. Press again in the air and hold to glide",
     "Space",
   ),
   act("Movement", "play", "sprint", "Sprint", "ShiftLeft"),

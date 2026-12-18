@@ -53,6 +53,7 @@ import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { lawns } from "./district";
 import { presets, type Quality } from "./quality";
+import { facade, strips } from "./holds";
 import {
   colours as debugColours,
   type Layer,
@@ -91,8 +92,7 @@ export async function create(
   function mesh(b: Box, cast = true) {
     // Texture coordinates follow real size, so detail repeats every few
     // metres on any box. Large upright blocks get a windowed face.
-    const building =
-      b.h >= 6 && Math.min(b.w, b.d) >= 4 && !b.angle && !b.feature && !b.built;
+    const building = facade(b);
     const u = building ? tile.facadeWidth : tile.detail,
       v = building ? tile.facadeHeight : tile.detail;
     const front = new Vector4(0, 0, b.w / u, b.h / v),
@@ -221,7 +221,8 @@ export async function create(
     solids.filter((b) => !moving.has(b)),
     true,
   );
-  batch(decor, false);
+  // Decoration, and the storey ledges climbers hold on to.
+  batch([...decor, ...solids.filter(facade).flatMap((b) => strips(b))], false);
   installCity();
   const loaded = new Map<string, () => void>();
   let previousCell = "";
@@ -238,7 +239,10 @@ export async function create(
     for (const c of chunks) {
       if (loaded.has(c.id)) continue;
       const solid = batch(c.solid, true),
-        detail = batch(c.detail, false);
+        detail = batch(
+          [...c.detail, ...c.solid.filter(facade).flatMap((b) => strips(b))],
+          false,
+        );
       loaded.set(c.id, () => {
         solid();
         detail();

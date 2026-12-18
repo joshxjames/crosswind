@@ -331,6 +331,8 @@ async function run() {
     await page.keyboard.press("z");
     await page.keyboard.down("w");
     await page.keyboard.down("e");
+    // Jump for the first ledge, then climb ledge to ledge to the roof.
+    await page.keyboard.press("Space");
     await page.waitForFunction(
       () =>
         document.querySelector("pre").textContent.includes("6.24   ") &&
@@ -814,6 +816,46 @@ async function run() {
     console.log(
       "Developer mode, teleport, grants, rules and debug drawing passed",
     );
+
+    // With the mouse not captured, as in an embedded preview, real clicks on
+    // the game view still place pieces and fire weapons.
+    const free = await browser.newPage({
+      viewport: { width: 900, height: 600 },
+    });
+    free.on("pageerror", (e) => errors.push(e.message));
+    await free.addInitScript(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = () =>
+        Promise.reject(new Error("refused"));
+    });
+    await free.goto(home);
+    await free.locator("#loading").waitFor({ state: "hidden" });
+    await free.locator("#workshop").click();
+    await free.mouse.click(450, 330);
+    await free.waitForFunction(() =>
+      document.querySelector("#builder").innerText.includes("1 built"),
+    );
+    await free.keyboard.press("z");
+    await free.keyboard.press("5");
+    await free.waitForFunction(() =>
+      document.querySelector("strong").textContent.startsWith("Pistol"),
+    );
+    await free.mouse.click(450, 330);
+    await free.waitForFunction(() =>
+      document.querySelector("strong").textContent.includes("7 / 32"),
+    );
+    // A second button pressed while the first is held still registers.
+    // Wait out the pistol's cooldown from the last shot first.
+    await free.waitForTimeout(400);
+    await free.mouse.down({ button: "right" });
+    await free.waitForTimeout(150);
+    await free.mouse.down();
+    await free.mouse.up();
+    await free.mouse.up({ button: "right" });
+    await free.waitForFunction(() =>
+      document.querySelector("strong").textContent.includes("6 / 32"),
+    );
+    await free.close();
+    console.log("Clicks without mouse capture passed");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } catch (e) {

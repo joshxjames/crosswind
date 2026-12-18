@@ -1,7 +1,9 @@
 import type { Player, Point } from "./controller";
 import { solids, type Box } from "./world";
 import { candidate, rideTick, type Ride } from "./rides";
-type Face = { b: Box; x: number; z: number };
+import { climbGap, holds, reachUp } from "./holds";
+// `hold` is the height of the ledge in the hands: the box top when unset.
+type Face = { b: Box; x: number; z: number; hold?: number };
 type Grip = Face & {
   kind: "wall" | "swing" | "path" | "pendulum";
   path: Point[];
@@ -15,6 +17,8 @@ export function traversal() {
     grip: null as Grip | null,
     ride: null as Ride | null,
     glide: false,
+    // Set by a jump press in mid-air: the next fall may become a glide.
+    arm: false,
     swim: false,
     carry: false,
     lock: 0,
@@ -37,9 +41,41 @@ export function surface(p: Player) {
 // The plane of a box's face that a grip facing (x, z) holds.
 const front = (a: Box, x: number, z: number) =>
   x * a.x + z * a.z - Math.abs(x * a.w + z * a.d) / 2;
-// Another box flush with the gripped face, at the same height, that carries
-// on past the end of it: the next piece of a built wall, for instance.
-function continuing(b: Box, p: Point, x: number, z: number, dir: number) {
+// Every hold on the wall in front: on the gripped box and on any box flush
+// with it above or below at the player's position, lowest first.
+function wallHolds(b: Box, p: Point, x: number, z: number) {
+  const plane = front(b, x, z),
+    out: { h: number; b: Box }[] = [];
+  for (const a of solids) {
+    if (a.angle || a.feature || a.w >= 100 || a.d >= 100) continue;
+    if (Math.abs(front(a, x, z) - plane) > 0.05) continue;
+    if (
+      Math.abs((p.x - a.x) * z - (p.z - a.z) * x) >
+      Math.abs(z * a.w + x * a.d) / 2 + 0.05
+    )
+      continue;
+    for (const h of holds(a)) out.push({ h, b: a });
+  }
+  out.sort((m, n) => m.h - n.h);
+  return out.filter((m, i) => !i || m.h - out[i - 1].h > 0.05);
+}
+// The highest hold on that wall the hands can reach from here.
+function reachable(b: Box, p: Point, x: number, z: number) {
+  return wallHolds(b, p, x, z)
+    .filter((m) => m.h - p.y >= 0.31 && m.h - p.y <= reachUp)
+    .at(-1);
+}
+// Another box flush with the gripped face, with a hold at the same height,
+// that carries on past the end of it: the next piece of a built wall, or
+// the next building along a street.
+function continuing(
+  b: Box,
+  p: Point,
+  x: number,
+  z: number,
+  dir: number,
+  h: number,
+) {
   const qx = p.x + z * dir * 0.12,
     qz = p.z - x * dir * 0.12;
   return solids.find(
@@ -47,7 +83,7 @@ function continuing(b: Box, p: Point, x: number, z: number, dir: number) {
       a !== b &&
       !a.angle &&
       !a.feature &&
-      Math.abs(top(a) - top(b)) < 0.005 &&
+      holds(a).some((k) => Math.abs(k - h) < 0.005) &&
       Math.abs(front(a, x, z) - front(b, x, z)) < 0.005 &&
       Math.abs((qx - a.x) * z - (qz - a.z) * x) <
         Math.abs(z * a.w + x * a.d) / 2,
@@ -69,7 +105,10 @@ const point = (p: Point, x: number, y: number, z: number) => ({
   y,
   z: p.z + z,
 });
-function face(p: Player, yaw: number) {
+// The wall in front, within arm's length, with a hold in reach. With
+// `blank` set, a wall at body height without a hold in reach counts too:
+// that is enough to run along it.
+function face(p: Player, yaw: number, blank = false) {
   let nearest = 0.93,
     result: Face | undefined;
   for (const b of solids) {
@@ -77,7 +116,7 @@ function face(p: Player, yaw: number) {
       b.angle ||
       b.feature ||
       top(b) < p.y + 0.31 ||
-      b.y - b.h / 2 > p.y + 1.8
+      b.y - b.h / 2 > p.y + reachUp
     )
       continue;
     for (const [x, z] of [
@@ -95,8 +134,11 @@ function face(p: Player, yaw: number) {
         gap < nearest &&
         side <= Math.abs(z * b.w + x * b.d) / 2 + 0.05
       ) {
+        // Only a wall with a hold in reach can be grabbed.
+        const hold = reachable(b, p, x, z);
+        if (!hold && !(blank && b.y - b.h / 2 <= p.y + 1.8)) continue;
         nearest = gap;
-        result = { x, z, b };
+        result = hold ? { x, z, b: hold.b, hold: hold.h } : { x, z, b };
       }
     }
   }
@@ -106,7 +148,7 @@ function face(p: Player, yaw: number) {
 // over a distant grapple anchor.
 export function fixture(p: Player, yaw: number) {
   const found = candidate(p, yaw);
-  return found?.kind === "grapple" && face(p, yaw) ? undefined : found;
+  return found?.kind === "grapple" && face(p, yaw, true) ? undefined : found;
 }
 export function timed(p: Player, name: string, frames: number) {
   p.tr.action = name;
@@ -222,7 +264,7 @@ export function tick(
       const out = point(p, -x * reach, p.y, -z * reach);
       // Thin roofs and floors count too, as long as the drop is real.
       if (edge >= -0.1 && edge < 0.68 && sheer(b, out)) {
-        const grip = attach({ b, x, z }, "wall");
+        const grip = attach({ b, x, z, hold: top(b) }, "wall");
         grip.path = [out, { ...out, y: top(b) - 1.58 }];
         p.state = "ControlledDrop";
       }
@@ -237,6 +279,7 @@ export function tick(
     p.stamina > 4 &&
     p.height > 1.7
   ) {
+    const wallRun = keys.has("ShiftLeft") && !!side && speed > 3;
     const bar = solids.find(
       (b) =>
         b.feature === "bar" &&
@@ -250,8 +293,10 @@ export function tick(
       g.angle = Math.atan2(p.z - bar.z, bar.y - p.y);
       g.omega = (Math.sign(Math.cos(yaw)) * Math.max(4, speed)) / g.reach;
     } else {
-      const f = face(p, yaw);
-      if (f) {
+      const f = face(p, yaw, wallRun);
+      const h0 = f && top(f.b);
+      // A blank wall is only for running along.
+      if (f && (f.hold !== undefined || (wallRun && h0! - p.y > 1.8))) {
         const { x, z, b } = f,
           h = top(b),
           rise = h - p.y,
@@ -273,8 +318,12 @@ export function tick(
                 : rise < 1.1
                   ? "LowVault"
                   : "HighVault";
-        } else if (rise > 1.8 && keys.has("ShiftLeft") && side && speed > 3)
-          p.state = "WallRun";
+        } else if (wallRun && rise > 1.8) p.state = "WallRun";
+        // Reach up to the hold.
+        else if (f.hold !== undefined && f.hold - 1.58 > p.y + 0.01) {
+          g.path = [point(p, 0, f.hold - 1.58, 0)];
+          p.state = "Climb";
+        }
       }
     }
   }
@@ -349,7 +398,7 @@ export function tick(
       const lateral = side * 5;
       return release(-x * 5 + z * lateral, 8, -z * 5 - x * lateral);
     }
-    const h = top(b),
+    const h = g.hold ?? top(b),
       hang = h - 1.58;
     if (p.state === "WallRun" && side && g.angle++ < 40) {
       if (advance(point(p, z * side * 0.11, p.y + 0.035, -x * side * 0.11)) < 0)
@@ -358,10 +407,21 @@ export function tick(
         Math.abs((p.x - b.x) * z - (p.z - b.z) * x) >
         Math.abs(z * b.w + x * b.d) / 2
       ) {
-        const next = continuing(b, p, x, z, side);
+        const next = continuing(b, p, x, z, side, top(b));
         if (!next) return release(z * side * 6, 2, -x * side * 6);
         g.b = next;
       }
+      return true;
+    }
+    // Below the hold, after a wall run for instance: catch one in reach or
+    // fall.
+    if (p.y < hang - 0.01) {
+      const caught = reachable(b, p, x, z);
+      if (!caught) return release();
+      g.hold = caught.h;
+      g.b = caught.b;
+      g.path = [point(p, 0, caught.h - 1.58, 0)];
+      p.state = "Climb";
       return true;
     }
     if (side && keys.has("ShiftLeft") && p.y >= hang - 0.001 && b.h > 1.65) {
@@ -376,7 +436,7 @@ export function tick(
       p.state = "Shimmy";
       const span = Math.abs(z * b.w + x * b.d) / 2;
       const along = ((p.x - b.x) * z - (p.z - b.z) * x) * side;
-      const next = along >= span - 0.06 && continuing(b, p, x, z, side);
+      const next = along >= span - 0.06 && continuing(b, p, x, z, side, h);
       if (next) {
         // Carry straight on across the seam.
         g.b = next;
@@ -399,23 +459,21 @@ export function tick(
         advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0
       )
         return release();
-    } else if (forward > 0 && p.y >= hang - 0.001) {
-      // Follow a continuous built face through storey seams before pulling up.
-      if (b.built) {
-        const above = solids.find(
-          (a) =>
-            a.built &&
-            !a.angle &&
-            Math.abs(a.y - a.h / 2 - h) < 0.005 &&
-            Math.abs(front(a, x, z) - front(b, x, z)) < 0.005 &&
-            Math.abs((p.x - a.x) * z - (p.z - a.z) * x) <
-              Math.abs(z * a.w + x * a.d) / 2,
-        );
-        if (above) {
-          g.b = above;
-          p.state = "Climb";
+    } else if (forward > 0) {
+      // Up to the next hold, if one is in reach. At the last hold, pull up
+      // onto the top. A blank wall above stops the climb.
+      const above = wallHolds(b, p, x, z).filter((m) => m.h > h + 0.2);
+      if (above.length) {
+        if (above[0].h - h > climbGap) {
+          p.state = "LedgeHang";
           return true;
         }
+        g.hold = above[0].h;
+        g.b = above[0].b;
+        g.path = [point(p, 0, above[0].h - 1.58, 0)];
+        p.state = "Climb";
+        p.stamina = Math.max(0, p.stamina - 5);
+        return true;
       }
       const depth = Math.abs(x * b.w + z * b.d);
       const gap = (b.x - p.x) * x + (b.z - p.z) * z - depth / 2;
@@ -425,21 +483,17 @@ export function tick(
         point(p, 0, h + 0.02, 0),
         point(p, x * (gap + 0.35), h + 0.02, z * (gap + 0.35)),
       ];
-    } else {
-      p.state = p.y >= hang - 0.001 ? "LedgeHang" : "Climb";
-      if (
-        forward &&
-        advance(
-          point(
-            p,
-            0,
-            forward > 0 ? Math.min(hang, p.y + 0.052) : p.y - 0.052,
-            0,
-          ),
-        ) < 0
-      )
-        return release();
-    }
+    } else if (forward < 0) {
+      // Down to the hold below, or let go when there is none near.
+      const below = wallHolds(b, p, x, z)
+        .filter((m) => m.h < h - 0.2 && m.h >= 1.6)
+        .at(-1);
+      if (!below || h - below.h > climbGap) return release();
+      g.hold = below.h;
+      g.b = below.b;
+      g.path = [point(p, 0, below.h - 1.58, 0)];
+      p.state = "Climb";
+    } else p.state = "LedgeHang";
     return true;
   }
   if (roll && !p.grounded) t.roll = 18;

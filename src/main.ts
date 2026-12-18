@@ -832,8 +832,29 @@ async function launch() {
   }
   window.onkeyup = (e) => up(e.code);
   canvas.oncontextmenu = (e) => e.preventDefault();
-  window.onmousedown = (e) => down("Mouse" + e.button, e);
-  window.onmouseup = (e) => up("Mouse" + e.button);
+  // Babylon cancels pointerdown on the canvas, and then the browser never
+  // sends mousedown or mouseup. So buttons are read from pointer events.
+  // A second button pressed while another is held comes as a pointermove
+  // with a new set of buttons, so every event compares the whole set.
+  const bits = [
+    [1, 0],
+    [2, 2],
+    [4, 1],
+    [8, 3],
+    [16, 4],
+  ];
+  let held = 0;
+  function buttons(e: PointerEvent) {
+    if (e.pointerType !== "mouse") return;
+    for (const [bit, button] of bits) {
+      if (e.buttons & bit && !(held & bit)) down("Mouse" + button, e);
+      else if (!(e.buttons & bit) && held & bit) up("Mouse" + button);
+    }
+    held = e.buttons;
+  }
+  window.addEventListener("pointerdown", buttons);
+  window.addEventListener("pointerup", buttons);
+  window.addEventListener("blur", () => (held = 0));
   window.onwheel = (e) => {
     if (active)
       rig.distance = Math.max(
@@ -841,7 +862,8 @@ async function launch() {
         Math.min(8, rig.distance + Math.sign(e.deltaY) * 0.5),
       );
   };
-  window.onmousemove = (e) => {
+  window.onpointermove = (e) => {
+    buttons(e);
     if (!active) return;
     const locked = !!document.pointerLockElement;
     cursor = locked ? -1 : e.clientX;

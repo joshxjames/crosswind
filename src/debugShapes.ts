@@ -1,6 +1,7 @@
 import type { Player, Point } from "./controller";
 import type { Combat } from "./combat";
 import { solids, type Box } from "./world";
+import { holds, reachUp } from "./holds";
 
 // Line segments for the visual debugging layers, worked out from gameplay
 // state without the renderer so they can be unit tested. The renderer
@@ -70,21 +71,26 @@ export function boxEdges(b: Box): Segment[] {
 }
 const near = (b: { x: number; z: number }, p: Point, r: number) =>
   Math.abs(b.x - p.x) < r && Math.abs(b.z - p.z) < r;
-const top = (b: Box) => b.y + b.h / 2;
-// Boxes the climbing code would consider from where the player stands:
-// level, not special, with a top above knee height and a base within
-// reach. Their top edges are the ledges.
+// Boxes with a hold the hands could reach from where the player stands.
 export function climbable(p: Point, radius = 12) {
   return solids.filter(
     (b) =>
-      !b.angle &&
-      !b.feature &&
       b.w < 100 &&
       b.d < 100 &&
-      top(b) >= p.y + 0.31 &&
-      b.y - b.h / 2 <= p.y + 1.8 &&
-      near(b, p, radius + Math.max(b.w, b.d) / 2),
+      near(b, p, radius + Math.max(b.w, b.d) / 2) &&
+      holds(b).some((h) => h - p.y >= 0.31 && h - p.y <= reachUp),
   );
+}
+// Every hold on a box, as a ring of four edges at its height.
+function ring(b: Box, h: number): Segment[] {
+  // Corners of a flat box: 0, 1, 4 and 5 are the four at y = h.
+  const k = corners({ ...b, y: h, h: 0 });
+  return [
+    [k[0], k[1]],
+    [k[1], k[5]],
+    [k[5], k[4]],
+    [k[4], k[0]],
+  ];
 }
 // A flat cross for a point.
 const mark = (p: Point, r = 0.25): Segment[] => [
@@ -187,10 +193,14 @@ export function collect(on: ReadonlySet<Layer>, input: DebugInput): Shapes {
     }
     out.navigation = lines;
   }
+  // Holds on everything near: the ledges a climber can use.
   if (on.has("ledges"))
-    out.ledges = climbable(p, r / 2).flatMap((b) =>
-      boxEdges(b).filter(([a, b2]) => a.y === top(b) && b2.y === top(b)),
-    );
+    out.ledges = solids
+      .filter(
+        (b) =>
+          b.w < 100 && b.d < 100 && near(b, p, r / 2 + Math.max(b.w, b.d) / 2),
+      )
+      .flatMap((b) => holds(b).flatMap((h) => ring(b, h)));
   if (on.has("sockets")) {
     const b = combat.build;
     out.sockets = b.pieces

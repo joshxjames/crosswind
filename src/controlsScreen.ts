@@ -82,8 +82,9 @@ export function controlsScreen(map: Keymap, changed: () => void) {
     },
     true,
   );
+  // Pointer events, as the game uses: mousedown never fires on the canvas.
   window.addEventListener(
-    "mousedown",
+    "pointerdown",
     (e) => {
       // A click on any button, a tab or a layout or another key, works as
       // usual. Other mouse buttons, and clicks elsewhere, are bound.

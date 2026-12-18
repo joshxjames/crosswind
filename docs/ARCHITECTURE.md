@@ -154,3 +154,9 @@ src/controlsScreen.ts is the rebinding screen. It captures the next key or mouse
 src/debugShapes.ts is pure. It turns gameplay state into line segments for eight layers: box edges with the same rotation the renderer and collision use, recorded raycasts, the camera boom and the player's collision box, navigation links and agent paths, the top edges of boxes the climbing code would consider, construction sockets, sight cones that follow Patrol.canSee, and the chunk grid. The renderer draws each layer as one line mesh in its own colour, over the scene, rebuilt every sixth frame while any layer is on. Combat.cast records rays only while that layer is on.
 
 src/devtools.ts is the developer panel. main.ts loads it with a dynamic import only in a development build or with ?dev, so the hosted build keeps it in a separate file that normal play never fetches. The single-file edition contains it but does not run it. Patrol.frozen and Weather.force are the two hooks it adds to gameplay.
+
+## Climbing holds
+
+src/holds.ts is pure. holds gives the heights a hand can hold on a box: its top, and on the large blocks that get windows, evenly spaced storey ledges no more than three metres apart. strips builds the thin bands that show those ledges; the renderer batches them with the decoration. In traversal.ts a grip remembers the hold it is on. Grabbing needs a hold within reach on the wall in front, counting every box flush with that wall. W and S move to the next hold up or down, switching to whichever box carries it, and the last hold leads to a mantle.
+
+main.ts reads mouse buttons from pointer events, comparing the full set of pressed buttons on every pointer event, because Babylon cancels pointerdown on the canvas and the browser then sends no mousedown.

@@ -46,6 +46,8 @@ it("links four roofs via mantle, jump, bar and beam without landing on the groun
 });
 it("climbs, hangs, shimmies and jumps away", () => {
   const p = { ...spawn(), x: -9, z: 1.6 };
+  // Jump for the storey ledge, then climb to the roof edge.
+  step(p, "E W", true);
   until(p, "E W", () => p.y > 4.419);
   step(p, "E");
   expect(p.state).toBe("LedgeHang");

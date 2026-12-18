@@ -296,9 +296,13 @@ export function move(
       p.vy = 0;
     }
   }
-  // Hold jump while falling from height to glide: a slow, steerable descent
-  // that spends stamina.
+  // Press jump again in mid-air, and keep holding it, to glide: a slow,
+  // steerable descent that spends stamina. The jump that left the ground
+  // never counts, so jumping off something with the key held just falls.
+  if (!keys.has("Space") || p.grounded) t.arm = false;
+  else if (jump) t.arm = true;
   t.glide =
+    (t.glide || t.arm) &&
     keys.has("Space") &&
     !p.grounded &&
     !t.action &&
@@ -313,7 +317,7 @@ export function move(
     p.recovery = 0.65;
   }
   p.grounded = p.vy <= 0 && next <= floor + (p.grounded ? 0.28 : 0);
-  if (p.grounded) t.glide = false;
+  if (p.grounded) t.glide = t.arm = false;
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;

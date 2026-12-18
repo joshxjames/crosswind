@@ -122,7 +122,7 @@ it("climbs the east face and strikes from a live hang", () => {
   for (let i = 0; i < 55; i++) {
     const keys = new Set(["KeyE"]);
     if (p.y < 2.419) keys.add("KeyW");
-    move(p, keys, yaw, false);
+    move(p, keys, yaw, i === 0);
     c.step(p, keys, yaw, 0, p);
   }
   expect(p.state).toBe("LedgeHang");

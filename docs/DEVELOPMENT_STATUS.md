@@ -1,3 +1,13 @@
+# Play-testing fixes: clicks, glide and climbing
+
+- Clicking did nothing when the mouse was not captured, as in the preview pane: weapons would not fire and build pieces would not place. Babylon cancels pointerdown on the canvas, and browsers then never send the mousedown the game listened for. The game now reads mouse buttons from pointer events, including a second button pressed while another is held. The automated suite had missed it because the mouse was captured there. It now has a test that clicks with capture refused; that test fails on the old code.
+- Gliding started whenever the jump key was still held from the take-off. It now needs a second press of Space in mid-air, held.
+- Climbing went straight up any wall. It now goes ledge to ledge: every box top is a ledge, and tall buildings have a ledge band at each storey, at most three metres apart, drawn on the building. A ledge must be within 2.5 m of the feet to grab, so higher ones need a jump. W moves up one ledge at a time, S down one, and a blank wall with no ledge within 3.2 m stops the climb. Wall runs still work on blank walls. The debug ledge layer shows every hold.
+
+What this does not deliver: climbing is still holding E, and moves between ledges are a straight lift with the existing climb animation rather than separate reach and jump animations. Only box tops and storey bands are holds: there are no window sills, pipes or other handholds. Ledges sit on storey lines spaced evenly up each building, which do not always line up with the window rows in the texture. Nobody has played the new climbing by hand.
+
+TypeScript, lint and 276 automated tests passed, including new tests for holds, jumping to a first ledge, ledge-to-ledge climbing up and down, blank walls and the glide press. Chrome ran the local production suite and the standalone file. Real clicks placing a wall and firing the pistol were checked in the preview pane.
+
 # Debug tools, developer mode and a bug hunt | Roadmap section 24
 
 ## Debug and developer tools

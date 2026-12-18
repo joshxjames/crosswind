@@ -90,8 +90,9 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   b.place({ ...draft(4), y: 6 }, p);
   const wall = b.place({ ...draft(0), y: 6.24 }, p)!;
   expect(b.pieces.length).toBe(4);
+  // Jump to the first hold, then climb hold to hold.
   for (let i = 0; i < 220 && p.y < 6.22; i++)
-    move(p, new Set(["KeyW", "KeyE"]), 0, false);
+    move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
   for (let i = 0; i < 19; i++) move(p, new Set(["KeyW"]), 0, false);
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);
@@ -109,7 +110,7 @@ it("drops a grip after the wall breaks", () => {
   const p = make(),
     b = c.build,
     s = b.place(draft(0), p)!;
-  for (let i = 0; i < 48; i++) move(p, new Set(["KeyW", "KeyE"]), 0, false);
+  for (let i = 0; i < 48; i++) move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
   expect(p.tr.grip).toBeTruthy();
   c.damage({ target: s.target, amount: 120 });
   move(p, new Set(["KeyW", "KeyE"]), 0, false);
