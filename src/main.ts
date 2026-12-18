@@ -45,7 +45,7 @@ import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
 import { spawn, dt, move } from "./controller";
-import { Rig, edgeTurn, through } from "./camera";
+import { Rig, edgePush, mouseDelta } from "./camera";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
 const hud = document.querySelector("aside")!;
@@ -303,11 +303,14 @@ async function launch() {
     pitch = 0.31,
     active = false,
     jump = false;
+  // Without pointer lock the free cursor's last position, -1 until a move
+  // inside the window, and the direction it last moved on each axis.
   let freeLook = false,
     cursor = -1,
-    cursorY = -1;
-  // Where shots and building aim. With the mouse captured it is the middle
-  // of the screen. Without, it is wherever the cursor is.
+    cursorY = -1,
+    pushX = 0,
+    pushY = 0;
+  // Where shots and building aim: the middle of the screen, captured or not.
   let aimYaw = 0,
     aimPitch = 0.31;
   let previous = performance.now(),
@@ -390,21 +393,21 @@ async function launch() {
     readout.hidden = false;
     previous = performance.now();
     cursor = -1;
+    pushX = pushY = 0;
     try {
       canvas.requestPointerLock()?.catch(unlocked);
     } catch {
       unlocked();
     }
   }
-  // Embedded previews and some browsers refuse pointer lock. Look with the
-  // free cursor instead, and let a later click on the canvas retry the lock.
+  // Embedded previews and some browsers refuse pointer lock. The mouse still
+  // turns the camera from its movement, and a later click on the canvas
+  // retries the lock.
   function unlocked() {
     if (document.pointerLockElement || freeLook) return;
     freeLook = true;
     if (active)
-      combat.notify(
-        "Mouse not captured - aim with the cursor, screen edges turn",
-      );
+      combat.notify("Mouse not captured - click the game to capture it");
   }
   function choose(mode: Mode) {
     arena = mode === "range";
@@ -664,7 +667,10 @@ async function launch() {
     else pause();
   };
   document.onpointerlockerror = unlocked;
-  document.documentElement.onmouseleave = () => (cursor = -1);
+  document.documentElement.onmouseleave = () => {
+    cursor = -1;
+    pushX = pushY = 0;
+  };
   window.onblur = () => pause();
   const cityButton = document.querySelector<HTMLButtonElement>("#city")!;
   cityButton.disabled = false;
@@ -863,6 +869,15 @@ async function launch() {
   window.addEventListener("pointerdown", buttons);
   window.addEventListener("pointerup", buttons);
   window.addEventListener("blur", () => (held = 0));
+  // Ctrl crouches and slides, and Chrome never lets a page keep Ctrl+W for
+  // itself: ask before the tab closes mid-game while Ctrl is down.
+  window.addEventListener("beforeunload", (e) => {
+    if (active && ctrl) e.preventDefault();
+  });
+  let ctrl = false;
+  for (const kind of ["keydown", "keyup"] as const)
+    window.addEventListener(kind, (e) => (ctrl = e.ctrlKey));
+  window.addEventListener("blur", () => (ctrl = false));
   window.onwheel = (e) => {
     if (active)
       rig.distance = Math.max(
@@ -870,19 +885,30 @@ async function launch() {
         Math.min(8, rig.distance + Math.sign(e.deltaY) * 0.5),
       );
   };
+  function look(dx: number, dy: number) {
+    yaw += dx;
+    pitch = Math.max(-0.12, Math.min(1.15, pitch + dy));
+  }
   window.onpointermove = (e) => {
     buttons(e);
     if (!active) return;
-    const locked = !!document.pointerLockElement;
-    cursor = locked ? -1 : e.clientX;
-    cursorY = locked ? -1 : e.clientY;
-    // Without capture the cursor aims and the screen edges turn the camera.
-    if (!locked && (freeLook || !e.buttons)) return;
-    yaw += e.movementX * Number(sensitivity.value) * 0.001;
-    pitch = Math.max(
-      -0.12,
-      Math.min(1.15, pitch + e.movementY * Number(sensitivity.value) * 0.001),
-    );
+    const scale = Number(sensitivity.value) * 0.001;
+    if (document.pointerLockElement) {
+      cursor = -1;
+      look(e.movementX * scale, e.movementY * scale);
+      return;
+    }
+    // Without capture the mouse turns the camera from its movement just the
+    // same. The first move after starting or re-entering the window only
+    // finds the cursor, since its jump there is not a look.
+    const known = cursor >= 0,
+      { dx, dy } = mouseDelta(e, { x: cursor, y: cursorY });
+    cursor = e.clientX;
+    cursorY = e.clientY;
+    if (!known) return;
+    if (dx) pushX = Math.sign(dx);
+    if (dy) pushY = Math.sign(dy);
+    look(dx * scale, dy * scale);
   };
   const profiler = new Profiler();
   let ticks = 0;
@@ -1042,30 +1068,23 @@ async function launch() {
     const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
     if (active) debt += elapsed;
     previous = now;
-    if (active && freeLook && cursor >= 0) {
-      yaw += edgeTurn(cursor, innerWidth) * 2.4 * elapsed;
-      pitch = Math.max(
-        -0.12,
-        Math.min(1.15, pitch - edgeTurn(cursorY, innerHeight) * 1.2 * elapsed),
+    // A free cursor halts at the window edge. Resting there after moving
+    // towards it keeps the camera turning that way.
+    const free = active && !document.pointerLockElement;
+    if (free && cursor >= 0) {
+      const rate = Number(sensitivity.value) * 0.6 * elapsed;
+      look(
+        edgePush(cursor, innerWidth, pushX) * rate,
+        edgePush(cursorY, innerHeight, pushY) * rate * 0.5,
       );
     }
-    // Aim through the cursor when it is free, else through the middle.
-    const free = freeLook && !document.pointerLockElement && cursor >= 0;
-    if (free) {
-      const r = canvas.getBoundingClientRect(),
-        nx = ((cursor - r.left) / r.width) * 2 - 1,
-        ny = 1 - ((cursorY - r.top) / r.height) * 2,
-        ray = through(nx, ny, yaw, pitch, rig.field, r.width / r.height);
-      aimYaw = ray.yaw;
-      aimPitch = ray.pitch;
-    } else {
-      aimYaw = yaw;
-      aimPitch = pitch;
-    }
-    canvas.style.cursor = active && free ? "none" : "";
+    aimYaw = yaw;
+    aimPitch = pitch;
+    canvas.style.cursor = free ? "none" : "";
     while (debt >= dt) {
       const input = taps.size ? new Set([...keys, ...taps]) : keys;
-      const before = p.respawns;
+      const before = p.respawns,
+        airborne = !p.grounded && !p.tr.swim && !p.tr.grip && !p.tr.ride;
       stepMovers(p);
       const pushing = stepProps(p, input, yaw);
       const carried = stepCarry(p, input);
@@ -1118,10 +1137,15 @@ async function launch() {
         );
       if (!p.health || before !== p.respawns) {
         const run = tracker?.status === "active" ? vault.save.run : undefined;
+        // The controller respawns a fatal fall itself, so say why it happened.
+        const fell = airborne && before !== p.respawns;
         if (run) resume(run);
         else reset();
         p.respawns = before + 1;
-        combat.notify(run ? "Back to checkpoint" : "Respawned");
+        combat.notify(
+          (fell ? "Fell too far - " : "") +
+            (run ? "back to checkpoint" : "respawned"),
+        );
         break;
       }
       const events = combat.events.splice(0);
@@ -1308,10 +1332,6 @@ async function launch() {
     reticle.hidden =
       !active || (!build.active && !aim && combat.weapon.mode === "melee");
     reticle.textContent = combat.hit ? "X" : "+";
-    // The crosshair sits on the cursor when the mouse is not captured.
-    const onCursor = !reticle.hidden && free;
-    reticle.style.left = onCursor ? cursor + "px" : "";
-    reticle.style.top = onCursor ? cursorY + "px" : "";
     const w = combat.weapon,
       a = combat.ammo,
       drop = combat.pack.prompt(p);

@@ -53,7 +53,7 @@ import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { lawns } from "./district";
 import { presets, type Quality } from "./quality";
-import { facade, strips } from "./holds";
+import { facade, storeyed, strips } from "./holds";
 import {
   colours as debugColours,
   type Layer,
@@ -222,7 +222,10 @@ export async function create(
     true,
   );
   // Decoration, and the storey ledges climbers hold on to.
-  batch([...decor, ...solids.filter(facade).flatMap((b) => strips(b))], false);
+  batch(
+    [...decor, ...solids.filter(storeyed).flatMap((b) => strips(b))],
+    false,
+  );
   installCity();
   const loaded = new Map<string, () => void>();
   let previousCell = "";
@@ -240,7 +243,7 @@ export async function create(
       if (loaded.has(c.id)) continue;
       const solid = batch(c.solid, true),
         detail = batch(
-          [...c.detail, ...c.solid.filter(facade).flatMap((b) => strips(b))],
+          [...c.detail, ...c.solid.filter(storeyed).flatMap((b) => strips(b))],
           false,
         );
       loaded.set(c.id, () => {
@@ -542,8 +545,10 @@ export async function create(
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
       // A blink: mist where the player vanished and where they reappear.
-      if (p.tr.warps !== seenWarps) {
-        seenWarps = p.tr.warps;
+      // A respawn resets the count to zero: that is not a blink.
+      const blinked = p.tr.warps > seenWarps;
+      seenWarps = p.tr.warps;
+      if (blinked) {
         const from = p.tr.warpFrom;
         if (from) effects.burst("mist", { ...from, y: from.y + 0.9 }, 45);
         effects.burst("mist", { x: p.x, y: p.y + 0.9, z: p.z }, 45);
@@ -554,7 +559,11 @@ export async function create(
         } else if (event === "land") effects.burst("dust", p, 8);
         else if (event === "hardLand" || event === "roll")
           effects.burst("dust", p, 16);
+        else if (event === "slide") effects.burst("dust", p, 22);
       }
+      // A thin trail of dust behind a ground slide.
+      if (p.state === "Slide" && p.grounded && Math.random() < 0.3)
+        effects.burst("dust", p, 2);
       for (const blast of combat.blasts) {
         if (seenBlasts.has(blast)) continue;
         seenBlasts.add(blast);

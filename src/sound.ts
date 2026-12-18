@@ -147,9 +147,11 @@ export class Cues {
       out.push({ name: "mantle", at });
     if (
       (now.roll && !was.roll) ||
-      (now.state !== was.state && /^(Roll|Slide)$/.test(now.state))
+      (now.state !== was.state && now.state === "Roll")
     )
       out.push({ name: "roll", at });
+    if (now.state === "Slide" && was.state !== "Slide")
+      out.push({ name: "slide", at });
     if (now.dive && !was.dive) out.push({ name: "whoosh", at });
     if (now.warps !== was.warps) out.push({ name: "blink", at });
     if (now.swim && !was.swim) out.push({ name: "splash", at });
@@ -275,6 +277,15 @@ export const recipes: { [name: string]: Recipe } = {
   },
   roll: {
     layers: [noise(620, 200, 0.35, 1, "lowpass", 1, { attack: 0.05 })],
+  },
+  // The ground slide: a gritty scrape that dies away with the speed.
+  slide: {
+    layers: [
+      noise(1500, 520, 0.8, 0.9, "bandpass", 1.4, { attack: 0.03 }),
+      noise(3600, 1800, 0.5, 0.35, "highpass", 0.7, { attack: 0.02 }),
+      noise(380, 160, 0.6, 0.7, "lowpass", 1, { attack: 0.04 }),
+    ],
+    gap: 0.3,
   },
   grab: {
     layers: [

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { through } from "../../src/camera";
+import { edgePush, mouseDelta, through } from "../../src/camera";
 import { Combat, restoreRange } from "../../src/combat";
 import { spawn } from "../../src/controller";
 
@@ -22,6 +22,43 @@ it("aims through the cursor with the camera's own field of view", () => {
   );
   // Looking down, a point low on screen looks further down.
   expect(through(0, -0.5, 0, 0.4, 65, 1).pitch).toBeGreaterThan(0.4);
+});
+it("looks with mouse movement when the mouse is not captured", () => {
+  const last = { x: 400, y: 300 };
+  // Reported movement wins over the change in position.
+  expect(
+    mouseDelta(
+      { movementX: 6, movementY: -2, clientX: 400, clientY: 300 },
+      last,
+    ),
+  ).toEqual({ dx: 6, dy: -2 });
+  // Without it, the change since the last event is the movement.
+  expect(mouseDelta({ clientX: 410, clientY: 295 }, last)).toEqual({
+    dx: 10,
+    dy: -5,
+  });
+  expect(
+    mouseDelta(
+      { movementX: 0, movementY: 0, clientX: 400, clientY: 300 },
+      last,
+    ),
+  ).toEqual({ dx: 0, dy: 0 });
+});
+it("keeps turning while the free cursor rests on the edge it moved to", () => {
+  // Pushed against the right or left edge, within the margin.
+  expect(edgePush(799, 800, 1)).toBe(1);
+  expect(edgePush(796, 800, 1)).toBe(1);
+  expect(edgePush(0, 800, -1)).toBe(-1);
+  expect(edgePush(3, 800, -1)).toBe(-1);
+  // Moving away from the edge, or not near one, does not turn.
+  expect(edgePush(799, 800, -1)).toBe(0);
+  expect(edgePush(0, 800, 1)).toBe(0);
+  expect(edgePush(400, 800, 1)).toBe(0);
+  expect(edgePush(790, 800, 1)).toBe(0);
+  expect(edgePush(799, 800, 0)).toBe(0);
+  // An unknown cursor or an empty window never turns.
+  expect(edgePush(-1, 800, -1)).toBe(0);
+  expect(edgePush(0, 0, -1)).toBe(0);
 });
 it("fires from the barrel the renderer reports", () => {
   restoreRange();

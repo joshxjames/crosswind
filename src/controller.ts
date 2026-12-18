@@ -23,6 +23,8 @@ export const spawn = () => ({
   state: "Idle",
   tr: traversal(),
   respawns: 0,
+  // Ticks before another ground slide may start.
+  slideCool: 0,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -220,6 +222,31 @@ function blink(p: Player, yaw: number) {
   t.blink = 10;
 }
 const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+// Ground slide: tap crouch while sprinting to drop low and skid. The entry
+// speed is the sprint plus a boost, friction takes it down to `stop`, a
+// downhill run gains speed back, and `frames` is the longest a slide lasts.
+// Speeds in m/s, rates in m/s², times in ticks.
+export const slideTuning = {
+  boost: 1.5,
+  top: 11,
+  friction: 8.5,
+  // Speed gained per metre of descent, as v² += 2 * downhill * drop.
+  downhill: 12,
+  stop: 3,
+  frames: 150,
+  // Radians a second the slide can be steered by the movement keys.
+  steer: 1.1,
+  cost: 8,
+  cooldown: 30,
+  // Slower than this, crouch is just a crouch.
+  entry: 6.5,
+};
+function endSlide(p: Player) {
+  if (p.tr.action !== "Slide") return;
+  p.tr.action = "";
+  p.tr.frames = 0;
+  p.slideCool = slideTuning.cooldown;
+}
 export function move(
   p: Player,
   keys: Set<string>,
@@ -228,7 +255,15 @@ export function move(
   ground?: (p: Player) => number | undefined,
 ) {
   if (p.tr.blink) p.tr.blink--;
-  if (tick(p, keys, yaw, jump, blocked)) {
+  // Read the crouch tap before the traversal tick records this tick's keys.
+  const crouchTap = keys.has("KeyC") && !p.tr.pressed.has("KeyC");
+  const wasSliding = p.tr.action === "Slide";
+  if (!wasSliding && p.slideCool > 0) p.slideCool--;
+  const held = tick(p, keys, yaw, jump, blocked);
+  // The traversal tick ends a slide that reached its longest time.
+  if (wasSliding && p.tr.action !== "Slide") p.slideCool = slideTuning.cooldown;
+  if (held) {
+    endSlide(p);
     // Holding on or riding gives the blink back for the next jump.
     p.tr.blinked = false;
     // Holding a wall or riding: not swimming, but the lungs still count.
@@ -246,16 +281,46 @@ export function move(
       p.y < w.surface - 1.05 &&
       p.y > w.floor - 0.5,
   );
-  if (pool) return swim(p, keys, yaw, pool);
+  if (pool) {
+    endSlide(p);
+    return swim(p, keys, yaw, pool);
+  }
   t.swim = false;
   breathe(p, false);
   // Already in the air, a jump press is a blink.
   if (!p.grounded && jump) blink(p, yaw);
-  const rolling = ["Roll", "Slide"].includes(t.action);
-  const beam = p.grounded && surface(p)?.feature === "beam";
   const side = +keys.has("KeyD") - +keys.has("KeyA");
   const forward = +keys.has("KeyW") - +keys.has("KeyS");
   const moving = !!(side || forward);
+  const S = slideTuning,
+    entry = Math.hypot(p.vx, p.vz);
+  // Crouch tapped at sprint speed on the ground drops into a slide.
+  if (
+    crouchTap &&
+    p.grounded &&
+    !t.action &&
+    !t.grip &&
+    !t.ride &&
+    !t.dive &&
+    !t.carry &&
+    p.slideCool <= 0 &&
+    keys.has("ShiftLeft") &&
+    !p.exhausted &&
+    entry > S.entry &&
+    p.stamina >= S.cost
+  ) {
+    const v = Math.min(S.top, entry + S.boost);
+    p.vx *= v / entry;
+    p.vz *= v / entry;
+    p.facing = Math.atan2(p.vx, p.vz);
+    t.action = "Slide";
+    t.frames = S.frames;
+    p.stamina -= S.cost;
+    p.recovery = 0.6;
+  }
+  const sliding = t.action === "Slide";
+  const rolling = sliding || t.action === "Roll";
+  const beam = p.grounded && surface(p)?.feature === "beam";
   const crouch = rolling || keys.has("KeyC") || blocked(p, p.y, 1.81);
   p.height = crouch ? 1.12 : 1.81;
   const aiming = keys.has("Aim");
@@ -289,17 +354,44 @@ export function move(
     1,
     ((p.grounded ? 42 : 17) * dt) / Math.max(0.00001, Math.hypot(dx, dz)),
   );
-  p.vx += dx * rate;
-  p.vz += dz * rate;
-  if (rolling) {
-    const v = t.action === "Slide" ? 3 + t.frames * 0.16 : 5.8;
-    p.vx = v * Math.sin(p.facing);
-    p.vz = v * Math.cos(p.facing);
+  if (sliding) {
+    // Friction slows the skid. The movement keys only bend its line.
+    let v = Math.hypot(p.vx, p.vz),
+      heading = Math.atan2(p.vx, p.vz);
+    if (moving) {
+      const want = Math.atan2(
+        side * Math.cos(yaw) + forward * Math.sin(yaw),
+        forward * Math.cos(yaw) - side * Math.sin(yaw),
+      );
+      const turn = shortest(want - heading),
+        most = S.steer * dt;
+      heading += Math.max(-most, Math.min(most, turn));
+    }
+    v = Math.max(0, v - S.friction * dt);
+    p.vx = v * Math.sin(heading);
+    p.vz = v * Math.cos(heading);
+  } else {
+    p.vx += dx * rate;
+    p.vz += dz * rate;
+  }
+  if (rolling && !sliding) {
+    p.vx = 5.8 * Math.sin(p.facing);
+    p.vz = 5.8 * Math.cos(p.facing);
   } else if (t.dive) {
     p.vx = 6 * Math.sin(p.facing);
     p.vz = 6 * Math.cos(p.facing);
   }
   const canJump = !t.action && jump && p.grounded && !crouch && p.stamina >= 10;
+  // Jumping out of a slide keeps its speed, given room to stand.
+  const slideJump =
+    sliding && jump && p.grounded && p.stamina >= 10 && !blocked(p, p.y, 1.81);
+  if (slideJump) {
+    endSlide(p);
+    p.height = 1.81;
+    p.vy = 8;
+    p.grounded = false;
+    p.stamina -= 10;
+  }
   if (canJump) {
     p.vy = walking ? 6.8 : 8;
     if (walking && moving) {
@@ -309,15 +401,22 @@ export function move(
     p.grounded = false;
     p.stamina -= 10;
   }
+  const skid = Math.hypot(p.vx, p.vz),
+    startY = p.y;
   slide(p, "x", p.vx * dt);
   slide(p, "z", p.vz * dt);
+  // A wall square across the slide stops it dead.
+  if (t.action === "Slide" && Math.hypot(p.vx, p.vz) < skid * 0.5) {
+    endSlide(p);
+    p.vx = p.vz = 0;
+  }
   const travelling = Math.hypot(p.vx, p.vz) > 0.1;
   if (aiming || travelling) {
     const delta = (aiming ? yaw : Math.atan2(p.vx, p.vz)) - p.facing;
     p.facing += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.26;
   }
-  if ((sprint && travelling && p.grounded) || canJump) {
-    if (!canJump) p.stamina = Math.max(0, p.stamina - 22 * dt);
+  if ((sprint && travelling && p.grounded) || canJump || slideJump) {
+    if (!canJump && !slideJump) p.stamina = Math.max(0, p.stamina - 22 * dt);
     p.recovery = 0.65;
     if (p.stamina <= 0) p.exhausted = true;
   } else if ((p.recovery -= dt) <= 0)
@@ -356,6 +455,19 @@ export function move(
     t.dive = false;
     p.vy = 0;
   } else p.y = next;
+  if (t.action === "Slide") {
+    if (!p.grounded) endSlide(p);
+    else {
+      // Downhill keeps the slide going, uphill takes it out sooner.
+      const v = Math.hypot(p.vx, p.vz),
+        after = Math.sqrt(Math.max(0, v * v + 2 * S.downhill * (startY - p.y)));
+      if (v > 0) {
+        p.vx *= Math.min(S.top, after) / v;
+        p.vz *= Math.min(S.top, after) / v;
+      }
+      if (after < S.stop) endSlide(p);
+    }
+  }
   p.state = !p.grounded
     ? p.vy > 0
       ? "Jump"

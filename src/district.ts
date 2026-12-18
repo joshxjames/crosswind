@@ -180,12 +180,15 @@ export function generate(seed = 812) {
       add(x + sign * 4.5, 1.55, z, 1.35, 3.1, 1.35, slate);
       paint(x, 4.85, z + sign * 6.5, 12.8, 1.05, 0.3, rust);
     }
-    add(x, 5.75, z, 13, 0.5, 13, white);
+    // The roof is flush with the outer faces of the walls, so its edge is
+    // the next hold above the wall tops.
+    add(x, 5.75, z, 12.6, 0.5, 13, white);
     paint(x, 0.041, z, 5, 0.02, 13, "#bc7357");
   }
   function gate(x: number, z: number) {
     for (const s of [-1, 1]) add(x + s * 4, 3, z, 1, 6, 2, slate);
-    add(x, 6.3, z, 10, 0.6, 2, rust);
+    // Flush with the outer faces of the piers, which climb to it.
+    add(x, 6.3, z, 9, 0.6, 2, rust);
     paint(x, 6.3, z - 1.04, 4, 0.2, 0.1, gold);
   }
   // Roads and paving follow the grid, independently of the decorative seed.

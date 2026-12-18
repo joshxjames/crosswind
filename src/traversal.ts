@@ -1,9 +1,24 @@
 import type { Player, Point } from "./controller";
 import { solids, type Box } from "./world";
 import { candidate, rideTick, type Ride } from "./rides";
-import { climbGap, holds, reachUp } from "./holds";
+import { climbGap, hangDrop, holds, reachUp, standoff } from "./holds";
 // `hold` is the height of the ledge in the hands: the box top when unset.
 type Face = { b: Box; x: number; z: number; hold?: number };
+// A timed move from one hold to the next: up or down a storey with one leg
+// stepping on the wall, or the pull up over the top. The body follows a
+// fixed curve over `ticks`, so the camera and collision move smoothly.
+export type Move = {
+  kind: "up" | "down" | "mantle";
+  from: Point;
+  to: Point;
+  tick: number;
+  ticks: number;
+  // The stepping leg: -1 left, 1 right. It alternates every move.
+  leg: number;
+  // The hold the hands leave and the one they take.
+  release: number;
+  grab: number;
+};
 type Grip = Face & {
   kind: "wall" | "swing" | "path" | "pendulum";
   path: Point[];
@@ -11,7 +26,54 @@ type Grip = Face & {
   angle: number;
   omega: number;
   reach: number;
+  move?: Move;
+  // Ticks to hang still after catching a hold, before the next move.
+  settle?: number;
+  // A direction pressed during a move, taken when it ends.
+  queue?: number;
 };
+// Ticks for each move: 0.9 s up a storey, 0.8 s down one, 0.8 s over the
+// top. A caught hold is held still for a sixth of a second first.
+export const climbTicks = 54,
+  descendTicks = 48,
+  mantleTicks = 48,
+  settleTicks = 10;
+const smooth = (t: number) => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
+// How far through its rise the body is at progress k of a move. Up: the
+// leg steps up first while the body barely lifts, then the push carries it
+// to the next hang and it settles there. Down: the body lowers first and
+// the hands follow.
+export function rise(kind: Move["kind"], k: number) {
+  if (kind === "mantle") return smooth(k / 0.5);
+  const lead = kind === "up" ? 0.2 : 0.15,
+    early = kind === "up" ? 0.05 : 0.04;
+  return k < lead
+    ? (early * k) / lead
+    : early + (1 - early) * smooth((k - lead) / (1 - lead));
+}
+// The mantle crosses onto the top once the feet are over it.
+export const across = (k: number) => smooth((k - 0.5) / 0.35);
+// Where a move puts the body at progress k.
+export function along(m: Move, k: number): Point {
+  if (m.kind === "mantle") {
+    const v = rise("mantle", k),
+      h = across(k);
+    return {
+      x: m.from.x + (m.to.x - m.from.x) * h,
+      y: m.from.y + (m.to.y - m.from.y) * v,
+      z: m.from.z + (m.to.z - m.from.z) * h,
+    };
+  }
+  const r = rise(m.kind, k);
+  return {
+    x: m.from.x + (m.to.x - m.from.x) * r,
+    y: m.from.y + (m.to.y - m.from.y) * r,
+    z: m.from.z + (m.to.z - m.from.z) * r,
+  };
+}
 export function traversal() {
   return {
     grip: null as Grip | null,
@@ -30,6 +92,8 @@ export function traversal() {
     frames: 0,
     roll: 0,
     dive: false,
+    // The leg that stepped on the last climbing move: -1 left, 1 right.
+    leg: 1,
     pressed: new Set<string>(),
   };
 }
@@ -47,7 +111,7 @@ const front = (a: Box, x: number, z: number) =>
   x * a.x + z * a.z - Math.abs(x * a.w + z * a.d) / 2;
 // Every hold on the wall in front: on the gripped box and on any box flush
 // with it above or below at the player's position, lowest first.
-function wallHolds(b: Box, p: Point, x: number, z: number) {
+export function wallHolds(b: Box, p: Point, x: number, z: number) {
   const plane = front(b, x, z),
     out: { h: number; b: Box }[] = [];
   for (const a of solids) {
@@ -109,6 +173,12 @@ const point = (p: Point, x: number, y: number, z: number) => ({
   y,
   z: p.z + z,
 });
+// Where the body hangs from hold h on box b: the hands on the ledge, the
+// body a fixed distance out from the face, in line with the player.
+export function hangAt(p: Point, b: Box, x: number, z: number, h: number) {
+  const shift = front(b, x, z) - standoff - (p.x * x + p.z * z);
+  return point(p, x * shift, h - hangDrop, z * shift);
+}
 // The wall in front, within arm's length, with a hold in reach. With
 // `blank` set, a wall at body height without a hold in reach counts too:
 // that is enough to run along it.
@@ -172,9 +242,9 @@ export function tick(
     side = +keys.has("KeyD") - +keys.has("KeyA");
   const tap = (k: string) => keys.has(k) && !t.pressed.has(k);
   const roll = tap("KeyF"),
-    slide = tap("KeyC"),
     dive = tap("KeyV"),
-    use = tap("KeyE");
+    use = tap("KeyE"),
+    press = +tap("KeyW") - +tap("KeyS");
   t.pressed = new Set(keys);
   t.lock = Math.max(0, t.lock - 1);
   t.roll = Math.max(0, t.roll - 1);
@@ -323,9 +393,10 @@ export function tick(
                   ? "LowVault"
                   : "HighVault";
         } else if (wallRun && rise > 1.8) p.state = "WallRun";
-        // Reach up to the hold.
-        else if (f.hold !== undefined && f.hold - 1.58 > p.y + 0.01) {
-          g.path = [point(p, 0, f.hold - 1.58, 0)];
+        // Reach up to the hold, in against the wall, then hang a moment.
+        else if (f.hold !== undefined && f.hold - hangDrop > p.y + 0.01) {
+          g.path = [hangAt(p, b, x, z, f.hold)];
+          g.settle = settleTicks;
           p.state = "Climb";
         }
       }
@@ -386,6 +457,20 @@ export function tick(
         return release();
       return true;
     }
+    // A climbing move runs to the end once started. Only C, an empty
+    // stamina bar or a lost wall lets go part way.
+    const m = g.move;
+    if (m) {
+      // A fresh press of W or S during the move is taken when it ends.
+      if (press) g.queue = press;
+      m.tick++;
+      if (advance(along(m, m.tick / m.ticks)) < 0) return release();
+      if (m.tick < m.ticks) return true;
+      g.move = undefined;
+      if (m.kind === "mantle") return release();
+      p.state = "Climb";
+      return true;
+    }
     if (g.path.length) {
       const status = advance(
         g.path[0],
@@ -403,7 +488,39 @@ export function tick(
       return release(-x * 5 + z * lateral, 8, -z * 5 - x * lateral);
     }
     const h = g.hold ?? top(b),
-      hang = h - 1.58;
+      hang = h - hangDrop;
+    // Hold still a moment after catching a hold.
+    if (g.settle) {
+      g.settle--;
+      p.state = "LedgeHang";
+      return true;
+    }
+    const queued = g.queue ?? 0;
+    g.queue = 0;
+    const climb = forward || (side ? 0 : queued);
+    // Start a timed move to hold `to` on box `on`.
+    const held = g;
+    function start(kind: Move["kind"], to: Point, grab: number, on: Box) {
+      t.leg = -t.leg;
+      held.move = {
+        kind,
+        from: { x: p.x, y: p.y, z: p.z },
+        to,
+        tick: 0,
+        ticks:
+          kind === "up"
+            ? climbTicks
+            : kind === "down"
+              ? descendTicks
+              : mantleTicks,
+        leg: t.leg,
+        release: h,
+        grab,
+      };
+      held.hold = grab;
+      held.b = on;
+      p.state = kind === "mantle" ? "Mantle" : "Climb";
+    }
     if (p.state === "WallRun" && side && g.angle++ < 40) {
       if (advance(point(p, z * side * 0.11, p.y + 0.035, -x * side * 0.11)) < 0)
         return release();
@@ -424,7 +541,8 @@ export function tick(
       if (!caught) return release();
       g.hold = caught.h;
       g.b = caught.b;
-      g.path = [point(p, 0, caught.h - 1.58, 0)];
+      g.path = [hangAt(p, caught.b, x, z, caught.h)];
+      g.settle = settleTicks;
       p.state = "Climb";
       return true;
     }
@@ -463,51 +581,43 @@ export function tick(
         advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0
       )
         return release();
-    } else if (forward > 0) {
-      // Up to the next hold, if one is in reach. At the last hold, pull up
-      // onto the top. A blank wall above stops the climb.
+    } else if (climb > 0) {
+      // Up to the next hold, if one is in reach: hands on the ledge, one
+      // foot up on the wall, push up and take the next ledge. At the last
+      // hold, pull up onto the top. A blank wall above stops the climb.
       const above = wallHolds(b, p, x, z).filter((m) => m.h > h + 0.2);
       if (above.length) {
         if (above[0].h - h > climbGap) {
           p.state = "LedgeHang";
           return true;
         }
-        g.hold = above[0].h;
-        g.b = above[0].b;
-        g.path = [point(p, 0, above[0].h - 1.58, 0)];
-        p.state = "Climb";
+        const next = above[0];
+        start("up", hangAt(p, next.b, x, z, next.h), next.h, next.b);
         p.stamina = Math.max(0, p.stamina - 5);
         return true;
       }
       const depth = Math.abs(x * b.w + z * b.d);
       const gap = (b.x - p.x) * x + (b.z - p.z) * z - depth / 2;
-      g.kind = "path";
-      p.state = "Mantle";
-      g.path = [
-        point(p, 0, h + 0.02, 0),
+      start(
+        "mantle",
         point(p, x * (gap + 0.35), h + 0.02, z * (gap + 0.35)),
-      ];
-    } else if (forward < 0) {
+        h,
+        b,
+      );
+    } else if (climb < 0) {
       // Down to the hold below, or let go when there is none near.
       const below = wallHolds(b, p, x, z)
         .filter((m) => m.h < h - 0.2 && m.h >= 1.6)
         .at(-1);
       if (!below || h - below.h > climbGap) return release();
-      g.hold = below.h;
-      g.b = below.b;
-      g.path = [point(p, 0, below.h - 1.58, 0)];
-      p.state = "Climb";
+      start("down", hangAt(p, below.b, x, z, below.h), below.h, below.b);
     } else p.state = "LedgeHang";
     return true;
   }
   if (roll && !p.grounded) t.roll = 18;
-  if (
-    !t.action &&
-    p.grounded &&
-    (roll || (slide && speed > 6.5)) &&
-    p.stamina >= 8
-  ) {
-    timed(p, roll ? "Roll" : "Slide", roll ? 25 : 36);
+  // The ground slide starts in the controller, which knows about sprinting.
+  if (!t.action && p.grounded && roll && p.stamina >= 8) {
+    timed(p, "Roll", 25);
     p.stamina -= 8;
     p.recovery = 0.6;
     if (speed < 1) p.facing = yaw;

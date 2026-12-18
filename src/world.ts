@@ -1,3 +1,4 @@
+import { holds } from "./holds";
 export type Box = {
   x: number;
   y: number;
@@ -106,8 +107,9 @@ for (const b of solids.slice(1, 9)) {
       orange,
     ),
   );
-  for (let y = 2.5; y < b.h; y += 3)
-    decor.push(box(b.x, y, b.z, b.w + 0.03, 0.32, b.d + 0.03, dark));
+  // A dark band under each storey ledge, so the ledge reads from afar.
+  for (const h of holds(b).slice(0, -1))
+    decor.push(box(b.x, h - 0.23, b.z, b.w + 0.03, 0.32, b.d + 0.03, dark));
 }
 for (const x of [-19, 19]) {
   decor.push(box(x, 0.012, -12, 14, 0.02, 14, x < 0 ? "#d2a790" : "#8ec6c4"));

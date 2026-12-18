@@ -93,7 +93,8 @@ it("reduces impact within the roll window but preserves lethal falls", () => {
 });
 it("slides and rolls only for their defined durations", () => {
   const p = { ...spawn(), vx: 9, facing: Math.PI / 2, z: -19 };
-  step(p, "C");
+  // A slide needs a sprint: crouch tapped with sprint held at speed.
+  step(p, "C ShiftLeft");
   expect(p.state).toBe("Slide");
   until(p, "", () => p.state === "Idle");
   step(p, "F");

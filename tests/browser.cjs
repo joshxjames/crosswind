@@ -834,6 +834,21 @@ async function run() {
     await free.waitForFunction(() =>
       document.querySelector("#builder").innerText.includes("1 built"),
     );
+    // The system cursor is hidden over the game and the crosshair stays in
+    // the middle of the screen, as with a captured mouse: moving the mouse
+    // turns the camera instead of moving the crosshair.
+    await free.mouse.move(600, 250, { steps: 4 });
+    const centre = await free.evaluate(() => {
+      const r = document.querySelector("i").getBoundingClientRect();
+      return {
+        cursor: document.querySelector("canvas").style.cursor,
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+      };
+    });
+    assert.equal(centre.cursor, "none");
+    assert.ok(Math.abs(centre.x - 450) < 4 && Math.abs(centre.y - 300) < 4);
+    await free.mouse.move(450, 330, { steps: 4 });
     await free.keyboard.press("z");
     await free.keyboard.press("5");
     await free.waitForFunction(() =>

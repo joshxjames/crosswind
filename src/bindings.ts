@@ -38,7 +38,13 @@ export const actions: Action[] = [
   ),
   act("Movement", "play", "sprint", "Sprint", "ShiftLeft"),
   act("Movement", "play", "walk", "Walk. Shorter, more precise jumps", "KeyX"),
-  act("Movement", "play", "crouch", "Crouch. Sink when swimming", "KeyC"),
+  act(
+    "Movement",
+    "play",
+    "crouch",
+    "Crouch. Slide while sprinting. Sink when swimming",
+    "KeyC",
+  ),
   act(
     "Movement",
     "play",
@@ -110,6 +116,7 @@ export const fixed: [string, string][] = [
   ["Mouse", "Look. Wheel zooms"],
   ["Escape", "Pause, or close a screen"],
   ["F3", "Telemetry"],
+  ["Ctrl", "Also crouch, or slide while sprinting, unless bound to an action"],
   ["1 - 0", "Choose a piece in build mode"],
   ["Arrows", "Nudge a piece in build mode"],
 ];
@@ -177,6 +184,9 @@ export function sanitise(raw: unknown): Bindings {
   return out;
 }
 export type Hit = { token: string; build: boolean };
+// A key that also presses an action while no action is bound to it: Ctrl
+// crouches and slides alongside the crouch key.
+const aliases: { [code: string]: string } = { ControlLeft: "crouch" };
 export class Keymap {
   constructor(public bindings: Bindings = defaults()) {}
   key(id: string) {
@@ -199,16 +209,26 @@ export class Keymap {
       if (build.length)
         return build.map((a) => ({ token: a.token, build: true }));
     }
-    return actions
+    const play = actions
       .filter((a) => a.context === "play" && this.bindings[a.id] === code)
       .map((a) => ({ token: a.token, build: false }));
+    const alias = this.alias(code);
+    return play.length || !alias ? play : [{ token: alias, build: false }];
   }
   // Every token the key could have pressed, for releasing it.
   held(code: string) {
     code = normalise(code);
-    return actions
+    const bound = actions
       .filter((a) => this.bindings[a.id] === code)
       .map((a) => a.token);
+    const alias = this.alias(code);
+    return bound.length || !alias ? bound : [alias];
+  }
+  // The token an unbound alias key presses, if any.
+  private alias(code: string) {
+    const id = aliases[code];
+    if (!id || actions.some((a) => this.bindings[a.id] === code)) return "";
+    return actions.find((a) => a.id === id)?.token ?? "";
   }
   // Actions that share a key with another action in the same context.
   shared() {

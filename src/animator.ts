@@ -27,6 +27,9 @@ export type Motion = {
   scrub?: number;
   // Radians. Positive looks down. Applied while an aiming clip is active.
   pitch?: number;
+  // When set, the base clip follows this 0 to 1 progress of a timed move,
+  // such as a climbing step, instead of the clock.
+  step?: number;
 };
 const table: { [state: string]: string } = {
   Idle: "idle",
@@ -51,8 +54,13 @@ const table: { [state: string]: string } = {
   HighVault: "vault",
   SprintVault: "vault",
   Mantle: "mantle",
+  MantleRight: "mantleRight",
   Climb: "climb",
-  LedgeHang: "hang",
+  ClimbLeft: "climbLeft",
+  ClimbRight: "climbRight",
+  ClimbDownLeft: "climbDownLeft",
+  ClimbDownRight: "climbDownRight",
+  LedgeHang: "ledge",
   Shimmy: "shimmy",
   Swing: "swing",
   LedgeSwing: "swing",
@@ -81,9 +89,15 @@ const fades: { [clip: string]: number } = {
   softLand: 0.05,
   hardLand: 0.04,
   roll: 0.06,
+  slide: 0.08,
   jump: 0.08,
   vault: 0.08,
   mantle: 0.1,
+  mantleRight: 0.1,
+  climbLeft: 0.1,
+  climbRight: 0.1,
+  climbDownLeft: 0.1,
+  climbDownRight: 0.1,
   defeat: 0.1,
   dive: 0.12,
   grapple: 0.08,
@@ -211,7 +225,7 @@ export class Animator {
       base.pace > 0
         ? Math.min(1.7, Math.max(0.45, m.speed / (base.pace * rig.scale)))
         : 1;
-    this.advance(this.base, base, this.pose, dt, rate);
+    this.advance(this.base, base, this.pose, dt, rate, m.step);
     sample(base, this.base.phase, rig, this.work);
     if (this.base.left > 0)
       blend(

@@ -156,6 +156,217 @@ const long = {
   spine: [0, 12] as Angles,
   head: [0, -30] as Angles,
 };
+// Hanging from a ledge: both arms up, the body drawn a quarter metre lower
+// than gameplay holds it so the arms are nearly straight to the hands on
+// the ledge, and in against the wall with the feet resting on it.
+const hangPose: Key = {
+  t: 0,
+  root: [0, -0.25, 0.06],
+  ...hangArms,
+  foreL: [-6],
+  foreR: [-6],
+  head: [-20],
+  legL: [-4, 0, -3],
+  shinL: [14],
+  footL: [26],
+  legR: [0, 0, 3],
+  shinR: [12],
+  footR: [26],
+};
+// The same key with the sides swapped: a move led by the other leg.
+const pairs: [Joint, Joint][] = [
+  ["armL", "armR"],
+  ["foreL", "foreR"],
+  ["handL", "handR"],
+  ["legL", "legR"],
+  ["shinL", "shinR"],
+  ["footL", "footR"],
+];
+function mirror(k: Key): Key {
+  const flip = (a: Angles): Angles => [a[0], -(a[1] ?? 0), -(a[2] ?? 0)];
+  const out: Key = { t: k.t };
+  if (k.root) out.root = [-k.root[0], k.root[1], k.root[2]];
+  for (const j of joints) {
+    const a = k[j];
+    if (a) out[j] = flip(a);
+  }
+  for (const [l, r] of pairs) {
+    const a = k[l],
+      b = k[r];
+    delete out[l];
+    delete out[r];
+    if (b) out[l] = flip(b);
+    if (a) out[r] = flip(a);
+  }
+  return out;
+}
+// Climbing moves, played by the progress of the move in gameplay, led by
+// the left leg. Up: the left foot steps up onto the wall, the leg pushes
+// the body up while the right hand reaches for the next ledge, then the
+// left hand follows. Down: the left foot feels for the wall below, the body
+// lowers onto it and the hands follow down. Over the top: pull up, the left
+// knee onto the roof, then stand.
+const climbUp: Key[] = [
+  { ...hangPose, t: 0 },
+  {
+    t: 0.2,
+    root: [0, -0.25, 0.08],
+    ...hangArms,
+    foreL: [-30],
+    foreR: [-30],
+    spine: [6],
+    chest: [10],
+    head: [-24],
+    legL: [-100, 0, -6],
+    shinL: [118],
+    footL: [-20],
+    legR: [4, 0, 3],
+    shinR: [14],
+    footR: [20],
+  },
+  {
+    t: 0.45,
+    root: [0, -0.2, 0.08],
+    armL: [-30, 0, -14],
+    foreL: [-70],
+    armR: [-178, 0, 10],
+    foreR: [-4],
+    chest: [14],
+    head: [-30],
+    legL: [-62, 0, -6],
+    shinL: [80],
+    footL: [-18],
+    legR: [10, 0, 4],
+    shinR: [30],
+    footR: [20],
+  },
+  {
+    t: 0.75,
+    root: [0, -0.24, 0.07],
+    armL: [-176, 0, -10],
+    foreL: [-6],
+    armR: [-172, 0, 6],
+    foreR: [-20],
+    chest: [6],
+    head: [-22],
+    legL: [-20, 0, -4],
+    shinL: [30],
+    footL: [0],
+    legR: [-35, 0, 4],
+    shinR: [70],
+    footR: [10],
+  },
+  { ...hangPose, t: 1 },
+];
+const climbDown: Key[] = [
+  { ...hangPose, t: 0 },
+  {
+    t: 0.15,
+    root: [0, -0.25, 0.06],
+    ...hangArms,
+    foreL: [-30],
+    foreR: [-30],
+    head: [-10],
+    legL: [14, 0, -4],
+    shinL: [6],
+    footL: [30],
+    legR: [-4, 0, 3],
+    shinR: [12],
+    footR: [26],
+  },
+  {
+    t: 0.45,
+    root: [0, -0.22, 0.08],
+    armL: [-110, 0, -10],
+    foreL: [-40],
+    armR: [-150, 0, 8],
+    foreR: [-20],
+    chest: [12],
+    head: [10],
+    legL: [-50, 0, -6],
+    shinL: [70],
+    footL: [-10],
+    legR: [6, 0, 3],
+    shinR: [20],
+    footR: [20],
+  },
+  {
+    t: 0.75,
+    root: [0, -0.24, 0.07],
+    armL: [-168, 0, -6],
+    foreL: [-10],
+    armR: [-160, 0, 8],
+    foreR: [-16],
+    chest: [6],
+    head: [-12],
+    legL: [-24, 0, -4],
+    shinL: [36],
+    footL: [10],
+    legR: [-6, 0, 3],
+    shinR: [16],
+    footR: [24],
+  },
+  { ...hangPose, t: 1 },
+];
+const mantleUp: Key[] = [
+  { ...hangPose, t: 0 },
+  {
+    t: 0.3,
+    root: [0, -0.18, 0.06],
+    armL: [-120, 0, -14],
+    foreL: [-110],
+    armR: [-120, 0, 14],
+    foreR: [-110],
+    chest: [18],
+    head: [-10],
+    legL: [-30, 0, -4],
+    shinL: [50],
+    footL: [10],
+    legR: [-10, 0, 3],
+    shinR: [24],
+    footR: [20],
+  },
+  {
+    t: 0.55,
+    root: [0, -0.12, 0.1],
+    armL: [-20, 0, -18],
+    foreL: [-30],
+    armR: [-20, 0, 18],
+    foreR: [-30],
+    spine: [10],
+    chest: [34],
+    head: [-10],
+    legL: [-105, 0, -8],
+    shinL: [125],
+    footL: [-15],
+    legR: [8, 0, 3],
+    shinR: [30],
+    footR: [20],
+  },
+  {
+    t: 0.8,
+    root: [0, -0.35, 0.04],
+    armL: [-30, 0, -12],
+    foreL: [-40],
+    armR: [-30, 0, 12],
+    foreR: [-40],
+    chest: [24],
+    legL: [-80, 0, -4],
+    shinL: [110],
+    footL: [-30],
+    legR: [-60, 0, 4],
+    shinR: [100],
+    footR: [-30],
+  },
+  {
+    t: 1,
+    armL: [-6, 0, -8],
+    foreL: [-12],
+    armR: [-6, 0, 8],
+    foreR: [-12],
+    chest: [4],
+  },
+];
 const sources: { [name: string]: Source } = {
   idle: {
     seconds: 3.2,
@@ -506,29 +717,36 @@ const sources: { [name: string]: Source } = {
       ...tuck,
     })),
   },
+  // The ground slide: dropped onto the hip and leaning back, the left leg
+  // out in front, the right folded under with its knee near the ground,
+  // the left hand trailing behind for balance. Longer than any slide, so it
+  // holds the last key instead of looping. The event raises the dust.
   slide: {
-    seconds: 1,
-    loop: true,
-    keys: [
-      {
-        t: 0,
-        root: [0, -0.62, 0],
-        hips: [-52],
-        legL: [-34],
-        shinL: [8],
-        footL: [30],
-        legR: [-86],
-        shinR: [108],
-        footR: [10],
-        spine: [16],
-        chest: [22],
-        head: [14],
-        armL: [50, 0, -24],
-        foreL: [-20],
-        armR: [-30, 0, 30],
-        foreR: [-50],
-      },
-    ],
+    seconds: 2.5,
+    events: [[0, "slide"]],
+    keys: [0, 0.06, 0.4, 1].map((t, i) => {
+      // 0 while dropping into it, 1 once down, with a small settle after.
+      const k = i ? 1 : 0.55,
+        s = i > 1 ? 1 : 0;
+      return {
+        t,
+        root: [0, -0.62 * k + 0.02 * s, 0] as Vec,
+        hips: [-52 * k] as Angles,
+        legL: [-28 - 6 * s, 0, -4] as Angles,
+        shinL: [6] as Angles,
+        footL: [30 * k] as Angles,
+        legR: [6 - 20 * (1 - k), 0, 6] as Angles,
+        shinR: [118 * k] as Angles,
+        footR: [-20] as Angles,
+        spine: [16 * k] as Angles,
+        chest: [22 * k - 2 * s] as Angles,
+        head: [16 * k] as Angles,
+        armL: [50 * k, 0, -24 - 4 * s] as Angles,
+        foreL: [-20] as Angles,
+        armR: [-30, 0, 30] as Angles,
+        foreR: [-50 + 6 * s] as Angles,
+      };
+    }),
   },
   vault: {
     seconds: 0.42,
@@ -574,48 +792,50 @@ const sources: { [name: string]: Source } = {
       },
     ],
   },
+  // The pull over the top, left knee first, and its mirror. Both follow
+  // the progress of the move.
   mantle: {
-    seconds: 0.5,
-    events: [[0.1, "hand"]],
-    keys: [
-      {
-        t: 0,
-        ...hangArms,
-        foreL: [-10],
-        foreR: [-10],
-        legL: [-12],
-        shinL: [24],
-        legR: [-4],
-        shinR: [14],
-      },
-      {
-        t: 0.5,
-        armL: [-96, 0, -12],
-        foreL: [-104],
-        armR: [-96, 0, 12],
-        foreR: [-104],
-        chest: [16],
-        legL: [-74],
-        shinL: [108],
-        legR: [-6],
-        shinR: [20],
-      },
-      {
-        t: 1,
-        root: [0, -0.1, 0],
-        armL: [-14, 0, -12],
-        foreL: [-30],
-        armR: [-14, 0, 12],
-        foreR: [-30],
-        chest: [20],
-        legL: [-50],
-        shinL: [84],
-        footL: [-30],
-        legR: [-24],
-        shinR: [50],
-        footR: [-20],
-      },
+    seconds: 0.8,
+    events: [[0.55, "hand"]],
+    keys: mantleUp,
+  },
+  mantleRight: {
+    seconds: 0.8,
+    events: [[0.55, "hand"]],
+    keys: mantleUp.map(mirror),
+  },
+  // One storey up or down, stepping with the left leg, and the mirrors.
+  climbLeft: {
+    seconds: 0.9,
+    events: [
+      [0.55, "hand"],
+      [0.75, "hand"],
     ],
+    keys: climbUp,
+  },
+  climbRight: {
+    seconds: 0.9,
+    events: [
+      [0.55, "hand"],
+      [0.75, "hand"],
+    ],
+    keys: climbUp.map(mirror),
+  },
+  climbDownLeft: {
+    seconds: 0.8,
+    events: [
+      [0.55, "hand"],
+      [0.75, "hand"],
+    ],
+    keys: climbDown,
+  },
+  climbDownRight: {
+    seconds: 0.8,
+    events: [
+      [0.55, "hand"],
+      [0.75, "hand"],
+    ],
+    keys: climbDown.map(mirror),
   },
   climb: {
     seconds: 0.8,
@@ -645,17 +865,26 @@ const sources: { [name: string]: Source } = {
     seconds: 2.4,
     loop: true,
     keys: [0, 0.5].map((t) => ({
+      ...hangPose,
       t,
-      ...hangArms,
-      foreL: [-6] as Angles,
-      foreR: [-6] as Angles,
-      head: [-20] as Angles,
+      root: [0, 0, 0] as Vec,
       legL: [-6 + t * 10, 0, -3] as Angles,
       shinL: [16 - t * 8] as Angles,
-      footL: [26] as Angles,
       legR: [2 - t * 10, 0, 3] as Angles,
       shinR: [10 + t * 8] as Angles,
-      footR: [26] as Angles,
+    })),
+  },
+  // Hanging from a ledge on a wall: the hang, lowered and in to the wall.
+  ledge: {
+    seconds: 2.4,
+    loop: true,
+    keys: [0, 0.5].map((t) => ({
+      ...hangPose,
+      t,
+      legL: [-6 + t * 10, 0, -3] as Angles,
+      shinL: [16 - t * 8] as Angles,
+      legR: [2 - t * 10, 0, 3] as Angles,
+      shinR: [10 + t * 8] as Angles,
     })),
   },
   shimmy: {
@@ -667,6 +896,8 @@ const sources: { [name: string]: Source } = {
     ],
     keys: [0, 0.5].map((t) => ({
       t,
+      // Lowered like the ledge hang it starts from.
+      root: hangPose.root,
       armL: [-172, 0, t ? -22 : -2] as Angles,
       armR: [-172, 0, t ? 2 : 22] as Angles,
       foreL: [-6] as Angles,

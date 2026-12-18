@@ -73,7 +73,7 @@ Choose Combat range for a fresh round with a pistol. Training yard begins in the
 
 # The Yard
 
-Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so: the crosshair then follows the cursor, shots and building aim where it points, and resting the cursor near an edge of the screen turns the camera. Move the mouse to look and rest the cursor in the outer tenth of the window to keep turning. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
+Starting play locks the mouse. Where the browser refuses the lock, such as an embedded preview, the game says so, but looking works as usual: moving the mouse turns the camera at the same sensitivity, the cursor is hidden and the crosshair stays in the middle of the screen, where shots and building aim. The free cursor can still stop at the edge of the window. While it rests there after moving towards that edge, the camera keeps turning that way; move the mouse back to stop. Click the view to retry the lock. WASD runs, X walks, Shift sprints, Space jumps. Hold X for shorter jumps. Right mouse aims, Q swaps shoulders and scroll adjusts distance. P pauses, R resets and F3 toggles telemetry. Pause to adjust sensitivity and field of view.
 
 ## Rooftop route
 
@@ -84,11 +84,11 @@ Starting play locks the mouse. Where the browser refuses the lock, such as an em
 
 ## Practice
 
-- Climbing goes from ledge to ledge. Every roof edge and wall top is a ledge, and tall buildings have a ledge band at every storey, about three metres apart. Hold E to grab a ledge within reach: one up to about two and a half metres above your feet. Higher ones need a jump first, so hold W + E and press Space at the wall.
-- While hanging, W climbs to the next ledge above in one move, or pulls up onto the top from the last one. S drops to the ledge below, or lets go when there is none. A/D shimmy along the ledge and around corners. A blank stretch of wall with no ledge within about three metres cannot be climbed. Release E or press C to fall. Space jumps away. Near a roof edge with your back to the drop, hold S + E to lower yourself onto it.
+- Climbing goes from ledge to ledge. Every roof edge and wall top is a ledge. Every wall too tall to jump onto, from houses and towers to the hall walls and gate piers, has a grey ledge band at every storey, evenly spaced and never more than three metres apart, with the lowest one in reach of a jump from the ground. Hold E to grab a ledge within reach: one up to about two and a half metres above your feet. Higher ones, up to four metres, need a jump first, so hold W + E and press Space at the wall. You catch the ledge with both hands and hang against the wall for a moment.
+- While hanging, W climbs to the next ledge in one smooth move of about a second: one foot steps up onto the wall, the leg pushes you up, and the hands take the next ledge one after the other. The stepping leg alternates from ledge to ledge. Keep W held to go on up without stopping, or tap W during a move to climb once more when it ends. From the last ledge W pulls you up over the top, one knee first, and you stand. S climbs down to the ledge below the same way, or lets go when there is none. Once started, a move finishes even if you let go of the keys. Each move up costs 5 stamina. A/D shimmy along the ledge and around corners. A thin pole or a blank stretch of wall with no ledge within about three metres cannot be climbed. Release E or press C to fall. Space jumps away. Near a roof edge with your back to the drop, hold S + E to lower yourself onto it.
 - At the twin walls east of spawn, hang near the right end of the left wall. Hold Shift + D with E for a lateral swing. Press Space on the upswing and keep E + D held to catch the adjacent wall. For a short wall run, approach a tall face moving sideways with Shift and hold E.
 - Behind spawn near X 7 hold E towards the hurdles. Approach at sprint speed for a faster vault.
-- C crouches or slides at speed. F rolls on the ground. Tap F during the last 0.3 seconds of a fall to reduce damage. Severe falls can still be fatal. V dives from height. R resets the yard.
+- C crouches. Tap C (or Ctrl) while sprinting with Shift to drop into a ground slide: a burst of speed that skids about six metres in under a second, low enough to pass under bars at chest height. Steer it a little with A and D, press Space to jump out keeping the speed. It stops at walls, turns into a fall off an edge, runs on further downhill and ends in a crouch if C is still held or there is no room to stand. It costs 8 stamina, waits half a second before the next one, and is not possible while carrying, swimming or climbing. F rolls on the ground. Tap F during the last 0.3 seconds of a fall to reduce damage. Severe falls can still be fatal. V dives from height. R resets the yard.
 
 ## Explore city
 
@@ -195,7 +195,8 @@ The Controls tab lists every action. Click the key beside one and press the key 
 - Default layout restores the keys used throughout this guide.
 - Roadmap layout is the scheme from the project specification: Ctrl crouch, Alt roll, E for both interact and pick up, F takedown, Q build mode, R reload and rotate, Tab field pack and V camera shoulder. Dive moves to X, walk to Z and restart to O.
 - Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
-- Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Alt can open the browser menu on some systems.
+- Ctrl also crouches and slides alongside the crouch key, until Ctrl is bound to an action.
+- Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so crouching on Ctrl while running forward is risky. Pressing Ctrl while W is already held, as in a slide, is safe; pressing W while Ctrl is held is not. Alt can open the browser menu on some systems.
 
 # Developer mode
 

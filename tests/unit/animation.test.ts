@@ -400,7 +400,8 @@ it("puts both hands on the ledge while hanging", () => {
   const s = solve(rig, pose);
   for (const hand of [index.LeftHand, index.RightHand]) {
     expect(p.y + s.at[hand][1]).toBeCloseTo(4.02, 2);
-    expect(s.at[hand][2]).toBeCloseTo(0.36, 2);
+    // Just over the edge of the roof, 0.34 m in front.
+    expect(s.at[hand][2]).toBeCloseTo(0.38, 2);
   }
   expect(s.at[index.RightHand][0] - s.at[index.LeftHand][0]).toBeCloseTo(
     0.4,

@@ -30,6 +30,21 @@ export class PlayerDriver {
       strafe: c.aiming && Math.abs(lateral) > Math.abs(forward),
       pitch,
     };
+    // A climbing move plays its own clip, led by the stepping leg, at the
+    // progress of the move. Reaching for a caught hold looks like hanging.
+    const move = p.tr.grip?.move;
+    if (move) {
+      const right = move.leg > 0;
+      m.state =
+        move.kind === "mantle"
+          ? right
+            ? "MantleRight"
+            : "Mantle"
+          : (move.kind === "up" ? "Climb" : "ClimbDown") +
+            (right ? "Right" : "Left");
+      m.step = move.tick / move.ticks;
+    } else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
+      m.state = "LedgeHang";
     if (p.tr.carry && !p.tr.grip && !p.tr.action) {
       m.upper = "carry";
       return m;
@@ -237,9 +252,65 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     return place([0, Math.min(g.reach, hangReach * rig.scale), 0.02]);
   if (!["LedgeHang", "Shimmy", "Mantle", "Climb"].includes(p.state))
     return false;
-  return place(
-    toLocal(p, p.x + g.x * 0.36, g.b.y + g.b.h / 2 + 0.02, p.z + g.z * 0.36),
-  );
+  // The hands go on the hold the grip is on: on the strip of a storey
+  // ledge, which stands out from the face, or just over the edge of a top.
+  const b = g.b,
+    top = b.y + b.h / 2,
+    wall =
+      (b.x - p.x) * g.x +
+      (b.z - p.z) * g.z -
+      Math.abs(g.x * b.w + g.z * b.d) / 2;
+  const ledge = (h: number) => {
+    const out = wall + (Math.abs(h - top) < 0.01 ? 0.04 : -0.06);
+    return toLocal(p, p.x + g.x * out, h + 0.02, p.z + g.z * out);
+  };
+  // During a climbing move each hand lets go of the old hold and takes the
+  // new one in turn: the hand opposite the stepping leg leads going up, the
+  // hand on its side leads going down. In between the clip moves the arm.
+  // Over the top both hands press on the edge until it is below the hips.
+  const m = g.move,
+    k = m ? m.tick / m.ticks : 0,
+    fade = 0.08;
+  let placed = false;
+  [index.LeftHand, index.RightHand].forEach((hand, i) => {
+    const side = i ? 1 : -1;
+    let h = g.hold ?? top,
+      w = 1;
+    if (m) {
+      const lead = m.kind === "down" ? side === m.leg : side === -m.leg;
+      const [off, on] =
+        m.kind === "mantle"
+          ? [0.5, 2]
+          : m.kind === "up"
+            ? lead
+              ? [0.3, 0.55]
+              : [0.45, 0.75]
+            : lead
+              ? [0.2, 0.55]
+              : [0.35, 0.75];
+      if (k < off) {
+        h = m.release;
+        w = Math.min(1, (off - k) / fade);
+      } else if (k >= on) {
+        h = m.grab;
+        w = Math.min(1, (k - on) / fade);
+      } else w = 0;
+    }
+    const at = ledge(h);
+    const low = (m ? 0.2 : 0.55) * rig.scale,
+      high = (m ? 2.15 : 1.95) * rig.scale;
+    if (w <= 0 || at[1] > high || at[1] < low) return;
+    reach(
+      rig,
+      pose,
+      hand,
+      [at[0] + side * half, at[1], at[2]],
+      [side * 0.7, -0.4, -0.6],
+      w,
+    );
+    placed = true;
+  });
+  return placed;
 }
 // Hand placement on the held weapon while aiming. A shouldered gun pins the
 // trigger hand in front of the chest, then the off hand reaches along the

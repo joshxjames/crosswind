@@ -55,8 +55,32 @@ export function camera(
     z: start.z + dz * reach,
   };
 }
-// Free look without pointer lock: the outer bands of the viewport keep turning
-// the camera, since an unlocked cursor stops at the window edge.
+// Mouse movement for looking without pointer lock. Browsers report
+// movementX/Y for a free pointer too, but some embedded views leave them at
+// zero, so fall back to the change in position since the last event.
+export function mouseDelta(
+  e: {
+    movementX?: number;
+    movementY?: number;
+    clientX: number;
+    clientY: number;
+  },
+  last: { x: number; y: number },
+) {
+  const dx = e.movementX || 0,
+    dy = e.movementY || 0;
+  if (dx || dy) return { dx, dy };
+  return { dx: e.clientX - last.x, dy: e.clientY - last.y };
+}
+// A free cursor halts at the window edge and stops reporting movement.
+// While it rests within margin pixels of the edge it last moved towards,
+// the camera keeps turning that way. Returns -1, 0 or 1.
+export function edgePush(at: number, size: number, push: number, margin = 4) {
+  if (!(size > 0) || at < 0) return 0;
+  if (push < 0 && at <= margin) return -1;
+  if (push > 0 && at >= size - 1 - margin) return 1;
+  return 0;
+}
 // The direction through a point on screen. nx and ny run from -1 at the
 // left and bottom to 1 at the right and top; fov is the vertical field of
 // view in degrees. Returns the yaw and pitch of that ray, matching the
