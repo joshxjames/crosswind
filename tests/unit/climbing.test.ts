@@ -18,6 +18,10 @@ import {
   descendTicks,
   mantleTicks,
   settleTicks,
+  shimmyLead,
+  shimmyStep,
+  shimmyTicks,
+  shimmyTrail,
 } from "../../src/traversal";
 import { Animator } from "../../src/animator";
 import { gripHands, PlayerDriver } from "../../src/characterMotion";
@@ -343,5 +347,164 @@ it("steps up with one leg at a time while the hands change ledges", () => {
     expect(stepped[1]).toBe(-stepped[0]);
   } finally {
     solids.splice(solids.indexOf(block), 1);
+  }
+});
+it("keeps hold of a caught ledge with no key held, until told to let go", () => {
+  const block = box(100, 6, 100, 8, 12, 8, "#fff");
+  solids.push(block);
+  try {
+    const caught = () => {
+      const p = { ...spawn(), x: 100, z: 95.6 };
+      catchFirst(p);
+      return p;
+    };
+    // Twelve seconds hanging with nothing pressed: still on the ledge, in
+    // the same place, and hanging costs no stamina.
+    const p = caught(),
+      stamina = p.stamina;
+    run(p, keys(), 30);
+    const y = p.y;
+    run(p, keys(), 60 * 12);
+    expect(p.tr.grip).toBeTruthy();
+    expect(p.state).toBe("LedgeHang");
+    expect(p.y).toBeCloseTo(y, 9);
+    expect(p.stamina).toBe(stamina);
+    // W climbs without E held too.
+    move(p, keys("KeyW"), 0, false);
+    expect(p.tr.grip?.move?.kind).toBe("up");
+    // C lets go.
+    const c = caught();
+    run(c, keys(), 60);
+    move(c, keys("KeyC"), 0, false);
+    expect(c.tr.grip).toBeNull();
+    expect(c.state).toBe("Fall");
+    // S at the lowest ledge lets go.
+    const s = caught();
+    run(s, keys(), 60);
+    move(s, keys("KeyS"), 0, false);
+    expect(s.tr.grip).toBeNull();
+    // Space jumps away from the wall.
+    const j = caught();
+    run(j, keys(), 60);
+    move(j, keys(), 0, true);
+    expect(j.tr.grip).toBeNull();
+    expect(j.vz).toBeLessThan(0);
+    expect(j.vy).toBeGreaterThan(0);
+  } finally {
+    solids.splice(solids.indexOf(block), 1);
+  }
+});
+it("shimmies hand over hand in timed steps, and chains them while D is held", () => {
+  const block = box(100, 6, 100, 8, 12, 8, "#fff");
+  solids.push(block);
+  try {
+    const draw = figure(),
+      p = { ...spawn(), x: 100, z: 95.6 };
+    catchFirst(p);
+    for (let i = 0; i < 30; i++) {
+      move(p, keys(), 0, false);
+      draw(p);
+    }
+    const ledge = 3.02,
+      x0 = p.x,
+      y0 = p.y;
+    // D starts one step to the right, led by the right hand.
+    move(p, keys("KeyD"), 0, false);
+    const m = p.tr.grip!.move!;
+    expect(m).toMatchObject({ kind: "shimmy", ticks: shimmyTicks, leg: 1 });
+    expect(m.to.x - m.from.x).toBeCloseTo(shimmyStep, 9);
+    expect(p.state).toBe("Shimmy");
+    const xs = [p.x];
+    let leadOff = 0,
+      trailOff = 0;
+    for (let i = 0; i < shimmyTicks; i++) {
+      const { motion, at, label } = draw(p);
+      expect(motion.state).toBe("ShimmyRight");
+      expect(label).toBe("shimmyRight");
+      expect(motion.step).toBeCloseTo(m.tick / m.ticks, 9);
+      const right = at(index.RightHand),
+        left = at(index.LeftHand);
+      const up = (h: { y: number }) => h.y - ledge > 0.02;
+      // Never both hands off the ledge at once.
+      expect(up(right) && up(left)).toBe(false);
+      if (up(right)) leadOff++;
+      if (up(left)) trailOff++;
+      const k = m.tick / m.ticks;
+      if (Math.abs(k - (shimmyLead[0] + shimmyLead[1]) / 2) < 0.02) {
+        // The right hand is up and on its way; the left holds where it was.
+        expect(up(right)).toBe(true);
+        expect(left.y).toBeCloseTo(ledge, 1);
+        expect(left.x).toBeCloseTo(x0 - 0.2, 1);
+      }
+      if (Math.abs(k - 0.5) < 0.02) {
+        // The body slides under hands that both grip the ledge, the right
+        // one a step further along.
+        expect(right.y).toBeCloseTo(ledge, 1);
+        expect(left.y).toBeCloseTo(ledge, 1);
+        expect(right.x).toBeCloseTo(x0 + 0.2 + shimmyStep, 1);
+        expect(left.x).toBeCloseTo(x0 - 0.2, 1);
+      }
+      if (Math.abs(k - (shimmyTrail[0] + shimmyTrail[1]) / 2) < 0.02) {
+        expect(up(left)).toBe(true);
+        expect(right.y).toBeCloseTo(ledge, 1);
+      }
+      move(p, keys(), 0, false);
+      xs.push(p.x);
+      expect(p.y).toBeCloseTo(y0, 9);
+    }
+    expect(leadOff).toBeGreaterThan(5);
+    expect(trailOff).toBeGreaterThan(5);
+    // The body moves smoothly the length of one step, never backwards.
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i]).toBeGreaterThanOrEqual(xs[i - 1] - 1e-9);
+      expect(xs[i] - xs[i - 1]).toBeLessThan(0.06);
+    }
+    expect(p.x).toBeCloseTo(x0 + shimmyStep, 9);
+    // With no key held the step ends in a hang, both hands on the ledge.
+    expect(p.tr.grip?.move).toBeUndefined();
+    expect(p.state).toBe("LedgeHang");
+    const { at } = draw(p);
+    expect(at(index.RightHand).x - at(index.LeftHand).x).toBeCloseTo(0.4, 1);
+    // Holding D chains steps without a pause between them.
+    const start = p.x;
+    let hung = 0,
+      steps = 0,
+      seen: unknown;
+    for (let i = 0; i < 3 * shimmyTicks; i++) {
+      move(p, keys("KeyD"), 0, false);
+      const mv = p.tr.grip?.move;
+      if (mv && mv !== seen) steps++;
+      seen = mv;
+      if (!mv) hung++;
+    }
+    expect(steps).toBe(3);
+    expect(hung).toBe(0);
+    expect(p.x).toBeCloseTo(start + 3 * shimmyStep, 1);
+    // A, the other way, is led by the left hand.
+    run(p, keys(), shimmyTicks);
+    move(p, keys("KeyA"), 0, false);
+    expect(p.tr.grip?.move).toMatchObject({ kind: "shimmy", leg: -1 });
+  } finally {
+    solids.splice(solids.indexOf(block), 1);
+  }
+});
+it("stops a shimmy at the end of a ledge with no corner to go round", () => {
+  // A 4 m wall with a pillar beside it: no room to step past the end.
+  const block = box(100, 6, 100, 4, 12, 8, "#fff"),
+    pillar = box(102.5, 6, 95, 1, 12, 2, "#fff");
+  solids.push(block, pillar);
+  try {
+    const p = { ...spawn(), x: 101, z: 95.6 };
+    catchFirst(p);
+    run(p, keys(), 30);
+    run(p, keys("KeyD"), 4 * shimmyTicks);
+    expect(p.tr.grip).toBeTruthy();
+    expect(p.y).toBeCloseTo(3 - hangDrop);
+    // Short of the pillar's face at x 102, the body's half-width away.
+    expect(p.x).toBeLessThan(102);
+    expect(p.x).toBeGreaterThan(101.2);
+  } finally {
+    solids.splice(solids.indexOf(block), 1);
+    solids.splice(solids.indexOf(pillar), 1);
   }
 });

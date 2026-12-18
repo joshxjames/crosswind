@@ -207,7 +207,10 @@ export async function create(
     model.parent = m;
     model.position.y = -b.h / 2;
   }
-  const buildings = buildVisuals(scene, mesh);
+  const buildings = buildVisuals(scene, mesh, {
+    effects,
+    paint: (colour) => materials.paint(colour, "detail"),
+  });
   const renderAgents = patrolVisuals(mesh, scene, flare, atmosphere.cast);
   const renderCombat = combatVisuals(mesh, scene, library, flare);
   // Moving platforms are drawn each frame and carry no static physics body.

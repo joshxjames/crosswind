@@ -7,6 +7,27 @@ import { sweeps } from "./rides";
 import { gateTravel } from "./props";
 export { materials } from "./catalog";
 type Part = [number, number, number, number, number, number, number?];
+// How far from the player a piece can be placed, edited or removed.
+export const reach = 11;
+// How worn a piece looks: full health, then below three quarters, a half
+// and a quarter. Each step darkens its colour.
+export function damageStage(hp: number, max: number) {
+  const f = max ? hp / max : 1;
+  return f >= 0.75 ? 0 : f >= 0.5 ? 1 : f >= 0.25 ? 2 : 3;
+}
+export function damageColour(colour: string, stage: number) {
+  const k = 1 - 0.17 * stage;
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(colour.slice(i, i + 2), 16) * k)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
 type Plan = {
   name: string;
   cost: number;
@@ -33,7 +54,7 @@ export const plans: Plan[] = [
   {
     name: "Wall",
     cost: 8,
-    hp: 100,
+    hp: 300,
     rule: "surface",
     height: 3,
     parts: [[0, 1.5, 0, 4, 3, 0.22]],
@@ -42,7 +63,7 @@ export const plans: Plan[] = [
   {
     name: "Floor",
     cost: 6,
-    hp: 85,
+    hp: 255,
     rule: "bridge",
     height: 0.2,
     parts: [[0, 0.1, 0, 4, 0.2, 4]],
@@ -51,7 +72,7 @@ export const plans: Plan[] = [
   {
     name: "Ramp",
     cost: 9,
-    hp: 90,
+    hp: 270,
     rule: "surface",
     height: 3,
     parts: [[0, 1.5, 0, 4, 0.16, 4.78, -Math.atan(0.75)]],
@@ -60,7 +81,7 @@ export const plans: Plan[] = [
   {
     name: "Stairs",
     cost: 10,
-    hp: 110,
+    hp: 330,
     rule: "surface",
     height: 3,
     parts: stairs,
@@ -69,7 +90,7 @@ export const plans: Plan[] = [
   {
     name: "Roof",
     cost: 8,
-    hp: 95,
+    hp: 285,
     rule: "bridge",
     height: 0.24,
     parts: [[0, 0.12, 0, 4, 0.24, 4]],
@@ -78,7 +99,7 @@ export const plans: Plan[] = [
   {
     name: "Platform",
     cost: 14,
-    hp: 135,
+    hp: 405,
     rule: "surface",
     height: 3,
     parts: [
@@ -93,7 +114,7 @@ export const plans: Plan[] = [
   {
     name: "Pillar",
     cost: 5,
-    hp: 120,
+    hp: 360,
     rule: "surface",
     height: 3,
     parts: [[0, 1.5, 0, 0.65, 3, 0.65]],
@@ -102,7 +123,7 @@ export const plans: Plan[] = [
   {
     name: "Foundation",
     cost: 12,
-    hp: 180,
+    hp: 540,
     rule: "ground",
     height: 0.25,
     parts: [[0, 0.125, 0, 4, 0.25, 4]],
@@ -111,7 +132,7 @@ export const plans: Plan[] = [
   {
     name: "Door",
     cost: 10,
-    hp: 90,
+    hp: 270,
     rule: "surface",
     height: 3,
     parts: [...frame, [0, 1.15, 0, 1.28, 2.3, 0.12]],
@@ -120,7 +141,7 @@ export const plans: Plan[] = [
   {
     name: "Window",
     cost: 7,
-    hp: 80,
+    hp: 240,
     rule: "surface",
     height: 3,
     parts: [...frame, [0, 0.42, 0, 1.28, 0.84, 0.22]],
@@ -211,13 +232,53 @@ export class Builder {
   note = "";
   ticks = 0;
   snap = "Grid";
+  // Where built pieces were hit since the renderer last looked, for dust.
+  chips: (Point & { mat: number })[] = [];
+  // A supporting piece waiting for a second remove press to bring down
+  // everything it holds up. It lapses with the notice.
+  armed?: Structure;
+  removable?: Structure;
   constructor(readonly combat: Combat) {}
   cost(slot: number) {
     return Math.ceil(plans[slot].cost * this.combat.perks.cost);
   }
-  notify(text: string) {
+  notify(text: string, ticks = 60) {
     this.note = text;
-    this.ticks = 60;
+    this.ticks = ticks;
+    this.armed = undefined;
+  }
+  // Why the targeted piece cannot be removed, or "" when it can.
+  refusal(s: Structure | undefined, p: Point) {
+    if (!s || !this.pieces.includes(s)) return "Aim at a built piece";
+    if (s.owner !== this.owner) return "Not yours";
+    if (Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) > reach)
+      return "Out of reach - move closer";
+    return "";
+  }
+  // How many pieces would come down if this one went. Cached per piece and
+  // revision, since the renderer asks every frame.
+  private held = { s: undefined as Structure | undefined, revision: -1, n: 0 };
+  supports(s: Structure) {
+    const h = this.held;
+    if (h.s === s && h.revision === this.revision) return h.n;
+    // Take the piece out, count what falls, and put it back where it was.
+    const at = s.bodies
+        .map((b) => solids.indexOf(b))
+        .filter((i) => i >= 0)
+        .sort((a, b) => a - b),
+      out = at.map((i) => solids[i]),
+      pieces = this.pieces;
+    for (let k = at.length - 1; k >= 0; k--) solids.splice(at[k], 1);
+    this.pieces = pieces.filter((x) => x !== s);
+    let n = 0;
+    try {
+      n = this.settle(true);
+    } finally {
+      this.pieces = pieces;
+      at.forEach((i, k) => solids.splice(i, 0, out[k]));
+    }
+    Object.assign(h, { s, revision: this.revision, n });
+    return n;
   }
   lookup(b?: Box) {
     return b ? this.pieces.find((s) => s.bodies.includes(b)) : undefined;
@@ -243,7 +304,8 @@ export class Builder {
       parts = geometry(d);
     if (old && (!this.pieces.includes(old) || old.owner !== this.owner))
       return "Not yours";
-    if (Math.hypot(p.x - d.x, p.z - d.z, p.y - d.y) > 11) return "Out of reach";
+    if (Math.hypot(p.x - d.x, p.z - d.z, p.y - d.y) > reach)
+      return "Out of reach";
     if (
       d.y < 0 ||
       d.y + plan.height > 30 ||
@@ -301,6 +363,8 @@ export class Builder {
     this.pieces = this.pieces.filter((item) => item !== s);
     this.combat.targets = this.combat.targets.filter((t) => t !== s.target);
     if (this.focus === s) this.focus = undefined;
+    if (this.removable === s) this.removable = undefined;
+    if (this.armed === s) this.armed = undefined;
     this.revision++;
   }
   // Pieces brought down by the last removal.
@@ -410,7 +474,8 @@ export class Builder {
       kind: "structure",
       body: bodies[0],
       parts: bodies,
-      hp: Math.max(1, Math.ceil(max * Math.min(1, health))),
+      // A stored fraction can land a hair above a whole point.
+      hp: Math.max(1, Math.ceil(max * Math.min(1, health) - 1e-6)),
       stun: 0,
       flash: 0,
       windup: 0,
@@ -427,12 +492,13 @@ export class Builder {
     return s;
   }
   manage(s: Structure, action: string, p: Player) {
-    if (
-      s.owner !== this.owner ||
-      !this.pieces.includes(s) ||
-      Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) > 11
-    )
+    const refused = this.refusal(s, p);
+    if (refused) {
+      // Say why rather than doing nothing. Doors are also worked outside
+      // build mode, where a distant one is simply ignored.
+      if (action !== "KeyU" || this.active) this.notify(refused);
       return;
+    }
     if (action === "KeyJ")
       return this.place(
         { ...s, slot: this.slot, mat: this.mat, turn: this.turn, open: false },
@@ -442,15 +508,39 @@ export class Builder {
     if (action === "KeyU" && s.slot === 8)
       return this.place({ ...s, open: !s.open }, p, s);
     if (action === "Delete") {
+      // Removing a piece that holds others up asks first: a second press
+      // while the warning shows brings them all down. Only the removed
+      // piece is salvaged; what collapses is lost.
+      const held = this.supports(s);
+      if (held && !(this.armed === s && this.ticks > 0)) {
+        this.notify(
+          "Holds up " +
+            held +
+            (held > 1 ? " pieces" : " piece") +
+            " - remove again to collapse",
+          150,
+        );
+        this.armed = s;
+        return;
+      }
+      this.armed = undefined;
+      this.fallen = 0;
       this.unlink(s);
       this.settle();
-      this.stock[s.mat] += Math.floor(
+      const refund = Math.floor(
         (this.cost(s.slot) * 0.5 * s.target.hp) / s.max,
       );
+      this.stock[s.mat] += refund;
       this.notify(
-        this.fallen ? "Removed  /  " + this.fallen + " collapsed" : "Removed",
+        "Removed " +
+          plans[s.slot].name +
+          "  +" +
+          refund +
+          " " +
+          materials[s.mat].name +
+          (this.fallen ? "  /  " + this.fallen + " collapsed" : ""),
       );
-      this.combat.cue(this.fallen ? "break" : "remove", s.target.body);
+      this.combat.cue(this.fallen ? "crumble" : "remove", s.target.body);
       return;
     }
     if (action === "KeyK") {
@@ -526,6 +616,8 @@ export class Builder {
     }
     this.draft = { ...pos, slot: this.slot, turn: this.turn, mat: this.mat };
     this.reason = this.check(this.draft, p);
+    // The piece a remove press would take, for the renderer to mark.
+    this.removable = this.active && !this.refusal(s, p) ? s : undefined;
   }
   input(code: string, p: Player, yaw: number) {
     if (code === "KeyM") this.mat = (this.mat + 1) % 3;
@@ -550,5 +642,7 @@ export class Builder {
     }
     if (this.focus && ["KeyU", "KeyK", "KeyJ", "Delete"].includes(code))
       this.manage(this.focus, code, p);
+    else if (this.active && ["KeyK", "KeyJ", "Delete"].includes(code))
+      this.notify("Aim at a built piece");
   }
 }

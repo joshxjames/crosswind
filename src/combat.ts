@@ -37,7 +37,15 @@ export type Target = {
   windup: number;
   stun: number;
 };
-type Damage = { target: Target; amount: number };
+// What dealt the damage. Built pieces shrug off bullets and blows and give
+// way to blasts. Damage with no source is applied as it is.
+export type Source = "shot" | "melee" | "blast";
+export const structureDamage: { [k in Source]: number } = {
+  shot: 0.35,
+  melee: 0.25,
+  blast: 3,
+};
+type Damage = { target: Target; amount: number; source?: Source; at?: Point };
 type Shot = {
   origin: Point;
   velocity: Point;
@@ -56,6 +64,20 @@ function unit(a: Point, b: Point) {
     z = b.z - a.z;
   const s = Math.hypot(x, y, z) || 1;
   return { x: x / s, y: y / s, z: z / s };
+}
+// Distance from a point to the nearest face of a box, zero inside. Tilted
+// parts count their full rise.
+function gap(b: Box, p: Point) {
+  const run =
+      Math.abs(b.d * Math.cos(b.angle)) + b.h * Math.abs(Math.sin(b.angle)),
+    rise = b.h * Math.cos(b.angle) + Math.abs(Math.sin(b.angle)) * b.d;
+  const w = b.cross ? run : b.w,
+    d = b.cross ? b.w : run;
+  return Math.hypot(
+    Math.max(0, Math.abs(p.x - b.x) - w / 2),
+    Math.max(0, Math.abs(p.y - b.y) - rise / 2),
+    Math.max(0, Math.abs(p.z - b.z) - d / 2),
+  );
 }
 // Intersect a finite ray against a box, including pitched ramp geometry.
 function intersect(a: Point, d: Point, b: Box) {
@@ -215,9 +237,17 @@ export class Combat {
       ),
     };
   }
-  damage({ target: t, amount }: Damage) {
+  damage({ target: t, amount, source, at }: Damage) {
     if (!t.hp) return;
+    if (t.kind === "structure" && source)
+      amount = Math.max(1, Math.round(amount * structureDamage[source]));
     t.hp = Math.max(0, t.hp - amount);
+    // Dust where a built piece was struck, coloured by its material.
+    if (t.kind === "structure" && this.build.chips.length < 32) {
+      const s = this.build.pieces.find((x) => x.target === t);
+      const p = at ?? t.body;
+      if (s) this.build.chips.push({ x: p.x, y: p.y, z: p.z, mat: s.mat });
+    }
     t.flash = 8;
     this.hit = 8;
     this.cue(
@@ -227,7 +257,9 @@ export class Combat {
           ? "glass"
           : t.kind === "bot" || t.kind === "npc"
             ? "down"
-            : "break",
+            : t.kind === "structure"
+              ? "crumble"
+              : "break",
       t.body,
     );
     let fallen = 0;
@@ -324,8 +356,9 @@ export class Combat {
           Math.hypot(start.x - b.x, start.z - b.z) > 0.45
         )
           continue;
-        if (this.cast(start, dir, w.range).target === target)
-          this.damage({ target, amount });
+        const struck = this.cast(start, dir, w.range);
+        if (struck.target === target)
+          this.damage({ target, amount, source: "melee", at: struck.point });
       }
       return;
     }
@@ -350,7 +383,12 @@ export class Combat {
       const hit = this.cast(start, dir, w.range);
       this.traces.push({ from: start, to: hit.point, life: 4 });
       if (hit.target)
-        this.damage({ target: hit.target, amount: Math.round(this.power) });
+        this.damage({
+          target: hit.target,
+          amount: Math.round(this.power),
+          source: "shot",
+          at: hit.point,
+        });
     }
   }
   // Damage everything within the radius, falling off with distance. A blast
@@ -361,11 +399,14 @@ export class Combat {
     this.patrol?.hear(at, 26);
     for (const t of this.targets.slice()) {
       if (!t.hp) continue;
+      // Built pieces are big and flat, so they measure from their nearest
+      // face. Everything else from its centre, less its smallest half size.
       const d = Math.min(
-        ...(t.parts ?? [t.body]).map(
-          (b) =>
-            Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) -
-            Math.min(b.w, b.h, b.d) / 2,
+        ...(t.parts ?? [t.body]).map((b) =>
+          t.kind === "structure"
+            ? gap(b, at)
+            : Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) -
+              Math.min(b.w, b.h, b.d) / 2,
         ),
       );
       if (d < radius)
@@ -375,6 +416,7 @@ export class Combat {
             10,
             Math.round(power * (1 - Math.max(0, d) / radius)),
           ),
+          source: "blast",
         });
     }
   }
@@ -427,7 +469,13 @@ export class Combat {
       const v = a.velocity;
       const length = Math.min(Math.hypot(v.x, v.y, v.z) / 60, a.remaining);
       const hit = this.cast(a.origin, unit({ x: 0, y: 0, z: 0 }, v), length);
-      if (hit.target) this.damage({ target: hit.target, amount: a.damage });
+      if (hit.target)
+        this.damage({
+          target: hit.target,
+          amount: a.damage,
+          source: "shot",
+          at: hit.point,
+        });
       a.origin = hit.point;
       v.y -= 9.81 / 60;
       a.remaining -= length;
@@ -557,7 +605,8 @@ export class Combat {
       }
       if (--t.windup) continue;
       t.stun = 56;
-      if (!close || p.state === "Roll") continue;
+      if (!close || ["Roll", "DiveRoll", "LandRoll"].includes(p.state))
+        continue;
       const facing = dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0;
       const guard = this.guard && facing;
       if (guard && this.guard <= 12) {

@@ -4,6 +4,7 @@ import type { Player } from "./controller";
 import type { Agent } from "./patrol";
 import { index, reach, solve, type Pose, type Rig, type Vec } from "./skeleton";
 import { solids } from "./world";
+import { shimmyPhase } from "./traversal";
 
 // Translate gameplay state into animation requests. Read-only on gameplay.
 // The rifle is shouldered. The bow and pistol are held at arm's length.
@@ -40,8 +41,11 @@ export class PlayerDriver {
           ? right
             ? "MantleRight"
             : "Mantle"
-          : (move.kind === "up" ? "Climb" : "ClimbDown") +
-            (right ? "Right" : "Left");
+          : (move.kind === "up"
+              ? "Climb"
+              : move.kind === "shimmy"
+                ? "Shimmy"
+                : "ClimbDown") + (right ? "Right" : "Left");
       m.step = move.tick / move.ticks;
     } else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
       m.state = "LedgeHang";
@@ -268,15 +272,28 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
   // new one in turn: the hand opposite the stepping leg leads going up, the
   // hand on its side leads going down. In between the clip moves the arm.
   // Over the top both hands press on the edge until it is below the hips.
+  // A shimmy step goes hand over hand: each hand lifts off the ledge,
+  // travels the length of the step and grips again in turn, and stays where
+  // it gripped while the body slides along beneath it.
   const m = g.move,
     k = m ? m.tick / m.ticks : 0,
-    fade = 0.08;
+    fade = 0.08,
+    shimmy = m?.kind === "shimmy" ? shimmyPhase(k) : undefined;
   let placed = false;
   [index.LeftHand, index.RightHand].forEach((hand, i) => {
     const side = i ? 1 : -1;
     let h = g.hold ?? top,
-      w = 1;
-    if (m) {
+      w = 1,
+      shift = 0,
+      lift = 0;
+    if (m && shimmy) {
+      const u = side === m.leg ? shimmy.lead : shimmy.trail,
+        length = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z),
+        // How far the body has gone along the ledge (local +x) so far.
+        body = (p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x;
+      shift = m.leg * length * smoothstep(u) - body;
+      lift = handLift * Math.sin(Math.PI * u);
+    } else if (m) {
       const lead = m.kind === "down" ? side === m.leg : side === -m.leg;
       const [off, on] =
         m.kind === "mantle"
@@ -304,7 +321,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
       rig,
       pose,
       hand,
-      [at[0] + side * half, at[1], at[2]],
+      [at[0] + side * half + shift, at[1] + lift, at[2] - lift * 0.5],
       [side * 0.7, -0.4, -0.6],
       w,
     );
@@ -312,6 +329,9 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
   });
   return placed;
 }
+// How high a hand lifts off the ledge at the middle of a shimmy reach.
+export const handLift = 0.06;
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
 // Hand placement on the held weapon while aiming. A shouldered gun pins the
 // trigger hand in front of the chest, then the off hand reaches along the
 // barrel. Distances are metres on the reference figure.

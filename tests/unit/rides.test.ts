@@ -277,9 +277,12 @@ it("brings down pieces that lose their support", () => {
   // Removing by hand settles too. A lone piece on the ground stays.
   const again = b.place(d, p)!;
   b.place({ ...d, slot: 4, y: 3 }, p);
+  // The first press warns that the roof would come down; the second removes.
+  b.manage(again, "Delete", p);
+  expect(b.note).toBe("Holds up 1 piece - remove again to collapse");
   b.manage(again, "Delete", p);
   expect(b.pieces).toEqual([apart]);
-  expect(b.note).toBe("Removed  /  1 collapsed");
+  expect(b.note).toBe("Removed Platform  +7 Wood  /  1 collapsed");
   b.clear();
 });
 it("crafts supplies from materials without overspending", () => {

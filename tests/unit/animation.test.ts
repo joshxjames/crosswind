@@ -195,6 +195,8 @@ it("maps every movement state to a clip", () => {
     "Climb",
     "LedgeHang",
     "Shimmy",
+    "ShimmyLeft",
+    "ShimmyRight",
     "Swing",
     "LedgeSwing",
     "WallRun",

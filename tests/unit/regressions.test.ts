@@ -53,8 +53,9 @@ it("shimmies straight across the seams of a built wall row", () => {
       move(p, new Set(p.y >= 1.36 ? ["KeyE"] : ["KeyE", "KeyW"]), 0, i === 0);
     const hang = p.y;
     let lowest = hang;
-    for (let i = 0; i < 230; i++) {
-      move(p, new Set(["KeyE", "KeyD"]), 0, false);
+    // Hand over hand at half a metre every half second.
+    for (let i = 0; i < 600; i++) {
+      move(p, new Set(["KeyD"]), 0, false);
       lowest = Math.min(lowest, p.y);
     }
     // Past two seams at the same height, still holding on.

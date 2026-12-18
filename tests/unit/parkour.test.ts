@@ -51,9 +51,13 @@ it("climbs, hangs, shimmies and jumps away", () => {
   until(p, "E W", () => p.y > 4.419);
   step(p, "E");
   expect(p.state).toBe("LedgeHang");
+  // D starts a hand-over-hand step; the body follows the reaching hand.
   step(p, "E D");
-  expect(p.x).toBeGreaterThan(-9);
-  step(p, "E", true);
+  expect(p.state).toBe("Shimmy");
+  until(p, "D", () => p.x > -8.9);
+  expect(p.tr.grip?.move?.kind).toBe("shimmy");
+  // A jump cuts the step short and pushes off the wall.
+  step(p, "", true);
   expect(p.vz).toBeLessThan(0);
 });
 it("cancels a mantle into a solid ceiling", () => {

@@ -119,6 +119,7 @@ export const fixed: [string, string][] = [
   ["Ctrl", "Also crouch, or slide while sprinting, unless bound to an action"],
   ["1 - 0", "Choose a piece in build mode"],
   ["Arrows", "Nudge a piece in build mode"],
+  ["Backspace", "Also removes a piece in build mode"],
 ];
 export type Bindings = { [id: string]: string };
 export const defaults = (): Bindings =>
@@ -208,6 +209,8 @@ export class Keymap {
       );
       if (build.length)
         return build.map((a) => ({ token: a.token, build: true }));
+      // Many laptop keyboards have no handy Delete key.
+      if (code === "Backspace") return [{ token: "Delete", build: true }];
     }
     const play = actions
       .filter((a) => a.context === "play" && this.bindings[a.id] === code)

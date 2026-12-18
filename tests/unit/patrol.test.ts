@@ -64,7 +64,7 @@ it("reroutes around a constructed wall and restores the short route after destru
   const detour = nav.route(agent.pos, p);
   expect(detour.length).toBeGreaterThan(direct.length);
   expect(detour.some((q) => Math.abs(q.x) >= 3)).toBe(true);
-  combat.damage({ target: s.target, amount: 200 });
+  combat.damage({ target: s.target, amount: s.max });
   nav.sync(combat.build.revision);
   expect(nav.route(agent.pos, p)).toEqual(direct);
   expect(patrol.canSee(agent, p)).toBe(true);

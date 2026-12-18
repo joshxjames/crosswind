@@ -348,10 +348,10 @@ async function run() {
     await page.keyboard.press("m");
     await built("Stone Wall");
     await place();
-    await built("170/170 HP");
+    await built("720/720 HP");
     await page.keyboard.press("9");
     await page.keyboard.press("j");
-    await built("Door 153/153 HP");
+    await built("Door 648/648 HP");
     await page.keyboard.press("u");
     await built("U Close");
     await page.keyboard.press("u");
@@ -362,10 +362,27 @@ async function run() {
     await built("Wood Wall");
     await place();
     await built("1 built");
+    // The aimed piece is in reach: the panel offers removal. The real key
+    // takes it away and refunds half; Backspace does the same.
+    await built("Delete Remove");
+    await page.keyboard.press("Delete");
+    await built("0 built");
+    await built("Removed Wall");
+    await place();
+    await built("1 built");
+    await page.keyboard.press("Backspace");
+    await built("0 built");
+    await place();
+    await built("1 built");
     await page.keyboard.press("z");
     await page.keyboard.press("5");
     await hud("8 / 32");
-    for (let i = 0; i < 3; i++) {
+    // Built walls are sturdy: a wood wall takes 25 pistol rounds.
+    for (let i = 0; i < 25; i++) {
+      if (i && i % 8 === 0) {
+        await page.keyboard.press("t");
+        await page.waitForTimeout(1300);
+      }
       await place();
       await page.waitForTimeout(360);
     }

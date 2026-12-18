@@ -107,6 +107,6 @@ export const pickups = [
 ];
 export const materials = [
   { name: "Wood", colour: "#cb854d", hp: 1, stock: 180 },
-  { name: "Stone", colour: "#a5b1c5", hp: 1.7, stock: 120 },
-  { name: "Metal", colour: "#497c93", hp: 2.5, stock: 90 },
+  { name: "Stone", colour: "#a5b1c5", hp: 2.4, stock: 120 },
+  { name: "Metal", colour: "#497c93", hp: 4, stock: 90 },
 ];

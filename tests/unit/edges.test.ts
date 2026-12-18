@@ -9,7 +9,10 @@ it("lowers from the roof to a hang, then releases", () => {
   for (let i = 0; i < 30; i++) move(p, keys, 0, false);
   expect(p.state).toBe("LedgeHang");
   expect(p.z).toBeLessThan(1.7);
+  // Letting go of every key keeps the hang; C drops.
   move(p, new Set(), 0, false);
+  expect(p.state).toBe("LedgeHang");
+  move(p, new Set(["KeyC"]), 0, false);
   expect(p.state).toBe("Fall");
 });
 it("rounds a roof corner without entering the wall", () => {

@@ -147,9 +147,16 @@ export class Cues {
       out.push({ name: "mantle", at });
     if (
       (now.roll && !was.roll) ||
-      (now.state !== was.state && now.state === "Roll")
+      (now.state !== was.state &&
+        (now.state === "Roll" || now.state === "LandRoll")) ||
+      // A dive roll scuffs when it meets the ground.
+      (now.action === "DiveRoll" && now.grounded && !was.grounded)
     )
       out.push({ name: "roll", at });
+    if (now.action === "DiveRoll" && was.action !== "DiveRoll")
+      out.push({ name: "whoosh", at });
+    if (now.state === "Flip" && was.state !== "Flip")
+      out.push({ name: "flip", at });
     if (now.state === "Slide" && was.state !== "Slide")
       out.push({ name: "slide", at });
     if (now.dive && !was.dive) out.push({ name: "whoosh", at });
@@ -310,6 +317,16 @@ export const recipes: { [name: string]: Recipe } = {
   whoosh: {
     layers: [noise(600, 2200, 0.16, 1.1, "bandpass", 2, { attack: 0.04 })],
   },
+  // The air rushing past through a front flip, rising then falling.
+  flip: {
+    layers: [
+      noise(450, 1600, 0.3, 0.9, "bandpass", 1.6, { attack: 0.1 }),
+      noise(1600, 500, 0.28, 0.6, "bandpass", 1.6, {
+        attack: 0.08,
+        delay: 0.22,
+      }),
+    ],
+  },
   swingHeavy: {
     layers: [noise(380, 1500, 0.26, 1.2, "bandpass", 2, { attack: 0.09 })],
   },
@@ -432,6 +449,15 @@ export const recipes: { [name: string]: Recipe } = {
     reach: 50,
   },
   remove: { layers: [noise(700, 300, 0.2, 1, "bandpass", 1)] },
+  // A built piece giving way: a low crack, then rubble settling.
+  crumble: {
+    layers: [
+      noise(1400, 200, 0.5, 1, "lowpass"),
+      tone("sine", 110, 45, 0.4, 0.6),
+      noise(2600, 900, 0.35, 0.4, "bandpass", 0.8, { delay: 0.1 }),
+    ],
+    reach: 80,
+  },
   repair: {
     layers: [
       noise(2100, 1900, 0.05, 1, "bandpass", 7),

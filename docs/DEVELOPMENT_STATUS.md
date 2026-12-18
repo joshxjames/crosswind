@@ -1,3 +1,18 @@
+# Play-testing fixes, fourth round
+
+- A caught ledge stays held with no keys down. Before, E had to stay held and hanging drained stamina, dropping the player after about 12 s. Letting go is now C, S at the lowest ledge, Space to jump away, or running out of stamina on moves. E is still held for wall runs, blank-wall grips and swings.
+- Shimmying is hand over hand: each 0.5 m step takes 0.5 s, the leading hand lets go and re-grips first, the body slides, then the trailing hand follows. Only one hand is ever off the ledge. Holding A or D chains steps.
+- Leaving a ledge 4.5 m or more above the ground below on foot plays a forward flip. It is only drawn: the path is the same with or without it, and a blink cuts it short. Ledge drops, gap jumps between tall roofs and rides do not flip.
+- Sprint and F is a dive roll: a small hop, the body tucks and rolls through the air and onto the ground, keeping speed, then back to the sprint. F without sprinting is the old roll.
+- Landing from about 2.5 to 8 m while moving rolls automatically, with half the fall damage, and runs on. Falls above that still do full damage and the tallest still kill. Enemies miss during dive and landing rolls as they do during a roll.
+- Deleting built pieces worked but most refusals were silent: nothing under the crosshair, a piece highlighted but more than 11 m from the player, or a piece that was not yours. Each now gives a message. The piece Delete would take is tinted red (amber when out of reach), and Backspace also removes. Removing a piece that holds others up asks for a second press, then brings them down; only the removed piece is refunded.
+- Built pieces are much harder to destroy. Stone has 2.4 times wood's health and metal 4 times. Bullets and arrows do 0.35 of their damage to pieces, melee 0.25, explosions 3 times. A wood wall takes 25 pistol shots, stone 60, metal 100; a grenade destroys a wood floor or window but no wall. Pieces darken as they weaken, chip dust where hit, crumble with dust, smoke and sound, and what they held up falls. Guards whose shots hit built cover damage it.
+- A second game tab opening while the first was still loading threw an error on the menu. It now waits for the menu.
+
+What this does not deliver: none of the new poses (shimmy, flip, dive roll, landing roll) or the destruction dust has been watched in play; they are checked by measured positions in tests. The removal highlight and Backspace removal were seen once in the preview pane. In one of four runs of the standalone-file suite the game was found paused after closing the pack, before the Ctrl crouch check, and the step timed out; the other three runs and the hosted suite passed.
+
+TypeScript, lint and 324 automated tests passed, including new tests for holding without keys, hand-over-hand shimmy, flips, dive and landing rolls, removal messages, destruction numbers, collapse and saved health. Chrome ran the local production suite and the standalone file.
+
 # Play-testing fixes, third round
 
 - Without mouse capture the camera now turns with mouse movement, as with a captured mouse, and the crosshair stays in the centre. This replaces the second round's cursor-positioned crosshair and edge turning. If the cursor is parked at the edge it last moved towards, the camera keeps turning slowly. The notice says to click the game to capture the mouse.

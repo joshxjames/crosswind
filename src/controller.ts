@@ -1,5 +1,5 @@
 import { solids, waters, type Box, type Water } from "./world";
-import { tick, traversal, surface, timed } from "./traversal";
+import { tick, traversal, surface, timed, rollTuning } from "./traversal";
 export { camera } from "./camera";
 export const dt = 1 / 60;
 const radius = 0.32;
@@ -25,6 +25,11 @@ export const spawn = () => ({
   respawns: 0,
   // Ticks before another ground slide may start.
   slideCool: 0,
+  // Ticks in the air since leaving the ground on foot, 0 otherwise; ticks
+  // left of the automatic front flip, and whether this airtime had one.
+  air: 0,
+  flip: 0,
+  flipped: false,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -247,6 +252,37 @@ function endSlide(p: Player) {
   p.tr.frames = 0;
   p.slideCool = slideTuning.cooldown;
 }
+// Off a high edge the figure front-flips on its own: within `window` ticks
+// of leaving the ground on foot, once the floor below both where the player
+// is and where they will be `ahead` seconds on is at least `drop` metres
+// down. The flip lasts `ticks`. It is only for show and never changes the
+// path, and a blink cuts it short.
+export const flipTuning = {
+  drop: 4.5,
+  ahead: 0.5,
+  window: 30,
+  ticks: 40,
+};
+// The highest surface under (x, z) that is below the player's feet.
+function floorUnder(
+  p: Player,
+  x: number,
+  z: number,
+  ground?: (p: Player) => number | undefined,
+) {
+  const at = { ...p, x, z };
+  let floor = ground?.(at) ?? -Infinity;
+  for (const b of solids) {
+    const span = bounds(at, b);
+    if (span && span.high <= p.y + 0.01) floor = Math.max(floor, span.high);
+  }
+  return floor;
+}
+// Back on the ground, holding on or swimming: the next airtime starts afresh.
+function settle(p: Player) {
+  p.air = p.flip = 0;
+  p.flipped = false;
+}
 export function move(
   p: Player,
   keys: Set<string>,
@@ -255,6 +291,8 @@ export function move(
   ground?: (p: Player) => number | undefined,
 ) {
   if (p.tr.blink) p.tr.blink--;
+  if (p.flip > 0) p.flip--;
+  const wasGrounded = p.grounded;
   // Read the crouch tap before the traversal tick records this tick's keys.
   const crouchTap = keys.has("KeyC") && !p.tr.pressed.has("KeyC");
   const wasSliding = p.tr.action === "Slide";
@@ -264,6 +302,7 @@ export function move(
   if (wasSliding && p.tr.action !== "Slide") p.slideCool = slideTuning.cooldown;
   if (held) {
     endSlide(p);
+    settle(p);
     // Holding on or riding gives the blink back for the next jump.
     p.tr.blinked = false;
     // Holding a wall or riding: not swimming, but the lungs still count.
@@ -283,12 +322,17 @@ export function move(
   );
   if (pool) {
     endSlide(p);
+    settle(p);
     return swim(p, keys, yaw, pool);
   }
   t.swim = false;
   breathe(p, false);
-  // Already in the air, a jump press is a blink.
-  if (!p.grounded && jump) blink(p, yaw);
+  // Already in the air, a jump press is a blink. It cuts a flip short.
+  if (!p.grounded && jump) {
+    const warps = t.warps;
+    blink(p, yaw);
+    if (t.warps !== warps) p.flip = 0;
+  }
   const side = +keys.has("KeyD") - +keys.has("KeyA");
   const forward = +keys.has("KeyW") - +keys.has("KeyS");
   const moving = !!(side || forward);
@@ -319,7 +363,10 @@ export function move(
     p.recovery = 0.6;
   }
   const sliding = t.action === "Slide";
-  const rolling = sliding || t.action === "Roll";
+  // Dive and landing rolls carry their speed through the roll.
+  const flowing = t.action === "DiveRoll" || t.action === "LandRoll";
+  const rolling = sliding || flowing || t.action === "Roll";
+  const carried = Math.hypot(p.vx, p.vz);
   const beam = p.grounded && surface(p)?.feature === "beam";
   const crouch = rolling || keys.has("KeyC") || blocked(p, p.y, 1.81);
   p.height = crouch ? 1.12 : 1.81;
@@ -374,7 +421,15 @@ export function move(
     p.vx += dx * rate;
     p.vz += dz * rate;
   }
-  if (rolling && !sliding) {
+  if (flowing) {
+    const R = rollTuning,
+      v = Math.min(
+        R.top,
+        Math.max(R.least, carried - (p.grounded ? R.friction * dt : 0)),
+      );
+    p.vx = v * Math.sin(p.facing);
+    p.vz = v * Math.cos(p.facing);
+  } else if (rolling && !sliding) {
     p.vx = 5.8 * Math.sin(p.facing);
     p.vz = 5.8 * Math.cos(p.facing);
   } else if (t.dive) {
@@ -442,19 +497,63 @@ export function move(
     if (impact > 4) {
       const soft = softUnder(p);
       const brace = t.roll > 0 && !soft;
+      // Coming down from a moderate height on the move, the figure rolls
+      // out of it like a tap of F would: a parkour landing that keeps its
+      // speed. Bigger falls are not softened, so they stay as deadly.
+      const R = rollTuning,
+        diving = t.action === "DiveRoll",
+        tumble =
+          !soft &&
+          !brace &&
+          !t.dive &&
+          !t.carry &&
+          (!t.action || diving) &&
+          impact >= R.landMin &&
+          impact <= R.landMax &&
+          Math.hypot(p.vx, p.vz) > R.landSpeed;
       const damage = Math.ceil(
-        Math.max(0, impact - 12) * 13 * (soft ? 0.08 : brace ? 0.5 : 1),
+        Math.max(0, impact - 12) *
+          13 *
+          (soft ? 0.08 : brace || tumble ? 0.5 : 1),
       );
       p.health = Math.max(0, p.health - damage);
       if (soft) timed(p, "SoftLanding", 24);
       else if (brace) timed(p, "Roll", 25);
-      else if (damage) timed(p, "HardLand", 22);
+      else if (tumble) {
+        // A dive roll already rolls out of its landing.
+        if (!diving) {
+          p.facing = Math.atan2(p.vx, p.vz);
+          timed(p, "LandRoll", R.landFrames);
+        }
+      } else if (damage) timed(p, "HardLand", 22);
       else if (impact > 9) timed(p, "Land", 4);
       t.roll = 0;
     }
     t.dive = false;
     p.vy = 0;
-  } else p.y = next;
+    settle(p);
+  } else {
+    p.y = next;
+    // Left the ground on foot: watch for a drop worth a flip.
+    if (wasGrounded) p.air = 0;
+    if (wasGrounded || p.air > 0) p.air++;
+    const F = flipTuning;
+    if (
+      p.air > 0 &&
+      p.air <= F.window &&
+      !p.flipped &&
+      !t.action &&
+      !t.dive &&
+      !t.blinked &&
+      !t.carry &&
+      p.y - floorUnder(p, p.x, p.z, ground) >= F.drop &&
+      p.y - floorUnder(p, p.x + p.vx * F.ahead, p.z + p.vz * F.ahead, ground) >=
+        F.drop
+    ) {
+      p.flip = F.ticks;
+      p.flipped = true;
+    }
+  }
   if (t.action === "Slide") {
     if (!p.grounded) endSlide(p);
     else {
@@ -486,6 +585,7 @@ export function move(
   if (t.action) p.state = t.action;
   else if (t.dive) p.state = "Dive";
   else if (t.blink) p.state = "Blink";
+  else if (p.flip > 0 && !p.grounded) p.state = "Flip";
   else if (beam && p.grounded) p.state = "Balance";
   else if (!p.grounded && p.vy > 0 && walking) p.state = "PrecisionJump";
   if (!p.health || p.y < -15)

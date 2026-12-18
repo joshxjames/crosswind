@@ -70,13 +70,13 @@ it("preserves damage fraction during edits and enforces ownership and repair cos
   const p = make(),
     b = c.build;
   const s = b.place(draft(0), p)!;
-  c.damage({ target: s.target, amount: 50 });
+  c.damage({ target: s.target, amount: 150 });
   b.mat = 2;
   const edited = b.manage(s, "KeyJ", p)!;
-  expect(edited.target.hp).toBe(125);
+  expect(edited.target.hp).toBe(600);
   const stock = b.stock[2];
   b.manage(edited, "KeyK", p);
-  expect(edited.target.hp).toBe(250);
+  expect(edited.target.hp).toBe(1200);
   expect(b.stock[2]).toBe(stock - 4);
   edited.owner = "other";
   b.manage(edited, "Delete", p);
@@ -99,7 +99,9 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   expect(p.grounded).toBe(true);
   expect(p.z).toBeGreaterThan(-15.8);
   c.slot = 4;
-  for (let i = 0; i < 3; i++) {
+  // Built walls are sturdy: a wood wall takes 25 pistol rounds.
+  for (let i = 0; i < 25; i++) {
+    c.bag[4].loaded = 8;
     c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1, z: p.z - 0.1 });
     for (let j = 0; j < 18; j++) c.step(p, new Set(), 0, 0, p);
   }
@@ -113,7 +115,7 @@ it("drops a grip after the wall breaks", () => {
     s = b.place(draft(0), p)!;
   for (let i = 0; i < 48; i++) move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
   expect(p.tr.grip).toBeTruthy();
-  c.damage({ target: s.target, amount: 120 });
+  c.damage({ target: s.target, amount: s.max });
   move(p, new Set(["KeyW", "KeyE"]), 0, false);
   expect(p.tr.grip).toBeNull();
   expect(p.grounded).toBe(false);
@@ -138,6 +140,6 @@ it("damages all stair segments as one structure", () => {
     s = b.place(draft(3), make())!;
   const hit = c.cast({ x: 20, y: 1.7, z: -18 }, { x: 0, y: 0, z: 1 }, 9);
   expect(hit.target).toBe(s.target);
-  c.damage({ target: hit.target!, amount: 150 });
+  c.damage({ target: hit.target!, amount: s.max });
   expect(s.bodies.some((part) => solids.includes(part))).toBe(false);
 });

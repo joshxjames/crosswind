@@ -83,7 +83,9 @@ stepMovers advances platforms once per simulation tick before movement. A ground
 
 Gliding lives in src/controller.ts. While jump is held, the fall is faster than the glide rate and the floor is more than two metres below, vertical speed is held at the glide rate, horizontal motion heads along the camera and stamina drains.
 
-Builder.settle marks the pieces that rest on the world, then repeatedly adds pieces resting on or socketed to a standing piece, using the placement rules. The rest are removed. It runs after a piece is destroyed or deleted, not after an edit in place or a checkpoint restore.
+Builder.settle marks the pieces that rest on the world, then repeatedly adds pieces resting on or socketed to a standing piece, using the placement rules. The rest are removed. It runs after a piece is destroyed or deleted, not after an edit in place or a checkpoint restore. Builder.supports counts what would fall by taking a piece out of the solids list, running a dry settle and putting it back at the same index; it is cached per piece and revision because the renderer asks every frame. A remove that would bring others down is armed by the first press and carried out by a second while the warning shows.
+
+Combat.damage takes an optional source (shot, melee or blast). Against a structure it scales the amount by structureDamage, which is what makes built pieces sturdy; with no source the amount is applied as it is, as unit tests and scripted damage expect. Explosions measure structures from their nearest face. Each hit on a structure leaves a chip on Builder.chips that src/buildVisuals.ts drains for dust; it also swaps the material of a worn piece for a darker one in four steps and raises dust and smoke for pieces that leave with no health. Checkpoints store structure health as a fraction of its maximum, so retuning health needs no save version.
 
 Inventory.craft checks every ingredient before spending any. Recipes are data in src/inventory.ts.
 

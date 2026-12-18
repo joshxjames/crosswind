@@ -5,15 +5,17 @@ import { climbGap, hangDrop, holds, reachUp, standoff } from "./holds";
 // `hold` is the height of the ledge in the hands: the box top when unset.
 type Face = { b: Box; x: number; z: number; hold?: number };
 // A timed move from one hold to the next: up or down a storey with one leg
-// stepping on the wall, or the pull up over the top. The body follows a
-// fixed curve over `ticks`, so the camera and collision move smoothly.
+// stepping on the wall, the pull up over the top, or one hand-over-hand
+// step sideways along the ledge. The body follows a fixed curve over
+// `ticks`, so the camera and collision move smoothly.
 export type Move = {
-  kind: "up" | "down" | "mantle";
+  kind: "up" | "down" | "mantle" | "shimmy";
   from: Point;
   to: Point;
   tick: number;
   ticks: number;
-  // The stepping leg: -1 left, 1 right. It alternates every move.
+  // The stepping leg: -1 left, 1 right. It alternates every move. For a
+  // shimmy step, the side it goes to, which is also the hand that leads.
   leg: number;
   // The hold the hands leave and the one they take.
   release: number;
@@ -38,10 +40,28 @@ export const climbTicks = 54,
   descendTicks = 48,
   mantleTicks = 48,
   settleTicks = 10;
+// A shimmy step: half a metre sideways in half a second, hand over hand.
+export const shimmyTicks = 30,
+  shimmyStep = 0.5;
 const smooth = (t: number) => {
   const k = Math.min(1, Math.max(0, t));
   return k * k * (3 - 2 * k);
 };
+const unit = (t: number) => Math.min(1, Math.max(0, t));
+// Where each part of a shimmy step is at progress k, as raw 0 to 1 phases:
+// the leading hand lets go, reaches sideways and grips again as the body
+// starts over, the body slides across between the hands, then the trailing
+// hand lets go and follows as the body arrives. The two
+// hands are never off the ledge at the same time.
+export const shimmyLead = [0.04, 0.36],
+  shimmyTrail = [0.56, 0.9];
+export function shimmyPhase(k: number) {
+  return {
+    lead: unit((k - shimmyLead[0]) / (shimmyLead[1] - shimmyLead[0])),
+    body: smooth((k - 0.08) / 0.8),
+    trail: unit((k - shimmyTrail[0]) / (shimmyTrail[1] - shimmyTrail[0])),
+  };
+}
 // How far through its rise the body is at progress k of a move. Up: the
 // leg steps up first while the body barely lifts, then the push carries it
 // to the next hang and it settles there. Down: the body lowers first and
@@ -67,7 +87,7 @@ export function along(m: Move, k: number): Point {
       z: m.from.z + (m.to.z - m.from.z) * h,
     };
   }
-  const r = rise(m.kind, k);
+  const r = m.kind === "shimmy" ? shimmyPhase(k).body : rise(m.kind, k);
   return {
     x: m.from.x + (m.to.x - m.from.x) * r,
     y: m.from.y + (m.to.y - m.from.y) * r,
@@ -407,7 +427,10 @@ export function tick(
     const { x, z, b } = g;
     if (!solids.includes(b) || keys.has("KeyC") || p.stamina <= 0)
       return release();
-    p.stamina = Math.max(0, p.stamina - 0.14);
+    // Swinging and running along a wall tire the arms. Hanging from a
+    // ledge is free: only the moves themselves cost stamina.
+    if (g.kind !== "wall" || p.state === "WallRun")
+      p.stamina = Math.max(0, p.stamina - 0.14);
     if (g.kind === "pendulum") {
       const velocity = g.omega * 1.58;
       if (jump || !hold)
@@ -458,18 +481,28 @@ export function tick(
       return true;
     }
     // A climbing move runs to the end once started. Only C, an empty
-    // stamina bar or a lost wall lets go part way.
+    // stamina bar or a lost wall lets go part way. A shimmy step can also
+    // be cut short by a jump, and stops where something is in the way.
     const m = g.move;
-    if (m) {
+    if (m?.kind === "shimmy" && jump) g.move = undefined;
+    else if (m) {
       // A fresh press of W or S during the move is taken when it ends.
       if (press) g.queue = press;
       m.tick++;
-      if (advance(along(m, m.tick / m.ticks)) < 0) return release();
+      if (advance(along(m, m.tick / m.ticks)) < 0) {
+        if (m.kind !== "shimmy") return release();
+        g.move = undefined;
+        p.state = "LedgeHang";
+        return true;
+      }
       if (m.tick < m.ticks) return true;
       g.move = undefined;
       if (m.kind === "mantle") return release();
       p.state = "Climb";
-      return true;
+      // A finished shimmy step goes straight on to the next while A or D
+      // is held, in the same tick, so the steps chain without a pause.
+      if (m.kind !== "shimmy") return true;
+      p.state = "LedgeHang";
     }
     if (g.path.length) {
       const status = advance(
@@ -482,7 +515,11 @@ export function tick(
         return release(x * speedAfter(p.state), 0, z * speedAfter(p.state));
       return true;
     }
-    if (!hold) return release();
+    // A caught ledge is held with no key down: only C, S at the lowest
+    // hold, a jump or an empty stamina bar lets go. Running along a blank
+    // wall still needs the grab key held.
+    if (!hold && (p.state === "WallRun" || g.hold === undefined))
+      return release();
     if (jump) {
       const lateral = side * 5;
       return release(-x * 5 + z * lateral, 8, -z * 5 - x * lateral);
@@ -501,7 +538,7 @@ export function tick(
     // Start a timed move to hold `to` on box `on`.
     const held = g;
     function start(kind: Move["kind"], to: Point, grab: number, on: Box) {
-      t.leg = -t.leg;
+      if (kind !== "shimmy") t.leg = -t.leg;
       held.move = {
         kind,
         from: { x: p.x, y: p.y, z: p.z },
@@ -512,14 +549,17 @@ export function tick(
             ? climbTicks
             : kind === "down"
               ? descendTicks
-              : mantleTicks,
-        leg: t.leg,
+              : kind === "shimmy"
+                ? shimmyTicks
+                : mantleTicks,
+        leg: kind === "shimmy" ? side : t.leg,
         release: h,
         grab,
       };
       held.hold = grab;
       held.b = on;
-      p.state = kind === "mantle" ? "Mantle" : "Climb";
+      p.state =
+        kind === "mantle" ? "Mantle" : kind === "shimmy" ? "Shimmy" : "Climb";
     }
     if (p.state === "WallRun" && side && g.angle++ < 40) {
       if (advance(point(p, z * side * 0.11, p.y + 0.035, -x * side * 0.11)) < 0)
@@ -546,7 +586,14 @@ export function tick(
       p.state = "Climb";
       return true;
     }
-    if (side && keys.has("ShiftLeft") && p.y >= hang - 0.001 && b.h > 1.65) {
+    // The lateral swing is held with E, so it needs E down to start.
+    if (
+      side &&
+      hold &&
+      keys.has("ShiftLeft") &&
+      p.y >= hang - 0.001 &&
+      b.h > 1.65
+    ) {
       g.kind = "pendulum";
       g.pivot = { x: p.x, y: p.y + 1.58, z: p.z };
       g.angle = 0;
@@ -555,18 +602,35 @@ export function tick(
       return true;
     }
     if (side) {
-      p.state = "Shimmy";
+      // One hand-over-hand step along the ledge, as far as the end of it.
       const span = Math.abs(z * b.w + x * b.d) / 2;
       const along = ((p.x - b.x) * z - (p.z - b.z) * x) * side;
-      const next = along >= span - 0.06 && continuing(b, p, x, z, side, h);
-      if (next) {
-        // Carry straight on across the seam.
-        g.b = next;
-        if (advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0)
-          return release();
-      } else if (along >= span) {
-        const tx = z * side,
-          tz = -x * side;
+      const tx = z * side,
+        tz = -x * side;
+      let reach = shimmyStep,
+        on = b;
+      if (along + reach > span) {
+        // Carry straight on across the seam onto the next piece of a flush
+        // wall, or stop at the end of this one.
+        const ahead = point(p, tx * (reach - 0.12), p.y, tz * (reach - 0.12));
+        const next = continuing(b, ahead, x, z, side, h);
+        if (next) on = next;
+        else reach = Math.max(0, span - along);
+      }
+      // Something in the way along the ledge, such as a wall meeting this
+      // one: the step stops short of it.
+      const clear = (d: number) =>
+        [0.25, 0.5, 0.75, 1].every(
+          (f) =>
+            !blocked({ ...p, x: p.x + tx * d * f, z: p.z + tz * d * f }, p.y),
+        );
+      while (reach > 0.1 && !clear(reach)) reach -= 0.1;
+      if (reach > 0.1) {
+        start("shimmy", point(p, tx * reach, p.y, tz * reach), h, on);
+        p.stamina = Math.max(0, p.stamina - 0.5);
+      } else if (along >= span - 0.1 && on === b) {
+        // Round the corner at the end of the ledge onto the next face.
+        p.state = "Shimmy";
         const corner = point(
           p,
           tx * (span + 0.4 - along),
@@ -577,10 +641,7 @@ export function tick(
         g.x = -tx;
         g.z = -tz;
         p.facing = Math.atan2(g.x, g.z);
-      } else if (
-        advance(point(p, z * side * 0.045, p.y, -x * side * 0.045)) < 0
-      )
-        return release();
+      } else p.state = "LedgeHang";
     } else if (climb > 0) {
       // Up to the next hold, if one is in reach: hands on the ledge, one
       // foot up on the wall, push up and take the next ledge. At the last
@@ -617,7 +678,24 @@ export function tick(
   if (roll && !p.grounded) t.roll = 18;
   // The ground slide starts in the controller, which knows about sprinting.
   if (!t.action && p.grounded && roll && p.stamina >= 8) {
-    timed(p, "Roll", 25);
+    const R = rollTuning;
+    if (
+      keys.has("ShiftLeft") &&
+      speed > R.diveEntry &&
+      !t.carry &&
+      !p.exhausted &&
+      p.height > 1.7
+    ) {
+      // Out of a sprint the roll is a dive roll: a hop forward, tucking
+      // through the air and rolling out on landing.
+      timed(p, "DiveRoll", R.diveFrames);
+      p.facing = Math.atan2(p.vx, p.vz);
+      const v = Math.min(R.top, speed + R.boost);
+      p.vx = v * Math.sin(p.facing);
+      p.vz = v * Math.cos(p.facing);
+      p.vy = R.hop;
+      p.grounded = false;
+    } else timed(p, "Roll", 25);
     p.stamina -= 8;
     p.recovery = 0.6;
     if (speed < 1) p.facing = yaw;
@@ -632,6 +710,25 @@ export function tick(
   }
   return false;
 }
+// Rolls that keep their momentum. A dive roll starts from a sprint faster
+// than `diveEntry` with a hop of `hop` m/s and `boost` m/s more speed, up to
+// `top`, and lasts `diveFrames` ticks. A landing roll lasts `landFrames`.
+// Either keeps its speed between `least` and `top`, losing `friction` m/s²
+// on the ground. Falls landing between `landMin` and `landMax` m/s, moving
+// faster than `landSpeed` m/s across the ground, roll out automatically.
+export const rollTuning = {
+  diveEntry: 7.5,
+  hop: 4.6,
+  boost: 0.6,
+  top: 10,
+  diveFrames: 48,
+  landFrames: 24,
+  least: 4,
+  friction: 2,
+  landMin: 10,
+  landMax: 18,
+  landSpeed: 2,
+};
 function speedAfter(state: string) {
   return state === "SprintVault" ? 8 : state === "Mantle" ? 0 : 4;
 }

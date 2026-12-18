@@ -307,10 +307,43 @@ export class Patrol {
   }
   private strike(a: Agent, p: Player, yaw: number) {
     a.cooldown = a.role === "Ranged" ? 84 : 54;
+    if (a.role === "Ranged" && dist(a.pos, p) <= a.profile.range + 0.2) {
+      // A shot at a player behind built cover hits the cover instead.
+      const c = this.combat,
+        from = pt(a.pos.x, a.pos.z, a.pos.y + 1.52),
+        aim = pt(p.x, p.z, p.y + p.height * 0.68),
+        length = dist(from, aim) || 0.001;
+      const hit = c.cast(
+        from,
+        pt(
+          (aim.x - from.x) / length,
+          (aim.z - from.z) / length,
+          (aim.y - from.y) / length,
+        ),
+        length,
+        a.target.body,
+      );
+      if (hit.target?.kind === "structure") {
+        c.traces.push({
+          from: pt(from.x, from.z, from.y - 0.12),
+          to: hit.point,
+          life: 7,
+        });
+        c.cue("pistol", a.pos);
+        c.damage({
+          target: hit.target,
+          // A pistol round, as the player's.
+          amount: 35,
+          source: "shot",
+          at: hit.point,
+        });
+        return;
+      }
+    }
     if (
       !this.canSee(a, p, false) ||
       dist(a.pos, p) > a.profile.range + 0.2 ||
-      p.state === "Roll"
+      ["Roll", "DiveRoll", "LandRoll"].includes(p.state)
     )
       return;
     const c = this.combat;

@@ -166,11 +166,13 @@ async function launch() {
   const profile = () => vault.save.profile;
   // One tab saves at a time: the newest. An older tab hears about it and
   // stops writing, so two tabs cannot overwrite each other's career.
+  let menuReady = false;
   if (typeof BroadcastChannel !== "undefined") {
     const channel = new BroadcastChannel("crosswind-save");
     channel.onmessage = () => {
       if (vault.writable) vault.status = "elsewhere";
-      menuState();
+      // Another tab can open while this one is still loading the menu.
+      if (menuReady) menuState();
     };
     channel.postMessage("opened");
   }
@@ -596,6 +598,7 @@ async function launch() {
     document.exitPointerLock();
   }
   const resumeButton = document.querySelector<HTMLButtonElement>("#resume")!;
+  menuReady = true;
   const missionsButton =
     document.querySelector<HTMLButtonElement>("#missions")!;
   const career = board(
@@ -1243,7 +1246,11 @@ async function launch() {
             " HP" +
             (s.slot === 8
               ? " / " + keymap.label("door") + (s.open ? " Close" : " Open")
-              : "")
+              : "") +
+            " / " +
+            (build.removable === s
+              ? keymap.label("remove") + " Remove"
+              : build.refusal(s, p))
           : "");
       hint.textContent = build.ticks
         ? build.note
