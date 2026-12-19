@@ -242,8 +242,8 @@
       ],
       "scale": 1,
       "triangles": 700,
-      "bytes": 908660,
-      "sha256": "d83674f9c9d11b4a768c341367ac4a9066ad2d7c5d0e37467c95bfb111617446",
+      "bytes": 912616,
+      "sha256": "e91c858a4ed7da2e62fe6fafb60219d51d8a717b70598dd32c5bb2c26e3fd624",
       "collision": null,
       "materials": [
         "vertex"

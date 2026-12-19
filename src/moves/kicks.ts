@@ -19,7 +19,7 @@ export const kickTiming: { [k in Kick]: { ticks: number; hits: number[] } } = {
   sideKick: { ticks: 24, hits: [11] },
   axeKick: { ticks: 28, hits: [15] },
   spinKick: { ticks: 34, hits: [20] },
-  flyingKick: { ticks: 32, hits: [12] },
+  flyingKick: { ticks: 32, hits: [14] },
 };
 // Upward speed of the flying kick's leap, in metres per second: up and down
 // again in about 27 ticks, the blow landing near the top.
@@ -440,55 +440,132 @@ const plans: { [k in Kick]: Plan } = {
       ],
     ],
   },
-  // Off a sprint: a spring off the left foot, the right knee driven up and
-  // the leg shot out straight at chest height in the air, the left tucked
-  // under, then both knees taking the landing.
+  // Off a sprint: a spring off the left foot, the body turning side on in
+  // the air with the right side to the mark and leaning away from it, the
+  // left leg tucked under. The right knee is drawn up to the chest, the foot
+  // by the hip, then the leg is shot out straight, heel first at chest
+  // height, while still in the air; folded back, the body turns square
+  // again to come down on both feet and run on.
   flyingKick: {
     keys: [
+      // The spring: the right knee driving up, the left leg pushing off.
       [
-        0.12,
+        0.1,
         {
-          root: [0, -0.04, 0.04],
-          hips: [0, 6],
-          spine: [10],
-          chest: [6],
-          head: [-8],
-          legL: [8, 0, -4],
-          shinL: [16],
-          footL: [10],
-          legR: [-78, 0, 6],
-          shinR: [104],
-          footR: [-6],
+          root: [0, -0.03, 0.04],
+          hips: [0, -12],
+          spine: [8],
+          chest: [4],
+          head: [-4, 8],
+          legL: [10, 0, -4],
+          shinL: [18],
+          footL: [14],
+          legR: [-62, 0, 14],
+          shinR: [96],
+          footR: [-8],
         },
       ],
+      // Turning side on, both legs drawing up.
+      [
+        0.22,
+        {
+          root: [0, 0.04, 0.04],
+          hips: [0, -62, -6],
+          spine: [-4, 10, 10],
+          chest: [-2, 8, 4],
+          head: [0, 40, -6],
+          legL: [-56, 0, -10],
+          shinL: [112],
+          footL: [6],
+          legR: [-40, 0, 80],
+          shinR: [136],
+          footR: [-10],
+        },
+      ],
+      // The chamber: side on, the right knee pulled up high, the foot
+      // tucked in by the hip, the left leg folded under.
+      [
+        0.33,
+        {
+          root: [0, 0.08, 0.04],
+          hips: [0, -84, -8],
+          spine: [-6, 6, 14],
+          chest: [-4, 4, 6],
+          head: [0, 70, -12],
+          legL: [-72, 0, -10],
+          shinL: [124],
+          footL: [10],
+          legR: [0, 0, 120],
+          shinR: [148],
+          footR: [-12],
+        },
+      ],
+      // The blow: the leg driven out straight, heel first at the chest.
       [
         h("flyingKick"),
         {
-          root: [0, 0.08, 0.08],
-          hips: [0, 4],
-          spine: [-10],
-          chest: [-8],
-          head: [12],
-          legL: [-34, 0, -6],
-          shinL: [112],
+          root: [0, 0.1, 0.02],
+          hips: [0, -88, -10],
+          spine: [-4, 8, 18],
+          chest: [-4, 6, 8],
+          head: [0, 70, -16],
+          legL: [-66, 0, -10],
+          shinL: [120],
           footL: [10],
-          legR: [-88, 0, -2],
+          legR: [-20, 0, 92],
           shinR: [2],
-          footR: [-34],
+          footR: [-22],
         },
       ],
+      // Held out a moment.
       [
-        0.6,
+        0.53,
         {
-          root: [0, 0.04, 0.06],
-          spine: [-2],
-          head: [4],
-          legL: [-40, 0, -6],
-          shinL: [80],
-          footL: [0],
-          legR: [-62, 0, 6],
-          shinR: [86],
-          footR: [-10],
+          root: [0, 0.08, 0.02],
+          hips: [0, -86, -8],
+          spine: [-4, 8, 16],
+          chest: [-4, 6, 6],
+          head: [0, 68, -14],
+          legL: [-62, 0, -10],
+          shinL: [116],
+          footL: [10],
+          legR: [-16, 0, 88],
+          shinR: [12],
+          footR: [-20],
+        },
+      ],
+      // Folded back to the chamber.
+      [
+        0.63,
+        {
+          root: [0, 0.06, 0.04],
+          hips: [0, -70, -6],
+          spine: [-4, 10, 10],
+          chest: [-2, 8, 4],
+          head: [0, 44, -8],
+          legL: [-54, 0, -8],
+          shinL: [104],
+          footL: [6],
+          legR: [-10, 0, 108],
+          shinR: [140],
+          footR: [-12],
+        },
+      ],
+      // Squared up again, both legs reaching down for the ground.
+      [
+        0.75,
+        {
+          root: [0, 0.02, 0.04],
+          hips: [0, -10],
+          spine: [4],
+          chest: [2],
+          head: [-2, 6],
+          legL: [-34, 0, -6],
+          shinL: [52],
+          footL: [-10],
+          legR: [-22, 0, 8],
+          shinR: [48],
+          footR: [-16],
         },
       ],
     ],

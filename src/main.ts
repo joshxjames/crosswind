@@ -770,10 +770,9 @@ async function launch() {
     const b = combat.build;
     if (code === "Fire" || code === "Aim") {
       if (b.active) {
-        if (code === "Aim") {
-          b.active = false;
-          b.cursor = undefined;
-        } else {
+        // In build mode the aim key arrives as remove instead, and Z
+        // leaves build mode.
+        if (code === "Fire") {
           b.aim(p, lastEye, aimYaw, aimPitch);
           if (p.tr.grip || p.tr.dive || p.tr.action)
             b.notify("Finish movement first");
@@ -1268,7 +1267,9 @@ async function launch() {
               : "") +
             " / " +
             (build.removable === s
-              ? keymap.label("remove") + " Remove"
+              ? (keymap.removes("aim") ? keymap.label("aim") + " / " : "") +
+                keymap.label("remove") +
+                " Remove"
               : build.refusal(s, p))
           : "");
       hint.textContent = build.ticks

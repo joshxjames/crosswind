@@ -193,4 +193,26 @@ it("writes the hint bar from the current keys", () => {
   expect(moved.hints(false)).toContain("X COLLECT");
   expect(moved.hints(false)).not.toContain("G COLLECT");
   expect(moved.hints(true)).toContain("TAB EXIT");
+  expect(map.hints(true)).toContain("RIGHT MOUSE / DELETE REMOVE");
+});
+it("makes right mouse remove in build mode and aim outside it", () => {
+  const map = new Keymap();
+  expect(map.tokens("Mouse2", true)).toEqual([
+    { token: "Delete", build: true },
+  ]);
+  expect(map.tokens("Mouse2", false)).toEqual([{ token: "Aim", build: false }]);
+  // The remove key itself still works, and releasing right mouse lets go
+  // of aim whichever mode it was pressed in.
+  expect(tokens(map, "Delete", true)).toEqual(["Delete"]);
+  expect(map.held("Mouse2")).toEqual(["Aim"]);
+  expect(map.removes("aim")).toBe(true);
+  // The removal follows the aim key when it is moved.
+  const moved = new Keymap({ ...defaults(), aim: "KeyT" });
+  expect(tokens(moved, "KeyT", true)).toEqual(["Delete"]);
+  expect(tokens(moved, "Mouse2", true)).toEqual([]);
+  // A build action bound to the aim key keeps it.
+  const taken = new Keymap({ ...defaults(), rotate: "Mouse2" });
+  expect(tokens(taken, "Mouse2", true)).toEqual(["KeyQ"]);
+  expect(taken.removes("aim")).toBe(false);
+  expect(taken.hints(true)).toContain("| DELETE REMOVE");
 });

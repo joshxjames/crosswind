@@ -370,8 +370,8 @@ async function run() {
     await place();
     await built("1 built");
     // The aimed piece is in reach: the panel offers removal. The real key
-    // takes it away and refunds half; Backspace does the same.
-    await built("Delete Remove");
+    // takes it away and refunds half; Backspace and right mouse do the same.
+    await built("Right mouse / Delete Remove");
     await page.keyboard.press("Delete");
     await built("0 built");
     await built("Removed Wall");
@@ -381,6 +381,15 @@ async function run() {
     await built("0 built");
     await place();
     await built("1 built");
+    // Right mouse removes once per press and stays in build mode. Held, it
+    // takes nothing more: the piece placed under it survives.
+    await page.mouse.down({ button: "right" });
+    await built("0 built");
+    await place();
+    await built("1 built");
+    await page.waitForTimeout(300);
+    await built("1 built");
+    await page.mouse.up({ button: "right" });
     await page.keyboard.press("z");
     // Built walls are sturdy: a wood wall takes two bombs at its foot. Each
     // burns for three seconds before it goes off.

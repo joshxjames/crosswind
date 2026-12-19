@@ -1,3 +1,10 @@
+# Right-click removal and side flying kick
+
+- In build mode right mouse (the aim key, following a rebind) removes the highlighted piece through the same path as Delete: one removal per click, two clicks for a piece holding others up, the same refusal notices. It no longer leaves build mode; Z does. Outside build mode right mouse still aims, blocks and draws.
+- The flying kick is a side flying kick for all three weapons: it turns side-on in the air (hips about 85–88°), chambers the knee to the chest, shoots the leg out heel first and lands the hit at full extension at the top of the jump (hit tick 14, 12 ticks before touchdown), then folds back and turns square to land. Timing, damage and stamina are otherwise unchanged.
+
+What this does not deliver: neither change was watched in play. The e2e covers right-click removal and that a held right button does not repeat, but not the two-click confirm by right mouse. The kick was checked as joint positions in tests; on the way down the kicking foot swings out about 0.5 m to the side, which may need a look.
+
 # Foot-plant climbing, kicks, flying kick, low flips and bow hold
 
 - Climbing up is a step: one knee lifts and plants the foot on the held ledge, the leg drives the body up, the opposite hand catches the next ledge and the other follows (63 ticks). The stepping leg alternates. Climbing down crouches, reaches one leg down onto the lower ledge, sinks and the hands catch it (60 ticks). Holds under 2 m apart, such as build stacks, take a shorter move with no foot plant. A brief hands-free moment is unavoidable with 3 m storeys.

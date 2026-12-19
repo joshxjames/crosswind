@@ -133,7 +133,7 @@ export const fixed: [string, string][] = [
   ["Ctrl", "Also crouch, or slide while sprinting, when no action uses it"],
   ["1 - 0", "Choose a piece in build mode"],
   ["Arrows", "Nudge a piece in build mode"],
-  ["Backspace", "Also removes a piece in build mode"],
+  ["Backspace", "Also removes a piece in build mode, as does the aim key"],
 ];
 export type Bindings = { [id: string]: string };
 export const defaults = (): Bindings =>
@@ -230,8 +230,8 @@ export class Keymap {
     return keyLabel(this.key(id));
   }
   // The tokens a physical key stands for right now. In build mode the
-  // number and arrow keys are fixed, and a build action on the key wins
-  // over a play action on the same key.
+  // number and arrow keys are fixed, a build action on the key wins over a
+  // play action on the same key, and Backspace and the aim key remove.
   tokens(code: string, building: boolean): Hit[] {
     code = normalise(code);
     if (building) {
@@ -242,14 +242,28 @@ export class Keymap {
       );
       if (build.length)
         return build.map((a) => ({ token: a.token, build: true }));
-      // Many laptop keyboards have no handy Delete key.
-      if (code === "Backspace") return [{ token: "Delete", build: true }];
+      // Many laptop keyboards have no handy Delete key. The aim key,
+      // right mouse by default, removes too, opposite attack placing.
+      if (code === "Backspace" || code === this.bindings.aim)
+        return [{ token: "Delete", build: true }];
     }
     const play = actions
       .filter((a) => a.context === "play" && this.bindings[a.id] === code)
       .map((a) => ({ token: a.token, build: false }));
     const alias = this.alias(code);
     return play.length || !alias ? play : [{ token: alias, build: false }];
+  }
+  // Whether the key bound to an action removes a piece in build mode: the
+  // aim key does unless a build action has taken it.
+  removes(id: string) {
+    const code = this.key(id);
+    return (
+      code !== this.key("remove") &&
+      !/^(Digit\d|Arrow.+)$/.test(code) &&
+      !actions.some(
+        (a) => a.context === "build" && this.bindings[a.id] === code,
+      )
+    );
   }
   // Every token the key could have pressed, for releasing it.
   held(code: string) {
@@ -288,7 +302,16 @@ export class Keymap {
   hints(building: boolean) {
     const rows = actions
       .filter((a) => a.hint && a.context === (building ? "build" : "play"))
-      .map((a) => this.label(a.id).toUpperCase() + " " + a.hint!.toUpperCase());
+      .map(
+        (a) =>
+          (a.id === "remove" && this.removes("aim")
+            ? this.label("aim") + " / "
+            : ""
+          ).toUpperCase() +
+          this.label(a.id).toUpperCase() +
+          " " +
+          a.hint!.toUpperCase(),
+      );
     return building
       ? [
           this.label("attack").toUpperCase() + " PLACE",

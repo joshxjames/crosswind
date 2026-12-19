@@ -353,6 +353,96 @@ it.each([
     expect(m.legs).toBe(1);
   },
 );
+it.each([
+  ["fists", fists, "fistFlyingKick"],
+  ["dagger", dagger, "daggerFlyingKick"],
+  ["sword", sword, "swordFlyingKick"],
+])(
+  "side-kicks in the air with the %s: side on, chambered, then shot out",
+  (_, slot, clip) => {
+    const kick = movesets[weapons[slot].name]!.run as Move;
+    expect(kick.clip).toBe(clip);
+    const at = (i: number) =>
+      solve(rig, sample(clips[clip], i / kick.ticks, rig, restPose()));
+    // The facing of a bone, in degrees: 0 straight ahead, negative turned
+    // to the right so the right side leads.
+    const yaw = (s: ReturnType<typeof at>, bone: number) => {
+      const f = rotate(s.turn[bone], [0, 0, 1]);
+      return (Math.atan2(f[0], f[2]) * 180) / Math.PI;
+    };
+    const hit = kick.hits[0];
+    // The chamber, before the blow: the right knee up above the hips, the
+    // foot drawn in by the hip at its height.
+    const chambered = (i: number) => {
+      const s = at(i),
+        hips = s.at[index.Hips],
+        knee = s.at[index.RightLowerLeg],
+        foot = s.at[index.RightFoot];
+      return (
+        knee[1] > hips[1] &&
+        knee[2] - hips[2] > 0.35 &&
+        Math.abs(foot[1] - hips[1]) < 0.15 &&
+        Math.hypot(foot[0] - hips[0], foot[2] - hips[2]) < 0.4
+      );
+    };
+    const chamber = [...Array(hit).keys()].filter(chambered);
+    expect(chamber.length, clip).toBeGreaterThanOrEqual(2);
+    expect(hit - chamber[0], clip).toBeGreaterThanOrEqual(3);
+    // Side on from the chamber through the blow, hips and chest turned the
+    // right side forward, leaning back away from the mark.
+    for (let i = chamber[0]; i <= hit + 2; i++) {
+      const s = at(i);
+      expect(yaw(s, index.Hips), clip + " @" + i).toBeLessThan(-60);
+      expect(yaw(s, index.Chest), clip + " @" + i).toBeLessThan(-60);
+      expect(s.at[index.Head][2], clip + " @" + i).toBeLessThan(
+        s.at[index.Hips][2],
+      );
+    }
+    // At the blow the leg is shot out straight ahead, the foot far out in
+    // front of the hips at their height, well past where it was chambered.
+    const blow = at(hit),
+      hips = blow.at[index.Hips],
+      foot = blow.at[index.RightFoot];
+    expect(foot[2] - hips[2], clip).toBeGreaterThan(0.85);
+    expect(Math.abs(foot[0] - hips[0]), clip).toBeLessThan(0.2);
+    expect(foot[1] - hips[1], clip).toBeGreaterThan(-0.3);
+    expect(
+      foot[2] - at(chamber[0]).at[index.RightFoot][2],
+      clip,
+    ).toBeGreaterThan(0.6);
+    // In the game: the blow lands with the player still in the air, and the
+    // body is turned square again before the feet come down.
+    const { p, c, keys, tick } = sprint(slot);
+    for (let i = 0; i < 40; i++) tick(keys);
+    expect(p.state).toBe("Sprint");
+    tick(new Set([...keys, "Fire"]));
+    expect(c.move).toBe(kick);
+    // The clip's tick on each step, as the motion driver scrubs it.
+    const played = () => kick.ticks - c.swing;
+    let struck = false;
+    while (!p.grounded) {
+      const was = played();
+      tick(keys);
+      expect(c.move, clip).toBe(kick);
+      if (!struck && kick.ticks - c.swing >= hit) {
+        struck = true;
+        expect(p.grounded, clip).toBe(false);
+      }
+      if (p.grounded) {
+        // The last tick played in the air, and the tick touching down.
+        expect(played() - hit, clip).toBeGreaterThan(6);
+        const square = yaw(at(0), index.Hips);
+        for (const i of [was, played()])
+          for (const bone of [index.Hips, index.Chest])
+            expect(
+              Math.abs(yaw(at(i), bone) - square),
+              clip + " @" + i,
+            ).toBeLessThan(15);
+      }
+    }
+    expect(struck, clip).toBe(true);
+  },
+);
 it("carries the sprint on through the flying kick", () => {
   const { p, c, keys, tick } = sprint(fists);
   for (let i = 0; i < 40; i++) tick(keys);

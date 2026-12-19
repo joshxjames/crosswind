@@ -156,9 +156,9 @@ it("removes an unsupported piece with the remove key and refunds half", () => {
   // Aim from behind the player at the wall, as the camera does.
   b.aim(p, { x: 20.45, y: 2.66, z: -22.8 }, 0, 0.29);
   expect(b.removable).toBe(b.pieces[0]);
-  // In build mode the remove key and Backspace both press remove.
+  // In build mode the remove key, Backspace and right mouse press remove.
   const keys = new Keymap();
-  for (const code of ["Delete", "Backspace"])
+  for (const code of ["Delete", "Backspace", "Mouse2"])
     expect(keys.tokens(code, true)).toEqual([{ token: "Delete", build: true }]);
   b.input("Delete", p, 0);
   expect(b.pieces).toEqual([]);
