@@ -131,7 +131,9 @@ it("leaves the water by the steps and cannot attack while swimming", () => {
   expect(p.tr.swim).toBe(false);
   expect(p.state).not.toBe("Swim");
   for (let i = 0; i < 30; i++) c.step(p, new Set(), south, 0, p);
+  // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), south, 0, p);
+  c.step(p, new Set(), south, 0, p);
   expect(c.ammo.loaded).toBe(0);
 });
 it("grabs the rope from a running jump and swings as a pendulum", () => {

@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => {
   solids.splice(0, solids.length, ...saved);
   waters.length = 0;
-  flipTuning.drop = 4.5;
+  flipTuning.dropMin = 1.8;
 });
 
 const step = (p: Player, keys: string, jump = false) =>
@@ -42,45 +42,114 @@ function run(p: Player, keys: string, limit = 400) {
 const entries = (seen: string[], state: string) =>
   seen.filter((s, i) => s === state && seen[i - 1] !== state).length;
 
-it("front flips on its own off a tall edge, but not off a small step", () => {
-  block(6);
-  const p = onTop(6);
-  const seen = run(p, "KeyW");
-  expect(entries(seen, "Flip")).toBe(1);
-  // A whole flip, then the falling pose before landing.
-  expect(seen.filter((s) => s === "Flip").length).toBe(flipTuning.ticks);
-  const after = seen.slice(seen.lastIndexOf("Flip") + 1);
-  expect(after).toContain("Fall");
-  // Jumping off does it too.
-  const q = onTop(6, 2);
+it("front flips on its own off a low edge, but not off a small step", () => {
+  for (const top of [2, 3, 4]) {
+    solids.splice(1);
+    block(top);
+    const p = onTop(top);
+    const seen = run(p, "KeyW");
+    expect(entries(seen, "Flip")).toBe(1);
+    // Timed to the drop: done just before the feet land, never cut short.
+    const flipping = seen.filter((s) => s === "Flip").length;
+    expect(flipping).toBeGreaterThanOrEqual(flipTuning.least);
+    expect(flipping).toBeLessThanOrEqual(flipTuning.ticks);
+    expect(seen.slice(seen.lastIndexOf("Flip") + 1)).toContain("Fall");
+    expect(seen).not.toContain("HardLand");
+  }
+  // Higher drops take longer to flip through.
+  const ticks = (top: number) => {
+    solids.splice(1);
+    block(top);
+    return run(onTop(top), "KeyW").filter((s) => s === "Flip").length;
+  };
+  expect(ticks(4)).toBeGreaterThan(ticks(2.5));
+  // Jumping off does it too, slower, with the longer airtime.
+  solids.splice(1);
+  block(3);
+  const q = onTop(3, 2);
   for (let i = 0; i < 20; i++) step(q, "KeyW");
   step(q, "KeyW", true);
-  expect(entries(run(q, "KeyW"), "Flip")).toBe(1);
+  const jumped = run(q, "KeyW");
+  expect(entries(jumped, "Flip")).toBe(1);
+  expect(jumped.filter((s) => s === "Flip").length).toBe(flipTuning.ticks);
 
+  // A metre is only a step down.
   solids.splice(1);
-  block(2);
-  const low = onTop(2);
-  expect(run(low, "KeyW ShiftLeft")).not.toContain("Flip");
-  // Nor a running jump across a gap onto another tall roof.
+  block(1);
+  expect(run(onTop(1), "KeyW ShiftLeft")).not.toContain("Flip");
+  // Nor a running jump across a gap onto another roof.
   solids.splice(1);
-  block(6);
-  solids.push(box(0, 3, 10.5, 8, 6, 8, "#8ca0af"));
-  const gap = onTop(6, -3);
+  block(3);
+  solids.push(box(0, 1.5, 10.5, 8, 3, 8, "#8ca0af"));
+  const gap = onTop(3, -3);
   for (let i = 0; i < 400 && gap.z < 3.6; i++) step(gap, "KeyW ShiftLeft");
   step(gap, "KeyW ShiftLeft", true);
   const across = run(gap, "KeyW ShiftLeft");
-  expect(gap.y).toBeCloseTo(6);
+  expect(gap.y).toBeCloseTo(3);
   expect(across).not.toContain("Flip");
 });
 
-it("flips only once in a long fall", () => {
-  block(9);
-  const p = onTop(9);
-  const seen = run(p, "KeyW");
-  expect(entries(seen, "Flip")).toBe(1);
-  // The rest of the way down is a fall.
-  const tail = seen.slice(seen.lastIndexOf("Flip") + 1);
-  expect(tail.filter((s) => s === "Fall").length).toBeGreaterThan(5);
+it("does not flip off a high building, where the blink is the move", () => {
+  for (const top of [6, 9, 12]) {
+    solids.splice(1);
+    block(top);
+    // Running off and jumping off, at a run and at a sprint.
+    for (const keys of ["KeyW", "KeyW ShiftLeft"])
+      for (const jump of [false, true]) {
+        const p = onTop(top, 2);
+        const seen: string[] = [];
+        let off = false;
+        for (let i = 0; i < 400 && !(off && p.grounded); i++) {
+          step(p, keys, jump && p.grounded && p.z > 3.4);
+          if (!p.grounded) off = true;
+          seen.push(p.state);
+          if (p.respawns) break;
+        }
+        expect(seen).toContain("Fall");
+        expect(seen).not.toContain("Flip");
+      }
+  }
+});
+
+it("blinks off a high building, as the jump key is pressed in the air", () => {
+  block(12);
+  // Space is a one-tick press, as main.ts sends it: just off the edge,
+  // early and late in the fall, running off and jumping off.
+  for (const jumpOff of [false, true])
+    for (const at of [1, 3, 8, 15, 25, 40]) {
+      const p = onTop(12, 0);
+      let air = 0,
+        pressed = false;
+      for (let i = 0; i < 400 && !pressed; i++) {
+        const take = jumpOff && p.grounded && p.z > 3.4;
+        if (!p.grounded) air++;
+        const press = air === at;
+        const warps = p.tr.warps;
+        step(p, "KeyW ShiftLeft", take || press);
+        if (press) {
+          pressed = true;
+          expect(p.tr.warps).toBe(warps + 1);
+          expect(p.state).toBe("Blink");
+          expect(p.flip).toBe(0);
+        }
+      }
+      expect(pressed).toBe(true);
+    }
+});
+
+it("blinks out of a dive roll carried off a roof", () => {
+  block(12);
+  const p = onTop(12, -2);
+  for (let i = 0; i < 400 && p.z < 3.2; i++) step(p, "KeyW ShiftLeft");
+  step(p, "KeyW ShiftLeft KeyF");
+  expect(p.state).toBe("DiveRoll");
+  for (let i = 0; i < 400 && p.y > 11.5; i++) step(p, "KeyW ShiftLeft");
+  expect(p.tr.action).toBe("DiveRoll");
+  expect(p.grounded).toBe(false);
+  step(p, "KeyW ShiftLeft", true);
+  expect(p.tr.warps).toBe(1);
+  expect(p.tr.action).toBe("");
+  expect(p.state).toBe("Blink");
 });
 
 it("does not flip dropping from a ledge", () => {
@@ -98,9 +167,9 @@ it("does not flip dropping from a ledge", () => {
 });
 
 it("never changes the path of the fall", () => {
-  block(8);
+  block(3);
   const path = () => {
-    const p = onTop(8, 0);
+    const p = onTop(3, 0);
     const out: number[][] = [];
     let flipped = false;
     for (let i = 0; i < 160; i++) {
@@ -111,7 +180,7 @@ it("never changes the path of the fall", () => {
     return { out, flipped };
   };
   const flipping = path();
-  flipTuning.drop = Infinity;
+  flipTuning.dropMin = Infinity;
   const plain = path();
   expect(flipping.flipped).toBe(true);
   expect(plain.flipped).toBe(false);
@@ -119,8 +188,8 @@ it("never changes the path of the fall", () => {
 });
 
 it("lets a blink cut the flip short", () => {
-  block(8);
-  const p = onTop(8);
+  block(4);
+  const p = onTop(4);
   for (let i = 0; i < 200 && p.state !== "Flip"; i++) step(p, "KeyW");
   expect(p.state).toBe("Flip");
   for (let i = 0; i < 5; i++) step(p, "KeyW");
@@ -182,7 +251,8 @@ it("rolls out of a running landing from a small building", () => {
   const seen = run(p, "KeyW");
   expect(seen).toContain("LandRoll");
   expect(seen).not.toContain("HardLand");
-  expect(seen).not.toContain("Flip");
+  // A flip on the way down, then the roll.
+  expect(seen.indexOf("Flip")).toBeLessThan(seen.indexOf("LandRoll"));
   // Half the damage of the same landing taken on the feet.
   const hard = { ...spawn(), y: 4, z: -20, grounded: false };
   expect(run(hard, "")).toContain("HardLand");
@@ -283,9 +353,11 @@ it("flips once an airtime, and rolls out if still flipping on landing", () => {
   expect(p.state).toBe("Flip");
 });
 
-it("adds no second flip to the automatic one off a high edge", () => {
-  block(8);
-  const p = onTop(8);
+it("adds no second flip to the automatic one off a low edge", () => {
+  block(4);
+  const p = onTop(4, 2);
+  for (let i = 0; i < 20; i++) step(p, "KeyW");
+  step(p, "KeyW", true);
   const seen: string[] = [];
   for (let i = 0; i < 300; i++) {
     step(p, "KeyW" + (p.grounded || i % 3 ? "" : " KeyF"));
@@ -351,8 +423,8 @@ it("maps the new states to their clips and cues", () => {
   expect(clips.diveRoll.seconds).toBeCloseTo(rollTuning.diveFrames / 60);
   expect(clips.landRoll.seconds).toBeCloseTo(rollTuning.landFrames / 60);
 
-  block(6);
-  const p = onTop(6);
+  block(3);
+  const p = onTop(3);
   const cues = new Cues(),
     heard: string[] = [];
   for (let i = 0; i < 200; i++) {

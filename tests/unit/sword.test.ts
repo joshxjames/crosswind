@@ -23,7 +23,7 @@ import {
 import {
   chop,
   cleave,
-  lunge,
+  flyingKick,
   plunge,
   slash1,
   slash1b,
@@ -37,7 +37,7 @@ afterEach(restoreRange);
 const rig = makeRig();
 const sword = weapons.findIndex((w) => w.name === "Sword");
 const power = weapons[sword].damage;
-const all = [slash1, slash1b, slash2, slash3, chop, cleave, lunge, plunge];
+const all = [slash1, slash1b, slash2, slash3, chop, cleave, plunge];
 
 // The sword in the figure's own frame (+z ahead, +x right) at a phase of a
 // clip: the hand, and the blade's tip. The blade runs along the hand's +Z,
@@ -71,9 +71,9 @@ function round(z = -13.6) {
 
 it("gives the sword its own move set", () => {
   expect(movesets.Sword).toBe(swordMoves);
-  for (const m of all) {
-    expect(clips[m.clip], m.clip).toBeDefined();
-    expect(m.clip).toMatch(/^sword[A-Z]/);
+  for (const m of [...all, ...[swordMoves.link].flat(), flyingKick]) {
+    expect(clips[m!.clip], m!.clip).toBeDefined();
+    expect(m!.clip).toMatch(/^sword[A-Z]/);
   }
 });
 it("cycles a combo of four distinct swings, alternating the opener", () => {
@@ -161,7 +161,7 @@ it("swings the heavy two-handed and lands it late", () => {
     expect(gap).toBeLessThan(0.2);
   }
 });
-it("lunges forward with a thrust from a sprint", () => {
+it("flying-kicks forward from a sprint", () => {
   const p = { ...spawn(), z: -40 },
     c = new Combat();
   const keys = new Set(["KeyW", "ShiftLeft"]);
@@ -173,9 +173,10 @@ it("lunges forward with a thrust from a sprint", () => {
   const before = p.vz;
   move(p, keys, 0, false);
   c.step(p, new Set([...keys, "Fire"]), 0, 0, p);
-  expect(c.move).toBe(lunge);
-  expect(p.vz).toBeGreaterThan(before + 3);
-  // Let go of the keys: the lunge still carries the player on further than
+  expect(c.move).toBe(flyingKick);
+  expect(p.vz).toBeGreaterThan(before + 2);
+  expect(p.grounded).toBe(false);
+  // Let go of the keys: the leap still carries the player on further than
   // a sprinter coming to a stop.
   const stop = { ...p, vz: before, tr: { ...p.tr } };
   const from = p.z;
@@ -185,11 +186,11 @@ it("lunges forward with a thrust from a sprint", () => {
     move(stop, new Set(), 0, false);
   }
   expect(p.z - from).toBeGreaterThan(stop.z - from + 0.3);
-  // The lunge owns the legs even on the move.
-  c.move = lunge;
+  // The kick owns the legs even on the move.
+  c.move = flyingKick;
   c.swing = 10;
   const m = new PlayerDriver().motion(1 / 60, p, c, 0);
-  expect(m.upper).toBe("swordLunge");
+  expect(m.upper).toBe("swordFlyingKick");
   expect(m.legs).toBe(1);
 });
 it("plunges from the air and strikes on touching down", () => {

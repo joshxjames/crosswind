@@ -38,6 +38,10 @@ function range(z = -17) {
 it("looses a quick, weaker snap shot on a tap", () => {
   const { c, run, bot } = range();
   run(1, "Fire");
+  // Pressed, the string is taken; let go, the arrow goes.
+  expect(c.arrows.length).toBe(0);
+  expect(c.pulling).toBe(true);
+  run(1);
   expect(c.arrows.length).toBe(1);
   const a = c.arrows[0];
   expect(a.damage).toBe(55);
@@ -69,6 +73,84 @@ it("scales a partial draw between the two", () => {
   run(1, "Aim", "Fire");
   expect(c.arrows[0].damage).toBeGreaterThan(55);
   expect(c.arrows[0].damage).toBeLessThan(88);
+});
+it("draws while attack is held and looses once, on letting go", () => {
+  const { p, c, run, bot, names } = range();
+  const d = new PlayerDriver();
+  const upper = () => d.motion(1 / 60, p, c, 0);
+  run(1, "Fire");
+  run(10, "Fire");
+  expect(c.draw).toBe(10);
+  expect(upper()).toMatchObject({ upper: "bowDraw" });
+  expect(upper().scrub).toBeCloseTo(10 / fullDraw);
+  run(fullDraw, "Fire");
+  expect(upper().upper).toBe("bowHold");
+  run(trembleAfter, "Fire");
+  expect(upper().upper).toBe("bowTremble");
+  // Held all this time, nothing has been loosed.
+  expect(c.arrows.length).toBe(0);
+  expect(c.ammo.loaded).toBe(1);
+  expect(names.filter((n) => n === "draw").length).toBe(1);
+  run(1);
+  expect(c.arrows.length).toBe(1);
+  expect(c.arrows[0].damage).toBe(88);
+  expect(c.loose).toBe("bowRelease");
+  expect([c.draw, c.pulling]).toEqual([0, false]);
+  run(15);
+  expect(bot.hp).toBe(12);
+  // Nothing more goes without another press.
+  run(120);
+  expect(c.ammo.loaded).toBe(1);
+  expect(names.filter((n) => n === "bow").length).toBe(1);
+});
+it("reaches a full draw on attack after the same ticks as on right mouse", () => {
+  const { c, run } = range();
+  run(1, "Fire");
+  run(fullDraw, "Fire");
+  run(1);
+  expect(c.arrows[0].damage).toBe(88);
+});
+it("does not fire again while attack stays held, and waits on the nock", () => {
+  const { c, run, names } = range();
+  const shots = () => names.filter((n) => n === "bow").length;
+  run(1, "Fire");
+  run(1);
+  expect(shots()).toBe(1);
+  // Pressed again at once and held: the next arrow is nocked, then drawn.
+  run(c.cooldown + 1, "Fire");
+  expect(shots()).toBe(1);
+  expect(c.pulling).toBe(true);
+  expect(c.ammo.loaded).toBe(1);
+  expect(c.draw).toBeGreaterThan(0);
+  run(200, "Fire");
+  expect(shots()).toBe(1);
+  run(1);
+  expect(shots()).toBe(2);
+  expect(c.ammo.loaded).toBe(0);
+});
+it("drops the draw on a weapon switch, the pack and a roll", () => {
+  const { p, c, run } = range();
+  run(20, "Fire");
+  run(1, "Fire", "Digit1");
+  expect([c.draw, c.pulling]).toEqual([0, false]);
+  run(1, "Digit4");
+  run(1);
+  expect(c.arrows.length).toBe(0);
+  // The pack opens: the button is forgotten and nothing is loosed.
+  run(20, "Fire");
+  c.previous.clear();
+  run(1);
+  expect(c.arrows.length).toBe(0);
+  expect([c.draw, c.pulling]).toEqual([0, false]);
+  // Rolling lets go of the string.
+  run(20, "Fire");
+  p.tr.action = "Roll";
+  run(1, "Fire");
+  p.tr.action = "";
+  expect([c.draw, c.pulling]).toEqual([0, false]);
+  run(1);
+  expect(c.arrows.length).toBe(0);
+  expect(c.ammo.loaded).toBe(1);
 });
 it("bashes an enemy close in front instead of shooting, when not aiming", () => {
   const { p, c, run, bot, names } = range(-12.8);
@@ -140,6 +222,7 @@ it("shoots on the run and in the air with their own upper-body clips", () => {
   p.vx = 0;
   p.vz = 4;
   run(1, "Fire");
+  run(1);
   expect(c.arrows.length).toBe(1);
   expect(c.loose).toBe("bowRunShot");
   run(60);

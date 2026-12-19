@@ -25,10 +25,13 @@ export const spawn = () => ({
   respawns: 0,
   // Ticks before another ground slide may start.
   slideCool: 0,
-  // Ticks in the air since leaving the ground on foot, 0 otherwise; ticks
-  // left of the automatic front flip, and whether this airtime had one.
+  // Ticks in the air since leaving the ground on foot, 0 otherwise, and the
+  // height the feet left from; ticks left of the front flip, how many it
+  // had to begin with, and whether this airtime had one.
   air: 0,
+  leave: 0,
   flip: 0,
+  flipTicks: 0,
   flipped: false,
   // Ticks into the belly skid after diving prone.
   lie: 0,
@@ -201,10 +204,24 @@ const softUnder = (p: Player) =>
 // The way is swept in short steps, so it stops short of walls.
 export const blinkRange = 5,
   blinkCost = 15;
+// Rolls that can be carried off an edge into the air. A blink cuts them
+// short, as it does a flip.
+const airRolls = ["DiveRoll", "LandRoll", "Roll"];
 function blink(p: Player, yaw: number) {
   const t = p.tr;
-  if (t.blinked || t.action || t.dive || t.carry || p.stamina < blinkCost)
+  const rolling = airRolls.includes(t.action);
+  if (
+    t.blinked ||
+    (t.action && !rolling) ||
+    t.dive ||
+    t.carry ||
+    p.stamina < blinkCost
+  )
     return;
+  if (rolling) {
+    t.action = "";
+    t.frames = 0;
+  }
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw),
     from = { x: p.x, y: p.y, z: p.z };
@@ -255,19 +272,26 @@ function endSlide(p: Player) {
   p.tr.frames = 0;
   p.slideCool = slideTuning.cooldown;
 }
-// Off a high edge the figure front-flips on its own: within `window` ticks
-// of leaving the ground on foot, once the floor below both where the player
-// is and where they will be `ahead` seconds on is at least `drop` metres
-// down. The flip lasts `ticks`. It is only for show and never changes the
-// path, and a blink cuts it short. The roll key in the air flips the same
-// way, once a jump is moving at least `airSpeed` m/s across the ground.
-// Either way there is one flip an airtime, none after a blink, and a flip
-// still turning when the feet land rolls out into a landing roll.
+// Off a low edge, a wall or a stall roof say, the figure front-flips on its
+// own: within `window` ticks of leaving the ground on foot, once the floor
+// below both where the player is and where they will be `ahead` seconds on
+// is between `dropMin` and `dropMax` metres under where the feet left. Off
+// anything higher it is a plain jump or fall, where a blink is the move.
+// The flip is timed to the fall: done `lead` ticks before the feet land,
+// but no quicker than `least` ticks nor slower than `ticks`. It is only for
+// show and never changes the path, and a blink cuts it short. The roll key
+// in the air flips the same way, for `ticks`, once a jump is moving at
+// least `airSpeed` m/s across the ground. Either way there is one flip an
+// airtime, none after a blink, and a flip still turning when the feet land
+// rolls out into a landing roll.
 export const flipTuning = {
-  drop: 4.5,
+  dropMin: 1.8,
+  dropMax: 4.2,
   ahead: 0.5,
   window: 30,
   ticks: 40,
+  least: 24,
+  lead: 3,
   airSpeed: 5,
 };
 // Diving prone: the prone key (Ctrl) tapped while running on the ground.
@@ -387,7 +411,7 @@ export function move(
     !t.blinked &&
     Math.hypot(p.vx, p.vz) >= flipTuning.airSpeed
   ) {
-    p.flip = flipTuning.ticks;
+    p.flip = p.flipTicks = flipTuning.ticks;
     p.flipped = true;
   }
   const side = +keys.has("KeyD") - +keys.has("KeyA");
@@ -668,9 +692,12 @@ export function move(
     p.vy = 0;
     settle(p);
   } else {
-    p.y = next;
     // Left the ground on foot: watch for a drop worth a flip.
-    if (wasGrounded) p.air = 0;
+    if (wasGrounded) {
+      p.air = 0;
+      p.leave = p.y;
+    }
+    p.y = next;
     if (wasGrounded || p.air > 0) p.air++;
     const F = flipTuning;
     if (
@@ -680,13 +707,26 @@ export function move(
       !t.action &&
       !t.dive &&
       !t.blinked &&
-      !t.carry &&
-      p.y - floorUnder(p, p.x, p.z, ground) >= F.drop &&
-      p.y - floorUnder(p, p.x + p.vx * F.ahead, p.z + p.vz * F.ahead, ground) >=
-        F.drop
+      !t.carry
     ) {
-      p.flip = F.ticks;
-      p.flipped = true;
+      const below = floorUnder(p, p.x, p.z, ground),
+        landing = floorUnder(
+          p,
+          p.x + p.vx * F.ahead,
+          p.z + p.vz * F.ahead,
+          ground,
+        );
+      const low = (floor: number) =>
+        p.leave - floor >= F.dropMin && p.leave - floor <= F.dropMax;
+      if (low(below) && low(landing)) {
+        // Seconds until the feet reach the higher of the two floors.
+        const d = Math.max(0, p.y - Math.max(below, landing)),
+          left = (p.vy + Math.sqrt(p.vy * p.vy + 40 * d)) / 20;
+        p.flip = p.flipTicks = Math.round(
+          Math.min(F.ticks, Math.max(F.least, left * 60 - F.lead)),
+        );
+        p.flipped = true;
+      }
     }
     // Skidding or crawling off an edge: falling flat until the ground.
     if (t.action === "ProneLand" || t.action === "Prone") {

@@ -1,3 +1,13 @@
+# Foot-plant climbing, kicks, flying kick, low flips and bow hold
+
+- Climbing up is a step: one knee lifts and plants the foot on the held ledge, the leg drives the body up, the opposite hand catches the next ledge and the other follows (63 ticks). The stepping leg alternates. Climbing down crouches, reaches one leg down onto the lower ledge, sinks and the hands catch it (60 ticks). Holds under 2 m apart, such as build stacks, take a shorter move with no foot plant. A brief hands-free moment is unavoidable with 3 m storeys.
+- Kicks are shared across weapons in src/moves/kicks.ts: leg kick, push kick, side kick, axe kick, front kick, roundhouse and a 360° spinning hook kick that hits both sides. Fists work them into the combo and heavy chain; the heavy straight after any weapon's finisher is a link kick. Standing kicks keep the support foot planted.
+- Attacking at a sprint with fists, dagger or sword is a flying kick, replacing the superman punch, lunging stab and sword lunge. The sword's sprint attack is weaker than the old lunge (about 30 against 42).
+- The automatic front flip now happens only off drops of 1.8–4.2 m, timed to end just before landing. Higher drops fall plainly. No code path refused a blink during the flip (928 of 928 simulated presses off city roofs blinked); the one real refusal was a sprint dive roll or roll carried off an edge, and a blink now cuts those short. A blink still needs 15 stamina, which about 3.4 s of sprinting uses up.
+- Bow: holding left mouse draws and releasing looses, with power from the draw time. A tap is the snap shot, a held press never fires, and a bash on press still applies at close range. Right mouse still draws and a click then looses.
+
+What this does not deliver: none of it was watched in play. The preview pane ignored synthetic movement keys, so the climb, kicks and flying kick were checked only as joint positions in tests. The flying kick's landing is keyed for flat ground.
+
 # Parkour, climbing leap, melee movesets, archery and parry
 
 - F in the air after a run or sprint jump flips forward. It shares the one flip per airtime with the automatic flip off high edges, does not change the path, and a flip still turning at touchdown lands into a roll.

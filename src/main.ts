@@ -863,6 +863,8 @@ async function launch() {
     const gripping = (p.tr.grip || p.tr.ride) && keys.has("KeyE");
     keys.clear();
     if (gripping) keys.add("KeyE");
+    // Forgotten too, so a bow drawn on attack is dropped, not loosed.
+    combat.previous.delete("Fire");
   }
   window.onkeyup = (e) => up(e.code);
   canvas.oncontextmenu = (e) => e.preventDefault();

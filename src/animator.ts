@@ -158,7 +158,9 @@ const fades: { [clip: string]: number } = {
   swordSlash3: 0.04,
   swordChop: 0.05,
   swordCleave: 0.06,
-  swordLunge: 0.05,
+  swordFlyingKick: 0.05,
+  daggerFlyingKick: 0.05,
+  fistFlyingKick: 0.05,
   swordPlunge: 0.05,
 };
 const fadeFor = (clip: string) => fades[clip] ?? 0.16;

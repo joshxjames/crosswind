@@ -1,10 +1,12 @@
 import type { Key, Source } from "../clips";
 import type { Move, Moveset } from "../combat";
+import { kick, kickClips } from "./kicks";
 
 // The sword: long, sweeping cuts with the whole body behind them. A four-hit
 // combo (two openers that alternate, a backhand, a flat sweep and an
-// overhead finisher), a two-handed heavy cleave, a lunging thrust from a
-// sprint and a plunge from the air that lands its blow on touching down.
+// overhead finisher), a two-handed heavy cleave, kicks off the finisher, a
+// flying kick from a sprint and a plunge from the air that lands its blow on
+// touching down.
 //
 // Every clip starts and ends in the same guard, left foot forward, so moves
 // chain and fade back to locomotion cleanly. Each has an anticipation, a
@@ -99,21 +101,6 @@ export const cleave: Move = {
   cue: "swingHeavy",
   label: "Heavy cleave",
 };
-// From a sprint: a lunging thrust that carries the player on.
-export const lunge: Move = {
-  clip: "swordLunge",
-  ticks: 30,
-  hits: [12],
-  damage: 1.3,
-  recover: 32,
-  reach: 1.12,
-  cost: 10,
-  lunge: 4,
-  body: true,
-  limb: "handR",
-  cue: "swishLunge",
-  label: "Lunge",
-};
 // In the air: both hands drive the blade down and the player drops onto
 // it, falling all but straight. The blow waits for the feet to touch down.
 export const plunge: Move = {
@@ -131,16 +118,44 @@ export const plunge: Move = {
   impact: "slam",
   label: "Plunge",
 };
+// Kicks from the shared set, the sword held in its guard: a heavy straight
+// off the chop kicks, a push kick or a side kick in turn, and a sprint ends
+// in a flying kick.
+export const teep = kick("teep", "sword", {
+  damage: 0.8,
+  reach: 0.78,
+  recover: 24,
+  cost: 14,
+  label: "Push kick",
+});
+export const sideKick = kick("sideKick", "sword", {
+  damage: 0.9,
+  reach: 0.8,
+  recover: 30,
+  cost: 16,
+  label: "Side kick",
+});
+export const flyingKick = kick("flyingKick", "sword", {
+  damage: 0.95,
+  reach: 0.8,
+  recover: 32,
+  cost: 12,
+  lunge: 3,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
 // Over the combo of four this deals 4.85 times the sword's power in 110
 // ticks, within 3% of the old three-hit combo. The openers alternate.
 export const swordMoves: Moveset = {
   combo: [[slash1, slash1b], slash2, slash3, chop],
   heavy: cleave,
-  run: lunge,
+  link: [teep, sideKick],
+  run: flyingKick,
   air: plunge,
 };
 
 export const sword: { [name: string]: Source } = {
+  ...kickClips("sword", guard, ["teep", "sideKick", "flyingKick"]),
   swordSlash1: {
     seconds: slash1.ticks / 60,
     events: [[at(slash1), "strike"]],
@@ -684,128 +699,6 @@ export const sword: { [name: string]: Source } = {
         foreR: [-10],
         handR: [-22, 35, 35],
         armL: [3, -11, 18],
-        foreL: [-85],
-        legL: [-18, 0, -3],
-        shinL: [24],
-        footL: [-6],
-        legR: [14, 0, 3],
-        shinR: [14],
-        footR: [-28],
-      }),
-    ],
-  },
-  swordLunge: {
-    seconds: lunge.ticks / 60,
-    events: [[at(lunge), "strike"]],
-    keys: [
-      k(0, {
-        root: [0, -0.064, 0],
-        spine: [6, 4],
-        chest: [8, 8],
-        armR: [-9, 4, -3],
-        foreR: [-98],
-        handR: [17, -15, -3],
-        armL: [27, 30, -21],
-        foreL: [-108],
-        legL: [-30, 0, -3],
-        shinL: [40],
-        footL: [-10],
-        legR: [20, 0, 3],
-        shinR: [30],
-        footR: [-50],
-      }),
-      k(0.25, {
-        root: [0, -0.064, -0.02],
-        spine: [0, 10],
-        chest: [0, 24],
-        head: [0, -12],
-        armR: [54, -12, 63],
-        foreR: [-130],
-        handR: [29, 34, 33],
-        armL: [-2, 2, -18],
-        foreL: [-111],
-        legL: [-50, 0, -3],
-        shinL: [70],
-        footL: [-20],
-        legR: [10, 0, 3],
-        shinR: [20],
-        footR: [-30],
-      }),
-      k(0.33, {
-        root: [0, -0.095, 0.06],
-        spine: [3, 2],
-        chest: [3, 4],
-        head: [-2, -2],
-        armR: [9, -25, 10],
-        foreR: [-122],
-        handR: [39, 37, 35],
-        armL: [96, -15, -19],
-        foreL: [-138],
-        legL: [-54, 0, -3],
-        shinL: [66],
-        footL: [-12],
-        legR: [22, 0, 3],
-        shinR: [10],
-        footR: [-32],
-      }),
-      k(at(lunge), {
-        root: [0, -0.153, 0.14],
-        spine: [6, -6],
-        chest: [6, -14],
-        head: [-4, 8],
-        armR: [-22, 50, -100],
-        foreR: [-79],
-        handR: [40, 37, 24],
-        armL: [69, -8, -43],
-        foreL: [-16],
-        legL: [-58, 0, -3],
-        shinL: [62],
-        footL: [-4],
-        legR: [34, 0, 3],
-        shinR: [2],
-        footR: [-36],
-      }),
-      k(0.6, {
-        root: [0, -0.162, 0.14],
-        spine: [6, -6],
-        chest: [6, -14],
-        head: [-4, 8],
-        armR: [-20, 43, -99],
-        foreR: [-87],
-        handR: [40, 37, 26],
-        armL: [67, -8, -43],
-        foreL: [-19],
-        legL: [-58, 0, -3],
-        shinL: [64],
-        footL: [-6],
-        legR: [34, 0, 3],
-        shinR: [4],
-        footR: [-38],
-      }),
-      k(0.8, {
-        root: [0, -0.051, 0.06],
-        spine: [4, 2],
-        chest: [6, 4],
-        armR: [-8, 16, -25],
-        foreR: [-99],
-        handR: [28, -28, -31],
-        armL: [37, 53, -25],
-        foreL: [-111],
-        legL: [-28, 0, -3],
-        shinL: [32],
-        footL: [-4],
-        legR: [18, 0, 3],
-        shinR: [14],
-        footR: [-32],
-      }),
-      k(1, {
-        root: [0, -0.024, 0],
-        spine: [2, 6],
-        chest: [4, 10],
-        armR: [-34, 8, -24],
-        foreR: [-46],
-        handR: [-4, -3, -28],
-        armL: [6, 39, -25],
         foreL: [-85],
         legL: [-18, 0, -3],
         shinL: [24],

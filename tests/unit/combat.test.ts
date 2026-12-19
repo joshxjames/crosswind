@@ -22,7 +22,9 @@ it("requires pickups and keeps the nocked arrow across switches", () => {
   run(1, "KeyG");
   expect(c.slot).toBe(bowSlot);
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 12]);
+  // The bow looses as attack is let go.
   run(1, "Fire");
+  run(1);
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([0, 12]);
   run(40);
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 11]);
@@ -45,6 +47,7 @@ it("runs dry when the quiver is empty", () => {
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   run(1, "Digit4", "Fire");
+  run(1);
   expect(c.arrows.length).toBe(1);
   run(60);
   expect([c.ammo.loaded, c.reload]).toEqual([0, 0]);
@@ -58,6 +61,7 @@ it("runs dry when the quiver is empty", () => {
 it("moves arrows over time, applies damage and nocks the next one", () => {
   const { c, run, bot } = round();
   run(1, "KeyG", "Fire");
+  run(1);
   expect(c.arrows.length).toBe(1);
   expect(bot.hp).toBe(100);
   run(15);

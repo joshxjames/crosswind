@@ -60,8 +60,9 @@ export const structureDamage: { [k in Source]: number } = {
 };
 type Damage = { target: Target; amount: number; source?: Source; at?: Point };
 // One authored melee move. A weapon with a move set plays these in place of
-// the shared light and heavy swings: its combo in order, a heavy, a running
-// attack from a sprint or slide and an attack in the air.
+// the shared light and heavy swings: its combo in order, a heavy, a heavy
+// linked straight off the combo's last blow, a flying kick from a sprint and
+// an attack in the air.
 export type Move = {
   // Upper-body clip played through the swing, scrubbed by its progress.
   clip: string;
@@ -74,10 +75,15 @@ export type Move = {
   recover?: number;
   // Reach as a multiple of the weapon's range.
   reach?: number;
+  // How wide the blow sweeps: the cosine of the widest angle off the facing
+  // it still hits at, else 0.58 (about 55 degrees).
+  arc?: number;
   // Stamina spent, else 7 for a light and 22 for a heavy move.
   cost?: number;
   // Forward speed given at the start, in metres per second.
   lunge?: number;
+  // Upward speed given at the start on the ground: the move leaps.
+  leap?: number;
   // Downward speed given at the start of an attack in the air.
   slam?: number;
   // The blow waits for the feet to touch down, and takes the landing.
@@ -93,7 +99,15 @@ export type Move = {
 };
 // A list in place of a move alternates between its entries each time.
 type Pick = Move | Move[];
-export type Moveset = { combo: Pick[]; heavy: Pick; run?: Pick; air?: Pick };
+export type Moveset = {
+  combo: Pick[];
+  heavy: Pick;
+  // A heavy pressed straight after the combo's last blow, in its window.
+  link?: Pick;
+  // From a sprint.
+  run?: Pick;
+  air?: Pick;
+};
 // Move sets by weapon name. Weapons without one use the shared swings.
 export const movesets: { [weapon: string]: Moveset | undefined } = {
   Dagger: daggerMoves,
@@ -236,6 +250,9 @@ export class Combat {
   // The bow: ticks the string has been drawn, a bash with the stave under
   // way, the release clip and the lengths of the release and the nocking.
   draw = 0;
+  // Attack is held on the bow: the string draws while it is and the arrow
+  // goes when it is let go.
+  pulling = false;
   bash = 0;
   loose = "bowQuickShot";
   recoilTicks = 8;
@@ -288,6 +305,7 @@ export class Combat {
     this.slot = slot;
     this.reload = this.guard = this.combo = this.swing = this.window = 0;
     this.draw = this.bash = this.riposte = this.deflected = 0;
+    this.pulling = false;
     this.blows = [];
     return true;
   }
@@ -390,9 +408,8 @@ export class Combat {
     if (this.riposting) this.riposte = 0;
     if (set) return this.perform(p, yaw, set, heavy);
     this.move = undefined;
-    // Not aiming, the bow swipes at an enemy close in front. Otherwise it
-    // waits for the next arrow to be nocked.
-    if (!melee && !this.aiming && this.bowBash(p, yaw)) return;
+    // The bow waits for the next arrow to be nocked. Its bash at an enemy
+    // close in front is decided in step, when attack is pressed.
     if (!melee && this.reload) return;
     if (!melee && !this.ammo.loaded) {
       this.notify("No arrows");
@@ -512,13 +529,18 @@ export class Combat {
     this.notify(who ? "Parried " + who + "  /  riposte!" : "Parry");
   }
   // A move from the weapon's set: the combo in order, unless the player is
-  // in the air or sprinting or sliding, which have their own attacks.
+  // in the air or sprinting or sliding, which have their own attacks. A
+  // heavy straight off the combo's last blow is its link.
   private perform(p: Player, yaw: number, set: Moveset, heavy: boolean) {
     const w = this.weapon;
     const air = !heavy && !p.grounded ? set.air : undefined,
       run =
         !heavy && !air && ["Sprint", "Slide"].includes(p.state)
           ? set.run
+          : undefined,
+      link =
+        heavy && p.grounded && this.window && this.combo === set.combo.length
+          ? set.link
           : undefined;
     const n =
       heavy || air || run
@@ -527,7 +549,7 @@ export class Combat {
           ? (this.combo % set.combo.length) + 1
           : 1;
     const move = this.pick(
-      heavy ? set.heavy : (air ?? run ?? set.combo[n - 1]),
+      link ?? (heavy ? set.heavy : (air ?? run ?? set.combo[n - 1])),
     );
     const cost = move.cost ?? (heavy ? 22 : 7);
     if (p.stamina < cost) {
@@ -553,6 +575,12 @@ export class Combat {
       p.vz += Math.cos(yaw) * move.lunge;
     }
     if (move.slam && !p.grounded) p.vy = Math.min(p.vy, -move.slam);
+    // A leap leaves the ground as a jump would, with no flip on the way.
+    if (move.leap && p.grounded) {
+      p.vy = Math.max(p.vy, move.leap);
+      p.grounded = false;
+      p.flipped = true;
+    }
     this.notify(move.label ?? (heavy ? "Heavy strike" : "Combo " + n));
     this.land(p, yaw);
   }
@@ -587,12 +615,13 @@ export class Combat {
     while (m && this.blows.length && m.ticks - this.swing >= this.blows[0]) {
       this.blows.shift();
       const range = this.weapon.range * (m.reach ?? 1);
-      if (this.strike(p, yaw, range, Math.round(this.power * m.damage)))
+      const amount = Math.round(this.power * m.damage);
+      if (this.strike(p, yaw, range, amount, m.arc))
         if (m.impact) this.cue(m.impact, p);
     }
   }
   // A melee blow at everything in front within range. True if it struck.
-  strike(p: Player, yaw: number, range: number, amount: number) {
+  strike(p: Player, yaw: number, range: number, amount: number, arc = 0.58) {
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     const f = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
     let struck = false;
@@ -611,7 +640,7 @@ export class Combat {
           ) ?? target.body,
         dir = unit(start, b);
       if (
-        dir.x * f.x + dir.z * f.z < 0.58 &&
+        dir.x * f.x + dir.z * f.z < arc &&
         Math.hypot(start.x - b.x, start.z - b.z) > 0.45
       )
         continue;
@@ -813,6 +842,7 @@ export class Combat {
     if (!free) {
       // Nocking an arrow waits through a roll or a climb and carries on after.
       this.swing = this.guard = this.draw = 0;
+      this.pulling = false;
       this.blows = [];
     } else {
       this.land(p, yaw);
@@ -847,12 +877,37 @@ export class Combat {
         a.loaded += add;
         a.reserve -= add;
       }
-      const melee = w.mode === "melee";
-      // Holding right mouse with an arrow on the string draws it back.
+      const melee = w.mode === "melee",
+        bow = w.mode === "arrow";
+      // The bow: holding attack draws the string and letting go looses the
+      // arrow, a snap shot on a quick tap. Letting go only counts if the
+      // button was seen held last tick: the pack and a pause forget it, and
+      // then the draw is simply dropped.
+      if (bow && this.pulling && !keys.has("Fire")) {
+        this.pulling = false;
+        if (
+          this.previous.has("Fire") &&
+          a.loaded > 0 &&
+          !this.reload &&
+          !this.cooldown
+        )
+          this.attack(p, yaw, pitch, eye, false);
+      }
+      // Holding right mouse or attack with an arrow on the string draws it.
       const drawing =
-        w.mode === "arrow" && keys.has("Aim") && a.loaded > 0 && !this.reload;
+        bow && (this.aiming || this.pulling) && a.loaded > 0 && !this.reload;
       if (drawing && !this.draw) this.cue("draw", p, 0.7);
       this.draw = drawing ? Math.min(this.draw + 1, 3600) : 0;
+      // Pressing attack: a bash at an enemy close in front when not aiming;
+      // while aiming, the arrow goes at once; otherwise the draw begins,
+      // waiting on the nock if the next arrow is still coming.
+      if (bow && tap("Fire") && !this.pulling) {
+        if (!this.aiming && !this.cooldown && this.bowBash(p, yaw)) {
+          // The stave swung instead.
+        } else if (this.aiming || (!a.loaded && !this.reload)) {
+          if (!this.cooldown) this.attack(p, yaw, pitch, eye, false);
+        } else this.pulling = true;
+      }
       // A guard opens with the parry window, unless the last one missed
       // moments ago: then it is a plain block from the start.
       const was = this.guard;
@@ -872,11 +927,13 @@ export class Combat {
       )
         this.parryLock = parryLockout;
       if (!this.guard) this.parried = false;
-      if (this.guard || this.swing || keys.has("Aim")) p.facing = yaw;
+      if (this.guard || this.swing || keys.has("Aim") || this.pulling)
+        p.facing = yaw;
       const heavy = melee && tap("KeyH");
       if (
+        !bow &&
         !this.cooldown &&
-        (!this.reload || w.mode === "arrow") &&
+        !this.reload &&
         !this.guard &&
         (tap("Fire") || heavy)
       )

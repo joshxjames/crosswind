@@ -4,7 +4,8 @@ import type { Player } from "./controller";
 // Bow handling and the melee parry, kept apart from combat.ts so that the
 // numbers and the choice of animation can be read and tested on their own.
 
-// Ticks of holding right mouse with an arrow nocked to reach full draw.
+// Ticks of holding attack or right mouse with an arrow nocked to reach a
+// full draw.
 export const fullDraw = 45;
 // Held at full draw this long, the arms start to tremble.
 export const trembleAfter = 180;

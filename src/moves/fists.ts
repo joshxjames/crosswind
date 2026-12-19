@@ -1,5 +1,6 @@
 import type { Key, Source } from "../clips";
 import type { Move, Moveset } from "../combat";
+import { kick, kickClips, planted } from "./kicks";
 
 // Bare-handed brawling: a boxer's stance, left foot forward, both fists up
 // by the chin. Every key carries the legs as well, so standing still the
@@ -121,19 +122,6 @@ export const frontKick: Move = {
   impact: "punch",
   label: "Front kick",
 };
-export const superman: Move = {
-  clip: "fistSuperman",
-  ticks: 22,
-  hits: [11],
-  damage: 1.6,
-  recover: 24,
-  cost: 12,
-  lunge: 5,
-  body: true,
-  limb: "handR",
-  impact: "punch",
-  label: "Superman punch",
-};
 export const hammer: Move = {
   clip: "fistHammer",
   ticks: 18,
@@ -147,16 +135,75 @@ export const hammer: Move = {
   impact: "punch",
   label: "Hammer fist",
 };
-// Jab, cross, hook, then an uppercut or a roundhouse kick in turn. Heavies
-// go haymaker, spinning back fist, front kick.
+// Kicks from the shared set. In the combo a low kick to the thigh takes
+// the hook's place every other time, and the push kick joins the finishers.
+export const legKick = kick("legKick", "fist", {
+  damage: 1.15,
+  reach: 1.15,
+  recover: 18,
+  cost: 9,
+  label: "Leg kick",
+});
+export const teep = kick("teep", "fist", {
+  damage: 1.8,
+  reach: 1.35,
+  recover: 23,
+  cost: 9,
+  label: "Push kick",
+});
+export const sideKick = kick("sideKick", "fist", {
+  damage: 2,
+  reach: 1.35,
+  recover: 28,
+  label: "Side kick",
+});
+export const axeKick = kick("axeKick", "fist", {
+  damage: 2.2,
+  reach: 1.2,
+  recover: 30,
+  label: "Axe kick",
+});
+// Slow and strong, and it sweeps the whole space in front.
+export const spinKick = kick("spinKick", "fist", {
+  damage: 2.6,
+  reach: 1.4,
+  arc: 0,
+  recover: 36,
+  cost: 26,
+  cue: "swingHeavy",
+  label: "Spinning hook kick",
+});
+// From a sprint: a leap carried on by the run, the blow landing in the air.
+export const flyingKick = kick("flyingKick", "fist", {
+  damage: 2,
+  reach: 1.4,
+  recover: 32,
+  cost: 12,
+  lunge: 3,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
+// Jab, cross, a hook or a leg kick in turn, then an uppercut, roundhouse or
+// push kick in turn. Heavies go haymaker, side kick, spinning back fist, axe
+// kick, front kick, spinning hook kick; a heavy straight off the finisher is
+// always the spinning hook kick.
 export const fistMoves: Moveset = {
-  combo: [jab, cross, hook, [uppercut, roundhouse]],
-  heavy: [haymaker, backfist, frontKick],
-  run: superman,
+  combo: [jab, cross, [hook, legKick], [uppercut, roundhouse, teep]],
+  heavy: [haymaker, sideKick, backfist, axeKick, frontKick, spinKick],
+  link: spinKick,
+  run: flyingKick,
   air: hammer,
 };
 
 export const fists: { [name: string]: Source } = {
+  ...kickClips("fist", guard, [
+    "legKick",
+    "teep",
+    "sideKick",
+    "axeKick",
+    "spinKick",
+    "flyingKick",
+  ]),
   // Lead hand snaps straight out, the left shoulder turning in behind it.
   fistJab: {
     seconds: 0.17,
@@ -298,49 +345,52 @@ export const fists: { [name: string]: Source } = {
   fistRoundhouse: {
     seconds: 0.37,
     events: [[at(roundhouse), "strike"]],
-    keys: [
-      k(0, guard),
-      k(0.22, guard, {
-        root: [0, -0.06, 0.03],
-        hips: [0, 30],
-        chest: [4, -18],
-        legL: [-16, -20, -4],
-        shinL: [24],
-        footL: [-6, 24],
-        legR: [-40, 0, 30],
-        shinR: [90],
-        footR: [-30],
-      }),
-      k(at(roundhouse), guard, {
-        root: [0, -0.04, 0.06],
-        hips: [0, -40, -18],
-        spine: [-6, 6, 10],
-        chest: [-6, 16, 8],
-        head: [4, 20, -6],
-        legL: [-4, -40, -4],
-        shinL: [10],
-        footL: [-4, 30],
-        legR: [-88, 0, 60],
-        shinR: [8],
-        footR: [40],
-        armL: [-40, 36, -40],
-        foreL: [-100],
-        armR: [-30, -20, 40],
-        foreR: [-110],
-      }),
-      k(0.66, guard, {
-        root: [0, -0.06, 0.06],
-        hips: [0, -30, -8],
-        chest: [0, 8],
-        legR: [-40, 0, 30],
-        shinR: [96],
-        footR: [-20],
-        legL: [-10, -30, -4],
-        shinL: [20],
-        footL: [-4, 24],
-      }),
-      k(1, guard),
-    ],
+    keys: planted(
+      [
+        k(0, guard),
+        k(0.22, guard, {
+          root: [0, -0.06, 0.03],
+          hips: [0, 30],
+          chest: [4, -18],
+          legL: [-16, -20, -4],
+          shinL: [24],
+          footL: [-6, 24],
+          legR: [-40, 0, 30],
+          shinR: [90],
+          footR: [-30],
+        }),
+        k(at(roundhouse), guard, {
+          root: [0, -0.04, 0.06],
+          hips: [0, -40, 10],
+          spine: [-6, 6, -8],
+          chest: [-6, 16, -4],
+          head: [4, 20, -6],
+          legL: [-4, -40, -4],
+          shinL: [10],
+          footL: [-4, 30],
+          legR: [-88, 0, 60],
+          shinR: [8],
+          footR: [40],
+          armL: [-40, 36, -40],
+          foreL: [-100],
+          armR: [-30, -20, 40],
+          foreR: [-110],
+        }),
+        k(0.66, guard, {
+          root: [0, -0.06, 0.06],
+          hips: [0, -30, -8],
+          chest: [0, 8],
+          legR: [-40, 0, 30],
+          shinR: [96],
+          footR: [-20],
+          legL: [-10, -30, -4],
+          shinL: [20],
+          footL: [-4, 24],
+        }),
+        k(1, guard),
+      ],
+      "L",
+    ),
   },
   // A big looping overhand from the back hand, the whole body falling in.
   fistHaymaker: {
@@ -442,90 +492,45 @@ export const fists: { [name: string]: Source } = {
   fistFrontKick: {
     seconds: 0.4,
     events: [[at(frontKick), "strike"]],
-    keys: [
-      k(0, guard),
-      k(0.22, guard, {
-        root: [0, -0.02, 0],
-        spine: [-6],
-        chest: [-6, -6],
-        legR: [-92, 0, 6],
-        shinR: [110],
-        footR: [-10],
-        legL: [-10, 0, -4],
-        shinL: [14],
-      }),
-      k(at(frontKick), guard, {
-        root: [0, 0, 0.06],
-        hips: [0, 0],
-        spine: [-14],
-        chest: [-10, -4],
-        head: [10],
-        legR: [-94, 0, 4],
-        shinR: [6],
-        footR: [-30],
-        legL: [-6, 0, -4],
-        shinL: [12],
-        footL: [-6],
-        armL: [-40, 30, -30],
-        foreL: [-110],
-      }),
-      k(0.66, guard, {
-        root: [0, -0.02, 0.06],
-        spine: [-6],
-        legR: [-80, 0, 6],
-        shinR: [100],
-        footR: [-10],
-      }),
-      k(1, guard, stepIn(0.06)),
-    ],
-  },
-  // Off a sprint: a hop off the back foot, the knee pulled up, the rear
-  // fist thrown long while the body flies after it.
-  fistSuperman: {
-    seconds: 0.37,
-    events: [[at(superman), "strike"]],
-    keys: [
-      k(0, guard, forward),
-      k(0.25, guard, {
-        root: [0, 0.06, 0.04],
-        hips: [0, 14],
-        spine: [4, 10],
-        chest: [4, 20],
-        legR: [-70, 0, 6],
-        shinR: [100],
-        footR: [-20],
-        legL: [-6, 0, -4],
-        shinL: [16],
-        footL: [10],
-        armR: [-50, 30, 40],
-        foreR: [-110],
-      }),
-      k(at(superman), guard, {
-        root: [0, 0.1, 0.16],
-        hips: [10, -16],
-        spine: [10, -10],
-        chest: [14, -26],
-        head: [-6, 14],
-        legR: [26, 0, 6],
-        shinR: [40],
-        footR: [10],
-        legL: [-30, 0, -4],
-        shinL: [60],
-        footL: [10],
-        armR: [-96, 8, 6],
-        foreR: [-4],
-        armL: [-50, 30, -18],
-        foreL: [-124],
-      }),
-      k(0.75, guard, forward, {
-        root: [0, -0.06, 0.12],
-        hips: [0, -8],
-        chest: [8, -12],
-        armR: [-70, -20, 16],
-        foreR: [-90],
-      }),
-      k(1, guard, stepIn(0.05)),
-    ],
+    keys: planted(
+      [
+        k(0, guard),
+        k(0.22, guard, {
+          root: [0, -0.02, 0],
+          spine: [-6],
+          chest: [-6, -6],
+          legR: [-92, 0, 6],
+          shinR: [110],
+          footR: [-10],
+          legL: [-10, 0, -4],
+          shinL: [14],
+        }),
+        k(at(frontKick), guard, {
+          root: [0, 0, 0.06],
+          hips: [0, 0],
+          spine: [-14],
+          chest: [-10, -4],
+          head: [10],
+          legR: [-94, 0, 4],
+          shinR: [6],
+          footR: [-30],
+          legL: [-6, 0, -4],
+          shinL: [12],
+          footL: [-6],
+          armL: [-40, 30, -30],
+          foreL: [-110],
+        }),
+        k(0.66, guard, {
+          root: [0, -0.02, 0.06],
+          spine: [-6],
+          legR: [-80, 0, 6],
+          shinR: [100],
+          footR: [-10],
+        }),
+        k(1, guard, stepIn(0.06)),
+      ],
+      "L",
+    ),
   },
   // In the air: both fists clasped high and brought down hard in front.
   fistHammer: {

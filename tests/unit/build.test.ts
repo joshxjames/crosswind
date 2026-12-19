@@ -106,7 +106,10 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
     expect(wall.target.hp, "arrow " + i).toBeGreaterThan(0);
     c.bag[bowSlot].loaded = 1;
     c.cooldown = c.reload = 0;
-    c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1, z: p.z - 0.1 });
+    // A tap of attack: the bow looses as it is let go.
+    const eye = { x: p.x, y: p.y + 1, z: p.z - 0.1 };
+    c.step(p, new Set(["Fire"]), 0, 0, eye);
+    c.step(p, new Set(), 0, 0, eye);
     for (let j = 0; j < 40; j++) c.step(p, new Set(), 0, 0, p);
   }
   expect(wall.target.hp).toBe(0);

@@ -39,7 +39,10 @@ function arrowsToBreak(mat: number) {
   while (s.target.hp && shots < 500) {
     c.bag[bowSlot].loaded = 1;
     c.cooldown = c.reload = 0;
-    c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: p.y + 1.2, z: p.z - 4 });
+    // A tap of attack: the bow looses as it is let go.
+    const eye = { x: p.x, y: p.y + 1.2, z: p.z - 4 };
+    c.step(p, new Set(["Fire"]), 0, 0, eye);
+    c.step(p, new Set(), 0, 0, eye);
     for (let i = 0; i < 15; i++) c.step(p, new Set(), 0, 0, p);
     shots++;
   }

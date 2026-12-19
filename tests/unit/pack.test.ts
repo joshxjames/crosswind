@@ -25,7 +25,9 @@ it.each([1, 2, 3])("depletes station %i without a fourth payout", (index) => {
 it("equips, fires, drops and recovers the bow without a second quiver", () => {
   const c = new Combat(),
     p = { ...spawn(), x: -19, z: -17 };
+  // The bow looses as attack is let go.
   c.step(p, new Set(["KeyG", "Fire"]), 0, 0, p);
+  c.step(p, new Set(), 0, 0, p);
   expect(c.slot).toBe(bowSlot);
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([0, 12]);
   for (let i = 0; i < 10; i++) {

@@ -289,6 +289,7 @@ async function run() {
       document.querySelector("pre").textContent.includes("ANIM  idle + aim"),
     );
     await page.waitForTimeout(250);
+    // A click is a snap shot: the bow looses as the button is let go.
     for (const value of ["45 HP", "Bots 1/3"]) {
       await page.mouse.down();
       await page.mouse.up();

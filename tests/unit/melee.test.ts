@@ -7,13 +7,15 @@ import {
   type Move,
   type Moveset,
 } from "../../src/combat";
-import { spawn } from "../../src/controller";
 import { clips } from "../../src/clips";
 import { Animator, sample } from "../../src/animator";
 import { PlayerDriver } from "../../src/characterMotion";
-import { index, makeRig, restPose, solve } from "../../src/skeleton";
+import { move, spawn as start } from "../../src/controller";
+import { index, makeRig, restPose, rotate, solve } from "../../src/skeleton";
 import { daggerMoves } from "../../src/moves/dagger";
-import { fistMoves } from "../../src/moves/fists";
+import { fistMoves, frontKick } from "../../src/moves/fists";
+import { swordMoves } from "../../src/moves/sword";
+import { flyingLeap } from "../../src/moves/kicks";
 
 beforeEach(restoreRange);
 afterEach(restoreRange);
@@ -22,8 +24,12 @@ const fists = weapons.findIndex((w) => w.name === "Fists"),
   dagger = weapons.findIndex((w) => w.name === "Dagger"),
   sword = weapons.findIndex((w) => w.name === "Sword");
 const every = (s: Moveset) =>
-  [...s.combo, s.heavy, s.run, s.air].flat().filter(Boolean) as Move[];
+  [...s.combo, s.heavy, s.link, s.run, s.air].flat().filter(Boolean) as Move[];
 const all = [...every(fistMoves), ...every(daggerMoves)];
+// Every kick of every weapon, the sword's too.
+const kicks = [
+  ...new Set([...all, ...every(swordMoves)].filter((m) => m.limb[0] === "f")),
+];
 const limbs = {
   handR: index.RightHand,
   handL: index.LeftHand,
@@ -38,7 +44,7 @@ const limb = (m: Move, phase: number) =>
 // A round at the training bots with the given weapon in hand, the player
 // facing the middle bot from `z`.
 function round(slot: number, z = -17) {
-  const p = { ...spawn(), x: -19, z };
+  const p = { ...start(), x: -19, z };
   const c = new Combat();
   c.bag[slot].owned = true;
   c.equip(slot);
@@ -80,14 +86,17 @@ it.each([
   expect(seen[4]).toBe(names[0]);
   expect(c.combo).toBe(1);
 });
-it("alternates the fists' finisher between an uppercut and a roundhouse", () => {
+it("varies the fists' combo with kicks: a leg kick, a roundhouse, a teep", () => {
   const { attack } = round(fists);
-  const finishers: string[] = [];
+  const thirds: string[] = [],
+    finishers: string[] = [];
   for (let i = 0; i < 12; i++) {
     const m = attack();
+    if (i % 4 === 2) thirds.push(m.clip);
     if (i % 4 === 3) finishers.push(m.clip);
   }
-  expect(finishers).toEqual(["fistUppercut", "fistRoundhouse", "fistUppercut"]);
+  expect(thirds).toEqual(["fistHook", "fistLegKick", "fistHook"]);
+  expect(finishers).toEqual(["fistUppercut", "fistRoundhouse", "fistTeep"]);
   expect(fistMoves.combo[3]).toContainEqual(
     expect.objectContaining({ limb: "footR" }),
   );
@@ -102,7 +111,19 @@ it("starts the combo again when the window lapses", () => {
 });
 it.each([
   ["dagger", dagger, ["daggerDouble", "daggerSpin", "daggerDouble"]],
-  ["fists", fists, ["fistHaymaker", "fistBackfist", "fistFrontKick"]],
+  [
+    "fists",
+    fists,
+    [
+      "fistHaymaker",
+      "fistSideKick",
+      "fistBackfist",
+      "fistAxeKick",
+      "fistFrontKick",
+      "fistSpinKick",
+      "fistHaymaker",
+    ],
+  ],
 ])("alternates the %s heavies", (_, slot, names) => {
   const { c, p, attack } = round(slot);
   const seen = names.map(() => {
@@ -114,15 +135,17 @@ it.each([
   expect(c.combo).toBe(0);
 });
 it.each([
-  ["dagger", dagger, "daggerSlide", "daggerDrop"],
-  ["fists", fists, "fistSuperman", "fistHammer"],
+  ["dagger", dagger, "daggerFlyingKick", "daggerDrop"],
+  ["fists", fists, "fistFlyingKick", "fistHammer"],
 ])("has the %s attack from a sprint and in the air", (_, slot, dash, air) => {
   const { c, p, run } = round(slot);
   p.state = "Sprint";
   run(1, "Fire");
   expect(c.move?.clip).toBe(dash);
-  // A lunge carries the player on along the facing (+z here).
-  expect(p.vz).toBeGreaterThan(4);
+  // A leap that carries the player on along the facing (+z here).
+  expect(p.vz).toBeGreaterThan(2);
+  expect(p.vy).toBe(flyingLeap);
+  expect(p.grounded).toBe(false);
   expect(c.combo).toBe(0);
   run(40);
   p.state = "Fall";
@@ -256,7 +279,7 @@ it("plays the move's clip, stepping the feet only when standing", () => {
   expect(d.motion(1 / 60, p, c, 0).legs).toBe(1);
 });
 it("lifts the kicking foot in the animated figure", () => {
-  const kick = (fistMoves.heavy as Move[])[2];
+  const kick = frontKick;
   const a = new Animator(rig);
   const foot = () => solve(rig, a.pose).at[index.RightFoot][1];
   for (let i = 0; i <= kick.hits[0]; i++)
@@ -278,4 +301,164 @@ it("lifts the kicking foot in the animated figure", () => {
       scrub: i / kick.ticks,
     });
   expect(solve(rig, b.pose).at[index.RightFoot][1]).toBeLessThan(0.15);
+});
+
+// The player sprinting at the middle training bot with the weapon in hand,
+// stepped by the controller as in the game.
+function sprint(slot: number) {
+  const p = { ...start(), x: -19, z: -24 },
+    c = new Combat();
+  c.bag[slot].owned = true;
+  c.equip(slot);
+  const keys = new Set(["KeyW", "ShiftLeft"]);
+  const tick = (held: Set<string>) => {
+    move(p, held, 0, false);
+    c.step(p, held, 0, 0, p);
+  };
+  return { p, c, keys, tick, bot: c.targets[1] };
+}
+it.each([
+  ["fists", fists, "fistFlyingKick"],
+  ["dagger", dagger, "daggerFlyingKick"],
+  ["sword", sword, "swordFlyingKick"],
+])(
+  "flying-kicks out of a sprint with the %s, landing it in the air",
+  (_, slot, clip) => {
+    const { p, c, keys, tick, bot } = sprint(slot);
+    // Close in until the bot's face is a leap away.
+    while (p.z < bot.body.z - bot.body.d / 2 - 4) tick(keys);
+    expect(p.state).toBe("Sprint");
+    const pace = p.vz;
+    tick(new Set([...keys, "Fire"]));
+    const kick = c.move!;
+    expect(kick.clip).toBe(clip);
+    expect(kick.body).toBe(true);
+    expect(kick.limb).toBe("footR");
+    expect(p.vz).toBeGreaterThan(pace + 2);
+    // Off the ground at once, and still in the air when the blow lands.
+    for (let i = 1; i < kick.hits[0]; i++) tick(keys);
+    expect(p.grounded).toBe(false);
+    expect(bot.hp).toBe(100);
+    tick(keys);
+    expect(p.grounded).toBe(false);
+    expect(bot.hp).toBe(100 - Math.round(weapons[slot].damage * kick.damage));
+    // Back on the feet before the move is over, with no flip on the way.
+    for (let i = 0; i < kick.ticks - kick.hits[0] - 2; i++) tick(keys);
+    expect(p.grounded).toBe(true);
+    expect(p.flip).toBe(0);
+    // The kick owns the legs in the air.
+    c.swing = 10;
+    const m = new PlayerDriver().motion(1 / 60, p, c, 0);
+    expect(m.upper).toBe(clip);
+    expect(m.legs).toBe(1);
+  },
+);
+it("carries the sprint on through the flying kick", () => {
+  const { p, c, keys, tick } = sprint(fists);
+  for (let i = 0; i < 40; i++) tick(keys);
+  expect(p.state).toBe("Sprint");
+  tick(new Set([...keys, "Fire"]));
+  expect(c.move?.clip).toBe("fistFlyingKick");
+  // Let go of the keys: the leap still carries the player on further than
+  // a sprinter coming to a stop.
+  const stop = { ...p, vy: 0, grounded: true, tr: { ...p.tr } };
+  stop.vz = 9;
+  const from = p.z;
+  for (let i = 0; i < 30; i++) {
+    tick(new Set());
+    move(stop, new Set(), 0, false);
+  }
+  expect(p.z - from).toBeGreaterThan(stop.z - from + 0.5);
+});
+it("links a kick off each weapon's combo finisher", () => {
+  for (const [slot, names] of [
+    [fists, ["fistSpinKick", "fistSpinKick"]],
+    [dagger, ["daggerTeep", "daggerSpinKick"]],
+    [sword, ["swordTeep", "swordSideKick"]],
+  ] as const) {
+    const { c, p, attack } = round(slot);
+    for (const name of names) {
+      for (let i = 0; i < 4; i++) {
+        p.stamina = 100;
+        attack();
+        // The combo starts over after the kick.
+        if (!i) expect(c.combo).toBe(1);
+      }
+      p.stamina = 100;
+      const m = attack("KeyH");
+      expect(m.clip).toBe(name);
+      expect(c.heavy).toBe(true);
+      expect(c.combo).toBe(0);
+    }
+    // A heavy out of the combo's middle is the plain heavy.
+    attack();
+    p.stamina = 100;
+    const heavies = [movesets[c.weapon.name]!.heavy].flat();
+    expect(heavies.map((m) => m.clip)).toContain(attack("KeyH").clip);
+  }
+});
+it("kicks with the foot out in front, the other planted unless airborne", () => {
+  expect(kicks.length).toBeGreaterThanOrEqual(12);
+  for (const m of kicks) {
+    const at = (phase: number) =>
+      solve(rig, sample(clips[m.clip], phase, rig, restPose())).at;
+    const kicking = limbs[m.limb],
+      support = m.limb === "footR" ? index.LeftFoot : index.RightFoot;
+    const hit = at(m.hits[0] / m.ticks);
+    // The kicking foot extended well out ahead at the blow, off the ground.
+    expect(hit[kicking][2], m.clip).toBeGreaterThan(0.55);
+    expect(hit[kicking][1], m.clip).toBeGreaterThan(0.45);
+    if (m.leap) continue;
+    // Standing kicks keep the support foot down where it started.
+    const first = at(0)[support];
+    for (let i = 0; i <= m.ticks; i++) {
+      const foot = at(i / m.ticks)[support];
+      expect(foot[1], m.clip + " @" + i).toBeLessThan(0.1);
+      expect(
+        Math.hypot(foot[0] - first[0], foot[2] - first[2]),
+        m.clip + " @" + i,
+      ).toBeLessThan(0.15);
+    }
+  }
+});
+it("turns the spinning kick a full circle on the support foot", () => {
+  for (const m of kicks.filter((k) => k.clip.endsWith("SpinKick"))) {
+    let turned = 0,
+      last = 0;
+    for (let i = 0; i <= m.ticks; i++) {
+      const s = solve(rig, sample(clips[m.clip], i / m.ticks, rig, restPose()));
+      const f = rotate(s.turn[index.Hips], [0, 0, 1]),
+        yaw = Math.atan2(f[0], f[2]);
+      if (i) turned += Math.atan2(Math.sin(yaw - last), Math.cos(yaw - last));
+      last = yaw;
+    }
+    expect(Math.abs((turned * 180) / Math.PI), m.clip).toBeGreaterThan(330);
+    // Slower and stronger than any other kick of its weapon, and wider.
+    expect(m.arc, m.clip).toBe(0);
+    for (const k of kicks.filter(
+      (k) => k.clip.slice(0, 4) === m.clip.slice(0, 4),
+    ))
+      if (k !== m) {
+        expect(k.ticks, k.clip).toBeLessThan(m.ticks);
+        expect(k.damage, k.clip).toBeLessThan(m.damage);
+      }
+  }
+});
+it("sweeps the spinning kick wide enough to catch enemies to either side", () => {
+  // Between two bots, each well off to one side of the facing.
+  const { c, p, attack, run } = round(fists, -12.6);
+  p.x = -17;
+  const [, middle, right] = c.targets;
+  for (let i = 0; i < 4; i++) {
+    p.stamina = 100;
+    attack();
+  }
+  expect(middle.hp + right.hp).toBe(200);
+  p.stamina = 100;
+  run(1, "KeyH");
+  expect(c.move?.clip).toBe("fistSpinKick");
+  run(c.move!.ticks);
+  const blow = Math.round(weapons[fists].damage * c.move!.damage);
+  expect(middle.hp).toBe(100 - blow);
+  expect(right.hp).toBe(100 - blow);
 });

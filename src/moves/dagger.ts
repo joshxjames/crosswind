@@ -1,5 +1,6 @@
 import type { Key, Source } from "../clips";
 import type { Move, Moveset } from "../combat";
+import { kick, kickClips } from "./kicks";
 
 // The dagger: quick, close work in the right hand, the left hand up to check
 // and cover. Short swings, short reach, the feet always moving under them.
@@ -103,19 +104,6 @@ export const spin: Move = {
   impact: "stab",
   label: "Spinning slash",
 };
-export const slide: Move = {
-  clip: "daggerSlide",
-  ticks: 18,
-  hits: [7],
-  damage: 1.6,
-  recover: 18,
-  cost: 12,
-  lunge: 6,
-  body: true,
-  limb: "handR",
-  impact: "stab",
-  label: "Lunging stab",
-};
 export const drop: Move = {
   clip: "daggerDrop",
   ticks: 18,
@@ -129,16 +117,45 @@ export const drop: Move = {
   impact: "stab",
   label: "Drop stab",
 };
+// Kicks from the shared set, held to the dagger's guard.
+export const teep = kick("teep", "dagger", {
+  damage: 1.3,
+  reach: 1.1,
+  recover: 22,
+  cost: 14,
+  label: "Push kick",
+});
+export const spinKick = kick("spinKick", "dagger", {
+  damage: 1.9,
+  reach: 1.15,
+  arc: 0,
+  recover: 36,
+  cost: 26,
+  cue: "swingHeavy",
+  label: "Spinning hook kick",
+});
+export const flyingKick = kick("flyingKick", "dagger", {
+  damage: 1.55,
+  reach: 1.15,
+  recover: 32,
+  cost: 12,
+  lunge: 3,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
 // Stab, reverse slash, backhand, gut stab. Heavies alternate the lunging
-// double stab and the spinning slash.
+// double stab and the spinning slash; a heavy straight off the gut stab
+// kicks, a push kick or a spinning hook kick in turn.
 export const daggerMoves: Moveset = {
   combo: [stab, slash, backhand, gut],
   heavy: [double, spin],
-  run: slide,
+  link: [teep, spinKick],
+  run: flyingKick,
   air: drop,
 };
 
 export const dagger: { [name: string]: Source } = {
+  ...kickClips("dagger", ready, ["teep", "spinKick", "flyingKick"]),
   // A straight, fast thrust from the waist, the left hand drawn back.
   daggerStab: {
     seconds: 0.13,
@@ -416,55 +433,6 @@ export const dagger: { [name: string]: Source } = {
         chest: [8, -30],
         armR: [-66, -70, -4],
         foreR: [-40],
-      }),
-      k(1, ready),
-    ],
-  },
-  // Out of a sprint or slide: dropped low on a long lunge, the blade
-  // thrust out level ahead, the left arm thrown back.
-  daggerSlide: {
-    seconds: 0.3,
-    events: [[at(slide), "strike"]],
-    keys: [
-      k(0, ready, forward),
-      k(0.18, ready, {
-        root: [0, -0.18, 0.04],
-        hips: [0, 14],
-        spine: [10, 8],
-        chest: [12, 14],
-        legL: [-50, 0, -6],
-        shinL: [80],
-        footL: [-20],
-        legR: [10, 0, 8],
-        shinR: [70],
-        footR: [-50],
-        armR: [-30, -4, 24],
-        foreR: [-110],
-      }),
-      k(at(slide), {
-        root: [0, -0.34, 0.22],
-        hips: [0, -10],
-        spine: [16, -8],
-        chest: [18, -16],
-        head: [-14, 10],
-        legL: [-70, 0, -6],
-        shinL: [100],
-        footL: [-20],
-        legR: [40, 0, 10],
-        shinR: [30],
-        footR: [-40],
-        armR: [-92, -12, 6],
-        foreR: [-2],
-        armL: [10, 10, -30],
-        foreL: [-40],
-      }),
-      k(0.7, ready, forward, stepIn(0.16, -0.24), {
-        hips: [0, -4],
-        chest: [12, -8],
-        legL: [-60, 0, -6],
-        shinL: [86],
-        armR: [-70, -10, 14],
-        foreR: [-60],
       }),
       k(1, ready),
     ],

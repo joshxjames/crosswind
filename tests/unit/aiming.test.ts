@@ -70,7 +70,9 @@ it("shoots arrows from the bow where the renderer reports it", () => {
   c.pack.give(ids.arrows, 10);
   c.equip(bowSlot);
   c.muzzle = { x: 0.35, y: 1.3, z: 0.6 };
+  // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), 0, 0, { x: 30, y: 2.5, z: 25 });
+  c.step(p, new Set(), 0, 0, { x: 30, y: 2.5, z: 25 });
   expect(c.arrows[0].origin).toEqual({ x: 30.35, y: 1.3, z: 30.6 });
   // A bow far from the player is not trusted.
   c.muzzle = { x: 9, y: 1.3, z: 0 };
@@ -78,6 +80,7 @@ it("shoots arrows from the bow where the renderer reports it", () => {
   c.bag[bowSlot].loaded = 1;
   c.step(p, new Set(), 0, 0, { x: 30, y: 2.5, z: 25 });
   c.step(p, new Set(["Fire"]), 0, 0, { x: 30, y: 2.5, z: 25 });
+  c.step(p, new Set(), 0, 0, { x: 30, y: 2.5, z: 25 });
   expect(c.arrows.at(-1)!.origin.x).toBe(30);
   restoreRange();
 });

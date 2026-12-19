@@ -5,7 +5,14 @@ import type { Agent } from "./patrol";
 import { index, reach, solve, type Pose, type Rig, type Vec } from "./skeleton";
 import { solids } from "./world";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
-import { leap, shimmyPhase } from "./traversal";
+import {
+  descent,
+  footing,
+  gapOf,
+  leap,
+  shimmyPhase,
+  type Move,
+} from "./traversal";
 
 // Translate gameplay state into animation requests. Read-only on gameplay.
 // The bow is held out at arm's length.
@@ -278,11 +285,12 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     return toLocal(p, p.x + g.x * out, h + 0.02, p.z + g.z * out);
   };
   // During a climbing move each hand lets go of the old hold and takes the
-  // new one. On a leap up both let go as the feet push off and are free in
-  // the flight, reaching overhead with the clip; the leading hand (the side
-  // the move names) catches the new ledge first, the other a moment later.
-  // Going down the hand on the stepping leg's side leads, in turn. In
-  // between the clip moves the arm.
+  // new one. Stepping up both press on the old ledge until the body has
+  // risen past them and are free in the flight, reaching overhead with the
+  // clip; the hand opposite the stepping leg catches the new ledge first,
+  // the other a moment later. Going down both let go as the leg reaches
+  // down and the hand on the stepping leg's side catches the lower ledge
+  // first. In between the clip moves the arm.
   // Over the top both hands press on the edge until it is below the hips.
   // A shimmy step goes hand over hand: each hand lifts off the ledge,
   // travels the length of the step and grips again in turn, and stays where
@@ -306,17 +314,14 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
       shift = m.leg * length * smoothstep(u) - body;
       lift = handLift * Math.sin(Math.PI * u);
     } else if (m) {
-      const lead = m.kind === "down" ? side === m.leg : side === -m.leg;
+      const phases = m.kind === "up" ? leap : descent,
+        lead = m.kind === "down" ? side === m.leg : side === -m.leg;
       const [off, on] =
         m.kind === "mantle"
           ? [0.5, 2]
-          : m.kind === "up"
-            ? side === m.leg
-              ? [leap.letGo[0], leap.lead]
-              : [leap.letGo[1], leap.trail]
-            : lead
-              ? [0.2, 0.55]
-              : [0.35, 0.75];
+          : lead
+            ? [phases.letGo[0], phases.lead]
+            : [phases.letGo[1], phases.trail];
       if (k < off) {
         h = m.release;
         w = Math.min(1, (off - k) / fade);
@@ -339,7 +344,46 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     );
     placed = true;
   });
+  if (m?.kind === "up" || m?.kind === "down") stepFoot(rig, pose, p, m, wall);
   return placed;
+}
+// Where a foot stands on a ledge: the ankle just above it, back from the
+// face so the toes rest on the strip or the edge, not inside the wall.
+export const footAbove = 0.07,
+  footBack = 0.1;
+// The stepping foot on a climbing move stands on a ledge while it is
+// planted: stepping up, on the ledge the hands start on, from leap.plant[0]
+// until it pushes off; going down, on the lower ledge, from
+// descent.plant[0] until it slips off. It makes its way there from the
+// move's lift, eases off at the end, and lets go early should the hip get
+// out of the leg's reach. The knee bends out to the side, clear of the
+// wall. A short reach between holds close together leaves the feet to the
+// clip.
+function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
+  const g = p.tr.grip!,
+    k = m.tick / m.ticks,
+    [on, off] = (m.kind === "up" ? leap : descent).plant,
+    fade = 0.06,
+    side = m.leg < 0 ? -1 : 1,
+    foot = side < 0 ? index.LeftFoot : index.RightFoot,
+    hip = side < 0 ? index.LeftUpperLeg : index.RightUpperLeg,
+    out = wall - footBack,
+    h = m.kind === "up" ? m.release : m.grab;
+  const target = toLocal(p, p.x + g.x * out, h + footAbove, p.z + g.z * out);
+  target[0] = side * 0.14 * rig.scale;
+  // On its way to the ledge from lift, then on it until off.
+  const lift = (m.kind === "up" ? leap : descent).lift,
+    u = Math.min(1, Math.max(0, (k - lift) / (on - lift))),
+    timed = Math.min(u * u * (3 - 2 * u), (off - k) / fade);
+  if (timed <= 0) return;
+  const at = solve(rig, pose).at[hip],
+    leg = 0.84 * rig.scale,
+    distance = Math.hypot(...target.map((v, i) => v - at[i]));
+  // Going down the hip stays above the foot: below it the foot slips off.
+  const above = m.kind === "down" ? (at[1] - target[1] - 0.12) / 0.1 : 1;
+  const fits = k < on ? 1 : Math.min((leg - 0.02 - distance) / 0.06, above);
+  const w = Math.min(timed, fits) * footing(gapOf(m));
+  if (w > 0) reach(rig, pose, foot, target, [side * 0.8, 0.3, 0.5], w);
 }
 // How high a hand lifts off the ledge at the middle of a shimmy reach.
 export const handLift = 0.06;

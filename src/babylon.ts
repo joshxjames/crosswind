@@ -543,6 +543,9 @@ export async function create(
       });
       // Animation follows gameplay: sample the pose, then fit it to the world.
       const motion = driver.motion(seconds, p, combat, t);
+      // A flip is timed to the fall it is in, so it plays at its progress.
+      if (motion.state === "Flip" && p.flipTicks)
+        motion.step = 1 - p.flip / p.flipTicks;
       const pose = animator.update(seconds, motion);
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
