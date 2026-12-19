@@ -1,3 +1,17 @@
+# Parkour, climbing leap, melee movesets, archery and parry
+
+- F in the air after a run or sprint jump flips forward. It shares the one flip per airtime with the automatic flip off high edges, does not change the path, and a flip still turning at touchdown lands into a roll.
+- Ctrl is a new rebindable action, Dive prone. At a run or sprint it hops forward, lands on the chest, skids and lies flat. Prone crawls at 1.2 m/s, is 0.5 m tall, and patrols see it at 0.4 of their normal range (crouching is 0.62). Space, C or Ctrl gets up, into a crouch under a low ceiling. Below a run Ctrl crouches as before. C at a sprint still slides. Saved bindings that already use Ctrl move the new action to a free key.
+- Climbing up between ledges is a leap: the climber loads against the wall, springs off with both feet, flies up with arms reaching, catches the next ledge with the leading hand then the other, overshoots a little and settles. It takes 0.85 s and the leading hand alternates.
+- Fists, dagger and sword each have a move set on a shared system in src/combat.ts: a four-hit combo, alternating heavies, a running attack with a lunge and an air attack, with blows landing on their hit tick rather than at the click. Fists jab, cross, hook and alternate an uppercut with a roundhouse kick. The dagger stabs and slashes faster with less reach. The sword slashes diagonally (alternating with a rising forehand), backhands, sweeps and chops, cleaves on H, lunges at a sprint and plunges from the air on landing. Damage per second stays within 4% of before. Clips that own the legs step into each blow.
+- The bow draws over 0.75 s when right mouse is held: up to 1.6 times the damage, faster and further. A click without aiming is still the quick shot, or a bash when someone is within 1.8 m. It has its own draw, hold, release, quick, running, air, nock and bash clips, and an arrow and bent string on the bow while drawn. Damage to built pieces is unchanged.
+- Parry: the first 12 ticks of guard with a melee weapon deflect a melee hit with no damage, stagger the attacker for 0.8 s with a clang and sparks, and give 0.6 s in which the next light attack does double damage with a riposte clip. A guard that parries nothing locks parrying out for 0.4 s. Held guard is a block as before. Arrows are blocked, never parried. Each melee weapon has its own parry and riposte.
+- New clips live in src/moves, one file per family, merged into the clip table.
+
+What this does not deliver: the poses were fitted numerically and checked by hand, foot and blade positions in tests. In the preview pane only a sword windup and the following swing were looked at; the other moves, the leap, the dive and prone, the bow string and the parry have not been watched in play. The prone body still collides as an upright capsule, so it can poke into walls it lies beside.
+
+TypeScript, lint and 396 automated tests passed, including new tests for the air flip, dive and prone, the leap, each melee move set, archery and parry. Chrome ran the local production suite and the standalone file.
+
 # Guns out, crafted bombs in
 
 - The pistol and rifle are gone, with their rounds, models, sounds, poses, reload key (T) and upgrade ranks. The weapons are fists, sword, dagger and bow, on keys 1 to 4. The bow still nocks its own arrows; the HUD says Nocking while it does. Quick hands now nocks 20% faster.

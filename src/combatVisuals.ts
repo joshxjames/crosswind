@@ -16,6 +16,7 @@ import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
 import { euler, multiply, rotate, type Quat } from "./skeleton";
 import { assetInfo } from "./assets";
+import { bowString } from "./archery";
 
 const ink = "#192e40",
   steel = "#c0e1eb",
@@ -44,6 +45,50 @@ export function combatVisuals(
       : new TransformNode("unarmed", scene);
   }
   const held = models.map((_, i) => model(i));
+  // On the bow: the nocked arrow, resting on the string or drawn back with
+  // it, and the string bent to the nock while drawn. Bow frame: the string
+  // runs between the limb tips 0.215 m behind the grip, the arrow along +Z.
+  const bowModel = held[models.indexOf("weapon.bow")];
+  const stringZ = -0.215,
+    tipY = 0.635,
+    pullLength = 0.36;
+  const strung = (b: Box) => {
+    const m = mesh(b);
+    m.parent = bowModel;
+    m.isPickable = false;
+    return m;
+  };
+  const shaft = strung(box(0, 0, 0, 0.012, 0.012, 0.78, "#d9c7a0"));
+  const fletch = strung(box(0, 0, 0, 0.004, 0.05, 0.12, "#e4573d"));
+  const head = strung(box(0, 0, 0, 0.022, 0.022, 0.05, steel));
+  const limbs = [-1, 1].map(() => strung(box(0, 0, 0, 0.01, 1, 0.01, steel)));
+  // The model's own straight string, hidden while the drawn one shows.
+  let straight: TransformNode | undefined;
+  const findString = () =>
+    bowModel.getChildMeshes().find((m) => {
+      const e = m.getBoundingInfo().boundingBox.extendSize;
+      return e.y > 0.55 && e.x < 0.02 && e.z < 0.02;
+    });
+  function stringUp(c: Combat) {
+    const { arrow, pull } = bowString(c);
+    const nock = stringZ - pull * pullLength;
+    for (const m of [shaft, fletch, head]) m.setEnabled(arrow);
+    shaft.position.set(0, 0, nock + 0.39);
+    fletch.position.set(0, 0, nock + 0.08);
+    head.position.set(0, 0, nock + 0.78);
+    const bent = pull > 0.02;
+    limbs.forEach((m, i) => {
+      const y = (i ? 1 : -1) * tipY,
+        dz = nock - stringZ;
+      m.setEnabled(bent);
+      m.position.set(0, y / 2, stringZ + dz / 2);
+      m.scaling.y = Math.hypot(y, dz);
+      // A Y-aligned bar turned about X lies along (0, cos, sin).
+      m.rotation.x = Math.atan2(-dz, y);
+    });
+    straight ??= findString();
+    straight?.setEnabled(!bent);
+  }
   // Where each weapon's arrows leave it, in the model's own frame.
   const muzzles = models.map(
     (id) =>
@@ -198,6 +243,7 @@ export function combatVisuals(
     );
     const hand = held[c.slot];
     const melee = c.weapon.mode === "melee";
+    stringUp(c);
     const q = melee
       ? multiply(palm.turn, fist)
       : euler(

@@ -14,6 +14,9 @@ export type Action = {
   key: string;
   // Shown on the hint bar under this short name.
   hint?: string;
+  // Keys to fall back on, in order, when the action is new to a stored set
+  // of bindings that already uses its default key for something else.
+  spare?: string[];
 };
 const act = (
   group: string,
@@ -45,6 +48,18 @@ export const actions: Action[] = [
     "Crouch. Slide while sprinting. Sink when swimming",
     "KeyC",
   ),
+  {
+    ...act(
+      "Movement",
+      "play",
+      "prone",
+      "Dive prone while running. Crouch otherwise. Get up when prone",
+      "Prone",
+      undefined,
+      "ControlLeft",
+    ),
+    spare: ["KeyC", "KeyT", "KeyO"],
+  },
   act(
     "Movement",
     "play",
@@ -115,7 +130,7 @@ export const fixed: [string, string][] = [
   ["Mouse", "Look. Wheel zooms"],
   ["Escape", "Pause, or close a screen"],
   ["F3", "Telemetry"],
-  ["Ctrl", "Also crouch, or slide while sprinting, unless bound to an action"],
+  ["Ctrl", "Also crouch, or slide while sprinting, when no action uses it"],
   ["1 - 0", "Choose a piece in build mode"],
   ["Arrows", "Nudge a piece in build mode"],
   ["Backspace", "Also removes a piece in build mode"],
@@ -128,6 +143,8 @@ export const defaults = (): Bindings =>
 export const roadmapLayout = (): Bindings => ({
   ...defaults(),
   crouch: "ControlLeft",
+  // Ctrl is crouch here, so diving prone takes the crouch key's old place.
+  prone: "KeyC",
   roll: "AltLeft",
   collect: "KeyE",
   takedown: "KeyF",
@@ -168,23 +185,41 @@ export const keyLabel = (code: string) =>
     .replace(/^Digit(\d)$/, "$1")
     .replace(/^Numpad(.+)$/, "Num $1");
 // Stored bindings are checked one by one. Unknown actions are dropped and
-// actions added since the save was written take their default key.
+// actions added since the save was written take their default key, or the
+// first of their spare keys that no stored binding in the same context
+// uses, when a stored binding already has the default.
 export function sanitise(raw: unknown): Bindings {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw Error("Bindings must be an object");
-  const out = defaults();
+  const out = defaults(),
+    added: Action[] = [];
   for (const a of actions) {
     const code = (raw as { [id: string]: unknown })[a.id];
-    if (code === undefined) continue;
+    if (code === undefined) {
+      added.push(a);
+      continue;
+    }
     if (typeof code !== "string" || !bindable(code))
       throw Error("Bad binding for " + a.id);
     out[a.id] = code;
   }
+  const taken = (a: Action, code: string) =>
+    actions.some(
+      (b) =>
+        b !== a &&
+        b.context === a.context &&
+        !added.includes(b) &&
+        out[b.id] === code,
+    );
+  for (const a of added)
+    if (a.spare && taken(a, a.key))
+      out[a.id] = a.spare.find((code) => !taken(a, code)) ?? a.key;
   return out;
 }
 export type Hit = { token: string; build: boolean };
 // A key that also presses an action while no action is bound to it: Ctrl
-// crouches and slides alongside the crouch key.
+// crouches and slides alongside the crouch key once diving prone is moved
+// off it.
 const aliases: { [code: string]: string } = { ControlLeft: "crouch" };
 export class Keymap {
   constructor(public bindings: Bindings = defaults()) {}

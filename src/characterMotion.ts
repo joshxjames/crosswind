@@ -4,7 +4,8 @@ import type { Player } from "./controller";
 import type { Agent } from "./patrol";
 import { index, reach, solve, type Pose, type Rig, type Vec } from "./skeleton";
 import { solids } from "./world";
-import { shimmyPhase } from "./traversal";
+import { bowUpper, parryUpper, staggerTicks } from "./archery";
+import { leap, shimmyPhase } from "./traversal";
 
 // Translate gameplay state into animation requests. Read-only on gameplay.
 // The bow is held out at arm's length.
@@ -30,8 +31,10 @@ export class PlayerDriver {
       strafe: c.aiming && Math.abs(lateral) > Math.abs(forward),
       pitch,
     };
-    // A climbing move plays its own clip, led by the stepping leg, at the
-    // progress of the move. Reaching for a caught hold looks like hanging.
+    // A climbing move plays its own clip, led by the side the move names,
+    // at the progress of the move: the leap up by its leading hand, the
+    // rest by the stepping leg. Reaching for a caught hold looks like
+    // hanging.
     const move = p.tr.grip?.move;
     if (move) {
       const right = move.leg > 0;
@@ -41,7 +44,7 @@ export class PlayerDriver {
             ? "MantleRight"
             : "Mantle"
           : (move.kind === "up"
-              ? "Climb"
+              ? "Leap"
               : move.kind === "shimmy"
                 ? "Shimmy"
                 : "ClimbDown") + (right ? "Right" : "Left");
@@ -56,6 +59,8 @@ export class PlayerDriver {
       !p.tr.grip && !p.tr.action && !p.tr.dive && !p.tr.swim && !c.build.active;
     if (!free) return m;
     const ranged = c.weapon.mode !== "melee";
+    // The parry and riposte for melee weapons, and the bow's own set.
+    const action = parryUpper(c) ?? bowUpper(c);
     if (this.hurt) {
       m.upper = "hurt";
       m.scrub = 1 - this.hurt / 0.3;
@@ -65,14 +70,16 @@ export class PlayerDriver {
     } else if (c.lob) {
       m.upper = "throw";
       m.scrub = 1 - c.lob / 18;
+    } else if (action) Object.assign(m, action);
+    else if (c.swing && c.move) {
+      // A move from the weapon's set plays its own clip. Standing still its
+      // feet step with the blow; on the move the gait keeps the legs.
+      m.upper = c.move.clip;
+      m.scrub = 1 - c.swing / c.move.ticks;
+      m.legs = c.move.body ? 1 : Math.max(0, 1 - m.speed / 1.5);
     } else if (c.swing && !ranged) {
       m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
       m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);
-    } else if (c.guard) m.upper = c.guard <= 12 ? "parry" : "block";
-    else if (c.reload) m.upper = "nock";
-    else if (c.recoil) {
-      m.upper = "shoot";
-      m.scrub = 1 - c.recoil / 8;
     } else if (this.swap) {
       m.upper = "switch";
       m.scrub = 1 - this.swap / 0.28;
@@ -112,7 +119,11 @@ export class AgentDriver {
     };
     if (!t.hp) return m;
     const ranged = a.role === "Archer";
-    if (t.flash || t.stun) {
+    if (a.staggered) {
+      // Parried or bashed: thrown off balance, then recovering.
+      m.upper = "stagger";
+      m.scrub = 1 - a.staggered / Math.max(a.staggered, staggerTicks);
+    } else if (t.flash || t.stun) {
       m.upper = "hurt";
       m.scrub = t.flash ? 1 - t.flash / 8 : 0.5;
     } else if (t.windup) {
@@ -267,8 +278,11 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     return toLocal(p, p.x + g.x * out, h + 0.02, p.z + g.z * out);
   };
   // During a climbing move each hand lets go of the old hold and takes the
-  // new one in turn: the hand opposite the stepping leg leads going up, the
-  // hand on its side leads going down. In between the clip moves the arm.
+  // new one. On a leap up both let go as the feet push off and are free in
+  // the flight, reaching overhead with the clip; the leading hand (the side
+  // the move names) catches the new ledge first, the other a moment later.
+  // Going down the hand on the stepping leg's side leads, in turn. In
+  // between the clip moves the arm.
   // Over the top both hands press on the edge until it is below the hips.
   // A shimmy step goes hand over hand: each hand lifts off the ledge,
   // travels the length of the step and grips again in turn, and stays where
@@ -297,9 +311,9 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
         m.kind === "mantle"
           ? [0.5, 2]
           : m.kind === "up"
-            ? lead
-              ? [0.3, 0.55]
-              : [0.45, 0.75]
+            ? side === m.leg
+              ? [leap.letGo[0], leap.lead]
+              : [leap.letGo[1], leap.trail]
             : lead
               ? [0.2, 0.55]
               : [0.35, 0.75];

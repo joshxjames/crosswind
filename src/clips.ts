@@ -6,6 +6,7 @@ import {
   type Quat,
   type Vec,
 } from "./skeleton";
+import { moves } from "./moves/index";
 
 // Authored keyframes. Angles are degrees as [x, y, z] per joint, root is the
 // hip offset in metres for the 1.81 m reference figure. Joints left out of a
@@ -30,9 +31,9 @@ const short = {
   footR: "RightFoot",
 } as const satisfies { [key: string]: BoneName };
 type Joint = keyof typeof short;
-type Angles = [number, number?, number?];
-type Key = { t: number; root?: Vec } & { [J in Joint]?: Angles };
-type Source = {
+export type Angles = [number, number?, number?];
+export type Key = { t: number; root?: Vec } & { [J in Joint]?: Angles };
+export type Source = {
   seconds: number;
   loop?: boolean;
   // Ground speed the cycle was authored for. Playback follows actual speed.
@@ -174,7 +175,7 @@ const pairs: [Joint, Joint][] = [
   ["shinL", "shinR"],
   ["footL", "footR"],
 ];
-function mirror(k: Key): Key {
+export function mirror(k: Key): Key {
   const flip = (a: Angles): Angles => [a[0], -(a[1] ?? 0), -(a[2] ?? 0)];
   const out: Key = { t: k.t };
   if (k.root) out.root = [-k.root[0], k.root[1], k.root[2]];
@@ -1733,7 +1734,7 @@ const sources: { [name: string]: Source } = {
   },
 };
 export const clips = Object.fromEntries(
-  Object.entries(sources).map(([name, source]) => [
+  Object.entries({ ...sources, ...moves }).map(([name, source]) => [
     name,
     compile(name, source),
   ]),

@@ -225,6 +225,118 @@ it("does not roll a standing landing, and big falls still kill", () => {
   expect(high.respawns).toBe(1);
 });
 
+// Sprint north on the flat and jump. Returns the player one tick into the air.
+function sprintJump() {
+  const p = { ...spawn(), z: -60 };
+  for (let i = 0; i < 90; i++) step(p, "KeyW ShiftLeft");
+  expect(p.state).toBe("Sprint");
+  step(p, "KeyW ShiftLeft", true);
+  expect(p.grounded).toBe(false);
+  return p;
+}
+
+it("front flips when the roll key is pressed in a sprint jump", () => {
+  const p = sprintJump();
+  step(p, "KeyW ShiftLeft");
+  step(p, "KeyW ShiftLeft KeyF");
+  expect(p.state).toBe("Flip");
+  expect(p.flipped).toBe(true);
+  const seen = ["Flip", ...run(p, "KeyW ShiftLeft")];
+  expect(entries(seen, "Flip")).toBe(1);
+  expect(seen.filter((s) => s === "Flip").length).toBe(flipTuning.ticks);
+  // Done in the air: the falling pose, then straight on sprinting.
+  expect(seen.slice(seen.lastIndexOf("Flip") + 1)).toContain("Fall");
+  expect(seen).not.toContain("LandRoll");
+  expect(seen).not.toContain("HardLand");
+  expect(p.health).toBe(100);
+  step(p, "KeyW ShiftLeft");
+  expect(p.state).toBe("Sprint");
+
+  // A standing jump has too little speed for it.
+  const still = spawn();
+  step(still, "", true);
+  step(still, "KeyF");
+  expect(run(still, "")).not.toContain("Flip");
+});
+
+it("flips once an airtime, and rolls out if still flipping on landing", () => {
+  const p = sprintJump();
+  const seen: string[] = [];
+  // Late in the jump, then pressed again and again.
+  for (let i = 0; i < 20; i++) {
+    step(p, "KeyW ShiftLeft");
+    seen.push(p.state);
+  }
+  for (let i = 0; i < 40 && !p.grounded; i++) {
+    step(p, "KeyW ShiftLeft" + (i % 4 ? "" : " KeyF"));
+    seen.push(p.state);
+  }
+  expect(entries(seen, "Flip")).toBe(1);
+  // Landed before the turn was done: a landing roll that keeps the speed.
+  expect(p.state).toBe("LandRoll");
+  expect(p.health).toBe(100);
+  expect(speed(p)).toBeGreaterThan(rollTuning.least - 0.01);
+  // The next jump can flip again.
+  for (let i = 0; i < 40; i++) step(p, "KeyW ShiftLeft");
+  step(p, "KeyW ShiftLeft", true);
+  step(p, "KeyW ShiftLeft KeyF");
+  expect(p.state).toBe("Flip");
+});
+
+it("adds no second flip to the automatic one off a high edge", () => {
+  block(8);
+  const p = onTop(8);
+  const seen: string[] = [];
+  for (let i = 0; i < 300; i++) {
+    step(p, "KeyW" + (p.grounded || i % 3 ? "" : " KeyF"));
+    seen.push(p.state);
+    if (p.respawns || (p.grounded && seen.includes("Fall") && !p.tr.action))
+      break;
+  }
+  expect(entries(seen, "Flip")).toBe(1);
+  expect(seen.filter((s) => s === "Flip").length).toBe(flipTuning.ticks);
+});
+
+it("keeps the blink working around an air flip", () => {
+  // A blink cuts the air flip short...
+  const p = sprintJump();
+  step(p, "KeyW ShiftLeft KeyF");
+  expect(p.state).toBe("Flip");
+  const warps = p.tr.warps;
+  step(p, "KeyW ShiftLeft", true);
+  expect(p.tr.warps).toBe(warps + 1);
+  expect(p.state).toBe("Blink");
+  expect(run(p, "KeyW ShiftLeft")).not.toContain("Flip");
+  // ...and after a blink there is no flip.
+  const q = sprintJump();
+  step(q, "KeyW ShiftLeft", true);
+  expect(q.tr.warps).toBe(1);
+  for (let i = 0; i < 12; i++) step(q, "KeyW ShiftLeft");
+  step(q, "KeyW ShiftLeft KeyF");
+  expect(q.flipped).toBe(false);
+  expect(run(q, "KeyW ShiftLeft")).not.toContain("Flip");
+});
+
+it("never changes the path of a flipping jump", () => {
+  const path = (flip: boolean) => {
+    const p = sprintJump();
+    const out: number[][] = [];
+    let flipped = false;
+    for (let i = 0; i < 200 && !p.grounded; i++) {
+      step(p, "KeyW ShiftLeft" + (flip && i === 3 ? " KeyF" : ""));
+      flipped ||= p.state === "Flip";
+      out.push([p.x, p.y, p.z, p.vx, p.vy, p.vz, p.health]);
+    }
+    return { out, flipped };
+  };
+  const flipping = path(true),
+    plain = path(false);
+  expect(flipping.flipped).toBe(true);
+  expect(plain.flipped).toBe(false);
+  expect(flipping.out).toEqual(plain.out);
+  expect(flipping.out.length).toBeGreaterThan(30);
+});
+
 it("maps the new states to their clips and cues", () => {
   expect(baseClip({ state: "Flip", speed: 0 })).toBe("flip");
   expect(baseClip({ state: "DiveRoll", speed: 9 })).toBe("diveRoll");

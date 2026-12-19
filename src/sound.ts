@@ -160,6 +160,17 @@ export class Cues {
     if (now.state === "Slide" && was.state !== "Slide")
       out.push({ name: "slide", at });
     if (now.dive && !was.dive) out.push({ name: "whoosh", at });
+    // Diving prone: a thud as the body meets the ground, then a scuff of
+    // cloth for each stretch crawled.
+    if (now.action === "ProneLand" && was.action !== "ProneLand")
+      out.push({ name: "thud", at });
+    if (now.state === "ProneCrawl" && now.grounded) {
+      this.walked += flat;
+      if (this.walked >= 0.45) {
+        this.walked = 0;
+        out.push({ name: "scuff", at });
+      }
+    }
     if (now.warps !== was.warps) out.push({ name: "blink", at });
     if (now.swim && !was.swim) out.push({ name: "splash", at });
     return out;
@@ -294,6 +305,20 @@ export const recipes: { [name: string]: Recipe } = {
     ],
     gap: 0.3,
   },
+  // A body landing flat on its chest: a dull, heavy thump and a short skid.
+  thud: {
+    layers: [
+      tone("sine", 85, 45, 0.22, 0.9),
+      noise(420, 120, 0.25, 1, "lowpass"),
+      noise(900, 400, 0.3, 0.35, "bandpass", 1.2, { delay: 0.05 }),
+    ],
+  },
+  // Cloth dragged over the ground while crawling: soft and close.
+  scuff: {
+    layers: [noise(1400, 800, 0.22, 0.45, "bandpass", 0.9, { attack: 0.06 })],
+    gap: 0.2,
+    reach: 14,
+  },
   grab: {
     layers: [
       noise(900, 800, 0.06, 0.45, "bandpass", 2),
@@ -330,12 +355,64 @@ export const recipes: { [name: string]: Recipe } = {
   swingHeavy: {
     layers: [noise(380, 1500, 0.26, 1.2, "bandpass", 2, { attack: 0.09 })],
   },
+  // Sword swishes, one per move, timed so the rush peaks on the strike.
+  swishRise: {
+    layers: [noise(500, 2600, 0.15, 1, "bandpass", 2.4, { attack: 0.06 })],
+  },
+  swishBack: {
+    layers: [noise(2400, 700, 0.15, 1, "bandpass", 2.2, { attack: 0.06 })],
+  },
+  swishWide: {
+    layers: [
+      noise(700, 1900, 0.22, 1, "bandpass", 1.6, { attack: 0.08 }),
+      noise(3000, 2200, 0.12, 0.3, "highpass", 1, { delay: 0.1 }),
+    ],
+  },
+  swishChop: {
+    layers: [
+      noise(420, 1800, 0.2, 1.1, "bandpass", 2.2, {
+        attack: 0.06,
+        delay: 0.14,
+      }),
+    ],
+  },
+  swishLunge: {
+    layers: [noise(900, 2800, 0.18, 1, "bandpass", 3, { attack: 0.1 })],
+  },
+  swishPlunge: {
+    layers: [noise(1600, 450, 0.3, 1, "bandpass", 1.8, { attack: 0.05 })],
+  },
+  // A plunge's blade and boots hitting the ground together.
+  slam: {
+    layers: [
+      noise(600, 120, 0.25, 1, "lowpass"),
+      tone("sine", 120, 45, 0.22, 0.7),
+      noise(2600, 1500, 0.08, 0.35, "bandpass", 3),
+    ],
+    reach: 45,
+  },
   hit: {
     layers: [
       noise(1200, 200, 0.09, 0.8, "lowpass"),
       tone("sine", 160, 70, 0.1, 0.5),
     ],
     reach: 50,
+  },
+  // A bare fist or foot landing: a dull, low thud.
+  punch: {
+    layers: [
+      noise(500, 120, 0.08, 0.9, "lowpass"),
+      tone("sine", 110, 55, 0.09, 0.6),
+    ],
+    reach: 40,
+  },
+  // A blade going in: a short, wet tearing hiss.
+  stab: {
+    layers: [
+      noise(2600, 900, 0.07, 0.5, "bandpass", 3),
+      noise(700, 250, 0.06, 0.4, "lowpass", 1, { delay: 0.02 }),
+    ],
+    reach: 40,
   },
   bow: {
     layers: [
@@ -360,6 +437,39 @@ export const recipes: { [name: string]: Recipe } = {
       noise(4000, 3500, 0.04, 0.3, "highpass"),
     ],
     reach: 50,
+  },
+  // Blades meeting in a parry: a bright strike and a ringing tail.
+  clang: {
+    layers: [
+      noise(5200, 3000, 0.05, 0.8, "highpass"),
+      tone("triangle", 1320, 1290, 0.45, 0.3),
+      tone("sine", 2140, 2100, 0.35, 0.18),
+      tone("sine", 3350, 3300, 0.22, 0.1),
+    ],
+    reach: 60,
+  },
+  // A blow knocked aside by a forearm: a dull slap.
+  deflect: {
+    layers: [
+      noise(1400, 600, 0.07, 0.9, "bandpass", 1.5),
+      tone("sine", 220, 140, 0.08, 0.35),
+    ],
+  },
+  // The bow string creaking as it is drawn.
+  draw: {
+    layers: [
+      noise(900, 1300, 0.45, 0.25, "bandpass", 6, { attack: 0.25 }),
+      tone("sawtooth", 95, 120, 0.4, 0.04, { cut: 700, attack: 0.2 }),
+    ],
+    gap: 0.2,
+  },
+  // The bow stave striking a body.
+  bash: {
+    layers: [
+      noise(700, 250, 0.1, 0.9, "lowpass"),
+      tone("sine", 140, 80, 0.1, 0.45),
+      noise(2200, 1600, 0.04, 0.3, "bandpass", 3),
+    ],
   },
   block: {
     layers: [

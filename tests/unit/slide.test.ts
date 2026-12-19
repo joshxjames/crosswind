@@ -243,8 +243,13 @@ it("runs on longer down a slope", () => {
   expect(down).toBeGreaterThan(level);
 });
 
+// Ctrl is now the dive prone key by default (prone.test.ts covers it). With
+// diving prone moved off it, Ctrl goes back to being a second crouch key.
 it("lets Ctrl crouch and slide alongside the crouch key until Ctrl is bound", () => {
-  const map = new Keymap();
+  expect(new Keymap().tokens("ControlLeft", false)).toEqual([
+    { token: "Prone", build: false },
+  ]);
+  const map = new Keymap({ ...defaults(), prone: "KeyT" });
   expect(map.tokens("ControlLeft", false)).toEqual([
     { token: "KeyC", build: false },
   ]);
@@ -254,7 +259,11 @@ it("lets Ctrl crouch and slide alongside the crouch key until Ctrl is bound", ()
   expect(map.held("ControlLeft")).toEqual(["KeyC"]);
   expect(map.tokens("KeyC", false)).toEqual([{ token: "KeyC", build: false }]);
   // Bound to something else, Ctrl does only that.
-  const moved = new Keymap({ ...defaults(), dive: "ControlLeft" });
+  const moved = new Keymap({
+    ...defaults(),
+    prone: "KeyT",
+    dive: "ControlLeft",
+  });
   expect(moved.tokens("ControlLeft", false)).toEqual([
     { token: "KeyV", build: false },
   ]);

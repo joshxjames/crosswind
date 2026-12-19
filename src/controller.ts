@@ -30,6 +30,8 @@ export const spawn = () => ({
   air: 0,
   flip: 0,
   flipped: false,
+  // Ticks into the belly skid after diving prone.
+  lie: 0,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -132,11 +134,12 @@ function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
   p.vx += (wantX - p.vx) * 0.12;
   p.vz += (wantZ - p.vz) * 0.12;
   // Water takes the speed out of a fall, then buoyancy lifts to the surface.
-  const wantY = keys.has("KeyC")
-    ? -2.2
-    : keys.has("Space")
-      ? 2.4
-      : Math.max(-1.2, Math.min(1.6, (float - p.y) * 3));
+  const wantY =
+    keys.has("KeyC") || keys.has("Prone")
+      ? -2.2
+      : keys.has("Space")
+        ? 2.4
+        : Math.max(-1.2, Math.min(1.6, (float - p.y) * 3));
   p.vy += (wantY - p.vy) * 0.14;
   // Feet can find a submerged step, which is how the swimmer walks out.
   p.grounded = true;
@@ -256,13 +259,41 @@ function endSlide(p: Player) {
 // of leaving the ground on foot, once the floor below both where the player
 // is and where they will be `ahead` seconds on is at least `drop` metres
 // down. The flip lasts `ticks`. It is only for show and never changes the
-// path, and a blink cuts it short.
+// path, and a blink cuts it short. The roll key in the air flips the same
+// way, once a jump is moving at least `airSpeed` m/s across the ground.
+// Either way there is one flip an airtime, none after a blink, and a flip
+// still turning when the feet land rolls out into a landing roll.
 export const flipTuning = {
   drop: 4.5,
   ahead: 0.5,
   window: 30,
   ticks: 40,
+  airSpeed: 5,
 };
+// Diving prone: the prone key (Ctrl) tapped while running on the ground.
+// A low hop forwards keeping the run's speed plus `boost`, up to `top`, and
+// a belly landing that keeps `impact` of the speed and skids to a stop
+// against `friction`. The skid lasts at least `skid` ticks and ends slower
+// than `stop`; then the player lies flat, `height` metres tall, crawling
+// at `crawl`. Getting up takes `rise` ticks. Speeds in m/s, rates in m/s².
+export const proneTuning = {
+  // Slower than this across the ground, the key is only a crouch.
+  entry: 4.5,
+  hop: 4.5,
+  boost: 0.5,
+  top: 9.5,
+  impact: 0.55,
+  friction: 12,
+  skid: 18,
+  stop: 0.3,
+  crawl: 1.2,
+  height: 0.5,
+  rise: 30,
+  cost: 6,
+};
+const proneActions = ["ProneDive", "ProneLand", "Prone", "ProneRise"];
+// Any part of diving prone, lying or getting up.
+export const prone = (p: Player) => proneActions.includes(p.tr.action);
 // The highest surface under (x, z) that is below the player's feet.
 function floorUnder(
   p: Player,
@@ -293,11 +324,21 @@ export function move(
   if (p.tr.blink) p.tr.blink--;
   if (p.flip > 0) p.flip--;
   const wasGrounded = p.grounded;
-  // Read the crouch tap before the traversal tick records this tick's keys.
-  const crouchTap = keys.has("KeyC") && !p.tr.pressed.has("KeyC");
+  // Read the taps before the traversal tick records this tick's keys.
+  const tap = (k: string) => keys.has(k) && !p.tr.pressed.has(k);
+  const crouchTap = tap("KeyC"),
+    proneTap = tap("Prone"),
+    rollTap = tap("KeyF");
   const wasSliding = p.tr.action === "Slide";
   if (!wasSliding && p.slideCool > 0) p.slideCool--;
-  const held = tick(p, keys, yaw, jump, blocked);
+  // The prone key lets go of a ledge as crouch does.
+  const held = tick(
+    p,
+    p.tr.grip && keys.has("Prone") ? new Set([...keys, "KeyC"]) : keys,
+    yaw,
+    jump,
+    blocked,
+  );
   // The traversal tick ends a slide that reached its longest time.
   if (wasSliding && p.tr.action !== "Slide") p.slideCool = slideTuning.cooldown;
   if (held) {
@@ -323,6 +364,7 @@ export function move(
   if (pool) {
     endSlide(p);
     settle(p);
+    if (prone(p)) t.action = "";
     return swim(p, keys, yaw, pool);
   }
   t.swim = false;
@@ -332,6 +374,21 @@ export function move(
     const warps = t.warps;
     blink(p, yaw);
     if (t.warps !== warps) p.flip = 0;
+  }
+  // The roll key in the air, moving fast enough, front flips. It is only
+  // for show, like the flip off a high edge, and shares its one an airtime.
+  if (
+    rollTap &&
+    !p.grounded &&
+    !p.flipped &&
+    !t.action &&
+    !t.dive &&
+    !t.carry &&
+    !t.blinked &&
+    Math.hypot(p.vx, p.vz) >= flipTuning.airSpeed
+  ) {
+    p.flip = flipTuning.ticks;
+    p.flipped = true;
   }
   const side = +keys.has("KeyD") - +keys.has("KeyA");
   const forward = +keys.has("KeyW") - +keys.has("KeyS");
@@ -362,14 +419,55 @@ export function move(
     p.stamina -= S.cost;
     p.recovery = 0.6;
   }
+  const P = proneTuning;
+  if (
+    proneTap &&
+    p.grounded &&
+    !t.action &&
+    !t.grip &&
+    !t.ride &&
+    !t.dive &&
+    !t.carry &&
+    entry >= P.entry &&
+    p.stamina >= P.cost
+  ) {
+    // Running or sprinting: dive forwards onto the chest.
+    const v = Math.min(P.top, entry + P.boost);
+    p.facing = Math.atan2(p.vx, p.vz);
+    p.vx = v * Math.sin(p.facing);
+    p.vz = v * Math.cos(p.facing);
+    p.vy = P.hop;
+    p.grounded = false;
+    t.action = "ProneDive";
+    t.frames = 0;
+    p.lie = 0;
+    p.stamina -= P.cost;
+    p.recovery = 0.6;
+  } else if (t.action === "Prone" && (jump || crouchTap || proneTap)) {
+    // Up onto the feet given room to stand, else up into a crouch given
+    // room for that, else stay down.
+    if (!blocked(p, p.y, 1.81)) timed(p, "ProneRise", P.rise);
+    else if (!blocked(p, p.y, 1.12)) t.action = "";
+  }
+  const flatDive = t.action === "ProneDive",
+    skidding = t.action === "ProneLand",
+    lying = t.action === "Prone",
+    rising = t.action === "ProneRise";
   const sliding = t.action === "Slide";
   // Dive and landing rolls carry their speed through the roll.
   const flowing = t.action === "DiveRoll" || t.action === "LandRoll";
   const rolling = sliding || flowing || t.action === "Roll";
   const carried = Math.hypot(p.vx, p.vz);
   const beam = p.grounded && surface(p)?.feature === "beam";
-  const crouch = rolling || keys.has("KeyC") || blocked(p, p.y, 1.81);
-  p.height = crouch ? 1.12 : 1.81;
+  // The prone key held is a crouch, as Ctrl always was.
+  const crouch =
+    rolling ||
+    flatDive ||
+    rising ||
+    keys.has("KeyC") ||
+    keys.has("Prone") ||
+    blocked(p, p.y, 1.81);
+  p.height = lying || skidding ? P.height : crouch ? 1.12 : 1.81;
   const aiming = keys.has("Aim");
   const walking = keys.has("KeyX") || aiming;
   if (p.stamina >= 25) p.exhausted = false;
@@ -383,15 +481,17 @@ export function move(
   const speed =
     t.action === "HardLand"
       ? 0
-      : beam
-        ? 3
-        : crouch
-          ? 2
-          : walking
-            ? 3
-            : sprint
-              ? 9
-              : 6;
+      : lying
+        ? P.crawl
+        : beam
+          ? 3
+          : crouch
+            ? 2
+            : walking
+              ? 3
+              : sprint
+                ? 9
+                : 6;
   const ahead = forward,
     pace = speed * (t.carry ? 0.75 : 1);
   const scale = pace / Math.max(1, Math.hypot(side, ahead));
@@ -417,7 +517,17 @@ export function move(
     v = Math.max(0, v - S.friction * dt);
     p.vx = v * Math.sin(heading);
     p.vz = v * Math.cos(heading);
-  } else {
+  } else if (skidding) {
+    // On the chest: friction slows the skid along its line.
+    const v = Math.hypot(p.vx, p.vz),
+      k = v > 0 ? Math.max(0, v - P.friction * dt) / v : 0;
+    p.vx *= k;
+    p.vz *= k;
+  } else if (rising) {
+    p.vx *= 0.8;
+    p.vz *= 0.8;
+  } else if (!flatDive) {
+    // A prone dive keeps its line through the air.
     p.vx += dx * rate;
     p.vz += dz * rate;
   }
@@ -468,7 +578,9 @@ export function move(
   const travelling = Math.hypot(p.vx, p.vz) > 0.1;
   if (aiming || travelling) {
     const delta = (aiming ? yaw : Math.atan2(p.vx, p.vz)) - p.facing;
-    p.facing += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.26;
+    // Lying down, the body turns slowly to the way it crawls.
+    p.facing +=
+      Math.atan2(Math.sin(delta), Math.cos(delta)) * (lying ? 0.08 : 0.26);
   }
   if ((sprint && travelling && p.grounded) || canJump || slideJump) {
     if (!canJump && !slideJump) p.stamina = Math.max(0, p.stamina - 22 * dt);
@@ -494,23 +606,46 @@ export function move(
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;
-    if (impact > 4) {
-      const soft = softUnder(p);
-      const brace = t.roll > 0 && !soft;
+    // Still turning over in a flip when the feet land: roll out of it,
+    // from any height a running landing roll takes.
+    const flipRoll =
+      p.flip > 0 &&
+      !t.action &&
+      !t.dive &&
+      !t.carry &&
+      impact <= rollTuning.landMax &&
+      Math.hypot(p.vx, p.vz) > rollTuning.landSpeed &&
+      !softUnder(p);
+    if (t.action === "ProneDive") {
+      // Down on the chest. A fall hurts as much as it would on the feet,
+      // and the skid keeps part of the speed.
+      p.health = Math.max(
+        0,
+        p.health - Math.ceil(Math.max(0, impact - 12) * 13),
+      );
+      t.action = "ProneLand";
+      p.lie = 0;
+      p.vx *= P.impact;
+      p.vz *= P.impact;
+      t.roll = 0;
+    } else if (impact > 4 || flipRoll) {
+      const soft = !flipRoll && softUnder(p);
+      const brace = !flipRoll && t.roll > 0 && !soft;
       // Coming down from a moderate height on the move, the figure rolls
       // out of it like a tap of F would: a parkour landing that keeps its
       // speed. Bigger falls are not softened, so they stay as deadly.
       const R = rollTuning,
         diving = t.action === "DiveRoll",
         tumble =
-          !soft &&
-          !brace &&
-          !t.dive &&
-          !t.carry &&
-          (!t.action || diving) &&
-          impact >= R.landMin &&
-          impact <= R.landMax &&
-          Math.hypot(p.vx, p.vz) > R.landSpeed;
+          flipRoll ||
+          (!soft &&
+            !brace &&
+            !t.dive &&
+            !t.carry &&
+            (!t.action || diving) &&
+            impact >= R.landMin &&
+            impact <= R.landMax &&
+            Math.hypot(p.vx, p.vz) > R.landSpeed);
       const damage = Math.ceil(
         Math.max(0, impact - 12) *
           13 *
@@ -553,6 +688,20 @@ export function move(
       p.flip = F.ticks;
       p.flipped = true;
     }
+    // Skidding or crawling off an edge: falling flat until the ground.
+    if (t.action === "ProneLand" || t.action === "Prone") {
+      t.action = "ProneDive";
+      p.height = 1.12;
+    }
+  }
+  // The skid ends lying flat once it has nearly stopped.
+  if (
+    t.action === "ProneLand" &&
+    ++p.lie >= P.skid &&
+    Math.hypot(p.vx, p.vz) < P.stop
+  ) {
+    t.action = "Prone";
+    p.vx = p.vz = 0;
   }
   if (t.action === "Slide") {
     if (!p.grounded) endSlide(p);
@@ -582,7 +731,9 @@ export function move(
           : walking
             ? "Walk"
             : "Run";
-  if (t.action) p.state = t.action;
+  if (t.action === "Prone")
+    p.state = Math.hypot(p.vx, p.vz) > 0.1 ? "ProneCrawl" : "Prone";
+  else if (t.action) p.state = t.action;
   else if (t.dive) p.state = "Dive";
   else if (t.blink) p.state = "Blink";
   else if (p.flip > 0 && !p.grounded) p.state = "Flip";

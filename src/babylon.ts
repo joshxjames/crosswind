@@ -563,8 +563,12 @@ export async function create(
           effects.burst("dust", p, 16);
         else if (event === "slide") effects.burst("dust", p, 22);
       }
-      // A thin trail of dust behind a ground slide.
-      if (p.state === "Slide" && p.grounded && Math.random() < 0.3)
+      // A thin trail of dust behind a ground slide or a belly skid.
+      if (
+        (p.state === "Slide" || p.state === "ProneLand") &&
+        p.grounded &&
+        Math.random() < 0.3
+      )
         effects.burst("dust", p, 2);
       for (const blast of combat.blasts) {
         if (seenBlasts.has(blast)) continue;
@@ -579,6 +583,9 @@ export async function create(
             blast.radius * 0.6,
           );
       }
+      // Sparks where a parry turned a blow aside.
+      for (const spark of combat.sparks.splice(0))
+        effects.burst("sparks", spark, 18);
       for (const trace of combat.traces) {
         if (seenTraces.has(trace)) continue;
         seenTraces.add(trace);

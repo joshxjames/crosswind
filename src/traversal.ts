@@ -4,19 +4,25 @@ import { candidate, rideTick, type Ride } from "./rides";
 import { climbGap, hangDrop, holds, reachUp, standoff } from "./holds";
 // `hold` is the height of the ledge in the hands: the box top when unset.
 type Face = { b: Box; x: number; z: number; hold?: number };
-// A timed move from one hold to the next: up or down a storey with one leg
-// stepping on the wall, the pull up over the top, or one hand-over-hand
-// step sideways along the ledge. The body follows a fixed curve over
-// `ticks`, so the camera and collision move smoothly.
+// A timed move from one hold to the next: a leap up to the next ledge, down
+// a storey with one leg stepping on the wall, the pull up over the top, or
+// one hand-over-hand step sideways along the ledge. The body follows a
+// fixed curve over `ticks`, so the camera and collision move smoothly.
 export type Move = {
   kind: "up" | "down" | "mantle" | "shimmy";
   from: Point;
   to: Point;
   tick: number;
   ticks: number;
-  // The stepping leg: -1 left, 1 right. It alternates every move. For a
-  // shimmy step, the side it goes to, which is also the hand that leads.
+  // -1 left, 1 right, alternating every move: the hand that catches first
+  // on a leap up, the stepping leg down or over the top. For a shimmy
+  // step, the side it goes to, which is also the hand that leads.
   leg: number;
+  // The wall direction, into the face, which the leap pushes out from.
+  x: number;
+  z: number;
+  // Set once a leap's arc was blocked: it keeps to the straight line.
+  plain?: boolean;
   // The hold the hands leave and the one they take.
   release: number;
   grab: number;
@@ -34,9 +40,9 @@ type Grip = Face & {
   // A direction pressed during a move, taken when it ends.
   queue?: number;
 };
-// Ticks for each move: 0.9 s up a storey, 0.8 s down one, 0.8 s over the
-// top. A caught hold is held still for a sixth of a second first.
-export const climbTicks = 54,
+// Ticks for each move: 0.85 s leaping up a storey, 0.8 s down one, 0.8 s
+// over the top. A caught hold is held still for a sixth of a second first.
+export const climbTicks = 51,
   descendTicks = 48,
   mantleTicks = 48,
   settleTicks = 10;
@@ -62,22 +68,69 @@ export function shimmyPhase(k: number) {
     trail: unit((k - shimmyTrail[0]) / (shimmyTrail[1] - shimmyTrail[0])),
   };
 }
-// How far through its rise the body is at progress k of a move. Up: the
-// leg steps up first while the body barely lifts, then the push carries it
-// to the next hang and it settles there. Down: the body lowers first and
+// The leap up to the next ledge, as fractions of the move. The body loads
+// against the wall, knees up and arms pulling, until `load`, rising only a
+// little; both hands let go as it springs off with both feet and flies up,
+// fastest in the middle, to just past the hang at `apex`. The leading hand
+// catches the new ledge at `lead`, the other at `trail`, and the body
+// drops back from the overshoot by `settle` while it swings out under the
+// ledge and back in to the hang.
+export const leap = {
+  load: 0.25,
+  letGo: [0.26, 0.29],
+  apex: 0.6,
+  lead: 0.56,
+  trail: 0.66,
+  settle: 0.8,
+};
+// How far the leap rises past the hang at its top, how far it pushes out
+// from the wall in flight and how far the body swings out after the catch,
+// in metres.
+export const leapOver = 0.1,
+  leapPush = 0.14,
+  leapSway = 0.06;
+// How far through its rise the body is at progress k of a move. Up: a
+// little while loading, then the flight. Down: the body lowers first and
 // the hands follow.
 export function rise(kind: Move["kind"], k: number) {
   if (kind === "mantle") return smooth(k / 0.5);
-  const lead = kind === "up" ? 0.2 : 0.15,
-    early = kind === "up" ? 0.05 : 0.04;
-  return k < lead
-    ? (early * k) / lead
-    : early + (1 - early) * smooth((k - lead) / (1 - lead));
+  if (kind === "up")
+    return k < leap.load
+      ? 0.04 * smooth(k / leap.load)
+      : 0.04 + 0.96 * smooth((k - leap.load) / (leap.apex - leap.load));
+  return k < 0.15 ? (0.04 * k) / 0.15 : 0.04 + 0.96 * smooth((k - 0.15) / 0.85);
+}
+// What the leap adds to that: the overshoot above the line, in metres, and
+// the distance out from the wall.
+export function leapOffset(k: number) {
+  const { load, apex, settle } = leap;
+  const up =
+    k < apex
+      ? smooth((k - 0.42) / (apex - 0.42))
+      : 1 - smooth((k - apex) / (settle - apex));
+  const out =
+    k < load
+      ? 0
+      : k < apex
+        ? leapPush * Math.sin((Math.PI * (k - load)) / (apex - load))
+        : leapSway * Math.sin((Math.PI * (k - apex)) / (1 - apex));
+  return { up: leapOver * up, out };
 }
 // The mantle crosses onto the top once the feet are over it.
 export const across = (k: number) => smooth((k - 0.5) / 0.35);
-// Where a move puts the body at progress k.
-export function along(m: Move, k: number): Point {
+// Where a move puts the body at progress k. With `plain` set, a leap keeps
+// to the straight line: used when something overhead or behind is in the
+// way of the arc.
+export function along(m: Move, k: number, plain = false): Point {
+  if (m.kind === "up" && !plain) {
+    const r = rise("up", k),
+      { up, out } = leapOffset(k);
+    return {
+      x: m.from.x + (m.to.x - m.from.x) * r - m.x * out,
+      y: m.from.y + (m.to.y - m.from.y) * r + up,
+      z: m.from.z + (m.to.z - m.from.z) * r - m.z * out,
+    };
+  }
   if (m.kind === "mantle") {
     const v = rise("mantle", k),
       h = across(k);
@@ -489,7 +542,14 @@ export function tick(
       // A fresh press of W or S during the move is taken when it ends.
       if (press) g.queue = press;
       m.tick++;
-      if (advance(along(m, m.tick / m.ticks)) < 0) {
+      // A leap whose arc is blocked, by an overhang say, keeps to the
+      // straight line from then on.
+      let moved = advance(along(m, m.tick / m.ticks, m.plain));
+      if (moved < 0 && m.kind === "up" && !m.plain) {
+        m.plain = true;
+        moved = advance(along(m, m.tick / m.ticks, true));
+      }
+      if (moved < 0) {
         if (m.kind !== "shimmy") return release();
         g.move = undefined;
         p.state = "LedgeHang";
@@ -553,6 +613,8 @@ export function tick(
                 ? shimmyTicks
                 : mantleTicks,
         leg: kind === "shimmy" ? side : t.leg,
+        x,
+        z,
         release: h,
         grab,
       };
@@ -643,8 +705,8 @@ export function tick(
         p.facing = Math.atan2(g.x, g.z);
       } else p.state = "LedgeHang";
     } else if (climb > 0) {
-      // Up to the next hold, if one is in reach: hands on the ledge, one
-      // foot up on the wall, push up and take the next ledge. At the last
+      // Up to the next hold, if one is in reach: a leap, loading against
+      // the wall, springing up and catching the next ledge. At the last
       // hold, pull up onto the top. A blank wall above stops the climb.
       const above = wallHolds(b, p, x, z).filter((m) => m.h > h + 0.2);
       if (above.length) {

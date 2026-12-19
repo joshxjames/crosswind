@@ -77,6 +77,8 @@ it("allows a shared key and reports it", () => {
 it("offers the layout from the specification", () => {
   const map = new Keymap(roadmapLayout());
   expect(tokens(map, "ControlLeft")).toEqual(["KeyC"]);
+  // Diving prone takes C, which crouch has left.
+  expect(tokens(map, "KeyC")).toEqual(["Prone"]);
   expect(tokens(map, "AltRight")).toEqual(["KeyF"]);
   expect(tokens(map, "KeyE").sort()).toEqual(["KeyE", "KeyG"]);
   expect(tokens(map, "KeyF")).toEqual(["KeyJ"]);
@@ -90,6 +92,35 @@ it("offers the layout from the specification", () => {
   expect([...map.shared().keys()].sort()).toEqual(["assist", "collect"]);
   expect(Object.keys(roadmapLayout()).sort()).toEqual(
     Object.keys(defaults()).sort(),
+  );
+});
+it("binds diving prone to Ctrl, and finds it a free key in older saves", () => {
+  const map = new Keymap();
+  expect(map.key("prone")).toBe("ControlLeft");
+  expect(tokens(map, "ControlLeft")).toEqual(["Prone"]);
+  expect(tokens(map, "ControlRight")).toEqual(["Prone"]);
+  expect(map.held("ControlLeft")).toEqual(["Prone"]);
+  expect(map.label("prone")).toBe("Ctrl");
+  // A save from before the action takes the default key...
+  const old = defaults();
+  delete old.prone;
+  expect(sanitise(old)).toEqual(defaults());
+  // ...unless the player had put another action on Ctrl: then the first
+  // spare key nothing else uses, and nothing is shared.
+  const roadmap = roadmapLayout();
+  delete roadmap.prone;
+  const loaded = sanitise(roadmap);
+  expect(loaded.prone).toBe("KeyC");
+  expect(loaded.crouch).toBe("ControlLeft");
+  expect([...new Keymap(loaded).shared().keys()].sort()).toEqual([
+    "assist",
+    "collect",
+  ]);
+  const crowded = sanitise({ ...old, dive: "ControlLeft" });
+  expect(crowded.prone).toBe("KeyT");
+  // A stored binding always wins over the spare logic.
+  expect(sanitise({ ...defaults(), dive: "ControlLeft" }).prone).toBe(
+    "ControlLeft",
   );
 });
 it("names keys and refuses reserved ones", () => {

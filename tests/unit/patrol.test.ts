@@ -40,6 +40,20 @@ it("uses field of view and reduces the detection range when crouched", () => {
   p.z = -4;
   expect(patrol.canSee(agent, p)).toBe(false);
 });
+it("sees a player lying prone at a shorter range than crouching", () => {
+  const { p, agent, patrol } = round();
+  const away = (d: number) => {
+    p.x = agent.pos.x + Math.sin(agent.yaw) * d;
+    p.z = agent.pos.z + Math.cos(agent.yaw) * d;
+  };
+  p.height = 1.12;
+  away(8);
+  expect(patrol.canSee(agent, p)).toBe(true);
+  p.height = 0.5;
+  expect(patrol.canSee(agent, p)).toBe(false);
+  away(5);
+  expect(patrol.canSee(agent, p)).toBe(true);
+});
 it("investigates sound behind cover, searches and resumes patrol", () => {
   const { agent, patrol, p, run } = round();
   p.z = -4;

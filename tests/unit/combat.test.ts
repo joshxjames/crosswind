@@ -76,12 +76,14 @@ it("combos three timed light hits and consumes stamina", () => {
   expect(p.stamina).toBe(79);
 });
 it("heavy strikes require range and stamina", () => {
-  const { p, bot, run } = round();
+  const { p, c, bot, run } = round();
   run(1, "KeyH");
-  expect(bot.hp).toBe(100);
   run(50);
+  expect(bot.hp).toBe(100);
   p.z = -13.5;
   run(1, "KeyH");
+  // The heavy blow lands on its hit tick.
+  run(c.move!.hits[0]);
   expect(bot.hp).toBe(36);
   run(50);
   p.stamina = 0;

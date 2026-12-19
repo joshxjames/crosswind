@@ -93,6 +93,8 @@ it("shrugs off melee", () => {
   p.z = -15;
   c.slot = 1;
   c.attack(p, 0, 0, p, false);
+  // The sword's blow lands on its hit tick.
+  for (let i = 0; i < c.move!.hits[0]; i++) c.step(p, new Set(), 0, 0, p);
   const lost = s.max - s.target.hp;
   expect(lost).toBe(Math.round(weapons[1].damage * structureDamage.melee));
   expect(lost).toBeLessThan(12);

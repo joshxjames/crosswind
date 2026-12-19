@@ -11,6 +11,7 @@ import {
   restPose,
   type Pose,
   type Rig,
+  type Vec,
 } from "./skeleton";
 
 // What gameplay tells the animation controller each frame. Gameplay stays
@@ -30,6 +31,9 @@ export type Motion = {
   // When set, the base clip follows this 0 to 1 progress of a timed move,
   // such as a climbing step, instead of the clock.
   step?: number;
+  // How much of the hips, legs and root the upper clip owns, 0 to 1, for
+  // authored melee moves that step, kick or lunge. Left out: none.
+  legs?: number;
 };
 const table: { [state: string]: string } = {
   Idle: "idle",
@@ -51,6 +55,11 @@ const table: { [state: string]: string } = {
   LandRoll: "landRoll",
   Flip: "flip",
   Slide: "slide",
+  ProneDive: "diveProne",
+  ProneLand: "proneLand",
+  Prone: "prone",
+  ProneCrawl: "proneCrawl",
+  ProneRise: "proneRise",
   Vault: "vault",
   StepOver: "vault",
   LowVault: "vault",
@@ -61,6 +70,8 @@ const table: { [state: string]: string } = {
   Climb: "climb",
   ClimbLeft: "climbLeft",
   ClimbRight: "climbRight",
+  LeapLeft: "leapLeft",
+  LeapRight: "leapRight",
   ClimbDownLeft: "climbDownLeft",
   ClimbDownRight: "climbDownRight",
   LedgeHang: "ledge",
@@ -98,12 +109,17 @@ const fades: { [clip: string]: number } = {
   landRoll: 0.04,
   flip: 0.08,
   slide: 0.08,
+  diveProne: 0.08,
+  proneLand: 0.05,
+  proneRise: 0.1,
   jump: 0.08,
   vault: 0.08,
   mantle: 0.1,
   mantleRight: 0.1,
   climbLeft: 0.1,
   climbRight: 0.1,
+  leapLeft: 0.1,
+  leapRight: 0.1,
   climbDownLeft: 0.1,
   climbDownRight: 0.1,
   defeat: 0.1,
@@ -113,12 +129,37 @@ const fades: { [clip: string]: number } = {
   shoot: 0.02,
   shootLong: 0.02,
   parry: 0.05,
+  // The bow and the parry: releases and deflections snap in.
+  bowDraw: 0.1,
+  bowHold: 0.12,
+  bowTremble: 0.2,
+  bowRelease: 0.02,
+  bowQuickShot: 0.02,
+  bowRunShot: 0.02,
+  bowAirShot: 0.02,
+  bowNock: 0.1,
+  bowBash: 0.04,
+  parrySword: 0.04,
+  parryDagger: 0.04,
+  parryFists: 0.04,
+  riposteSword: 0.03,
+  riposteDagger: 0.03,
+  riposteFists: 0.03,
+  stagger: 0.04,
   light1: 0.04,
   light2: 0.04,
   light3: 0.04,
   heavy: 0.06,
   takedown: 0.05,
   throw: 0.04,
+  swordSlash1: 0.04,
+  swordSlash1b: 0.04,
+  swordSlash2: 0.04,
+  swordSlash3: 0.04,
+  swordChop: 0.05,
+  swordCleave: 0.06,
+  swordLunge: 0.05,
+  swordPlunge: 0.05,
 };
 const fadeFor = (clip: string) => fades[clip] ?? 0.16;
 // How much of each joint the upper-body layer owns.
@@ -129,7 +170,19 @@ export const upperMask = names.map((name) =>
       ? 0.5
       : 1,
 );
-const aiming = new Set(["aim", "aimLong", "shoot", "shootLong"]);
+const aiming = new Set([
+  "aim",
+  "aimLong",
+  "shoot",
+  "shootLong",
+  "bowDraw",
+  "bowHold",
+  "bowTremble",
+  "bowRelease",
+  "bowQuickShot",
+  "bowRunShot",
+  "bowAirShot",
+]);
 const ease = (t: number) => t * t * (3 - 2 * t);
 export function sample(clip: Clip, phase: number, rig: Rig, out: Pose) {
   const tracks = clip.tracks,
@@ -179,6 +232,7 @@ export class Animator {
   private top = layer();
   private topPose = restPose();
   private topWeight = 0;
+  private legWeight = 0;
   private work = restPose();
   constructor(readonly rig: Rig) {
     this.base.clip = clips.idle;
@@ -249,7 +303,12 @@ export class Animator {
       this.advance(this.top, upper, this.topPose, dt, 1, m.scrub);
       if (this.topWeight <= 0) this.top.left = 0;
     } else if (this.topWeight <= 0) this.top.clip = undefined;
-    const step = dt / 0.12;
+    // Authored melee moves (those that say how much of the legs they own)
+    // come in fast enough to be in full by their first blow.
+    const step = dt / (upper && m.legs !== undefined ? 0.04 : 0.12);
+    if (upper)
+      this.legWeight +=
+        ((m.legs ?? 0) - this.legWeight) * Math.min(1, dt / 0.08);
     this.topWeight = Math.min(
       1,
       Math.max(0, this.topWeight + (upper ? step : -step)),
@@ -274,13 +333,17 @@ export class Animator {
       }
       const w = ease(this.topWeight);
       const root = this.work.root;
+      // An authored melee move can own the hips, legs and root as well.
+      const legs = this.legWeight * w;
       blend(
         this.work,
         this.topPose,
-        upperMask.map((k) => k * w),
+        upperMask.map((k) => (k === 1 ? w : k ? k * w + 0.5 * legs : legs)),
         this.work,
       );
-      this.work.root = root;
+      this.work.root = legs
+        ? (root.map((r, i) => r + (this.topPose.root[i] - r) * legs) as Vec)
+        : root;
     }
     copyPose(this.work, this.pose);
     return this.pose;

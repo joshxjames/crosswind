@@ -1,0 +1,20 @@
+// Clip sources kept in their own files, one per family of moves, and merged
+// with the core clips in clips.ts. Names must not clash with core clips.
+import type { Source } from "../clips";
+import { sword } from "./sword";
+import { dagger } from "./dagger";
+import { fists } from "./fists";
+import { bow } from "./bow";
+import { parry } from "./parry";
+import { parkour } from "./parkour";
+import { climb } from "./climb";
+
+export const moves: { [name: string]: Source } = {
+  ...sword,
+  ...dagger,
+  ...fists,
+  ...bow,
+  ...parry,
+  ...parkour,
+  ...climb,
+};

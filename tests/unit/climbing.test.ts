@@ -16,6 +16,7 @@ import {
 import {
   climbTicks,
   descendTicks,
+  leap,
   mantleTicks,
   settleTicks,
   shimmyLead,
@@ -23,10 +24,11 @@ import {
   shimmyTicks,
   shimmyTrail,
 } from "../../src/traversal";
-import { Animator } from "../../src/animator";
+import { Animator, sample } from "../../src/animator";
+import { clips } from "../../src/clips";
 import { gripHands, PlayerDriver } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
-import { index, makeRig, solve } from "../../src/skeleton";
+import { index, makeRig, restPose, solve } from "../../src/skeleton";
 
 const keys = (...k: string[]) => new Set(k);
 // Facing west at the yard's west tower: 6 m tall, a storey ledge at 3 m.
@@ -111,24 +113,56 @@ it("catches the first ledge with both hands, then steps up ledge to ledge", () =
     expect(p.tr.grip?.move).toBeUndefined();
     expect(p.state).toBe("LedgeHang");
   }
-  // Then W starts one timed move up to the roof edge at 6 m: a step with
-  // one leg, a push and a fresh grip. The body rises smoothly.
-  const stamina = p.stamina;
+  // Then W starts one timed leap up to the roof edge at 6 m: load against
+  // the wall, spring off and catch the next ledge, in under a second.
+  const stamina = p.stamina,
+    hangZ = p.z;
   move(p, keys("KeyE", "KeyW"), 0, false);
   expect(p.state).toBe("Climb");
   const m = p.tr.grip!.move!;
   expect(m).toMatchObject({ kind: "up", release: 3, grab: 6 });
   expect(m.ticks).toBe(climbTicks);
+  expect(climbTicks / 60).toBeGreaterThanOrEqual(0.8);
+  expect(climbTicks / 60).toBeLessThanOrEqual(0.9);
   expect(p.stamina).toBeLessThan(stamina - 5 + 0.01);
-  const ys = [p.y, ...finish(p, keys("KeyE"))];
-  expect(ys.length).toBe(climbTicks + 1);
-  for (let i = 1; i < ys.length; i++) {
-    expect(ys[i]).toBeGreaterThanOrEqual(ys[i - 1] - 1e-9);
-    expect(ys[i] - ys[i - 1]).toBeLessThan(0.12);
+  const ys = [p.y],
+    zs = [p.z];
+  for (let i = 0; i < 200 && p.tr.grip?.move; i++) {
+    move(p, keys("KeyE"), 0, false);
+    ys.push(p.y);
+    zs.push(p.z);
   }
-  // The leg steps before the body lifts.
-  expect(ys[Math.round(climbTicks * 0.2)] - ys[0]).toBeLessThan(0.2);
-  expect(p.y).toBeCloseTo(6 - hangDrop);
+  expect(ys.length).toBe(climbTicks + 1);
+  const at = (k: number) => Math.round(climbTicks * k),
+    load = at(leap.load),
+    apex = at(leap.apex),
+    hang = 6 - hangDrop;
+  const steps = ys.slice(1).map((y, i) => y - ys[i]);
+  // Loading, the body barely rises.
+  expect(ys[load] - ys[0]).toBeGreaterThan(0);
+  expect(ys[load] - ys[0]).toBeLessThan(0.2);
+  // The flight does nearly all the rising, fastest in the middle, and
+  // never drops on the way up.
+  for (let i = 1; i <= apex; i++) expect(steps[i - 1]).toBeGreaterThan(-1e-9);
+  expect(ys[apex] - ys[load]).toBeGreaterThan(2.6);
+  const fastest = Math.max(...steps);
+  expect(steps.indexOf(fastest)).toBeGreaterThan(load);
+  expect(steps.indexOf(fastest)).toBeLessThan(apex);
+  expect(fastest).toBeGreaterThan(4 * Math.max(...steps.slice(0, load)));
+  for (const d of steps) expect(Math.abs(d)).toBeLessThan(0.3);
+  // It springs out from the wall in flight and comes back in, never closer
+  // to the wall than the hang.
+  expect(Math.min(...zs.slice(load, apex))).toBeLessThan(hangZ - 0.1);
+  for (const z of zs) expect(z).toBeLessThanOrEqual(hangZ + 1e-9);
+  // A small overshoot past the new hang at the top, then it settles.
+  const peak = Math.max(...ys);
+  expect(peak - hang).toBeGreaterThan(0.05);
+  expect(peak - hang).toBeLessThan(0.15);
+  expect(Math.abs(ys.indexOf(peak) - apex)).toBeLessThanOrEqual(3);
+  for (const y of ys.slice(at(leap.settle)))
+    expect(Math.abs(y - hang)).toBeLessThan(0.01);
+  expect(p.y).toBeCloseTo(hang);
+  expect(p.z).toBeCloseTo(hangZ);
   move(p, keys("KeyE"), 0, false);
   expect(p.state).toBe("LedgeHang");
   // At the top, W pulls up onto the roof over one timed move.
@@ -169,6 +203,27 @@ it("chains moves while W is held, stepping with alternate legs", () => {
     expect(ticks).toBeLessThan(settleTicks + 3 * climbTicks + mantleTicks + 40);
   } finally {
     solids.splice(solids.indexOf(block), 1);
+  }
+});
+it("keeps a leap to a straight line when something behind is in the way of its arc", () => {
+  // A thin screen just behind a climber hanging at the 3 m ledge: clear of
+  // the hang and the straight line up, but in the way of the push out.
+  const block = box(100, 6, 100, 8, 12, 8, "#fff"),
+    screen = box(100, 3.75, 95.24, 2, 2.5, 0.06, "#fff");
+  solids.push(block, screen);
+  try {
+    const p = { ...spawn(), x: 100, z: 95.6 };
+    catchFirst(p);
+    run(p, keys("KeyE"), 30);
+    move(p, keys("KeyE", "KeyW"), 0, false);
+    const m = p.tr.grip!.move!;
+    finish(p, keys("KeyE"));
+    expect(m.plain).toBe(true);
+    expect(p.tr.grip?.hold).toBe(6);
+    expect(p.y).toBeCloseTo(6 - hangDrop);
+  } finally {
+    solids.splice(solids.indexOf(block), 1);
+    solids.splice(solids.indexOf(screen), 1);
   }
 });
 it("takes a tap of W during a move as the next move", () => {
@@ -272,15 +327,19 @@ function figure() {
   return (p: Player) => {
     const motion = driver.motion(1 / 60, p, combat, 0);
     const pose = animator.update(1 / 60, motion);
+    const clip = solve(rig, pose).at;
     gripHands(rig, pose, p);
     const s = solve(rig, pose).at;
+    // Whether the grip holds a hand, rather than leaving it to the clip.
+    const held = (bone: number) =>
+      Math.hypot(...[0, 1, 2].map((i) => s[bone][i] - clip[bone][i])) > 1e-6;
     // Facing +z: character space is world space moved to the feet.
     const at = (bone: number) => ({
       x: p.x + s[bone][0],
       y: p.y + s[bone][1],
       z: p.z + s[bone][2],
     });
-    return { motion, at, label: animator.label };
+    return { motion, at, held, label: animator.label };
   };
 }
 it("hangs from the first ledge with both hands on the ledge strip", () => {
@@ -303,7 +362,7 @@ it("hangs from the first ledge with both hands on the ledge strip", () => {
   expect(at(index.Head).y).toBeLessThan(3);
   expect(at(index.RightHand).x - at(index.LeftHand).x).toBeCloseTo(0.4, 2);
 });
-it("steps up with one leg at a time while the hands change ledges", () => {
+it("leaps for the next ledge: both feet push, both hands fly free, the leading hand catches first", () => {
   const block = box(100, 6, 100, 8, 12, 8, "#fff");
   solids.push(block);
   try {
@@ -314,37 +373,74 @@ it("steps up with one leg at a time while the hands change ledges", () => {
       move(p, keys("KeyE"), 0, false);
       draw(p);
     }
-    const stepped: number[] = [];
+    const hands = [index.LeftHand, index.RightHand],
+      feet = [index.LeftFoot, index.RightFoot];
+    const leads: number[] = [];
     for (let n = 0; n < 2; n++) {
+      // The feet as they rest on the wall in the hang.
+      const rest = draw(p);
+      const hangFeet = feet.map((f) => rest.at(f).y - p.y);
       move(p, keys("KeyE", "KeyW"), 0, false);
       const m = p.tr.grip!.move!;
-      const lead = m.leg < 0 ? "Left" : "Right";
-      let lift = 0,
-        other = 0;
+      const side = m.leg < 0 ? "Left" : "Right",
+        lead = m.leg < 0 ? index.LeftHand : index.RightHand,
+        trail = m.leg < 0 ? index.RightHand : index.LeftHand;
+      let loaded = false,
+        flew = 0,
+        first = 0;
       for (let i = 0; i < m.ticks; i++) {
-        const { motion, at } = draw(p);
-        expect(motion.state).toBe("Climb" + lead);
+        const { motion, at, held, label } = draw(p);
+        expect(motion.state).toBe("Leap" + side);
         expect(motion.step).toBeCloseTo(m.tick / m.ticks, 9);
-        // A fifth of the way in, the stepping foot is up on the wall and
-        // the hands are still on the ledge below.
-        if (m.tick === Math.round(m.ticks * 0.2)) {
-          const foot = m.leg < 0 ? index.LeftFoot : index.RightFoot,
-            rest = m.leg < 0 ? index.RightFoot : index.LeftFoot;
-          lift = at(foot).y - p.y;
-          other = at(rest).y - p.y;
-          for (const hand of [index.LeftHand, index.RightHand])
+        if (m.tick > 8) expect(label).toBe("leap" + side);
+        const k = m.tick / m.ticks;
+        // Loading: both hands still on the old ledge.
+        if (k < leap.letGo[0] - 0.1)
+          for (const hand of hands) {
+            expect(held(hand)).toBe(true);
             expect(at(hand).y).toBeCloseTo(m.release + 0.02, 1);
+          }
+        // Loaded: knees up, both feet planted high on the wall.
+        if (m.tick === Math.round(m.ticks * leap.load)) {
+          loaded = true;
+          feet.forEach((f, j) =>
+            expect(at(f).y - p.y - hangFeet[j]).toBeGreaterThan(0.25),
+          );
+        }
+        // In flight both hands are off, reaching up above the head.
+        if (k > leap.letGo[1] + 0.02 && k < leap.lead) {
+          flew++;
+          for (const hand of hands) {
+            expect(held(hand)).toBe(false);
+            expect(at(hand).y).toBeGreaterThan(at(index.Head).y);
+            expect(at(hand).y).toBeGreaterThan(m.release + 0.3);
+          }
+        }
+        // The leading hand catches first, the other a moment later.
+        if (k > leap.lead && k < leap.trail) {
+          expect(held(lead)).toBe(true);
+          expect(held(trail)).toBe(false);
+          if (k > leap.lead + 0.08) {
+            first++;
+            expect(at(lead).y).toBeCloseTo(m.grab + 0.02, 1);
+          }
         }
         move(p, keys("KeyE"), 0, false);
       }
-      expect(lift - other).toBeGreaterThan(0.4);
-      // At the end both hands hold the next ledge.
-      const { at } = draw(p);
-      for (const hand of [index.LeftHand, index.RightHand])
+      expect(loaded).toBe(true);
+      expect(flew).toBeGreaterThan(8);
+      expect(first).toBeGreaterThan(0);
+      // At the end both hands hold the next ledge and the body hangs.
+      const { at, held } = draw(p);
+      for (const hand of hands) {
+        expect(held(hand)).toBe(true);
         expect(at(hand).y).toBeCloseTo(m.grab + 0.02, 1);
-      stepped.push(m.leg);
+      }
+      expect(p.y).toBeCloseTo(m.grab - hangDrop, 9);
+      leads.push(m.leg);
     }
-    expect(stepped[1]).toBe(-stepped[0]);
+    // The leading hand alternates from leap to leap.
+    expect(leads[1]).toBe(-leads[0]);
   } finally {
     solids.splice(solids.indexOf(block), 1);
   }
@@ -507,4 +603,32 @@ it("stops a shimmy at the end of a ledge with no corner to go round", () => {
     solids.splice(solids.indexOf(block), 1);
     solids.splice(solids.indexOf(pillar), 1);
   }
+});
+it("starts and ends the leap clips in the ledge hang, one the mirror of the other", () => {
+  const rig = makeRig(),
+    pose = (name: string, t: number) => {
+      const out = restPose();
+      sample(clips[name], t, rig, out);
+      return solve(rig, out).at;
+    };
+  const near = (a: number[], b: number[]) =>
+    expect(Math.hypot(...a.map((v, i) => v - b[i]))).toBeLessThan(1e-3);
+  // The hang every ledge move starts and ends in.
+  const hang = pose("climbDownLeft", 0);
+  for (const name of ["leapLeft", "leapRight"]) {
+    expect(clips[name].loop).toBe(false);
+    expect(clips[name].seconds).toBeCloseTo(climbTicks / 60, 9);
+    for (const t of [0, 1])
+      for (const bone of [index.Head, index.LeftHand, index.RightFoot])
+        near(pose(name, t)[bone], hang[bone]);
+  }
+  // Mid-flight the left hand leads higher in leapLeft, the right in
+  // leapRight, mirrored across the body.
+  const left = pose("leapLeft", 0.34),
+    right = pose("leapRight", 0.34);
+  expect(left[index.LeftHand][1]).toBeGreaterThan(left[index.RightHand][1]);
+  near(
+    [-right[index.RightHand][0], ...right[index.RightHand].slice(1)],
+    left[index.LeftHand],
+  );
 });

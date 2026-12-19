@@ -2,6 +2,7 @@ import type { Combat, Target } from "./combat";
 import type { Player, Point } from "./controller";
 import { box } from "./world";
 import { Navigation, type Node } from "./navigation";
+import { staggerTicks } from "./archery";
 
 type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite";
 type State =
@@ -50,6 +51,8 @@ export class Agent {
   travelled = 0;
   traversing = "";
   visible = false;
+  // Ticks left reeling from a parry or a bash, for the stagger animation.
+  staggered = 0;
   // Ticks spent waiting for another agent to move out of the way.
   blocked = 0;
   get profile() {
@@ -140,7 +143,7 @@ export class Patrol {
     const view = (a.role === "Elite" ? 20 : 16) * this.combat.conditions.sight;
     if (
       cone &&
-      (distance > view * (p.height < 1.5 ? 0.62 : 1) ||
+      (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
         (distance > 1.4 && Math.cos(facing(a.pos, p) - a.yaw) < 0.48))
     )
       return false;
@@ -357,12 +360,12 @@ export class Patrol {
         arrow: true,
       });
     c.cue(a.role === "Archer" ? "bow" : "whoosh", a.pos);
-    const blocked =
-      c.guard && Math.cos(facing(p, a.pos) - yaw) > 0.15 && a.role !== "Archer";
-    if (blocked && c.guard <= 12) {
-      a.target.stun = 95;
-      c.notify("Parried " + a.role);
-      c.cue("parry", a.pos);
+    // A raised guard facing the attacker blocks. Its opening ticks parry a
+    // blow, which staggers the attacker; an arrow can only be blocked.
+    const blocked = c.guard && Math.cos(facing(p, a.pos) - yaw) > 0.15;
+    if (blocked && c.parrying && a.role !== "Archer") {
+      c.stagger(a.target, staggerTicks);
+      c.deflect(p, a.pos, a.role);
       return;
     }
     if (blocked) {
@@ -433,6 +436,11 @@ export class Patrol {
     }
     Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
   }
+  // An agent knocked off balance reels for a while, its attack cut short.
+  reel(t: Target, ticks: number) {
+    const a = this.agents.find((x) => x.target === t);
+    if (a) a.staggered = Math.max(a.staggered, ticks);
+  }
   // Set by the developer tools to hold every agent still.
   frozen = false;
   step(p: Player, yaw: number) {
@@ -445,6 +453,7 @@ export class Patrol {
     for (const [i, a] of this.agents.entries()) {
       if (!a.target.hp) continue;
       if (a.target.flash === 7) a.injured = true;
+      if (a.staggered) a.staggered--;
       if (a.target.stun) {
         a.target.stun--;
         continue;

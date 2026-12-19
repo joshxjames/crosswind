@@ -140,6 +140,8 @@ it("ships every animation the design lists, with valid data", () => {
     "vault",
     "mantle",
     "climb",
+    "leapLeft",
+    "leapRight",
     "hang",
     "shimmy",
     "swing",
@@ -193,6 +195,8 @@ it("maps every movement state to a clip", () => {
     "SprintVault",
     "Mantle",
     "Climb",
+    "LeapLeft",
+    "LeapRight",
     "LedgeHang",
     "Shimmy",
     "ShimmyLeft",
@@ -423,8 +427,9 @@ it("translates player combat state into upper-body actions", () => {
   c.swing = 12;
   expect(upper()).toMatchObject({ upper: "heavy", scrub: 0.5 });
   c.swing = 0;
+  // The parry window plays the weapon's own parry; a held guard blocks.
   c.guard = 5;
-  expect(upper().upper).toBe("parry");
+  expect(upper().upper).toBe("parrySword");
   c.guard = 40;
   expect(upper().upper).toBe("block");
   c.guard = 0;
@@ -433,11 +438,12 @@ it("translates player combat state into upper-body actions", () => {
   expect(upper()).toMatchObject({ upper: "switch" });
   for (let i = 0; i < 20; i++) upper();
   expect(upper().upper).toBe("aim");
-  c.recoil = 8;
-  expect(upper()).toMatchObject({ upper: "shoot", scrub: 0 });
+  // The bow's own release and nocking clips (tests/unit/bow.test.ts).
+  c.recoil = c.recoilTicks = 8;
+  expect(upper()).toMatchObject({ upper: "bowQuickShot", scrub: 0 });
   c.recoil = 0;
   c.reload = 30;
-  expect(upper().upper).toBe("nock");
+  expect(upper().upper).toBe("bowNock");
   c.reload = 0;
   c.finisher = 15;
   expect(upper()).toMatchObject({ upper: "takedown", scrub: 0.5 });
