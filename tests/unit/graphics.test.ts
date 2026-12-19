@@ -21,7 +21,13 @@ import {
   surfaceMap,
   type Pixels,
 } from "../../src/textures";
-import { faceUVs, finishOf, surfaceFor, tintFor } from "../../src/materials";
+import {
+  faceUVs,
+  finishOf,
+  signal,
+  surfaceFor,
+  tintFor,
+} from "../../src/materials";
 import { materials as stock } from "../../src/catalog";
 import { damageColour } from "../../src/building";
 import { box } from "../../src/world";
@@ -282,15 +288,27 @@ it("maps the palette to medieval materials", () => {
   expect(surfaceFor("#cfbfac", "keep")).toBe("keep");
   expect(surfaceFor("#ffffff", "smooth")).toBe("plain");
   // Gameplay colours keep their colour: orange bars and beams, mint pads
-  // and gold rings.
+  // and gold rings, in period pigments (red lead, verdigris, gilt), and the
+  // woad rug under weapon drops.
   expect(surfaceFor("#ff672d")).toBe("painted");
   expect(surfaceFor("#38bba7")).toBe("canvas");
   expect(surfaceFor("#ffb638")).toBe("gilt");
-  for (const c of ["#ff672d", "#38bba7", "#ffb638"]) {
+  expect(surfaceFor(signal.rug, "paving")).toBe("canvas");
+  for (const c of ["#ff672d", "#38bba7", "#ffb638", signal.rug]) {
     const t = tintFor(surfaceFor(c), c),
       top = Math.max(t.r, t.g, t.b),
       low = Math.min(t.r, t.g, t.b);
     expect(low / top).toBeLessThan(0.45);
+  }
+  // The old blue-grey palette no longer turns stone and timber blue.
+  for (const [kind, c] of [
+    ["ashlar", "#cedae0"],
+    ["ashlar", "#8ca0af"],
+    ["rubble", "#475f74"],
+    ["oak", "#556979"],
+  ] as const) {
+    const t = tintFor(kind, c);
+    expect(t.b / t.r).toBeLessThan(1.12);
   }
   // Built pieces stay wood, stone and iron however damaged they are.
   for (let stage = 0; stage < 4; stage++) {

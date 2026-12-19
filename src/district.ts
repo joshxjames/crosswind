@@ -53,8 +53,14 @@ const shell = "#cfbfac",
   slate = "#556979",
   white = "#eae0cc",
   rust = "#b9583f",
-  teal = "#338c89",
-  gold = "#ffb638";
+  gold = "#ffb638",
+  // Period colours where the old palette had teal: oak decking for the
+  // balconies and bridges, woad for cloth, ochre limewash for houses.
+  deck = "#7a5a3a",
+  woad = "#2c4a73",
+  ochre = "#c9a66b",
+  // Landing pads share the yard's verdigris canvas (src/materials.ts).
+  pad = "#38bba7";
 export const districtSpawn = { x: 64, y: 0, z: -52 };
 export const patrolRoutes = [
   [
@@ -152,14 +158,14 @@ export function generate(seed = 812) {
         paint(x + (sign * w) / 2, y, z, 0.05, 0.86, d - 0.9, slate);
       }
     }
-    if (balcony) add(x, 3.1, z - d / 2 - 0.84, w * 0.65, 0.24, 1.68, teal);
+    if (balcony) add(x, 3.1, z - d / 2 - 0.84, w * 0.65, 0.24, 1.68, deck);
   }
   function tower(x: number, z: number, h: number) {
     block(x, z, 8, 8, h, shell);
     add(x, h + 1.5, z, 5, 3, 5, rust);
     paint(x, h + 3, z, 5.15, 0.3, 5.15, gold);
     paint(x, h + 4.3, z, 0.14, 2.6, 0.14, slate);
-    paint(x + 0.88, h + 5, z, 1.7, 0.85, 0.12, teal);
+    paint(x + 0.88, h + 5, z, 1.7, 0.85, 0.12, woad);
   }
   function stall(x: number, z: number, c: string) {
     for (const s of [-1, 1]) add(x + s * 1.65, 1.35, z, 0.16, 2.7, 0.16, slate);
@@ -167,7 +173,7 @@ export function generate(seed = 812) {
     add(x, 0.47, z, 3.3, 0.94, 1.28, shell);
     for (let i = -1; i <= 1; i++) {
       paint(x + i * 1.15, 2.83, z, 0.46, 0.06, 3.2, white);
-      paint(x + i, 0.99, z, 0.84, 0.24, 0.77, [gold, teal, rust][i + 1]);
+      paint(x + i, 0.99, z, 0.84, 0.24, 0.77, [gold, woad, rust][i + 1]);
     }
   }
   function hall(x: number, z: number) {
@@ -206,22 +212,22 @@ export function generate(seed = 812) {
   for (const s of [-1, 1]) {
     const x = 64 + s * 12;
     block(x, -30, 12, 12, 6, s < 0 ? shell : rust);
-    block(x, -12, 9, 13, 9, s < 0 ? teal : shell, true);
+    block(x, -12, 9, 13, 9, s < 0 ? ochre : shell, true);
     block(x, 6, 10, 12, 12, s < 0 ? shell : rust, true);
-    stall(64 + s * 5.6, -44, s < 0 ? rust : teal);
-    stall(64 + s * 5.6, -39, s < 0 ? teal : rust);
+    stall(64 + s * 5.6, -44, s < 0 ? rust : woad);
+    stall(64 + s * 5.6, -39, s < 0 ? woad : rust);
     tree(64 + s * 5.4, 8);
     tower(64 + s * 11, 40, 18);
     paint(64 + s * 3.2, 0.035, -28, 0.17, 0.025, 45, white);
   }
   for (let i = 0; i < 24; i++)
     add(52, (i + 1) / 8, -44.225 + i * 0.35, 3, (i + 1) / 4, 0.35, slate);
-  add(64, 5.8, -30, 12, 0.4, 4, teal);
+  add(64, 5.8, -30, 12, 0.4, 4, deck);
   for (const z of [-31.85, -28.15]) paint(64, 6.01, z, 12, 0.03, 0.18, gold);
   for (const x of [81, 85]) add(x, 2, -12, 0.15, 4, 0.15, slate);
   // Raised swing under the arcade on a side lane.
   add(83, 4, -12, 4, 0.18, 0.16, gold).feature = "bar";
-  add(76, 0.16, -21, 6, 0.32, 4, teal).feature = "soft";
+  add(76, 0.16, -21, 6, 0.32, 4, pad).feature = "soft";
   for (const z of [-40, -12]) paint(64, 0.058, z, 3, 0.02, 3, gold);
   paint(64, 6.015, -30, 3, 0.025, 3, gold);
   gate(64, 34);
@@ -233,7 +239,7 @@ export function generate(seed = 812) {
   tower(11, -88, 15);
   for (const x of [-75, -53]) block(x, 76, 10, 10, 9, slate, true);
   for (const x of [-8, 8]) block(x, 66, 8, 12, 9, shell);
-  add(0, 8.8, 66, 8, 0.4, 3, teal);
+  add(0, 8.8, 66, 8, 0.4, 3, deck);
   // Modular outer neighbourhoods. The centres remain open courtyards and construction lots.
   for (let x = -112; x <= 112; x += 32)
     for (let z = -112; z <= 112; z += 32) {
@@ -262,7 +268,7 @@ export function generate(seed = 812) {
       }
     }
   for (const x of [-87, -41])
-    for (const z of [-10, 10, 40, 60]) block(x, z, 13, 13, 9, teal, true);
+    for (const z of [-10, 10, 40, 60]) block(x, z, 13, 13, 9, ochre, true);
   // Clear of the hall walls either side.
   for (const x of [-70, -58]) for (const z of [-8.2, 8.2]) stall(x, z, rust);
   for (const x of [42, 86])

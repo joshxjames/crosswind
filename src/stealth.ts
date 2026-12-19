@@ -16,7 +16,7 @@ const cover = [
 ];
 export function plantCover() {
   for (const [x, z] of cover) {
-    decor.push(box(x, 0.05, z, 3, 0.1, 2.4, "#24534b"));
+    decor.push(box(x, 0.05, z, 3, 0.1, 2.4, "#4f5a3a"));
     for (let i = 0; i < 9; i++) {
       const h = 0.72 + (i % 3) * 0.17;
       for (const sign of [-1, 1])

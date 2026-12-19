@@ -1,3 +1,34 @@
+# Medieval polish: sky, wood, colours and performance
+
+- Sky streaks: the cloud noise hash in src/sky.ts used large multipliers that the GPU rounded differently at each lattice corner, giving hard seams that crossed as pale wedges. It now uses a small-multiplier hash; the clouds are seamless at every hour on high and ultra.
+- Wood: oak and plank albedos are brighter, untextured brown models are lifted to a minimum brightness, and shade gets more sky light (environment intensity 0.85, diffuse level 1.35), so timber reads brown in shade without washing out sunlit stone.
+- Colours: the old sci-fi palette is gone from every practice area. Teal bridges, balconies and ferry decks are planks, awnings and pennants woad blue, the orange parkour pieces red lead, the mint landing pads verdigris canvas, weapon pads a woad rug, and the blue-grey cast on stone and timber is removed. No box moved.
+
+Not changed: characters, including the bright teal civilians, and HUD or minimap colours. Night and rain were not checked with the new colours.
+
+# Performance polish
+
+Measured on the Intel iGPU at 1280 × 720 against a build of the same tree without these changes: production builds, mean frame time over the quietest of four 100-frame windows, hour 10, standing at the start of each area (scripts in tests/scratch, not committed).
+
+| preset | city before | city after | yard before | yard after | draw calls (city) |
+| --- | --- | --- | --- | --- | --- |
+| low | 8.2 ms | 8.2 ms | 8.3 ms | 7.3 ms | 324 → 259 |
+| medium | 12.1 ms | 11.0 ms | 11.0 ms | 9.8 ms | 655 → 400 |
+| high | 18.0 ms | 15.0 ms | 16.2 ms | 13.6 ms | 1054 → 451 |
+| ultra | 23.7 ms | 19.7 ms | 22.9 ms | 17.3 ms | 1981 → 524 |
+
+Load to the menu went from about 4.0 s to 2.5 s.
+
+- Shadow casters are culled per pass (src/shadowCulling.ts). A caster is drawn into a shadow map only if its shadow, swept along the light to the ground, can reach the camera's view. In a cascade it must also fall inside that cascade and cover at least a texel. Before, every caster within reach was drawn into every cascade, whichever way the camera looked.
+- Merged geometry shares one material per surface (`materials.blend`). The colour's albedo tint goes into the vertex colours, which the shader multiplies in the same way, so boxes and architecture of every colour on one surface draw together. Limewashed house fronts keep their own material. Solid boxes and decoration in a chunk now merge into the same meshes; physics is still built from the solid ones only.
+- Loaded models are instanced rather than cloned, so all copies of a prop part draw in one call.
+- The light shafts' mask pass (ultra) draws nothing while the shafts are faded out.
+- Procedural textures are made by up to eight workers while the page loads (src/surfaces.ts, src/surfaceWorker.ts, recipes in src/surfaceRecipes.ts). If workers cannot start, they are made on the main thread as before. The worker is inlined, so the single-file edition uses it too.
+- Changing graphics preset marks materials dirty once rather than once per setting.
+- Bow: a press of up to 6 ticks is a plain snap shot. A click that happened to span a frame used to add a tick or two of draw and a point of damage, so the hosted e2e's range hits ("45 HP", "37 HP") depended on frame timing.
+
+Not checked: other GPUs, sprinting through the city (chunk streaming hitches were not measured), night and rain views. The figures move by a millisecond or so between runs on this machine.
+
 # Medieval look
 
 The town and its surroundings are redressed as a medieval landscape. Gameplay geometry, collision, holds and routes are unchanged; everything added is render-only and generated in code (no downloaded assets).

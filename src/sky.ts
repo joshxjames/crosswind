@@ -38,10 +38,14 @@ uniform vec4 look;
 uniform vec3 cloudLit;
 uniform vec3 cloudShade;
 
+// Small multipliers on purpose: the noise asks for each lattice corner from
+// two neighbouring cells, and a hash that scales by hundreds turns the GPU's
+// rounding differences between them into different values, so the clouds
+// showed hard seams along the rotated cell edges (pale wedges in the sky).
 float hash2(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 float hash3(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));

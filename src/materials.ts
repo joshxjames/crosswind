@@ -10,28 +10,14 @@ import {
   type Scene,
 } from "@babylonjs/core";
 import {
-  ashlar,
-  canvas,
-  cobbles,
-  earth,
-  flagstones,
-  glazing,
-  houseFacade,
-  iron,
-  keepstone,
-  leaves,
   limewash,
   normalMap,
-  oak,
-  painted,
-  planks,
-  rooftiles,
-  rubble,
-  turf,
   houseTile,
   type Pixels,
   type Surface,
 } from "./textures";
+import { recipes } from "./surfaceRecipes";
+import { surface as surfaceOf } from "./surfaces";
 import { facade, storey } from "./holds";
 import type { Box } from "./world";
 import { damageColour } from "./building";
@@ -94,78 +80,70 @@ type Spec = {
 };
 const specs: Record<Exclude<Kind, "plain">, Spec> = {
   ashlar: {
-    make: ashlar,
-    size: 512,
+    ...recipes.ashlar,
     metres: 2.4,
     tint: 0.3,
     ref: 0.42,
     parallax: 0.016,
   },
   keep: {
-    make: keepstone,
-    size: 512,
+    ...recipes.keep,
     metres: 2.7,
     tint: 0.25,
     ref: 0.4,
     parallax: 0.014,
   },
   rubble: {
-    make: rubble,
-    size: 512,
+    ...recipes.rubble,
     metres: 2,
     tint: 0.3,
     ref: 0.22,
     parallax: 0.02,
   },
   cobbles: {
-    make: cobbles,
-    size: 512,
+    ...recipes.cobbles,
     metres: 2,
     tint: 0.2,
     ref: 0.26,
     parallax: 0.024,
   },
   flags: {
-    make: flagstones,
-    size: 512,
+    ...recipes.flags,
     metres: 3,
     tint: 0.35,
     ref: 0.5,
     parallax: 0.008,
   },
   planks: {
-    make: planks,
-    size: 512,
+    ...recipes.planks,
     metres: 2,
     tint: 0.3,
     ref: 0.14,
     parallax: 0.005,
   },
-  oak: { make: oak, size: 512, metres: 2, tint: 0.15, ref: 0.035 },
-  painted: { make: painted, size: 256, metres: 2, tint: "strong", ref: 0.75 },
+  oak: { ...recipes.oak, metres: 2, tint: 0.15, ref: 0.035 },
+  painted: { ...recipes.painted, metres: 2, tint: "strong", ref: 0.75 },
   tiles: {
-    make: rooftiles,
-    size: 512,
+    ...recipes.tiles,
     metres: 2,
     tint: 0.35,
     ref: 0.16,
     parallax: 0.016,
   },
   earth: {
-    make: earth,
-    size: 512,
+    ...recipes.earth,
     metres: 4,
     tint: 0.25,
     ref: 0.48,
     parallax: 0.006,
   },
-  turf: { make: turf, size: 512, metres: 4, tint: 0.35, ref: 0.38 },
-  iron: { make: iron, size: 256, metres: 1.5, tint: 0.25, ref: 0.17 },
-  gilt: { make: iron, size: 256, metres: 1.5, tint: "strong", ref: 0.22 },
-  canvas: { make: canvas, size: 256, metres: 1, tint: "strong", ref: 0.7 },
-  leaves: { make: leaves, size: 256, metres: 2, tint: 0.5, ref: 0.09 },
-  glass: { make: glazing, size: 256, metres: 1, tint: 0, ref: 1 },
-  house: { make: houseFacade, size: 384, metres: 4, tint: 0, ref: 1 },
+  turf: { ...recipes.turf, metres: 4, tint: 0.35, ref: 0.38 },
+  iron: { ...recipes.iron, metres: 1.5, tint: 0.25, ref: 0.17 },
+  gilt: { ...recipes.gilt, metres: 1.5, tint: "strong", ref: 0.22 },
+  canvas: { ...recipes.canvas, metres: 1, tint: "strong", ref: 0.7 },
+  leaves: { ...recipes.leaves, metres: 2, tint: 0.5, ref: 0.09 },
+  glass: { ...recipes.glass, metres: 1, tint: 0, ref: 1 },
+  house: { ...recipes.house, metres: 4, tint: 0, ref: 1 },
 };
 function hsv(hex: string) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255),
@@ -194,6 +172,18 @@ fixed.set(palette.GLASS, "glass");
 // Water volume, rope.
 fixed.set("#2f8fb0", "plain");
 fixed.set("#cfa66b", "canvas");
+// The vault's breakable window is leaded glass like the houses'.
+fixed.set("#9fe6f2", "glass");
+// Medieval signal colours: a woad-dyed rug under weapon drops.
+export const signal = { rug: "#2b4f8c" } as const;
+fixed.set(signal.rug, "canvas");
+// Gameplay colours keep their meaning but are painted in period pigments:
+// the yard's orange bars, beams and ledge lips in red lead, the mint
+// landing pads in verdigris-dyed canvas.
+const pigments = new Map<string, string>([
+  ["#ff672d", "#c9512c"],
+  ["#38bba7", "#3d8572"],
+]);
 // The material for a palette colour and finish.
 export function surfaceFor(colour: string, finish: Finish = "detail"): Kind {
   if (finish === "smooth") return "plain";
@@ -232,19 +222,34 @@ const linear = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
 const luminance = (c: Color3) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // The albedo tint that brings a material towards a palette colour.
 export function tintFor(kind: Kind, colour: string) {
-  const c = linear(colour);
-  if (kind === "plain") return c;
+  if (kind === "plain") return linear(colour);
   const spec = specs[kind];
-  if (spec.tint === "strong") return c.scale(1 / spec.ref);
+  if (spec.tint === "strong")
+    return linear(pigments.get(colour.toLowerCase()) ?? colour).scale(
+      1 / spec.ref,
+    );
   if (!spec.tint) return Color3.White();
+  const c = linear(colour),
+    { h, s } = hsv(colour.toLowerCase());
+  // The old palette's blue-greys would turn stone and timber slate blue:
+  // they keep their lightness but only a trace of their hue.
+  const blue = h >= 185 && h <= 240 && s < 0.5;
   const l = Math.max(0.005, luminance(c)),
-    k = spec.tint,
+    k = blue ? spec.tint * 0.2 : spec.tint,
     bright = Math.min(1.35, Math.max(0.6, Math.sqrt(l / spec.ref)));
   return new Color3(
     (1 + (c.r / l - 1) * k) * bright,
     (1 + (c.g / l - 1) * k) * bright,
     (1 + (c.b / l - 1) * k) * bright,
   );
+}
+// Untextured wood: brown hues no darker than a weathered board (linear
+// luminance 0.07, about sRGB 0.3), keeping their hue. Others pass through.
+function woodAlbedo(colour: string, c: Color3) {
+  const { h, s, v } = hsv(colour.toLowerCase());
+  if (h < 12 || h > 48 || s < 0.26 || s > 0.8 || v > 0.6) return c;
+  const l = Math.max(0.005, luminance(c));
+  return l >= 0.07 ? c : c.scale(0.07 / l);
 }
 // Plaster colour for a house: the palette colour, lightened like a
 // limewash and clear of the stone storey below.
@@ -384,7 +389,7 @@ export function createMaterials(scene: Scene) {
     let s = sets.get(kind);
     if (s) return s;
     const spec = specs[kind],
-      surface = spec.make(spec.size),
+      surface = surfaceOf(kind),
       scale = kind === "house" ? 1 : tile.detail / spec.metres;
     s = {
       surface,
@@ -397,6 +402,8 @@ export function createMaterials(scene: Scene) {
     return s;
   }
   const made = new Map<string, PBRMaterial>(),
+    shared = new Map<Kind, PBRMaterial>(),
+    white = Color3.White(),
     unlit = new Map<string, StandardMaterial>(),
     faces: PBRMaterial[] = [],
     rough: { m: PBRMaterial; base: number }[] = [],
@@ -414,9 +421,17 @@ export function createMaterials(scene: Scene) {
       m.albedoColor = tintFor(kind, colour);
       m.metallic = 0;
       m.roughness = 0.7;
-      m.environmentIntensity = 0.6;
+      // The captured sky is most of the light in shade: at 0.6 timber and
+      // stone out of the sun went near black. Reflections stay modest
+      // through the probe's own level (see atmosphere.ts).
+      m.environmentIntensity = 0.85;
       made.set(key, m);
-      if (kind === "plain") return m;
+      if (kind === "plain") {
+        // Loaded models' timber is picked in dark browns; as a PBR albedo
+        // those read near black in shade, so lift them to a wood's level.
+        m.albedoColor = woodAlbedo(colour, m.albedoColor);
+        return m;
+      }
       const spec = specs[kind],
         set = textures(kind);
       m.albedoTexture =
@@ -445,6 +460,29 @@ export function createMaterials(scene: Scene) {
         m.useParallax = m.useParallaxOcclusion = parallax;
       }
       return m;
+    },
+    // For merged geometry: one material per surface, white, with the
+    // colour's albedo tint to multiply into the vertex colours. The shader
+    // multiplies the albedo by both, so the look is the same, but boxes
+    // of every colour on a surface draw in one call. Limewashed houses
+    // carry their colour in the texture and keep their own material.
+    blend(colour: string, finish: Finish = "detail") {
+      const own = this.paint(colour, finish),
+        kind = surfaceFor(colour, finish);
+      if (kind === "house") return { material: own, tint: white };
+      let m = shared.get(kind);
+      if (!m) {
+        // Build it through paint, so it joins the rain, night and relief
+        // lists like any other, then put the colour's own one back.
+        const key = colour + finish;
+        made.delete(key);
+        m = this.paint(colour, finish);
+        made.set(key, own);
+        m.name = "shared " + kind;
+        m.albedoColor = Color3.White();
+        shared.set(kind, m);
+      }
+      return { material: m, tint: own.albedoColor };
     },
     // Unlit colour for markers, tracers and bars that must read in the dark.
     glow(colour: string) {

@@ -62,10 +62,12 @@ export async function loadAssets(
     coarse: TransformNode;
     distance: number;
   }[] = [];
+  // Instances rather than clones: every copy of a model part is drawn in
+  // one call with the others, wherever they stand.
   const instantiate = (path: string, holder: TransformNode) => {
     const made = containers
       .get(path)!
-      .instantiateModelsToScene(undefined, false, { doNotInstantiate: true });
+      .instantiateModelsToScene(undefined, false, { doNotInstantiate: false });
     const node = made.rootNodes[0] as TransformNode;
     node.parent = holder;
     return node;

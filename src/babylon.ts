@@ -49,6 +49,7 @@ import { breakables, gate, pushables, shifting } from "./props";
 import { loadAssets } from "./assets";
 import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
+import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
 import { dressingVisuals } from "./dressingVisuals";
 import { sky } from "./daylight";
@@ -68,11 +69,15 @@ export async function create(
   canvas: HTMLCanvasElement,
   report: (fraction: number, step: string) => void = () => {},
 ): Promise<View> {
+  // Workers make the procedural textures while the physics loads.
+  const textured = prepareSurfaces();
   report(0.2, "Loading physics");
   const response = await fetch(wasm);
   if (!response.ok)
     throw Error("Havok WASM failed to load: " + response.status);
   const hk = await HavokPhysics({ wasmBinary: await response.arrayBuffer() });
+  report(0.4, "Making materials");
+  await textured;
   report(0.45, "Building the world");
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
@@ -94,7 +99,7 @@ export async function create(
   if (!scene.enablePhysics(new Vector3(0, -20, 0), plugin))
     throw Error("Havok failed to start");
   scene.getPhysicsEngine()!.setTimeStep(dt);
-  function mesh(b: Box, cast = true) {
+  function mesh(b: Box, cast = true, blend = false) {
     // Each box is finished by its shape and colour (src/materials.ts):
     // real-size texture coordinates, house fronts in whole storeys, and a
     // vertex shade for per-block variation and grime at the foot of walls.
@@ -111,29 +116,40 @@ export async function create(
       },
       scene,
     );
+    // Merged boxes share one material per surface and carry their
+    // colour's tint in the vertex colours (see materials.blend).
+    const { material, tint } = blend
+      ? materials.blend(b.colour, finish)
+      : { material: materials.paint(b.colour, finish), tint: undefined };
     const at = m.getVerticesData(VertexBuffer.PositionKind)!,
       colours = new Float32Array((at.length / 3) * 4);
     for (let i = 0; i < at.length / 3; i++) {
       const c = shade(b, b.y + at[i * 3 + 1]);
+      if (tint) {
+        c[0] *= tint.r;
+        c[1] *= tint.g;
+        c[2] *= tint.b;
+      }
       colours.set([c[0], c[1], c[2], 1], i * 4);
     }
     m.setVerticesData(VertexBuffer.ColorKind, colours);
     m.position.set(b.x, b.y, b.z);
     m.rotation.x = b.angle;
     if (b.cross) m.rotation.y = Math.PI / 2;
-    m.material = materials.paint(b.colour, finish);
+    m.material = material;
     m.receiveShadows = true;
     // The ground and the boundary walls are too large to cast usefully.
     if (cast && Math.max(b.w, b.d) < 100) atmosphere.cast(m);
     return m;
   }
   // Static geometry is drawn in batches: every box that shares a material
-  // within one 32 metre cell becomes a single mesh, and all of the boxes
-  // share one physics body. Returns the function that removes the batch.
-  function batch(boxes: Box[], collide: boolean) {
+  // within one 32 metre cell becomes a single mesh, solid or decoration
+  // alike, and all of the solid boxes share one physics body. Returns the
+  // function that removes the batch.
+  function batch(solid: Box[], drawn: Box[] = []) {
     const groups = new Map<string, Mesh[]>();
-    for (const b of boxes) {
-      const m = mesh(b, false);
+    for (const b of [...solid, ...drawn]) {
+      const m = mesh(b, false, true);
       // The ground and boundary walls stay apart and cast no shadow.
       const key =
         Math.max(b.w, b.d) >= 100
@@ -157,10 +173,10 @@ export async function create(
       meshes.push(merged);
     }
     let release = () => {};
-    if (collide && boxes.length) {
+    if (solid.length) {
       const node = new TransformNode("static", scene),
         shape = new PhysicsShapeContainer(scene),
-        parts = boxes.map((b) => {
+        parts = solid.map((b) => {
           const part = new PhysicsShapeBox(
             Vector3.Zero(),
             Quaternion.Identity(),
@@ -232,19 +248,15 @@ export async function create(
     else if (b === movers[0]?.box) dress(m, b, "prop.lift");
     else if (b === movers[1]?.box) dress(m, b, "prop.raft");
   const moving = new Set([...bots, ...crates, ...breakables, ...riding]);
+  // With the decoration, and the storey ledges climbers hold on to.
   batch(
     solids.filter((b) => !moving.has(b)),
-    true,
-  );
-  // Decoration, and the storey ledges climbers hold on to.
-  batch(
     [...decor, ...solids.filter(storeyed).flatMap((b) => strips(b))],
-    false,
   );
   // Timber framing, stonework and battlements: drawn only, never solid.
   const ornament = architectureVisuals(
     scene,
-    (colour) => materials.paint(colour, "detail"),
+    (colour) => materials.blend(colour, "detail"),
     atmosphere.cast,
   );
   ornament(
@@ -275,18 +287,13 @@ export async function create(
     for (const c of chunks) {
       if (loaded.has(c.id)) continue;
       if (!dressed.has(c.id)) dressed.set(c.id, architecture(c.solid, solids));
-      const solid = batch(c.solid, true),
-        detail = batch(
-          [
-            ...c.detail.filter((b) => !ribbon(b)),
-            ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
-          ],
-          false,
-        ),
+      const blocks = batch(c.solid, [
+          ...c.detail.filter((b) => !ribbon(b)),
+          ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
+        ]),
         dress = ornament(dressed.get(c.id)!);
       loaded.set(c.id, () => {
-        solid();
-        detail();
+        blocks();
         dress();
       });
     }
@@ -409,7 +416,17 @@ export async function create(
   curves.shadowsDensity = 28;
   curves.shadowsSaturation = 8;
   curves.shadowsExposure = 4;
+  // Each setting below would otherwise mark every material dirty on its
+  // own: hold that back and mark them once at the end.
   function quality(q: Quality) {
+    scene.blockMaterialDirtyMechanism = true;
+    try {
+      configure(q);
+    } finally {
+      scene.blockMaterialDirtyMechanism = false;
+    }
+  }
+  function configure(q: Quality) {
     nature.quality(q);
     materials.relief(q.relief);
     engine.setHardwareScalingLevel(q.scale);

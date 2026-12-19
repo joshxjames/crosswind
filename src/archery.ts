@@ -15,9 +15,16 @@ export const arrowSpeed = 26;
 // How far through the draw the string is, 0 to 1.
 export const drawn = (ticks: number) =>
   Math.min(1, Math.max(0, ticks / fullDraw));
-// Damage, speed and range multipliers for an arrow loosed after `ticks` of draw.
+// A press this short is a snap shot whatever its exact length, so a click
+// looses the same arrow however the frames fell between press and release.
+export const snapTicks = 6;
+// Damage, speed and range multipliers for an arrow loosed after `ticks` of
+// draw. The strength builds from the end of a snap shot to a full draw.
 export function release(ticks: number) {
-  const k = drawn(ticks);
+  const k = Math.min(
+    1,
+    Math.max(0, (ticks - snapTicks) / (fullDraw - snapTicks)),
+  );
   return {
     k,
     damage: 1 + drawBonus.damage * k,

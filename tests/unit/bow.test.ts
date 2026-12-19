@@ -11,6 +11,7 @@ import {
   bowString,
   bowUpper,
   fullDraw,
+  snapTicks,
   trembleAfter,
 } from "../../src/archery";
 
@@ -50,6 +51,15 @@ it("looses a quick, weaker snap shot on a tap", () => {
   expect(c.loose).toBe("bowQuickShot");
   run(15);
   expect(bot.hp).toBe(45);
+});
+it("looses the same snap shot however long a click spans", () => {
+  // A click held over a frame or two of ticks is still a snap shot.
+  for (const ticks of [1, 3, snapTicks]) {
+    const { c, run } = range();
+    run(ticks, "Fire");
+    run(1);
+    expect(c.arrows[0].damage).toBe(55);
+  }
 });
 it("still looses a tap made while the next arrow is nocking", () => {
   const { c, run } = range();

@@ -17,6 +17,7 @@ import type { Player, Point } from "./controller";
 import { euler, multiply, rotate, type Quat } from "./skeleton";
 import { assetInfo } from "./assets";
 import { bowString } from "./archery";
+import { signal as heraldry } from "./materials";
 
 const ink = "#192e40",
   steel = "#c0e1eb",
@@ -127,7 +128,8 @@ export function combatVisuals(
     const root = mesh(b);
     const bot = i < 3,
       prop = i >= bots.length + crates.length;
-    if (glass.includes(b)) root.visibility = 0.4;
+    // Leaded panes: solid enough to read as a window, still a glimpse in.
+    if (glass.includes(b)) root.visibility = 0.85;
     // A barrel is its collision box dressed with the pipeline's model.
     if (prop && !glass.includes(b)) {
       root.isVisible = false;
@@ -243,7 +245,8 @@ export function combatVisuals(
             0.92,
             0.08,
             0.92,
-            d.id < ids.wood ? aqua : colour,
+            // Weapons lie on a woad-dyed rug.
+            d.id < ids.wood ? heraldry.rug : colour,
           ),
         );
         render = { item, pad };

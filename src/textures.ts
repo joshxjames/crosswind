@@ -731,7 +731,7 @@ function boards(size: number, seed: number, o: Wood): Surface {
 }
 export const planks = (size: number, seed = 47) =>
   boards(size, seed, {
-    base: [0.56, 0.4, 0.26],
+    base: [0.62, 0.45, 0.3],
     boards: 10,
     joints: true,
     nails: true,
@@ -741,7 +741,9 @@ export const planks = (size: number, seed = 47) =>
   });
 export const oak = (size: number, seed = 53) =>
   boards(size, seed, {
-    base: [0.36, 0.25, 0.16],
+    // Weathered oak, mid brown: dark enough to frame the plaster, light
+    // enough to read as wood rather than black in shade.
+    base: [0.52, 0.36, 0.23],
     boards: 8,
     joints: false,
     nails: false,

@@ -3,7 +3,9 @@ import { box, decor, solids, type Box } from "./world";
 
 // Authored traversal fixtures: ladders, zip lines, grapple anchors and moving
 // platforms. All are data. The course stands on the open strip east of the yard.
-const steel = "#475f74",
+// The ferry perches are oak decks on oak posts.
+const pillar = "#4a3423",
+  deck = "#7a5a3a",
   gold = "#ffcf70";
 // The trim is dressed for the town: oak ladders, hemp zip lines on timber
 // posts and iron grapple arms. Colours only; the shapes are gameplay.
@@ -57,10 +59,10 @@ export const movers: Mover[] = [
 ];
 const fixtures = [
   box(27, 4, 2, 4, 8, 4, "#8ca0af"),
-  box(29.5, 5, 14, 3, 0.4, 3, "#cedae0"),
-  box(29.5, 2.4, 14, 0.6, 4.8, 0.6, steel),
-  box(29.5, 5, 27.5, 3, 0.4, 3, "#cedae0"),
-  box(29.5, 2.4, 27.5, 0.6, 4.8, 0.6, steel),
+  box(29.5, 5, 14, 3, 0.4, 3, deck),
+  box(29.5, 2.4, 14, 0.6, 4.8, 0.6, pillar),
+  box(29.5, 5, 27.5, 3, 0.4, 3, deck),
+  box(29.5, 2.4, 27.5, 0.6, 4.8, 0.6, pillar),
 ];
 const trim: Box[] = [];
 for (const l of ladders) {

@@ -21,6 +21,7 @@ import {
 import { lin, mix, skyLook, smooth, type Rgb, type Sky } from "./daylight";
 import type { Quality } from "./quality";
 import { aerial, installAerialFog, skyFragment, skyVertex } from "./sky";
+import { cullCasters } from "./shadowCulling";
 
 // Sky, sun and moon light, shadows, image-based lighting, aerial fog and
 // sun shafts. Everything is driven from one Sky value each frame.
@@ -34,9 +35,11 @@ export const shadowDistance = (cascades: number) =>
 // How many torch lights may exist at once. Each material lights a mesh with
 // at most its maxSimultaneousLights nearest lights, sun and sky included.
 export const torchBudget = 12;
-// Strength of the captured sky in reflections and in diffuse light.
+// Strength of the captured sky in reflections and in diffuse light. The
+// diffuse is a little over the sky's own so that shade (timber under the
+// eaves above all) stays a readable colour rather than sinking to black.
 const reflectionLevel = 0.5,
-  diffuseLevel = 1;
+  diffuseLevel = 1.35;
 export function createAtmosphere(scene: Scene) {
   installAerialFog();
   const engine = scene.getEngine();
@@ -145,11 +148,15 @@ export function createAtmosphere(scene: Scene) {
   }
   // Light shafts: the sun and its glow, masked by everything in front, blurred
   // out from the sun's place on screen.
-  let shafts: VolumetricLightScatteringPostProcess | undefined;
+  let shafts: VolumetricLightScatteringPostProcess | undefined,
+    shaftPass: RenderTargetTexture | undefined;
+  // The shafts' mask redraws everything in view: skip it when they are off.
+  const unmasked: AbstractMesh[] = [];
   function setShafts(on: boolean, camera: Camera) {
     if (shafts) {
       shafts.dispose(camera);
       shafts = undefined;
+      shaftPass = undefined;
     }
     if (!on) return;
     shafts = new VolumetricLightScatteringPostProcess(
@@ -169,6 +176,7 @@ export function createAtmosphere(scene: Scene) {
     shafts.density = 0.92;
     shafts.exposure = 0;
     const pass = camera.customRenderTargets.at(-1);
+    shaftPass = pass;
     pass?.onBeforeRenderObservable.add(() => setLook(3, 1));
     pass?.onAfterRenderObservable.add(() => setLook(output, 0));
   }
@@ -207,6 +215,12 @@ export function createAtmosphere(scene: Scene) {
       shadows = g;
     }
     shadows.setDarkness(0.05);
+    // Each pass draws only the casters that can shade the view.
+    shadows.getShadowMap()!.getCustomRenderList = cullCasters(
+      shadows,
+      () => scene.activeCamera,
+      size,
+    );
     frame = 0;
   }
   // Torches: point lights the props can ask for, within the budget.
@@ -351,6 +365,9 @@ export function createAtmosphere(scene: Scene) {
         );
         shafts.exposure =
           0.14 * facing * smooth((s.sun[1] + 0.02) / 0.2) * (1 - rain);
+        const list = shafts.exposure > 0 ? null : unmasked;
+        if (shaftPass && shaftPass.renderList !== list)
+          shaftPass.renderList = list;
       }
       // Torches flicker and matter more after dark.
       for (const t of torches) {

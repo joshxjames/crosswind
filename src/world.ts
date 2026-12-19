@@ -112,7 +112,7 @@ for (const b of solids.slice(1, 9)) {
     decor.push(box(b.x, h - 0.23, b.z, b.w + 0.03, 0.32, b.d + 0.03, dark));
 }
 for (const x of [-19, 19]) {
-  decor.push(box(x, 0.012, -12, 14, 0.02, 14, x < 0 ? "#d2a790" : "#8ec6c4"));
+  decor.push(box(x, 0.012, -12, 14, 0.02, 14, x < 0 ? "#d2a790" : "#bfb39c"));
   for (let i = -1; i <= 1; i++)
     if (x < 0) solids.push(box(x + i * 4, 1, -9, 1, 2, 1, dark));
 }

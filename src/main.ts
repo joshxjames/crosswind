@@ -44,6 +44,7 @@ import { packScreen } from "./packScreen";
 import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
+import { prepareSurfaces } from "./surfaces";
 import { spawn, dt, move } from "./controller";
 import { Rig, edgePush, mouseDelta } from "./camera";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
@@ -144,6 +145,8 @@ function fail(reason: unknown) {
   start.onclick = () => location.reload();
 }
 async function launch() {
+  // Textures are made by workers while the rest loads (src/surfaces.ts).
+  void prepareSurfaces();
   installSites();
   installRides();
   installProps();
