@@ -18,6 +18,9 @@ export type Part = {
   shape?: "box" | "cylinder";
   segments?: number;
   taper?: number;
+  // Flat-shaded sides: each side face keeps its own normal, for crisp
+  // edges such as a blade's bevels. Smooth by default.
+  facets?: boolean;
 };
 export type Source = {
   id: string;
@@ -78,8 +81,25 @@ function cylinder(p: Part) {
       Math.round(Math.sin(a) * rz * r * 1e9) / 1e9,
     ];
   };
+  // Faceted sides: four corners per face, all with the face's normal.
+  if (p.facets) {
+    for (let k = 0; k < n; k++) {
+      const b0 = ring(k, false),
+        t0 = ring(k, true),
+        b1 = ring((k + 1) % n, false),
+        t1 = ring((k + 1) % n, true);
+      const up: Vec3 = [t0[0] - b0[0], t0[1] - b0[1], t0[2] - b0[2]],
+        across: Vec3 = [b1[0] - b0[0], b1[1] - b0[1], b1[2] - b0[2]];
+      const normal = unit(cross(up, across)),
+        start = at.length;
+      at.push(b0, t0, b1, t1);
+      normals.push(normal, normal, normal, normal);
+      if (taper) tris.push([start, start + 1, start + 3]);
+      tris.push([start, start + 3, start + 2]);
+    }
+  }
   // Sides: smooth normals that lean with the taper.
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < n && !p.facets; k++) {
     const a = (2 * Math.PI * k) / n;
     const normal = unit([
       (Math.cos(a) * h) / Math.max(rx, 1e-6),
@@ -89,7 +109,7 @@ function cylinder(p: Part) {
     at.push(ring(k, false), ring(k, true));
     normals.push(normal, normal);
   }
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < n && !p.facets; k++) {
     const b0 = 2 * k,
       t0 = 2 * k + 1,
       b1 = (2 * k + 2) % (2 * n),

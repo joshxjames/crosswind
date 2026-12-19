@@ -29,7 +29,12 @@ import { installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { box, solids, decor, waters, type Box } from "./world";
-import { createCharacter } from "./character";
+import {
+  characterConditions,
+  characterDetail,
+  createCharacter,
+} from "./character";
+import { outfits } from "./figure";
 import { Animator } from "./animator";
 import {
   Grounding,
@@ -236,7 +241,13 @@ export async function create(
     effects,
     paint: (colour) => materials.paint(colour, "detail"),
   });
-  const renderAgents = patrolVisuals(mesh, scene, flare, atmosphere.cast);
+  const renderAgents = patrolVisuals(
+    mesh,
+    scene,
+    flare,
+    atmosphere.cast,
+    library,
+  );
   const renderCombat = combatVisuals(mesh, scene, library, flare, paint);
   // Moving platforms are drawn each frame and carry no static physics body.
   // The controller supports the player on them geometrically.
@@ -390,12 +401,7 @@ export async function create(
   const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
   const hit = new PhysicsRaycastResult();
   const rig = makeRig();
-  const hero = createCharacter(scene, rig, {
-    body: "#182e42",
-    limbs: "#475f74",
-    head: "#ff672d",
-    trim: "#ff672d",
-  });
+  const hero = createCharacter(scene, rig, outfits.hero);
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding();
@@ -429,6 +435,8 @@ export async function create(
   function configure(q: Quality) {
     nature.quality(q);
     materials.relief(q.relief);
+    // Low runs without image lighting; its figures skip the fine relief too.
+    characterDetail(q.environment > 0);
     engine.setHardwareScalingLevel(q.scale);
     imaging.toneMappingEnabled = q.tone;
     imaging.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -587,6 +595,7 @@ export async function create(
       atmosphere.update(now, p, underwater, wet);
       town.update(v, now.night, seconds);
       materials.update(now.night, wet);
+      characterConditions(now.night, wet);
       drift += seconds;
       for (const waves of surfaces) {
         waves.uOffset = drift * 0.03;

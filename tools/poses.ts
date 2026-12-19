@@ -11,6 +11,7 @@ import {
 } from "@babylonjs/core";
 import { MeshBuilder } from "@babylonjs/core";
 import { createCharacter } from "../src/character";
+import { outfits } from "../src/figure";
 import { clips } from "../src/clips";
 import { sample } from "../src/animator";
 import { makeRig, restPose } from "../src/skeleton";
@@ -51,12 +52,7 @@ shown.forEach((name, n) => {
   const row = Math.floor(n / perRow),
     slot = n % perRow;
   phases.forEach((phase, i) => {
-    const figure = createCharacter(scene, rig, {
-      body: "#182e42",
-      limbs: "#475f74",
-      head: "#ff672d",
-      trim: "#ff672d",
-    });
+    const figure = createCharacter(scene, rig, outfits.hero);
     const pose = restPose();
     sample(clips[name], phase, rig, pose);
     figure.apply(pose);

@@ -1,5 +1,6 @@
 import { sites, colours, ids, items, type Drop } from "./inventory";
 import {
+  Mesh as Meshes,
   MeshBuilder,
   PhysicsAggregate,
   PhysicsShapeType,
@@ -19,9 +20,7 @@ import { assetInfo } from "./assets";
 import { bowString } from "./archery";
 import { signal as heraldry } from "./materials";
 
-const ink = "#192e40",
-  steel = "#c0e1eb",
-  gold = "#ffac37",
+const gold = "#ffac37",
   aqua = "#24dcc2";
 // Held and dropped weapons come from the asset pipeline. Slot 0 is bare hands.
 const models = ["", "weapon.sword", "weapon.dagger", "weapon.bow"];
@@ -51,6 +50,59 @@ export function combatVisuals(
       : new TransformNode("unarmed", scene);
   }
   const held = models.map((_, i) => model(i));
+  // A round rod along +Y, one metre long unless given, for strings, fuses
+  // and shafts.
+  const rod = (name: string, d: number, colour: string, height = 1) => {
+    const m = MeshBuilder.CreateCylinder(
+      name,
+      { height, diameter: d, tessellation: 6 },
+      scene,
+    );
+    m.material = paint(colour);
+    m.isPickable = false;
+    return m;
+  };
+  // A war arrow along +Z from its nock at the origin: an ash shaft, a
+  // square iron bodkin on its socket, and three grey goose feathers, one
+  // of them the paler cock feather. Three draws: wood, iron, feather.
+  function arrow(parent?: TransformNode) {
+    const root = new TransformNode("arrow", scene);
+    root.parent = parent ?? null;
+    const shaft = rod("arrowShaft", 0.009, "#a7865a", 0.745);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = 0.3725;
+    const socket = rod("arrowSocket", 0.012, "#6c6a66", 0.03);
+    socket.position.y = -0.015;
+    const point = MeshBuilder.CreateCylinder(
+      "arrowPoint",
+      { height: 0.06, diameterTop: 0, diameterBottom: 0.016, tessellation: 4 },
+      scene,
+    );
+    point.position.y = 0.03;
+    const head = Meshes.MergeMeshes([socket, point], true)!;
+    head.material = paint("#6c6a66");
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 0.75;
+    const vanes = [0, 1, 2].map((i) => {
+      const v = MeshBuilder.CreateBox(
+        "vane",
+        { width: 0.0015, height: 0.02, depth: 0.12 },
+        scene,
+      );
+      // Out from the shaft, a third of a turn apart.
+      const turn = (i * 2 * Math.PI) / 3;
+      v.position.set(Math.sin(turn) * 0.013, Math.cos(turn) * 0.013, 0.085);
+      v.rotation.z = -turn;
+      return v;
+    });
+    const fletch = Meshes.MergeMeshes(vanes, true)!;
+    fletch.material = paint("#8f8b84");
+    for (const m of [shaft, head, fletch]) {
+      m.parent = root;
+      m.isPickable = false;
+    }
+    return root;
+  }
   // On the bow: the nocked arrow, resting on the string or drawn back with
   // it, and the string bent to the nock while drawn. Bow frame: the string
   // runs between the limb tips 0.215 m behind the grip, the arrow along +Z.
@@ -58,16 +110,15 @@ export function combatVisuals(
   const stringZ = -0.215,
     tipY = 0.635,
     pullLength = 0.36;
-  const strung = (b: Box) => {
-    const m = mesh(b);
+  const nocked = arrow(bowModel);
+  // The drawn string, in the bow model's linen.
+  const limbs = [-1, 1].map(() => {
+    const m = rod("bowString", 0.006, "#e6dcc4");
     m.parent = bowModel;
-    m.isPickable = false;
     return m;
-  };
-  const shaft = strung(box(0, 0, 0, 0.012, 0.012, 0.78, "#d9c7a0"));
-  const fletch = strung(box(0, 0, 0, 0.004, 0.05, 0.12, "#e4573d"));
-  const head = strung(box(0, 0, 0, 0.022, 0.022, 0.05, steel));
-  const limbs = [-1, 1].map(() => strung(box(0, 0, 0, 0.01, 1, 0.01, steel)));
+  });
+  // The arrow rests on the bow's right side, by the hand that holds it.
+  const rest = 0.02;
   // The model's own straight string, hidden while the drawn one shows.
   let straight: TransformNode | undefined;
   const findString = () =>
@@ -78,10 +129,9 @@ export function combatVisuals(
   function stringUp(c: Combat) {
     const { arrow, pull } = bowString(c);
     const nock = stringZ - pull * pullLength;
-    for (const m of [shaft, fletch, head]) m.setEnabled(arrow);
-    shaft.position.set(0, 0, nock + 0.39);
-    fletch.position.set(0, 0, nock + 0.08);
-    head.position.set(0, 0, nock + 0.78);
+    nocked.setEnabled(arrow);
+    nocked.position.set(0, 0, nock);
+    nocked.rotation.y = Math.atan2(rest, -nock);
     const bent = pull > 0.02;
     limbs.forEach((m, i) => {
       const y = (i ? 1 : -1) * tipY,
@@ -185,14 +235,16 @@ export function combatVisuals(
     const root = new TransformNode("bomb", scene);
     const ball = MeshBuilder.CreateSphere(
       "bombBall",
-      { diameter: bombRadius * 2, segments: 8 },
+      { diameter: bombRadius * 2, segments: 14 },
       scene,
     );
     ball.material = paint("#22262b");
     ball.parent = root;
-    const collar = mesh(box(0, bombRadius * 0.95, 0, 0.07, 0.04, 0.07, ink));
+    // The iron neck the fuse is set in, and the tarred cord.
+    const collar = rod("bombNeck", 0.075, "#22262b", 0.05);
+    collar.position.y = bombRadius * 0.93;
     collar.parent = root;
-    const fuse = mesh(box(0, 0, 0, 0.018, 1, 0.018, "#8f6238"));
+    const fuse = rod("bombFuse", 0.016, "#8f6238");
     fuse.parent = root;
     const ember = flare(box(0, 0, 0, 0.035, 0.035, 0.035, gold));
     ember.parent = root;
@@ -209,6 +261,18 @@ export function combatVisuals(
       z = b.z - a.z;
     m.position.set(a.x + x / 2, a.y + y / 2, a.z + z / 2);
     m.scaling.z = Math.hypot(x, y, z);
+    m.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0);
+  }
+  // Arrows in flight, drawn whole: the nock behind `head` along `dir`.
+  const flights: TransformNode[] = [];
+  function fly(index: number, head: Point, dir: Point) {
+    const m = (flights[index] ??= arrow());
+    const l = Math.hypot(dir.x, dir.y, dir.z) || 1,
+      x = dir.x / l,
+      y = dir.y / l,
+      z = dir.z / l;
+    m.setEnabled(true);
+    m.position.set(head.x - x * 0.8, head.y - y * 0.8, head.z - z * 0.8);
     m.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0);
   }
   // Blades sit angled in the fist. Firearms point where the player aims.
@@ -306,33 +370,33 @@ export function combatVisuals(
         for (const arm of obj.parts.slice(2))
           arm.rotation.x = t.flash ? 0.8 : t.windup ? -1.35 : 0;
     }
-    let i = 0;
+    let i = 0,
+      f = 0;
     for (const e of c.traces) {
       if (!e.arrow) {
         line(i++, e.from, e.to);
         continue;
       }
-      // An archer's arrow: a short shaft flying from the bow to the mark.
+      // An archer's arrow, flying from the bow to the mark.
       const k = Math.min(1, (10 - e.life) / 9),
-        at = (u: number) => ({
-          x: e.from.x + (e.to.x - e.from.x) * u,
-          y: e.from.y + (e.to.y - e.from.y) * u,
-          z: e.from.z + (e.to.z - e.from.z) * u,
-        }),
-        span = Math.hypot(
-          e.to.x - e.from.x,
-          e.to.y - e.from.y,
-          e.to.z - e.from.z,
-        );
-      line(i++, at(Math.max(0, k - 0.7 / Math.max(span, 0.7))), at(k));
+        dir = {
+          x: e.to.x - e.from.x,
+          y: e.to.y - e.from.y,
+          z: e.to.z - e.from.z,
+        };
+      fly(
+        f++,
+        {
+          x: e.from.x + dir.x * k,
+          y: e.from.y + dir.y * k,
+          z: e.from.z + dir.z * k,
+        },
+        dir,
+      );
     }
-    for (const { origin: a, velocity: v } of c.arrows)
-      line(i++, a, {
-        x: a.x - v.x * 0.026,
-        y: a.y - v.y * 0.026,
-        z: a.z - v.z * 0.026,
-      });
+    for (const { origin, velocity } of c.arrows) fly(f++, origin, velocity);
     for (; i < lines.length; i++) lines[i].setEnabled(false);
+    for (; f < flights.length; f++) flights[f].setEnabled(false);
     // Lit bombs, their fuses burning down, and the flash of each blast.
     c.bombs.forEach((bomb, n) => {
       const m = (shells[n] ??= shell());

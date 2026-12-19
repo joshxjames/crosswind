@@ -184,6 +184,17 @@ const pigments = new Map<string, string>([
   ["#ff672d", "#c9512c"],
   ["#38bba7", "#3d8572"],
 ]);
+// Forged metal on loaded models and bombs: the asset pipeline's weapon
+// steels (tools/asset-pipeline/weapons.ts) and the black iron of bombs.
+// Plain colour otherwise, but metallic, so they catch the sky.
+export const metals = new Map<string, { metallic: number; roughness: number }>([
+  // Polished blade steel.
+  ["#b4b3ae", { metallic: 0.5, roughness: 0.32 }],
+  // Hilt steel: guards, pommels, fullers, arrowheads.
+  ["#6c6a66", { metallic: 0.4, roughness: 0.48 }],
+  // Black iron: bombs.
+  ["#22262b", { metallic: 0.5, roughness: 0.55 }],
+]);
 // The material for a palette colour and finish.
 export function surfaceFor(colour: string, finish: Finish = "detail"): Kind {
   if (finish === "smooth") return "plain";
@@ -430,6 +441,11 @@ export function createMaterials(scene: Scene) {
         // Loaded models' timber is picked in dark browns; as a PBR albedo
         // those read near black in shade, so lift them to a wood's level.
         m.albedoColor = woodAlbedo(colour, m.albedoColor);
+        const metal = metals.get(colour.toLowerCase());
+        if (metal) {
+          m.metallic = metal.metallic;
+          m.roughness = metal.roughness;
+        }
         return m;
       }
       const spec = specs[kind],

@@ -34,7 +34,7 @@ import { box } from "../../src/world";
 import { Combat } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { spawn } from "../../src/controller";
-import { figureGeometry } from "../../src/figure";
+import { figureGeometry, outfits, surfaces, townsfolk } from "../../src/figure";
 import { makeRig } from "../../src/skeleton";
 
 const length = (v: number[]) => Math.hypot(...v);
@@ -339,22 +339,47 @@ it("fades particle dots and scorch marks to nothing at the rim", () => {
   expect(scorch(32, 3).data[0]).toBeLessThan(40);
   expect(dot(32).data[0]).toBe(255);
 });
-it("dresses the figure with kit that stays bound to its joints", () => {
-  const rig = makeRig(),
-    g = figureGeometry(rig, {
-      body: "#000000",
-      limbs: "#000000",
-      head: "#000000",
-      trim: "#ffffff",
-    });
-  // White marks the trim: belt, guards, pads and boots among it.
-  let trim = 0;
-  for (let i = 0; i < g.colours.length; i += 4) if (g.colours[i] === 1) trim++;
-  expect(trim).toBeGreaterThan(300);
-  for (let v = 0; v < g.weights.length; v += 4)
-    expect(g.weights[v] + g.weights[v + 1]).toBeCloseTo(1);
-  expect(Math.max(...g.joints)).toBeLessThan(rig.offsets.length);
-  // The pack sits behind the chest.
-  const back = Math.min(...g.positions.filter((_, i) => i % 3 === 2));
-  expect(back).toBeLessThan(-0.2);
+it("dresses each figure in garments bound to its joints", () => {
+  const rig = makeRig();
+  const all = [...Object.values(outfits), ...townsfolk].map((o) =>
+    figureGeometry(rig, o),
+  );
+  const ids = new Set<number>(Object.values(surfaces));
+  for (const g of all) {
+    const count = g.positions.length / 3;
+    expect(count).toBeLessThan(4000);
+    expect(g.surface.length).toBe(count);
+    expect(g.rest).toEqual(g.positions);
+    expect(g.colours.length).toBe(count * 4);
+    for (const s of g.surface) expect(ids.has(s)).toBe(true);
+    for (let v = 0; v < g.weights.length; v += 4)
+      expect(
+        g.weights[v] + g.weights[v + 1] + g.weights[v + 2] + g.weights[v + 3],
+      ).toBeCloseTo(1);
+    expect(Math.max(...g.joints)).toBeLessThan(rig.offsets.length);
+    expect(Math.max(...g.indices)).toBeLessThan(count);
+    // Normals are unit length.
+    for (let i = 0; i < g.normals.length; i += 3)
+      expect(
+        Math.hypot(g.normals[i], g.normals[i + 1], g.normals[i + 2]),
+      ).toBeCloseTo(1, 3);
+  }
+  const hero = figureGeometry(rig, outfits.hero);
+  const z = hero.positions.filter((_, i) => i % 3 === 2);
+  // The cloak hangs behind the back.
+  expect(Math.min(...z)).toBeLessThan(-0.2);
+  // Skin, cloth, wool and leather all show on the traveller.
+  for (const s of ["skin", "cloth", "wool", "leather"] as const)
+    expect(hero.surface).toContain(surfaces[s]);
+  expect(figureGeometry(rig, outfits.Guard).surface).toContain(surfaces.mail);
+  expect(figureGeometry(rig, outfits.Elite).surface).toContain(surfaces.plate);
+  expect(figureGeometry(rig, townsfolk[0]).surface).toContain(surfaces.straw);
+  // Silhouettes differ: the watch's brim and the peasant's hat are wide.
+  const width = (g: { positions: number[] }) =>
+    Math.max(
+      ...g.positions.filter((_, i) => i % 3 === 0 && g.positions[i + 1] > 1.7),
+    );
+  expect(width(figureGeometry(rig, outfits.Guard))).toBeGreaterThan(0.18);
+  expect(width(figureGeometry(rig, townsfolk[0]))).toBeGreaterThan(0.24);
+  expect(width(hero)).toBeLessThan(0.15);
 });

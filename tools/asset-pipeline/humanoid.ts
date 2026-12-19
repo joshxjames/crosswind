@@ -1,19 +1,14 @@
 import { Builder, UBYTE, USHORT } from "./glb.ts";
 import { material } from "./model.ts";
 import { clips } from "../../src/clips.ts";
-import { figureGeometry, type Outfit } from "../../src/figure.ts";
+import { figureGeometry, outfits, type Outfit } from "../../src/figure.ts";
 import { makeRig, names, parents } from "../../src/skeleton.ts";
 
 // The game's humanoid as a skinned, animated glTF model: the documented
 // skeleton, the block figure bound to it and every animation clip. This is
 // the interchange form for modelling tools and the reference a replacement
 // character has to match.
-export const outfit: Outfit = {
-  body: "#182e42",
-  limbs: "#475f74",
-  head: "#ff672d",
-  trim: "#ff672d",
-};
+export const outfit: Outfit = outfits.hero;
 export function humanoidGlb() {
   const rig = makeRig(),
     g = figureGeometry(rig, outfit),
@@ -57,7 +52,7 @@ export function humanoidGlb() {
   });
   // Every joint is unrotated at rest, so each inverse bind matrix is a
   // translation back to the origin.
-  const inverse = g.rest.flatMap(([x, y, z]) => [
+  const inverse = g.jointRest.flatMap(([x, y, z]) => [
     1,
     0,
     0,

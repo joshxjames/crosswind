@@ -114,6 +114,7 @@ it("produces every model within the contract", () => {
     "weapon.sword",
     "weapon.dagger",
     "weapon.bow",
+    "prop.shield",
     "prop.barrel",
     "prop.crate",
     "prop.cell",
@@ -240,7 +241,7 @@ it("generates simpler stand-ins only where they help", () => {
   expect(barrel.lods[0].triangles).toBeLessThan(barrel.triangles);
   expect(barrel.lods[0].distance).toBeGreaterThan(10);
   expect(entry("weapon.sword").lods).toEqual([]);
-  expect(simplify(sources[0].parts)).toBeUndefined();
+  expect(simplify(sources[0].parts.slice(0, 1))).toBeUndefined();
   const crate = sources.find((s) => s.id === "prop.crate")!;
   expect(simplify(crate.parts)!.length).toBe(1);
 });

@@ -6,9 +6,10 @@ Every model in the game is listed here. An asset may only be added with its lice
 
 | Asset | File | Licence | Source | Provenance |
 |---|---|---|---|---|
-| weapon.sword | models/weapons/sword.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. One-handed sword. Origin at the grip, blade along +Z. |
-| weapon.dagger | models/weapons/dagger.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Dagger. Origin at the grip, blade along +Z. |
-| weapon.bow | models/weapons/bow.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Recurve bow held upright. Origin at the grip, arrow along +Z. |
+| weapon.sword | models/weapons/sword.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Arming sword: a fullered steel blade, cross-guard, leather-wrapped grip and wheel pommel. Origin at the grip, blade along +Z. |
+| weapon.dagger | models/weapons/dagger.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Rondel dagger: a stiff steel blade between iron discs, on an oak grip. Origin at the grip, blade along +Z. |
+| weapon.bow | models/weapons/bow.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Yew longbow held upright, braced, with a leather grip, horn nocks and a linen string. Origin at the grip, arrow along +Z. |
+| prop.shield | models/props/shield.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Round shield of painted boards with an iron rim and boss, its face towards -X. Origin at its centre. |
 | prop.barrel | models/props/barrel.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Black powder keg: an oak cask with iron hoops and a madder-red warning band. Origin at the centre of its base. |
 | prop.crate | models/props/crate.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Pushable crate: timber boards in an oak frame with diagonal braces and iron corners. Origin at the centre of its base. |
 | prop.cell | models/props/cell.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. The carried relic: a brass and iron reliquary lantern with a glowing amber heart. Origin at the centre of its base. |
@@ -37,7 +38,7 @@ Every model in the game is listed here. An asset may only be added with its lice
 | prop.stall | models/props/stall.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Market stall frame and counter with baskets, bread and crates. Back to +Z, against a wall; the cloth awning is drawn separately. Origin at the centre of its base. |
 | prop.bannerpole | models/props/bannerpole.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Banner pole on a stone footing with a crossbar and brass finial; the cloth is drawn separately. Origin at the centre of its base. |
 | prop.anvil | models/props/anvil.glb | Original work made for Crosswind. No third-party content. | tools/asset-pipeline/sources.ts | Generated procedurally. Smith's corner: a work bench with hammer and tongs, an anvil on an oak stump and a quench tub. Back to +Z. Origin at the centre of its base. |
-| character.humanoid | models/characters/humanoid.glb | Original work made for Crosswind. No third-party content. | src/skeleton.ts, src/figure.ts, src/clips.ts | Generated procedurally from the game's skeleton, block figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools. |
+| character.humanoid | models/characters/humanoid.glb | Original work made for Crosswind. No third-party content. | src/skeleton.ts, src/figure.ts, src/clips.ts | Generated procedurally from the game's skeleton, lofted figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools. |
 
 ## Third-party software
 

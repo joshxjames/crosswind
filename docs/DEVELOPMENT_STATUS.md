@@ -1,3 +1,11 @@
+# Medieval characters and weapons (procedural)
+
+- Figures (src/figure.ts) are lofted shapes on the same 17-bone rig: shaped torso, limbs, hands, boots, a head with a simple face, skirts blended to the thighs, and optional hood, cloak, coif, hats, pauldrons and quiver. Outfits: hero (green hooded cloak lined madder, leather jerkin), Guard (mail, woad tabard, kettle helm), Melee (gambeson, madder tabard, nasal helm, round shield), Elite (plate, ochre surcoat, sallet), Archer (green hood, quiver), and three townsfolk outfits replacing the teal civilian. Role colours in patrol.ts (hit boxes, bars, minimap) are unchanged.
+- Character shading (src/characterShading.ts, plugin in src/character.ts): per-vertex surface ids give skin, linen weave, wool, leather grain, mail rings, scratched plate, hair, straw and wood, patterned in rest-pose space so they stick to the body; metal is lifted so it reads at night and on low.
+- Weapons (tools/asset-pipeline/weapons.ts): arming sword, rondel dagger, yew longbow, round shield, arrows with bodkin heads and fletching, and a smoother bomb, with grips, reach and tip positions unchanged. Guards and Elites now carry swords (visual only). Arrows in flight are drawn as arrows rather than glowing lines, so incoming arrows are harder to spot.
+
+Not checked in play: cloth clips through raised arms and kicked legs (no cloth simulation); straw and hair shading barely seen; rain.
+
 # Medieval polish: sky, wood, colours and performance
 
 - Sky streaks: the cloud noise hash in src/sky.ts used large multipliers that the GPU rounded differently at each lattice corner, giving hard seams that crossed as pale wedges. It now uses a small-multiplier hash; the clouds are seamless at every hour on high and ultra.

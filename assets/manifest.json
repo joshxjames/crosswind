@@ -11,19 +11,19 @@
       "model": "models/weapons/sword.glb",
       "lods": [],
       "dimensions": [
-        0.32,
-        0.095,
-        1.355
+        0.276,
+        0.036,
+        1.39
       ],
       "scale": 1,
-      "triangles": 36,
-      "bytes": 4608,
-      "sha256": "6a9358e7011e73aeab8b830bf1dfb21714b57cbcf2c0a2f81316a052b05d60d8",
+      "triangles": 542,
+      "bytes": 21888,
+      "sha256": "523b38aacbf2d14519beaad9f911208b3499b78a1dd6f8f09fd0ba40f9f19302",
       "collision": null,
       "materials": [
-        "#c0e1eb",
-        "#ffac37",
-        "#192e40"
+        "#b4b3ae",
+        "#6c6a66",
+        "#5b3a24"
       ],
       "sockets": {
         "grip": [
@@ -37,7 +37,7 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. One-handed sword. Origin at the grip, blade along +Z."
+      "provenance": "Generated procedurally. Arming sword: a fullered steel blade, cross-guard, leather-wrapped grip and wheel pommel. Origin at the grip, blade along +Z."
     },
     {
       "id": "weapon.dagger",
@@ -45,19 +45,20 @@
       "model": "models/weapons/dagger.glb",
       "lods": [],
       "dimensions": [
-        0.18,
-        0.11,
-        0.605
+        0.072,
+        0.072,
+        0.617
       ],
       "scale": 1,
-      "triangles": 36,
-      "bytes": 4620,
-      "sha256": "26575e7c3927a134f9b12de369fe10ec1e97ed13ffc46e1458e13495b38568fb",
+      "triangles": 354,
+      "bytes": 15668,
+      "sha256": "43492b20ac59205f11ec0b1dc39f7cc6b58cbde654bbc7dbbcbc0e17ec5a4020",
       "collision": null,
       "materials": [
-        "#c0e1eb",
-        "#ffac37",
-        "#192e40"
+        "#b4b3ae",
+        "#6c6a66",
+        "#6b4a2f",
+        "#5b3a24"
       ],
       "sockets": {
         "grip": [
@@ -71,7 +72,7 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Dagger. Origin at the grip, blade along +Z."
+      "provenance": "Generated procedurally. Rondel dagger: a stiff steel blade between iron discs, on an oak grip. Origin at the grip, blade along +Z."
     },
     {
       "id": "weapon.bow",
@@ -79,18 +80,20 @@
       "model": "models/weapons/bow.glb",
       "lods": [],
       "dimensions": [
-        0.06,
-        1.2941,
-        0.278
+        0.041,
+        1.3226,
+        0.2573
       ],
       "scale": 1,
-      "triangles": 48,
-      "bytes": 4484,
-      "sha256": "931895db153d52bb1518134901620389c7baf7d00c3780116866cd7061d1f493",
+      "triangles": 932,
+      "bytes": 35100,
+      "sha256": "efbc46fb66e38641e45ff0bc734b1236a25efb1bc00836d1297ab1471c8eabb9",
       "collision": null,
       "materials": [
-        "#ffac37",
-        "#c0e1eb"
+        "#8a4a22",
+        "#d9c49a",
+        "#5b3a24",
+        "#e6dcc4"
       ],
       "sockets": {
         "grip": [
@@ -104,7 +107,43 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Recurve bow held upright. Origin at the grip, arrow along +Z."
+      "provenance": "Generated procedurally. Yew longbow held upright, braced, with a leather grip, horn nocks and a linen string. Origin at the grip, arrow along +Z."
+    },
+    {
+      "id": "prop.shield",
+      "category": "props",
+      "model": "models/props/shield.glb",
+      "lods": [
+        {
+          "model": "models/props/shield.lod1.glb",
+          "distance": 22,
+          "triangles": 252,
+          "bytes": 11640
+        }
+      ],
+      "dimensions": [
+        0.083,
+        0.5036,
+        0.5036
+      ],
+      "scale": 1,
+      "triangles": 552,
+      "bytes": 26500,
+      "sha256": "624f87913b95d26344b6cfaa4a373fa18a1aea1dc8eecee1d11e5bcd30cd91f1",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#8e2a22",
+        "#b8862b",
+        "#5a5752"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Round shield of painted boards with an iron rim and boss, its face towards -X. Origin at its centre."
     },
     {
       "id": "prop.barrel",
@@ -1157,14 +1196,14 @@
       "model": "models/characters/humanoid.glb",
       "lods": [],
       "dimensions": [
-        0.65,
-        1.815,
-        0.415
+        0.66,
+        1.842,
+        0.492
       ],
       "scale": 1,
-      "triangles": 700,
-      "bytes": 912616,
-      "sha256": "e91c858a4ed7da2e62fe6fafb60219d51d8a717b70598dd32c5bb2c26e3fd624",
+      "triangles": 3676,
+      "bytes": 1023452,
+      "sha256": "b9169701ac00fae6835eaa408c001479bd9ab5f4b466d728d86e5e0c87f8652c",
       "collision": null,
       "materials": [
         "vertex"
@@ -1288,7 +1327,7 @@
       "skeleton": "crosswind-humanoid-17",
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "src/skeleton.ts, src/figure.ts, src/clips.ts",
-      "provenance": "Generated procedurally from the game's skeleton, block figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools."
+      "provenance": "Generated procedurally from the game's skeleton, lofted figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools."
     }
   ]
 }

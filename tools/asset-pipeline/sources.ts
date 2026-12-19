@@ -1,10 +1,8 @@
 import { bounds, type Part, type Source, type Vec3 } from "./model.ts";
+import { bow, dagger, shield, sword } from "./weapons.ts";
 
 // Every model the pipeline builds. Add an entry here, then run
 // `npm run assets`.
-const ink = "#192e40",
-  steel = "#c0e1eb",
-  gold = "#ffac37";
 // The medieval prop palette. Materials are matched to these by value, so
 // each name is one material: woods, metals, fibres, stone and cloth.
 export const palette = {
@@ -158,37 +156,33 @@ const listed: Source[] = [
   {
     id: "weapon.sword",
     category: "weapons",
-    description: "One-handed sword. Origin at the grip, blade along +Z.",
+    description:
+      "Arming sword: a fullered steel blade, cross-guard, leather-wrapped grip and wheel pommel. Origin at the grip, blade along +Z.",
     sockets: grip,
-    parts: [
-      part(0, 0, 0.59, 0.08, 0.095, 1.12, steel),
-      part(0, 0, 0.08, 0.32, 0.07, 0.065, gold),
-      part(0, 0, -0.08, 0.06, 0.07, 0.25, ink),
-    ],
+    parts: sword,
   },
   {
     id: "weapon.dagger",
     category: "weapons",
-    description: "Dagger. Origin at the grip, blade along +Z.",
+    description:
+      "Rondel dagger: a stiff steel blade between iron discs, on an oak grip. Origin at the grip, blade along +Z.",
     sockets: grip,
-    parts: [
-      part(0, 0, 0.25, 0.07, 0.11, 0.43, steel),
-      part(0, 0, 0.05, 0.18, 0.06, 0.055, gold),
-      part(0, 0, -0.06, 0.05, 0.06, 0.16, ink),
-    ],
+    parts: dagger,
   },
   {
     id: "weapon.bow",
     category: "weapons",
     description:
-      "Recurve bow held upright. Origin at the grip, arrow along +Z.",
+      "Yew longbow held upright, braced, with a leather grip, horn nocks and a linen string. Origin at the grip, arrow along +Z.",
     sockets: grip,
-    parts: [
-      part(0, 0, 0, 0.06, 0.65, 0.07, gold),
-      part(0, -0.46, -0.1, 0.06, 0.41, 0.06, gold, 0.59),
-      part(0, 0.46, -0.1, 0.06, 0.41, 0.06, gold, -0.59),
-      part(0, 0, -0.215, 0.014, 1.27, 0.014, steel),
-    ],
+    parts: bow,
+  },
+  {
+    id: "prop.shield",
+    category: "props",
+    description:
+      "Round shield of painted boards with an iron rim and boss, its face towards -X. Origin at its centre.",
+    parts: shield,
   },
   {
     id: "prop.barrel",

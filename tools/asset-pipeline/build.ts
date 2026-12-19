@@ -38,7 +38,8 @@ export function buildAll() {
       model = `models/${s.category}/${name}.glb`;
     const glb = modelGlb(s);
     models.set(model, glb);
-    const coarse = simplify(s.parts),
+    // Weapons are held close to the eye: they keep their detail.
+    const coarse = s.category === "weapons" ? undefined : simplify(s.parts),
       lods: Entry["lods"] = [];
     if (coarse) {
       const path = `models/${s.category}/${name}.lod1.glb`,
@@ -97,7 +98,7 @@ export function buildAll() {
     licence,
     source: "src/skeleton.ts, src/figure.ts, src/clips.ts",
     provenance:
-      "Generated procedurally from the game's skeleton, block figure and " +
+      "Generated procedurally from the game's skeleton, lofted figure and " +
       "keyframed clips. Reference height " +
       referenceHeight +
       " m. The game builds this figure at run time, and this file is the " +
