@@ -1,25 +1,46 @@
 import {
+  CascadedShadowGenerator,
   Color3,
+  CubeMapToSphericalPolynomialTools,
   DirectionalLight,
   HemisphericLight,
-  Matrix,
   Mesh,
   MeshBuilder,
-  Quaternion,
+  PointLight,
+  ReflectionProbe,
+  RenderTargetTexture,
   Scene,
+  ShaderMaterial,
   ShadowGenerator,
-  StandardMaterial,
+  Texture,
   Vector3,
-  VertexBuffer,
+  VolumetricLightScatteringPostProcess,
   type AbstractMesh,
+  type Camera,
 } from "@babylonjs/core";
-import type { Rgb, Sky } from "./daylight";
+import { lin, mix, skyLook, smooth, type Rgb, type Sky } from "./daylight";
+import type { Quality } from "./quality";
+import { aerial, installAerialFog, skyFragment, skyVertex } from "./sky";
 
-// Sky dome, sun, moon and stars, the two scene lights, sun shadows and fog.
-// Everything is driven from one Sky value each frame.
+// Sky, sun and moon light, shadows, image-based lighting, aerial fog and
+// sun shafts. Everything is driven from one Sky value each frame.
 type Point = { x: number; y: number; z: number };
+// Half the width of the single shadow map drawn round the player.
 const shadowReach = 46;
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+// How far from the camera cascaded shadows reach, by cascade count.
+export const shadowDistance = (cascades: number) =>
+  cascades >= 4 ? 120 : cascades === 3 ? 100 : 70;
+// How many torch lights may exist at once. Each material lights a mesh with
+// at most its maxSimultaneousLights nearest lights, sun and sky included.
+export const torchBudget = 12;
+// Strength of the captured sky in reflections and in diffuse light.
+const reflectionLevel = 0.5,
+  diffuseLevel = 1;
 export function createAtmosphere(scene: Scene) {
+  installAerialFog();
+  const engine = scene.getEngine();
+  scene.fogMode = Scene.FOGMODE_EXP2;
   const ambient = new HemisphericLight("ambient", new Vector3(0, 1, 0), scene);
   ambient.groundColor = new Color3(0.32, 0.3, 0.28);
   ambient.specular = Color3.Black();
@@ -29,67 +50,172 @@ export function createAtmosphere(scene: Scene) {
   sun.orthoRight = sun.orthoTop = shadowReach;
   sun.shadowMinZ = 1;
   sun.shadowMaxZ = 220;
-  const flat = (name: string) => {
-    const m = new StandardMaterial(name, scene);
-    m.disableLighting = true;
-    m.diffuseColor = Color3.Black();
-    m.emissiveColor = Color3.White();
-    m.fogEnabled = false;
-    m.disableDepthWrite = true;
-    return m;
-  };
-  const backdrop = (m: Mesh) => {
-    m.infiniteDistance = true;
-    m.isPickable = false;
-    m.applyFog = false;
-    m.alwaysSelectAsActiveMesh = true;
-    return m;
-  };
-  // The dome is coloured per vertex: horizon to zenith, brighter by the sun.
-  const dome = backdrop(
-    MeshBuilder.CreateSphere(
-      "sky",
-      { diameter: 150, segments: 14, sideOrientation: Mesh.BACKSIDE },
-      scene,
-    ),
+  // The sky: one shader on a dome that sits on the far plane.
+  const dome = MeshBuilder.CreateSphere(
+    "sky",
+    { diameter: 100, segments: 24, sideOrientation: Mesh.BACKSIDE },
+    scene,
   );
-  dome.material = flat("sky");
-  const at = dome.getVerticesData(VertexBuffer.PositionKind)!;
-  const colours = new Float32Array((at.length / 3) * 4).fill(1);
-  dome.setVerticesData(VertexBuffer.ColorKind, colours, true);
-  const disc = (name: string, size: number) => {
-    const m = backdrop(
-      MeshBuilder.CreateSphere(name, { diameter: size, segments: 8 }, scene),
-    );
-    m.material = flat(name);
-    return m;
-  };
-  const sunDisc = disc("sun disc", 7),
-    moonDisc = disc("moon disc", 4.5);
-  // Stars: one small cube drawn many times on the upper dome.
-  const stars = backdrop(MeshBuilder.CreateBox("stars", { size: 0.3 }, scene));
-  stars.material = flat("stars");
-  const count = 260,
-    places = new Float32Array(count * 16);
-  for (let i = 0; i < count; i++) {
-    // An even scatter over the hemisphere from the golden angle.
-    const y = 0.12 + 0.88 * ((i + 0.5) / count),
-      r = Math.sqrt(1 - y * y),
-      a = i * 2.399963;
-    const p = new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).scale(70);
-    const size = 0.6 + ((i * 37) % 10) / 9;
-    Matrix.Compose(
-      new Vector3(size, size, size),
-      Quaternion.Identity(),
-      p,
-    ).copyToArray(places, i * 16);
-  }
-  stars.thinInstanceSetBuffer("matrix", places, 16, true);
-  let shadows: ShadowGenerator | undefined,
+  dome.infiniteDistance = true;
+  dome.isPickable = false;
+  dome.applyFog = false;
+  dome.alwaysSelectAsActiveMesh = true;
+  dome.receiveShadows = false;
+  const sky = new ShaderMaterial(
+    "sky",
+    scene,
+    { vertexSource: skyVertex, fragmentSource: skyFragment },
+    {
+      attributes: ["position"],
+      uniforms: [
+        "worldViewProjection",
+        "sunDir",
+        "moonDir",
+        "zenithCol",
+        "horizonCol",
+        "sunCol",
+        "glow",
+        "state",
+        "look",
+        "cloudLit",
+        "cloudShade",
+      ],
+    },
+  );
+  sky.backFaceCulling = false;
+  sky.disableDepthWrite = true;
+  sky.fogEnabled = false;
+  dome.material = sky;
+  // How the sky writes its colour: 0 linear for the post-processing
+  // pipeline, 1 tone mapped and gamma encoded, 2 gamma encoded only.
+  let output = 0,
+    exposure = 1,
+    octaves = 4;
+  const setLook = (mode: number, probe: number) =>
+    sky.setArray4("look", [mode, exposure, probe, octaves]);
+  setLook(output, 0);
+  let shadows: ShadowGenerator | CascadedShadowGenerator | undefined,
+    cascaded = false,
     casters: AbstractMesh[] = [],
+    frame = 0,
+    time = 0;
+  // Image-based lighting: the sky captured into a small cube now and then.
+  let probe: ReflectionProbe | undefined,
+    captured = { hour: -99, rain: -1 },
+    reading = false;
+  function setEnvironment(size: number) {
+    probe?.dispose();
+    probe = undefined;
+    scene.environmentTexture = null;
+    if (!size) return;
+    probe = new ReflectionProbe("sky probe", size, scene, true, true, true);
+    probe.renderList!.push(dome);
+    const cube = probe.cubeTexture;
+    cube.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    // Linear sky without the sun disc: the sun lamp lights directly.
+    cube.onBeforeRenderObservable.add(() => setLook(0, 1));
+    cube.onAfterRenderObservable.add(() => {
+      setLook(output, 0);
+      // Diffuse light from the new capture. The old one stays until the
+      // new one is read back, so materials never lose their ambient.
+      if (reading) return;
+      reading = true;
+      const read =
+        CubeMapToSphericalPolynomialTools.ConvertCubeMapTextureToSphericalPolynomial(
+          cube,
+        );
+      if (!read) {
+        reading = false;
+        return;
+      }
+      void read
+        .then((p) => {
+          if (!p || probe?.cubeTexture !== cube) return;
+          // The cube's level dims reflections; give diffuse back its own.
+          p.scaleInPlace(diffuseLevel / reflectionLevel);
+          cube.sphericalPolynomial = p;
+        })
+        .finally(() => (reading = false));
+    });
+    // Rough stone and timber pick up a sheen of sky at grazing angles: keep
+    // reflections modest and let the diffuse sky light carry the shade.
+    cube.level = reflectionLevel;
+    scene.environmentTexture = cube;
+    captured = { hour: -99, rain: -1 };
+  }
+  // Light shafts: the sun and its glow, masked by everything in front, blurred
+  // out from the sun's place on screen.
+  let shafts: VolumetricLightScatteringPostProcess | undefined;
+  function setShafts(on: boolean, camera: Camera) {
+    if (shafts) {
+      shafts.dispose(camera);
+      shafts = undefined;
+    }
+    if (!on) return;
+    shafts = new VolumetricLightScatteringPostProcess(
+      "shafts",
+      0.5,
+      camera,
+      dome,
+      64,
+      Texture.BILINEAR_SAMPLINGMODE,
+      engine,
+      false,
+      scene,
+    );
+    shafts.useCustomMeshPosition = true;
+    shafts.decay = 0.955;
+    shafts.weight = 0.55;
+    shafts.density = 0.92;
+    shafts.exposure = 0;
+    const pass = camera.customRenderTargets.at(-1);
+    pass?.onBeforeRenderObservable.add(() => setLook(3, 1));
+    pass?.onAfterRenderObservable.add(() => setLook(output, 0));
+  }
+  function setShadows(size: number, cascades: number, contact: boolean) {
+    shadows?.dispose();
+    shadows = undefined;
+    cascaded = false;
+    if (!size) return;
+    if (cascades && engine.version >= 2) {
+      const c = new CascadedShadowGenerator(size, sun);
+      c.numCascades = cascades;
+      // Most of the resolution near the player, the last cascade far out.
+      c.shadowMaxZ = shadowDistance(cascades);
+      c.lambda = 0.86;
+      c.stabilizeCascades = true;
+      c.cascadeBlendPercentage = 0.12;
+      c.depthClamp = true;
+      c.autoCalcDepthBounds = false;
+      if (contact) {
+        c.useContactHardeningShadow = true;
+        c.contactHardeningLightSizeUVRatio = 0.05;
+        c.penumbraDarkness = 0.85;
+      } else c.usePercentageCloserFiltering = true;
+      c.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+      c.bias = 0.004;
+      c.normalBias = 0.025;
+      shadows = c;
+      cascaded = true;
+    } else {
+      const g = new ShadowGenerator(size, sun);
+      // Poisson rather than PCF: the single map's PCF path drew no shadows
+      // at all on an Intel ANGLE (D3D11) GPU, where cascaded PCF works.
+      g.usePoissonSampling = true;
+      g.bias = 0.0015;
+      g.normalBias = 0.03;
+      shadows = g;
+    }
+    shadows.setDarkness(0.05);
     frame = 0;
+  }
+  // Torches: point lights the props can ask for, within the budget.
+  const torches: { light: PointLight; base: number; seed: number }[] = [];
   const tint = (c: Rgb) => new Color3(c[0], c[1], c[2]);
   return {
+    // The sky dome, for anything that should ignore it (picking, effects).
+    dome,
+    sun,
     // Meshes that may cast a shadow. Disposed ones drop out on their own.
     cast(m: AbstractMesh) {
       casters.push(m);
@@ -101,90 +227,163 @@ export function createAtmosphere(scene: Scene) {
     },
     // A shadow map of the given size, or none for size zero.
     setShadows(size: number) {
-      shadows?.dispose();
-      shadows = undefined;
-      if (!size) return;
-      shadows = new ShadowGenerator(size, sun);
-      shadows.usePercentageCloserFiltering = true;
-      shadows.bias = 0.0015;
-      shadows.normalBias = 0.03;
-      shadows.setDarkness(0.3);
-      frame = 0;
+      setShadows(size, 0, false);
+    },
+    // Apply a graphics preset's sky, shadow, lighting and shaft settings.
+    // Call before the post-processing pipeline is built, so the shafts land
+    // ahead of tone mapping. `linear` is true when the pipeline will do the
+    // image processing, so the sky leaves its colour in linear light.
+    configure(q: Quality, camera: Camera, linear: boolean, gain: number) {
+      setShadows(q.shadows, q.cascades, q.contact);
+      setEnvironment(q.environment);
+      octaves = q.clouds;
+      exposure = gain;
+      output = linear ? 0 : q.tone ? 1 : 2;
+      setLook(output, 0);
+      setShafts(q.volumetric && q.post, camera);
+    },
+    get environment() {
+      return !!probe;
+    },
+    // A flickering warm point light, as from a torch or brazier, or nothing
+    // when the budget is spent. Dispose the light to give its place back.
+    // Materials light each mesh with their nearest few lights only (see
+    // maxSimultaneousLights), so keep torches a few metres apart.
+    addTorchLight(
+      at: Point,
+      options: { colour?: Rgb; range?: number; intensity?: number } = {},
+    ) {
+      if (torches.length >= torchBudget) return undefined;
+      const light = new PointLight(
+        "torch",
+        new Vector3(at.x, at.y, at.z),
+        scene,
+      );
+      light.diffuse = tint(options.colour ?? [1, 0.62, 0.3]);
+      light.specular = light.diffuse.scale(0.4);
+      light.range = options.range ?? 9;
+      light.falloffType = PointLight.FALLOFF_PHYSICAL;
+      const base = options.intensity ?? 6;
+      light.intensity = base;
+      scene.requireLightSorting = true;
+      const torch = { light, base, seed: torches.length * 7.31 };
+      torches.push(torch);
+      light.onDisposeObservable.addOnce(() => {
+        const i = torches.indexOf(torch);
+        if (i >= 0) torches.splice(i, 1);
+      });
+      return light;
     },
     update(s: Sky, focus: Point, underwater: boolean, rain: number) {
-      ambient.intensity = s.ambient;
-      ambient.diffuse = tint(s.ambientColour);
-      sun.intensity = s.lightStrength;
-      sun.diffuse = sun.specular = tint(s.lightColour);
+      const seconds = Math.min(0.1, engine.getDeltaTime() / 1000);
+      time += seconds;
+      const v = skyLook(s, rain);
+      const camera = scene.activeCamera;
+      // Lamps: the sun or moon, and a sky fill that gives way to the
+      // captured sky where image-based lighting is on.
+      const env = !!probe;
+      // With the sky lighting the shade, the sky lamp only tops it up; at
+      // night it carries a cool moonlit fill so the streets still read.
+      ambient.intensity =
+        s.ambient * (env ? 0.22 + 0.95 * s.night : 1 + 0.6 * s.night);
+      ambient.diffuse = tint(
+        mix(
+          env ? mix(v.horizon, s.zenith, 0.5) : s.ambientColour,
+          [0.42, 0.52, 0.85],
+          s.night,
+        ),
+      );
+      ambient.groundColor.set(0.34, 0.28, 0.22);
+      // A strong sun against a soft sky gives shade its depth. The moon
+      // is brighter than nature, for play.
+      sun.intensity = s.lightStrength * (1.55 - 0.35 * rain + 0.6 * s.night);
+      sun.diffuse = tint(s.lightColour);
+      sun.specular = sun.diffuse;
       sun.direction.set(-s.light[0], -s.light[1], -s.light[2]);
       sun.position.set(
         focus.x + s.light[0] * 110,
         focus.y + s.light[1] * 110,
         focus.z + s.light[2] * 110,
       );
-      // Fog takes the colour of the horizon and thickens in the rain.
-      const haze = underwater ? ([0.16, 0.45, 0.58] as Rgb) : s.horizon;
+      // Fog takes the colour of the horizon. Babylon reads it as sRGB.
+      const haze: Rgb = underwater ? [0.16, 0.45, 0.58] : v.horizon;
       scene.fogColor.set(haze[0], haze[1], haze[2]);
       scene.clearColor.set(haze[0], haze[1], haze[2], 1);
-      scene.fogStart = underwater ? 1 : 33 - 19 * rain;
-      scene.fogEnd = underwater ? 16 : 59 - 21 * rain;
-      // Repaint the dome a few times a second: it changes slowly.
-      if (frame % 6 === 0) {
-        const glow = [1, 0.82 + 0.16 * s.daylight, 0.55 + 0.35 * s.daylight];
-        for (let i = 0; i < at.length; i += 3) {
-          const l = Math.hypot(at[i], at[i + 1], at[i + 2]) || 1,
-            up = at[i + 1] / l;
-          const k = Math.sqrt(Math.max(0, up));
-          const near = Math.max(
-            0,
-            (at[i] * s.sun[0] + at[i + 1] * s.sun[1] + at[i + 2] * s.sun[2]) /
-              l,
-          );
-          // The glow around the sun fades with daylight instead of
-          // switching, and keeps the sun's colour after the moon takes over.
-          const halo = near ** 24 * 0.55 * (1 - rain) * s.daylight;
-          for (let c = 0; c < 3; c++)
-            colours[(i / 3) * 4 + c] =
-              up < 0
-                ? haze[c]
-                : Math.min(
-                    1,
-                    s.horizon[c] +
-                      (s.zenith[c] - s.horizon[c]) * k +
-                      halo * glow[c],
-                  );
-        }
-        dome.updateVerticesData(VertexBuffer.ColorKind, colours);
+      aerial.density = underwater ? 0.12 : v.density;
+      aerial.falloff = underwater ? 0 : 0.03;
+      aerial.start = underwater ? 0.5 : 6;
+      aerial.sun = s.sun;
+      aerial.glow = underwater ? [0, 0, 0] : v.glow;
+      scene.fogDensity = aerial.density;
+      // The sky shader.
+      const moon = unit([-s.sun[0], Math.abs(s.sun[1]) + 0.35, -s.sun[2]]);
+      sky.setVector3("sunDir", new Vector3(...s.sun));
+      sky.setVector3("moonDir", new Vector3(...moon));
+      sky.setColor3("zenithCol", tint(lin(v.zenith)));
+      sky.setColor3("horizonCol", tint(lin(haze)));
+      sky.setColor3("sunCol", tint(v.sun));
+      sky.setArray4("glow", [...v.glow, 6]);
+      sky.setArray4("state", [s.daylight, s.night, rain, time]);
+      sky.setColor3("cloudLit", tint(v.cloudLit));
+      sky.setColor3("cloudShade", tint(v.cloudShade));
+      // Capture the sky again once it has changed enough to notice.
+      if (
+        probe &&
+        camera &&
+        (Math.abs(s.hour - captured.hour) > 0.08 ||
+          Math.abs(rain - captured.rain) > 0.04)
+      ) {
+        captured = { hour: s.hour, rain };
+        probe.position.copyFrom(camera.globalPosition);
+        probe.cubeTexture.resetRefreshCounter();
       }
-      sunDisc.position.set(s.sun[0] * 68, s.sun[1] * 68, s.sun[2] * 68);
-      sunDisc.setEnabled(s.sun[1] > -0.08 && rain < 0.7);
-      moonDisc.position.set(-s.sun[0] * 66, -s.sun[1] * 66 + 4, -s.sun[2] * 66);
-      moonDisc.setEnabled(s.sun[1] < 0.08 && rain < 0.7);
-      (sunDisc.material as StandardMaterial).emissiveColor = tint([
-        1,
-        0.82 + 0.16 * s.daylight,
-        0.55 + 0.35 * s.daylight,
-      ]);
-      (moonDisc.material as StandardMaterial).emissiveColor = tint([
-        0.85, 0.9, 1,
-      ]);
-      stars.visibility = Math.max(0, s.night - 0.35) * 1.5 * (1 - rain);
-      stars.setEnabled(stars.visibility > 0.02);
+      // Shafts show only with the sun up, in clear air, ahead of the view.
+      if (shafts && camera) {
+        const ahead = camera.getForwardRay(1).direction;
+        const facing = clamp01(
+          (ahead.x * s.sun[0] + ahead.y * s.sun[1] + ahead.z * s.sun[2] - 0.2) /
+            0.6,
+        );
+        shafts.customMeshPosition.set(
+          camera.globalPosition.x + s.sun[0] * 400,
+          camera.globalPosition.y + s.sun[1] * 400,
+          camera.globalPosition.z + s.sun[2] * 400,
+        );
+        shafts.exposure =
+          0.14 * facing * smooth((s.sun[1] + 0.02) / 0.2) * (1 - rain);
+      }
+      // Torches flicker and matter more after dark.
+      for (const t of torches) {
+        const k = time * 9 + t.seed;
+        const flicker =
+          0.82 + 0.1 * Math.sin(k) + 0.08 * Math.sin(k * 2.7 + 1.3);
+        t.light.intensity = t.base * flicker * (0.45 + 0.55 * s.night);
+      }
       // Only nearby meshes are drawn into the shadow map.
       if (shadows && frame % 20 === 0) {
         casters = casters.filter((m) => !m.isDisposed());
+        // Cascades follow the camera's view out to their distance; the
+        // single map covers a square round the player.
+        const reach = cascaded
+            ? (shadows as CascadedShadowGenerator).shadowMaxZ
+            : shadowReach,
+          centre = cascaded && camera ? camera.globalPosition : focus;
         shadows.getShadowMap()!.renderList = casters.filter((m) => {
           // A batch can be wide, so allow for its size.
           const sphere = m.getBoundingInfo().boundingSphere,
             c = sphere.centerWorld,
-            reach = shadowReach + 8 + sphere.radiusWorld;
-          return (
-            Math.abs(c.x - focus.x) < reach && Math.abs(c.z - focus.z) < reach
-          );
+            r = reach + 8 + sphere.radiusWorld;
+          return cascaded
+            ? Math.hypot(c.x - centre.x, c.z - centre.z) < r
+            : Math.abs(c.x - centre.x) < r && Math.abs(c.z - centre.z) < r;
         });
       }
       frame++;
     },
   };
+}
+function unit(v: Rgb): Rgb {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
 }
 export type Atmosphere = ReturnType<typeof createAtmosphere>;

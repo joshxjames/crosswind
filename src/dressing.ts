@@ -1,0 +1,676 @@
+import manifest from "../assets/manifest.json";
+import { decor, solids, waters, type Box } from "./world";
+import { city, districtSpawn, landmarks, patrolRoutes } from "./district";
+import { sites } from "./inventory";
+import { missions } from "./missions";
+import { anchors, ladders, ropes, sweeps, zips } from "./rides";
+import { plate } from "./props";
+import { bots, crates } from "./combat";
+import { architecture, GLASS, PLANK } from "./architecture";
+import { parkLawns } from "./nature";
+
+// Town dressing: barrels, sacks, stalls, carts, wells, fences, lanterns,
+// torches, braziers and banners laid out around the town. None of it
+// collides. It stands against walls, in corners and at the edges of open
+// ground, and keeps clear of everything the game uses: routes, patrols,
+// mission marks, harvest sites, spawns, rides and the roads. The layout is
+// worked out from the world once, after every fixture is installed, and is
+// the same on every run.
+export type Kind =
+  | "cask"
+  | "sack"
+  | "hay"
+  | "cratestack"
+  | "cart"
+  | "well"
+  | "fence"
+  | "lantern"
+  | "torch"
+  | "brazier"
+  | "stall"
+  | "bannerpole"
+  | "anvil";
+export const models: { [K in Kind]: string } = {
+  cask: "prop.cask",
+  sack: "prop.sack",
+  hay: "prop.hay",
+  cratestack: "prop.cratestack",
+  cart: "prop.cart",
+  well: "prop.well",
+  fence: "prop.fence",
+  lantern: "prop.lantern",
+  torch: "prop.torch",
+  brazier: "prop.brazier",
+  stall: "prop.stall",
+  bannerpole: "prop.bannerpole",
+  anvil: "prop.anvil",
+};
+// Cloth for awnings and banners: madder red, woad blue and ochre.
+export const cloth = ["#8e2a22", "#2c4a73", "#b8862b"];
+// A placed piece. (x, y, z) is the centre of its base and yaw turns the
+// model, whose back is +Z. w, h and d are its upright bounds in the world.
+export type Piece = {
+  kind: Kind;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  w: number;
+  h: number;
+  d: number;
+  cloth?: string;
+};
+type Rect = { x0: number; x1: number; z0: number; z1: number };
+const size = (kind: Kind) => {
+  const a = manifest.assets.find((m) => m.id === models[kind])!;
+  return a.dimensions as [number, number, number];
+};
+// Mounted pieces hang on walls at this height, below the first storey ledge.
+export const mountHeight = 1.9;
+// Spawn points of every mode and the e2e routes through the yard and town.
+export const starts = [
+  { x: 0, z: -2 },
+  { x: 0, z: -7.25 },
+  { x: 0, z: -20 },
+  { x: 11.05, z: -22 },
+  { x: 20, z: -18 },
+  { x: -19, z: -17 },
+  { x: districtSpawn.x, z: districtSpawn.z },
+];
+type Line = { a: { x: number; z: number }; b: { x: number; z: number } };
+export const testRoutes: { line: Line; r: number }[] = [
+  // The yard course: north over the roof steps, then west to the soft mat.
+  { line: { a: { x: 0, z: -2 }, b: { x: 0, z: 22 } }, r: 3.2 },
+  { line: { a: { x: 1, z: 21 }, b: { x: -10, z: 21 } }, r: 3 },
+  // The town walk up the market street.
+  { line: { a: { x: 64, z: -60 }, b: { x: 64, z: 60 } }, r: 4.8 },
+];
+// The yard is busy with courses and drills, so dressing on its ground is
+// placed by hand in its quiet corners, and still checked like the rest.
+const back = Math.PI;
+export const yardPieces: [Kind, number, number, number][] = [
+  // A smith's corner and a cart south of the depot's harvest row.
+  ["anvil", 20, -25.6, back],
+  ["brazier", 23.2, -25.8, 0],
+  ["cart", 27.2, -25.9, back],
+  ["cask", 16.6, -25.5, 0.3],
+  ["cask", 17.35, -25.7, -0.2],
+  ["sack", 15.85, -25.85, 0.5],
+  ["cratestack", 13.6, -26, back],
+  // Hay and stores along the west edge behind the range.
+  ["hay", -30.2, -21, back / 2],
+  ["hay", -30.2, -19.8, back / 2],
+  ["fence", -28.9, -20.4, back / 2],
+  ["cratestack", -30.4, -13.5, back / 2],
+  ["cask", -30.5, -11.6, 0.2],
+  ["cask", -30.4, -10.85, -0.4],
+  // Banners either side of the start line.
+  ["bannerpole", -5.6, -3.2, 0],
+  ["bannerpole", 4.8, -3.6, 0],
+];
+export const yard = (x: number, z: number) =>
+  Math.abs(x) < 32 && Math.abs(z) < 32;
+// The road bands that follow the chunk grid outside the yard.
+export function onRoad(r: Rect) {
+  for (const [x, z] of [
+    [r.x0, r.z0],
+    [r.x1, r.z0],
+    [r.x0, r.z1],
+    [r.x1, r.z1],
+    [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2],
+  ]) {
+    const cx = Math.floor(x / 32) * 32 + 16,
+      cz = Math.floor(z / 32) * 32 + 16;
+    if (yard(cx, cz)) continue;
+    if (Math.abs(x - cx) > 12.9 || Math.abs(z - cz) > 12.9) return true;
+  }
+  return false;
+}
+const toRect = (b: { x: number; z: number; w: number; d: number }): Rect => ({
+  x0: b.x - b.w / 2,
+  x1: b.x + b.w / 2,
+  z0: b.z - b.d / 2,
+  z1: b.z + b.d / 2,
+});
+const span = (b: Box) => {
+  const w = b.cross ? b.d : b.w,
+    d = b.cross ? b.w : b.d,
+    h = b.h + Math.abs(Math.sin(b.angle)) * d;
+  return {
+    ...toRect({ x: b.x, z: b.z, w, d }),
+    y0: b.y - h / 2,
+    y1: b.y + h / 2,
+  };
+};
+// Distance from a point to a rectangle, zero inside it.
+const rectDistance = (r: Rect, x: number, z: number) =>
+  Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
+function segmentRect(l: Line, r: Rect) {
+  const { a, b } = l;
+  // The slab test: does the segment cross the rectangle?
+  let t0 = 0,
+    t1 = 1;
+  for (const [p, d, lo, hi] of [
+    [a.x, b.x - a.x, r.x0, r.x1],
+    [a.z, b.z - a.z, r.z0, r.z1],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < lo || p > hi) t0 = 2;
+      continue;
+    }
+    const u = (lo - p) / d,
+      v = (hi - p) / d;
+    t0 = Math.max(t0, Math.min(u, v));
+    t1 = Math.min(t1, Math.max(u, v));
+  }
+  if (t0 <= t1) return 0;
+  const toSegment = (x: number, z: number) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      k = Math.max(
+        0,
+        Math.min(
+          1,
+          ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1),
+        ),
+      );
+    return Math.hypot(a.x + dx * k - x, a.z + dz * k - z);
+  };
+  return Math.min(
+    rectDistance(r, a.x, a.z),
+    rectDistance(r, b.x, b.z),
+    toSegment(r.x0, r.z0),
+    toSegment(r.x1, r.z0),
+    toSegment(r.x0, r.z1),
+    toSegment(r.x1, r.z1),
+  );
+}
+// Everything a piece must keep its distance from, as points and lines with
+// the clearance each needs.
+export function keepClear(dressed = ornament()) {
+  const points: { x: number; z: number; r: number; y?: number }[] = [];
+  const lines: { line: Line; r: number }[] = [...testRoutes];
+  for (const s of sites) points.push({ x: s.x, z: s.z, r: 2.2 });
+  for (const m of missions)
+    for (const o of m.objectives)
+      if (o.on === "reach")
+        points.push({ x: o.x, z: o.z, r: (o.radius ?? 2) + 1.5 });
+  for (const l of landmarks)
+    points.push({ x: l.x, z: l.z, r: l.kind === "route" ? 5 : 3.5 });
+  for (const s of starts) points.push({ ...s, r: 4 });
+  for (const route of patrolRoutes)
+    route.forEach(([x, z], i) => {
+      const [nx, nz] = route[(i + 1) % route.length];
+      lines.push({ line: { a: { x, z }, b: { x: nx, z: nz } }, r: 1.8 });
+    });
+  for (const l of ladders) points.push({ x: l.x, z: l.z, r: 2.5 });
+  for (const z of zips) lines.push({ line: { a: z.from, b: z.to }, r: 2 });
+  for (const a of anchors) {
+    points.push(
+      { x: a.x, z: a.z, r: 2.5 },
+      { x: a.land.x, z: a.land.z, r: 2.5 },
+    );
+  }
+  for (const r of ropes) points.push({ x: r.x, z: r.z, r: r.length + 1.5 });
+  points.push({ x: plate.x, z: plate.z, r: 2 });
+  for (const t of [...bots, ...crates]) points.push({ x: t.x, z: t.z, r: 3 });
+  const areas: Rect[] = [
+    ...sweeps().map((s) => toRect({ ...s, w: s.w + 2, d: s.d + 2 })),
+    ...waters.map((w) => toRect({ ...w, w: w.w + 2, d: w.d + 2 })),
+    // The vault and the yard the pushable crate is moved about in.
+    { x0: -32, x1: -17, z0: 17, z1: 32 },
+    // Lawns, where the planting grows.
+    ...parkLawns.map((l) =>
+      toRect({ x: l.x, z: l.z, w: 2 * l.half, d: 2 * l.half }),
+    ),
+    // The street in front of every door.
+    ...doors(dressed).map((b) => {
+      const r = span(b);
+      const thin = r.x1 - r.x0 < r.z1 - r.z0;
+      return thin
+        ? { x0: r.x0 - 1.8, x1: r.x1 + 1.8, z0: r.z0 - 0.5, z1: r.z1 + 0.5 }
+        : { x0: r.x0 - 0.5, x1: r.x1 + 0.5, z0: r.z0 - 1.8, z1: r.z1 + 1.8 };
+    }),
+  ];
+  return { points, lines, areas };
+}
+// The drawn-only dressing of buildings, made exactly as the renderer makes
+// it: the yard's fixtures at once, the town chunk by chunk.
+export function ornament() {
+  const city2 = [...city.values()];
+  const inCity = new Set(city2.flatMap((c) => c.solid));
+  return [
+    ...architecture(
+      solids.filter((b) => !inCity.has(b)),
+      solids,
+    ),
+    ...city2.flatMap((c) => architecture(c.solid, solids)),
+  ];
+}
+// Doorways: tall plank leaves standing on the ground.
+export const doors = (pieces: Box[]) =>
+  pieces.filter((b) => b.colour === PLANK && b.h > 1.8 && b.y - b.h / 2 < 0.1);
+// Boxes a piece may not pass through: every solid but the ground, and every
+// raised decoration. Bucketed in 8 m cells.
+function obstacles(extra: Box[]) {
+  const raised = (b: Box) => {
+    const s = span(b);
+    return s.y1 > 0.06 && Math.max(b.w, b.d) < 100;
+  };
+  const all = [
+    ...new Set([
+      ...solids,
+      ...decor,
+      ...[...city.values()].flatMap((c) => [...c.solid, ...c.detail]),
+      ...extra,
+    ]),
+  ].filter(raised);
+  type Span = ReturnType<typeof span> & { box: Box };
+  const cells = new Map<string, Span[]>();
+  const spans = all.map((b) => ({ ...span(b), box: b }));
+  for (const s of spans) {
+    for (let i = Math.floor(s.x0 / 8); i <= Math.floor(s.x1 / 8); i++)
+      for (let j = Math.floor(s.z0 / 8); j <= Math.floor(s.z1 / 8); j++) {
+        const k = i + "," + j;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k)!.push(s);
+      }
+  }
+  return {
+    near(r: Rect): Span[] {
+      const i0 = Math.floor(r.x0 / 8),
+        i1 = Math.floor(r.x1 / 8),
+        j0 = Math.floor(r.z0 / 8),
+        j1 = Math.floor(r.z1 / 8);
+      if (i0 === i1 && j0 === j1) return cells.get(i0 + "," + j0) ?? [];
+      const out = new Set<Span>();
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++)
+          for (const s of cells.get(i + "," + j) ?? []) out.add(s);
+      return [...out];
+    },
+    spans,
+  };
+}
+// Rectangles bucketed in 8 m cells, for quick overlap queries.
+class Grid<T extends Rect> {
+  private cells = new Map<string, T[]>();
+  add(r: T, grow = 0) {
+    for (
+      let i = Math.floor((r.x0 - grow) / 8);
+      i <= Math.floor((r.x1 + grow) / 8);
+      i++
+    )
+      for (
+        let j = Math.floor((r.z0 - grow) / 8);
+        j <= Math.floor((r.z1 + grow) / 8);
+        j++
+      ) {
+        const k = i + "," + j;
+        const list = this.cells.get(k);
+        if (list) list.push(r);
+        else this.cells.set(k, [r]);
+      }
+  }
+  near(r: Rect) {
+    const i0 = Math.floor(r.x0 / 8),
+      i1 = Math.floor(r.x1 / 8),
+      j0 = Math.floor(r.z0 / 8),
+      j1 = Math.floor(r.z1 / 8);
+    if (i0 === i1 && j0 === j1) return this.cells.get(i0 + "," + j0) ?? [];
+    const out = new Set<T>();
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++)
+        for (const s of this.cells.get(i + "," + j) ?? []) out.add(s);
+    return [...out];
+  }
+}
+// The upright bounds of a piece, for its kind and turn.
+export function footprint(kind: Kind, yaw: number) {
+  const [w, h, d] = size(kind);
+  const c = Math.abs(Math.cos(yaw)),
+    s = Math.abs(Math.sin(yaw));
+  return { w: c * w + s * d, h, d: s * w + c * d };
+}
+export const pieceRect = (p: Piece): Rect => toRect(p);
+let cached: Piece[] | undefined;
+// The layout. Call after the world's fixtures are installed.
+export function dressing(seed = 4127) {
+  if (cached && seed === 4127) return cached;
+  let state = seed >>> 0;
+  const random = () =>
+    (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const pick = <T>(list: readonly T[]) =>
+    list[Math.floor(random() * list.length)];
+  const dressed = ornament();
+  const world = obstacles(dressed),
+    clear = keepClear(dressed),
+    placed: Piece[] = [];
+  const areas = new Grid<Rect>();
+  for (const a of clear.areas) areas.add(a);
+  const taken = new Grid<Rect & { piece: Piece }>();
+  const free = (r: Rect, y0: number, y1: number, gap = 0.02) =>
+    world
+      .near(r)
+      .every(
+        (s) =>
+          s.x1 <= r.x0 + gap ||
+          s.x0 >= r.x1 - gap ||
+          s.z1 <= r.z0 + gap ||
+          s.z0 >= r.z1 - gap ||
+          s.y1 <= y0 + 0.01 ||
+          s.y0 >= y1 - 0.01,
+      );
+  const away = (r: Rect, ground: boolean) =>
+    clear.points.every(
+      (p) => rectDistance(r, p.x, p.z) >= (ground ? p.r : p.r * 0.5),
+    ) &&
+    (!ground || clear.lines.every((l) => segmentRect(l.line, r) >= l.r)) &&
+    areas
+      .near(r)
+      .every(
+        (a) => a.x1 <= r.x0 || a.x0 >= r.x1 || a.z1 <= r.z0 || a.z0 >= r.z1,
+      );
+  const spaced = (r: Rect, y0: number, y1: number, margin: number) =>
+    taken.near(r).every(({ piece: q, ...o }) => {
+      return (
+        o.x1 + margin <= r.x0 ||
+        o.x0 - margin >= r.x1 ||
+        o.z1 + margin <= r.z0 ||
+        o.z0 - margin >= r.z1 ||
+        q.y + q.h <= y0 ||
+        q.y >= y1
+      );
+    });
+  const inYard = (r: Rect) =>
+    yard(r.x0, r.z0) ||
+    yard(r.x1, r.z1) ||
+    yard(r.x0, r.z1) ||
+    yard(r.x1, r.z0);
+  function tryPlace(
+    kind: Kind,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    extra: Partial<Piece> = {},
+    authored = false,
+  ) {
+    const f = footprint(kind, yaw);
+    const piece: Piece = { kind, x, y, z, yaw, ...f, ...extra };
+    const r = toRect(piece),
+      ground = y < 0.5;
+    if (
+      Math.max(Math.abs(r.x0), Math.abs(r.x1), Math.abs(r.z0), Math.abs(r.z1)) >
+      124
+    )
+      return;
+    if (ground && inYard(r) && !authored) return;
+    if (ground && onRoad(r)) return;
+    if (
+      !free(r, y, y + f.h) ||
+      !away(r, ground) ||
+      !spaced(r, y, y + f.h, kind === "cask" || kind === "sack" ? 0.03 : 0.12)
+    )
+      return;
+    placed.push(piece);
+    taken.add({ ...r, piece }, 0.2);
+    return piece;
+  }
+  for (const [kind, x, z, yaw] of yardPieces)
+    tryPlace(
+      kind,
+      x,
+      0,
+      z,
+      yaw,
+      { cloth: cloth[Math.floor(Math.abs(x)) % 3] },
+      true,
+    );
+  // Walls: the upright faces of buildings, towers, piers and the boundary.
+  const walls = world.spans.filter(
+    ({ box: b }) =>
+      !b.angle &&
+      !b.built &&
+      !b.feature &&
+      b.h >= 3.5 &&
+      Math.min(b.w, b.d) >= 2.5 &&
+      b.y - b.h / 2 < 0.05,
+  );
+  type Face = {
+    x: number;
+    z: number;
+    nx: number;
+    nz: number;
+    length: number;
+    top: number;
+  };
+  const faces: Face[] = [];
+  for (const s of walls) {
+    const b = s.box;
+    faces.push(
+      { x: s.x1, z: b.z, nx: 1, nz: 0, length: s.z1 - s.z0, top: s.y1 },
+      { x: s.x0, z: b.z, nx: -1, nz: 0, length: s.z1 - s.z0, top: s.y1 },
+      { x: b.x, z: s.z1, nx: 0, nz: 1, length: s.x1 - s.x0, top: s.y1 },
+      { x: b.x, z: s.z0, nx: 0, nz: -1, length: s.x1 - s.x0, top: s.y1 },
+    );
+  }
+  // A model's back (+Z) goes to the wall: its front faces the normal.
+  const facing = (f: Face) => Math.atan2(-f.nx, -f.nz);
+  // A point on the face, `along` from its middle, `out` from the wall.
+  const at = (f: Face, along: number, out: number) => ({
+    x: f.x + f.nx * out - f.nz * along,
+    z: f.z + f.nz * out + f.nx * along,
+  });
+  // How far detail on the wall stands proud around a spot, so a piece is
+  // set just beyond it. Undefined where something larger is in the way.
+  function proud(
+    f: Face,
+    along: number,
+    half: number,
+    y1: number,
+    y0 = 0.06,
+    mounted = false,
+  ) {
+    // A light on the wall keeps off windows and doors.
+    const margin = mounted ? 0.35 : 0;
+    const a = at(f, along - half - margin, 0),
+      b = at(f, along + half + margin, 0.45);
+    const r: Rect = {
+      x0: Math.min(a.x, b.x),
+      x1: Math.max(a.x, b.x),
+      z0: Math.min(a.z, b.z),
+      z1: Math.max(a.z, b.z),
+    };
+    let out = 0;
+    for (const s of world.near(r)) {
+      if (s.y1 <= y0 - margin || s.y0 >= y1 + margin) continue;
+      if (s.x1 <= r.x0 || s.x0 >= r.x1 || s.z1 <= r.z0 || s.z0 >= r.z1)
+        continue;
+      if (mounted && (s.box.colour === GLASS || s.box.colour === PLANK))
+        return undefined;
+      const reach =
+        f.nx > 0
+          ? s.x1 - f.x
+          : f.nx < 0
+            ? f.x - s.x0
+            : f.nz > 0
+              ? s.z1 - f.z
+              : f.z - s.z0;
+      if (reach > 0.4) return undefined;
+      out = Math.max(out, reach);
+    }
+    return out;
+  }
+  const clutter: Kind[] = [
+    "cask",
+    "cask",
+    "sack",
+    "hay",
+    "cratestack",
+    "cart",
+    "stall",
+    "anvil",
+  ];
+  for (const f of faces) {
+    if (f.length < 1.4) continue;
+    const yaw = facing(f);
+    let along = -f.length / 2 + 0.3 + random() * 1.5;
+    while (along < f.length / 2 - 0.3) {
+      const roll = random();
+      if (roll < 0.42) {
+        let kind = pick(clutter);
+        // Fewer large pieces, and only where the wall runs on.
+        if (kind === "anvil" && random() < 0.6) kind = "cratestack";
+        const f0 = footprint(kind, yaw);
+        const width = Math.abs(f.nx) ? f0.d : f0.w,
+          depth = Math.abs(f.nx) ? f0.w : f0.d;
+        const centre = along + width / 2;
+        if (centre + width / 2 > f.length / 2 - 0.1) break;
+        const stand = proud(f, centre, width / 2, f0.h);
+        if (stand !== undefined) {
+          const spot = at(f, centre, stand + 0.06 + depth / 2);
+          // Round things sit at a slight angle; the rest square to the wall.
+          const turn =
+            kind === "cask" || kind === "sack"
+              ? yaw + (random() - 0.5) * 0.6
+              : yaw;
+          const done = tryPlace(kind, spot.x, 0, spot.z, turn, {
+            cloth: kind === "stall" ? pick(cloth) : undefined,
+          });
+          if (done && (kind === "cask" || kind === "sack")) {
+            // A cluster: one or two more beside it, sometimes a sack on top.
+            const more = 1 + Math.floor(random() * 2);
+            for (let i = 1; i <= more; i++) {
+              const next = at(
+                f,
+                centre + i * (width + 0.05),
+                stand + 0.06 + depth / 2 + (random() - 0.5) * 0.12,
+              );
+              tryPlace(
+                random() < 0.6 ? kind : "sack",
+                next.x,
+                0,
+                next.z,
+                yaw + (random() - 0.5) * 0.8,
+              );
+            }
+          }
+          if (done && kind === "stall")
+            for (const side of [-1, 1])
+              if (random() < 0.5) {
+                const next = at(
+                  f,
+                  centre + side * (width / 2 + 0.45),
+                  stand + 0.36,
+                );
+                tryPlace(
+                  random() < 0.5 ? "cask" : "sack",
+                  next.x,
+                  0,
+                  next.z,
+                  yaw,
+                );
+              }
+          if (done && kind === "hay" && random() < 0.5) {
+            // A small pen: a fence run in front of the bales.
+            const fence = at(f, centre, stand + 0.06 + depth + 0.6);
+            tryPlace("fence", fence.x, 0, fence.z, yaw);
+          }
+        }
+        along += width + 0.8 + random() * 3;
+      } else along += 1.2 + random() * 2.4;
+    }
+    // Wall lights, a little above head height, spaced along the face.
+    if (f.top >= 5 && f.length >= 4) {
+      const kind: Kind = random() < 0.55 ? "torch" : "lantern";
+      const gap = 7 + random() * 4;
+      for (
+        let a = -f.length / 2 + 1.5 + random() * 2;
+        a < f.length / 2 - 1.2;
+        a += gap
+      ) {
+        const fp = footprint(kind, yaw);
+        const depth = Math.abs(f.nx) ? fp.w : fp.d;
+        const stand = proud(f, a, 0.2, mountHeight + fp.h, mountHeight, true);
+        if (stand === undefined) continue;
+        const spot = at(f, a, stand + 0.04 + depth / 2);
+        tryPlace(kind, spot.x, mountHeight, spot.z, yaw);
+      }
+    }
+  }
+  // Open ground near walls: braziers, banner poles, wells and carts. Each
+  // kind keeps its distance from others of its kind.
+  const spread: { kind: Kind; every: number; near: [number, number] }[] = [
+    { kind: "well", every: 48, near: [2.2, 6] },
+    { kind: "bannerpole", every: 12, near: [1, 3.5] },
+    { kind: "brazier", every: 13, near: [1.2, 4] },
+  ];
+  const wallCells = new Map<string, typeof walls>();
+  for (const s of walls)
+    for (
+      let i = Math.floor((s.x0 - 6) / 8);
+      i <= Math.floor((s.x1 + 6) / 8);
+      i++
+    )
+      for (
+        let j = Math.floor((s.z0 - 6) / 8);
+        j <= Math.floor((s.z1 + 6) / 8);
+        j++
+      ) {
+        const k = i + "," + j;
+        if (!wallCells.has(k)) wallCells.set(k, []);
+        wallCells.get(k)!.push(s);
+      }
+  const nearest = (x: number, z: number) => {
+    let best = Infinity;
+    for (const s of wallCells.get(
+      Math.floor(x / 8) + "," + Math.floor(z / 8),
+    ) ?? [])
+      best = Math.min(best, rectDistance(s, x, z));
+    return best;
+  };
+  for (const { kind, every, near } of spread) {
+    const mine: Piece[] = [];
+    for (let gx = -120; gx <= 120; gx += 3)
+      for (let gz = -120; gz <= 120; gz += 3) {
+        if (random() > 0.35) continue;
+        const x = gx + (random() - 0.5) * 2,
+          z = gz + (random() - 0.5) * 2;
+        const gap = nearest(x, z);
+        if (gap < near[0] || gap > near[1]) continue;
+        if (mine.some((p) => Math.hypot(p.x - x, p.z - z) < every)) continue;
+        const done = tryPlace(
+          kind,
+          x,
+          0,
+          z,
+          Math.floor(random() * 4) * (Math.PI / 2),
+          {
+            cloth: kind === "bannerpole" ? pick(cloth) : undefined,
+          },
+        );
+        if (done) mine.push(done);
+      }
+  }
+  if (seed === 4127) cached = placed;
+  return placed;
+}
+// Where flames burn on the placed pieces, from each model's flame socket.
+export function flames(pieces: Piece[]) {
+  return pieces.flatMap((p) => {
+    const info = manifest.assets.find((a) => a.id === models[p.kind]);
+    const s = (info?.sockets as { flame?: number[] } | undefined)?.flame;
+    if (!s) return [];
+    const c = Math.cos(p.yaw),
+      n = Math.sin(p.yaw);
+    return [
+      {
+        x: p.x + s[0] * c + s[2] * n,
+        y: p.y + s[1],
+        z: p.z - s[0] * n + s[2] * c,
+        kind: p.kind,
+      },
+    ];
+  });
+}

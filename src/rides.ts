@@ -4,8 +4,13 @@ import { box, decor, solids, type Box } from "./world";
 // Authored traversal fixtures: ladders, zip lines, grapple anchors and moving
 // platforms. All are data. The course stands on the open strip east of the yard.
 const steel = "#475f74",
-  gold = "#ffcf70",
-  orange = "#ff672d";
+  gold = "#ffcf70";
+// The trim is dressed for the town: oak ladders, hemp zip lines on timber
+// posts and iron grapple arms. Colours only; the shapes are gameplay.
+const ladderWood = "#8a6440",
+  hemp = "#a88a5c",
+  post = "#6b4a2f",
+  iron = "#3d3b38";
 // A ladder is a vertical line the climber follows, facing (nx, nz).
 export const ladders = [{ x: 24.66, z: 2, base: 0, top: 8, nx: 1, nz: 0 }];
 // A zip line runs downhill from `from` to `to`. Riders hang beneath it.
@@ -71,7 +76,7 @@ for (const l of ladders) {
         0.07,
         l.top - l.base,
         0.07,
-        orange,
+        ladderWood,
       ),
     );
   for (let y = l.base + 0.35; y < l.top; y += 0.4)
@@ -83,7 +88,7 @@ for (const l of ladders) {
         l.nx ? 0.05 : 0.56,
         0.05,
         l.nx ? 0.56 : 0.05,
-        orange,
+        ladderWood,
       ),
     );
 }
@@ -98,7 +103,7 @@ for (const { from, to } of zips) {
       0.05,
       0.05,
       Math.hypot(run, drop),
-      "#102335",
+      hemp,
       Math.atan2(drop, run),
     ),
   );
@@ -112,7 +117,7 @@ for (const { from, to } of zips) {
         0.16,
         end.y - foot + 0.2,
         0.16,
-        steel,
+        post,
       ),
     );
   }
@@ -120,7 +125,7 @@ for (const { from, to } of zips) {
 for (const a of anchors) {
   trim.push(
     box(a.x, a.y, a.z, 0.34, 0.34, 0.08, gold),
-    box(a.x + 0.7, a.y + 0.1, a.z, 1.5, 0.08, 0.08, steel),
+    box(a.x + 0.7, a.y + 0.1, a.z, 1.5, 0.08, 0.08, iron),
     box(
       a.x + 1.4,
       (a.y + a.land.y) / 2 + 0.1,
@@ -128,7 +133,7 @@ for (const a of anchors) {
       0.1,
       a.y - a.land.y,
       0.1,
-      steel,
+      iron,
     ),
   );
 }

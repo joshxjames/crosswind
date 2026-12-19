@@ -17,7 +17,7 @@ import {
   surfaces,
   type Source,
 } from "../../tools/asset-pipeline/model.ts";
-import { sources } from "../../tools/asset-pipeline/sources.ts";
+import { dressingIds, sources } from "../../tools/asset-pipeline/sources.ts";
 import { humanoidGlb } from "../../tools/asset-pipeline/humanoid.ts";
 import { buildAll, sha256 } from "../../tools/asset-pipeline/build.ts";
 import {
@@ -30,7 +30,9 @@ import {
 import { clips } from "../../src/clips";
 import { makeRig, names, parents, restPose, solve } from "../../src/skeleton";
 import { sample } from "../../src/animator";
-import { barrels, pushables } from "../../src/props";
+import { barrels, gate, pushables } from "../../src/props";
+import { bots, crates } from "../../src/combat";
+import { movers } from "../../src/rides";
 import { cell } from "../../src/pool";
 import manifestFile from "../../assets/manifest.json";
 
@@ -115,6 +117,19 @@ it("produces every model within the contract", () => {
     "prop.barrel",
     "prop.crate",
     "prop.cell",
+    "prop.dummy",
+    "prop.butt",
+    "prop.lift",
+    "prop.raft",
+    "prop.portcullis",
+    "prop.chest",
+    "prop.chestlid",
+    "prop.logs",
+    "prop.stones",
+    "prop.ingots",
+    "prop.sacks",
+    "prop.ore",
+    ...dressingIds,
     "character.humanoid",
   ]);
   expect(validateManifest(built.manifest, built.models, sha256)).toEqual([]);
@@ -137,6 +152,11 @@ it("dresses each prop to exactly fill its gameplay collision box", () => {
     ["prop.barrel", barrels[0]],
     ["prop.crate", pushables[0]],
     ["prop.cell", cell.box],
+    ["prop.dummy", bots[0]],
+    ["prop.butt", crates[0]],
+    ["prop.lift", movers[0].box],
+    ["prop.raft", movers[1].box],
+    ["prop.portcullis", gate],
   ] as const) {
     const e = entry(id);
     expect(e.collision?.size, id).toEqual([body.w, body.h, body.d]);
@@ -171,6 +191,48 @@ it("gives weapons a grip at the origin and their other sockets", () => {
   }
   // No guns: only blades and the bow.
   expect(sources.filter((x) => x.category === "weapons").length).toBe(3);
+});
+it("builds cylinders as closed, outward surfaces", () => {
+  const ring: Source = {
+    id: "prop.test",
+    category: "props",
+    description: "",
+    parts: [
+      {
+        at: [0, 0.5, 0],
+        size: [1, 1, 0.6],
+        colour: "#ff0000",
+        shape: "cylinder",
+        segments: 8,
+      },
+      {
+        at: [0, 0, 0],
+        size: [1, 1, 1],
+        colour: "#00ff00",
+        shape: "cylinder",
+        segments: 8,
+        taper: 0,
+        pitch: Math.PI / 2,
+        yaw: Math.PI / 2,
+      },
+    ],
+  };
+  const s = surfaces(ring.parts);
+  // Sides and two fanned caps, or one cap and a point for a cone.
+  expect(s.get("#ff0000")!.indices.length / 3).toBe(4 * 8 - 4);
+  expect(s.get("#00ff00")!.indices.length / 3).toBe(2 * 8 - 2);
+  expect(dimensions([ring.parts[0]])).toEqual([1, 1, 0.6]);
+  // A cone laid along X: its length runs across X.
+  expect(dimensions([ring.parts[1]])[0]).toBeCloseTo(1);
+  const glb = modelGlb(ring);
+  expect(
+    validateModel(glb, {
+      ...entry("prop.cask"),
+      triangles: 4 * 8 - 4 + (2 * 8 - 2),
+      dimensions: dimensions(ring.parts),
+      sockets: {},
+    }),
+  ).toEqual([]);
 });
 it("generates simpler stand-ins only where they help", () => {
   const barrel = entry("prop.barrel");

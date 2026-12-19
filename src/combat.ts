@@ -253,6 +253,8 @@ export class Combat {
   // Attack is held on the bow: the string draws while it is and the arrow
   // goes when it is let go.
   pulling = false;
+  // Ticks left in which a released draw still looses once the bow is ready.
+  queued = 0;
   bash = 0;
   loose = "bowQuickShot";
   recoilTicks = 8;
@@ -306,6 +308,7 @@ export class Combat {
     this.reload = this.guard = this.combo = this.swing = this.window = 0;
     this.draw = this.bash = this.riposte = this.deflected = 0;
     this.pulling = false;
+    this.queued = 0;
     this.blows = [];
     return true;
   }
@@ -843,6 +846,7 @@ export class Combat {
       // Nocking an arrow waits through a roll or a climb and carries on after.
       this.swing = this.guard = this.draw = 0;
       this.pulling = false;
+      this.queued = 0;
       this.blows = [];
     } else {
       this.land(p, yaw);
@@ -885,13 +889,19 @@ export class Combat {
       // then the draw is simply dropped.
       if (bow && this.pulling && !keys.has("Fire")) {
         this.pulling = false;
-        if (
-          this.previous.has("Fire") &&
-          a.loaded > 0 &&
-          !this.reload &&
-          !this.cooldown
-        )
+        this.queued = 0;
+        // Let go before the next arrow was nocked or the bow had recovered:
+        // the shot goes as soon as it can, for a short while.
+        if (this.previous.has("Fire") && (a.loaded > 0 || this.reload))
+          this.queued = 45;
+      }
+      if (!bow || this.pulling) this.queued = 0;
+      if (this.queued) {
+        this.queued--;
+        if (a.loaded > 0 && !this.reload && !this.cooldown) {
+          this.queued = 0;
           this.attack(p, yaw, pitch, eye, false);
+        }
       }
       // Holding right mouse or attack with an arrow on the string draws it.
       const drawing =

@@ -8,10 +8,11 @@ import {
   Color3,
   Color4,
   DefaultRenderingPipeline,
+  SSAO2RenderingPipeline,
+  ColorCurves,
   EngineInstrumentation,
   SceneInstrumentation,
   ImageProcessingConfiguration,
-  Matrix,
   PBRMaterial,
   Quaternion,
   MeshBuilder,
@@ -22,6 +23,7 @@ import {
   TransformNode,
   PhysicsRaycastResult,
   HavokPlugin,
+  VertexBuffer,
 } from "@babylonjs/core";
 import { installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
@@ -43,16 +45,19 @@ import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
 import { cell } from "./pool";
-import { breakables, pushables, shifting } from "./props";
+import { breakables, gate, pushables, shifting } from "./props";
 import { loadAssets } from "./assets";
-import { createMaterials, tile } from "./materials";
+import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
 import { createEffects } from "./effects";
+import { dressingVisuals } from "./dressingVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
-import { lawns } from "./district";
+import { createNature, rippleWater } from "./natureVisuals";
 import { presets, type Quality } from "./quality";
-import { facade, storeyed, strips } from "./holds";
+import { storeyed, strips } from "./holds";
+import { architecture, ribbon } from "./architecture";
+import { architectureVisuals } from "./architectureVisuals";
 import {
   colours as debugColours,
   type Layer,
@@ -73,11 +78,13 @@ export async function create(
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.81, 0.89, 0.94, 1);
   const camera = new FreeCamera("orbit", Vector3.Zero(), scene);
-  scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogStart = 33;
-  scene.fogEnd = 59;
+  // Exponential height fog; the atmosphere sets its colour and density each
+  // frame, and a material plugin adds sun-side inscattering (src/sky.ts).
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.0065;
   scene.fogColor = new Color3(0.81, 0.89, 0.94);
-  camera.maxZ = 90;
+  // Far enough for the hills and mountains beyond the city.
+  camera.maxZ = 700;
   camera.minZ = 0.08;
   camera.fov = 1.12;
   const materials = createMaterials(scene),
@@ -87,31 +94,34 @@ export async function create(
   if (!scene.enablePhysics(new Vector3(0, -20, 0), plugin))
     throw Error("Havok failed to start");
   scene.getPhysicsEngine()!.setTimeStep(dt);
-  const scrap = new Vector4(0, 0, 0.02, 0.02);
   function mesh(b: Box, cast = true) {
-    // Texture coordinates follow real size, so detail repeats every few
-    // metres on any box. Large upright blocks get a windowed face.
-    const building = facade(b);
-    const u = building ? tile.facadeWidth : tile.detail,
-      v = building ? tile.facadeHeight : tile.detail;
-    const front = new Vector4(0, 0, b.w / u, b.h / v),
-      side = new Vector4(0, 0, b.d / u, b.h / v),
-      top = building ? scrap : new Vector4(0, 0, b.w / u, b.d / v);
+    // Each box is finished by its shape and colour (src/materials.ts):
+    // real-size texture coordinates, house fronts in whole storeys, and a
+    // vertex shade for per-block variation and grime at the foot of walls.
+    const finish = finishOf(b),
+      uv = faceUVs(b, finish).map(([a, c, d, e]) => new Vector4(a, c, d, e));
     const m = MeshBuilder.CreateBox(
       "block",
       {
         width: b.w,
         height: b.h,
         depth: b.d,
-        faceUV: [front, front, side, side, top, top],
+        faceUV: uv,
         wrap: true,
       },
       scene,
     );
+    const at = m.getVerticesData(VertexBuffer.PositionKind)!,
+      colours = new Float32Array((at.length / 3) * 4);
+    for (let i = 0; i < at.length / 3; i++) {
+      const c = shade(b, b.y + at[i * 3 + 1]);
+      colours.set([c[0], c[1], c[2], 1], i * 4);
+    }
+    m.setVerticesData(VertexBuffer.ColorKind, colours);
     m.position.set(b.x, b.y, b.z);
     m.rotation.x = b.angle;
     if (b.cross) m.rotation.y = Math.PI / 2;
-    m.material = materials.paint(b.colour, building ? "facade" : "detail");
+    m.material = materials.paint(b.colour, finish);
     m.receiveShadows = true;
     // The ground and the boundary walls are too large to cast usefully.
     if (cast && Math.max(b.w, b.d) < 100) atmosphere.cast(m);
@@ -218,6 +228,9 @@ export async function create(
   const platforms = riding.map((b) => ({ b, m: mesh(b) }));
   for (const { b, m } of platforms)
     if (pushables.includes(b)) dress(m, b, "prop.crate");
+    else if (b === gate) dress(m, b, "prop.portcullis");
+    else if (b === movers[0]?.box) dress(m, b, "prop.lift");
+    else if (b === movers[1]?.box) dress(m, b, "prop.raft");
   const moving = new Set([...bots, ...crates, ...breakables, ...riding]);
   batch(
     solids.filter((b) => !moving.has(b)),
@@ -228,7 +241,25 @@ export async function create(
     [...decor, ...solids.filter(storeyed).flatMap((b) => strips(b))],
     false,
   );
+  // Timber framing, stonework and battlements: drawn only, never solid.
+  const ornament = architectureVisuals(
+    scene,
+    (colour) => materials.paint(colour, "detail"),
+    atmosphere.cast,
+  );
+  ornament(
+    architecture(
+      solids.filter((b) => !moving.has(b)),
+      solids,
+    ),
+  );
   installCity();
+  // Barrels, stalls, carts, wells, lanterns, torches and banners about the
+  // town (src/dressing.ts).
+  const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
+    atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
+  );
+  const dressed = new Map<string, Box[]>();
   const loaded = new Map<string, () => void>();
   let previousCell = "";
   function stream(p: Parameters<typeof visibleChunks>[0]) {
@@ -243,14 +274,20 @@ export async function create(
       }
     for (const c of chunks) {
       if (loaded.has(c.id)) continue;
+      if (!dressed.has(c.id)) dressed.set(c.id, architecture(c.solid, solids));
       const solid = batch(c.solid, true),
         detail = batch(
-          [...c.detail, ...c.solid.filter(storeyed).flatMap((b) => strips(b))],
+          [
+            ...c.detail.filter((b) => !ribbon(b)),
+            ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
+          ],
           false,
-        );
+        ),
+        dress = ornament(dressed.get(c.id)!);
       loaded.set(c.id, () => {
         solid();
         detail();
+        dress();
       });
     }
   }
@@ -305,9 +342,9 @@ export async function create(
   const surfaces = waters.map((w) => {
     const depth = w.surface - w.floor;
     const volume = mesh(
-      box(w.x, w.floor + depth / 2, w.z, w.w, depth - 0.02, w.d, "#2f8fb0"),
+      box(w.x, w.floor + depth / 2, w.z, w.w, depth - 0.02, w.d, "#1b4c4f"),
     );
-    volume.visibility = 0.28;
+    volume.visibility = 0.42;
     volume.isPickable = volume.receiveShadows = false;
     const sheet = MeshBuilder.CreateGround(
       "water",
@@ -315,57 +352,34 @@ export async function create(
       scene,
     );
     sheet.position.set(w.x, w.surface, w.z);
+    // Dark, clear water that mirrors the sky at a glance: low roughness,
+    // fresnel from the PBR model and procedural ripples on the normal.
     const m = new PBRMaterial("water", scene);
-    m.albedoColor = new Color3(0.03, 0.2, 0.3);
+    m.albedoColor = new Color3(0.012, 0.05, 0.055);
     m.metallic = 0;
-    m.roughness = 0.12;
-    m.alpha = 0.62;
+    m.roughness = 0.05;
+    m.alpha = 0.78;
     m.backFaceCulling = false;
-    m.environmentIntensity = 0.6;
+    m.environmentIntensity = 1.1;
+    rippleWater(m);
     const waves = ripples.clone();
     waves.uScale = w.w / 3;
     waves.vScale = w.d / 3;
-    waves.level = 0.7;
+    waves.level = 0.35;
     m.bumpTexture = waves;
     sheet.material = m;
     sheet.isPickable = false;
     sheet.receiveShadows = true;
     return waves;
   });
-  // Grass: one blade drawn many times in the parks and south of the yard.
-  const blade = MeshBuilder.CreateBox(
-    "grass",
-    { width: 0.07, height: 0.42, depth: 0.02 },
-    scene,
-  );
-  blade.material = materials.paint("#4f9a55", "smooth");
-  blade.isPickable = false;
-  blade.receiveShadows = true;
-  {
-    const places: number[] = [];
-    let seed = 91;
-    const next = () =>
-      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    for (const lawn of lawns)
-      for (let i = 0; i < lawn.n; i++) {
-        const a = next() * Math.PI * 2,
-          r = Math.sqrt(next()) * lawn.r;
-        const x = lawn.x + Math.cos(a) * r,
-          z = lawn.z + Math.sin(a) * r,
-          size = 0.6 + next() * 0.9;
-        // Only on open ground.
-        if (floorAt(x, z, 100, 0) !== 0) continue;
-        const m = Matrix.Compose(
-          new Vector3(size, size, size),
-          Quaternion.RotationYawPitchRoll(next() * 3, (next() - 0.5) * 0.5, 0),
-          new Vector3(x, 0.2 * size, z),
-        );
-        places.push(...m.asArray());
-      }
-    blade.thinInstanceSetBuffer("matrix", new Float32Array(places), 16, true);
-  }
+  // Countryside beyond the walls, and grass, flowers, moss, shrubs and
+  // ivy in town (src/natureVisuals.ts).
+  const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
   const cellMesh = mesh(cell.box);
   dress(cellMesh, cell.box, "prop.cell");
+  // The relic's heart glows, so it reads at the bottom of the tank.
+  const heart = flare(box(0, 0, 0, 0.306, 0.362, 0.306, "#ffcf70"));
+  heart.parent = cellMesh;
   const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
   const hit = new PhysicsRaycastResult();
   const rig = makeRig();
@@ -380,28 +394,73 @@ export async function create(
     grounding = new Grounding();
   atmosphere.cast(hero.mesh);
   const mount = { x: 0, y: 0, z: 0, tilt: 0, weight: 0 };
-  // Graphics quality: shadows, grass, resolution and post-processing.
-  let pipeline: DefaultRenderingPipeline | undefined;
+  // Graphics quality: shadows, grass, resolution, sky lighting and the
+  // post-processing chain (ambient occlusion, shafts, bloom, grading).
+  let pipeline: DefaultRenderingPipeline | undefined,
+    occlusion: SSAO2RenderingPipeline | undefined;
   const imaging = scene.imageProcessingConfiguration;
+  // Warm highlights, slightly cool shadows, a touch more colour overall.
+  const curves = new ColorCurves();
+  curves.globalSaturation = 12;
+  curves.highlightsHue = 38;
+  curves.highlightsDensity = 22;
+  curves.highlightsSaturation = 10;
+  curves.shadowsHue = 215;
+  curves.shadowsDensity = 28;
+  curves.shadowsSaturation = 8;
+  curves.shadowsExposure = 4;
   function quality(q: Quality) {
-    atmosphere.setShadows(q.shadows);
-    blade.setEnabled(q.grass);
+    nature.quality(q);
+    materials.relief(q.relief);
     engine.setHardwareScalingLevel(q.scale);
     imaging.toneMappingEnabled = q.tone;
     imaging.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    imaging.exposure = q.tone ? 1.1 : 1;
+    imaging.exposure = q.tone ? 1.05 : 1;
+    imaging.contrast = q.tone ? 1.12 : 1;
+    imaging.colorCurvesEnabled = q.grade;
+    imaging.colorCurves = curves;
     pipeline?.dispose();
     pipeline = undefined;
+    occlusion?.dispose();
+    occlusion = undefined;
+    // Sky, shadows, light probe and shafts first: the shafts must sit ahead
+    // of the pipeline's tone mapping.
+    atmosphere.configure(q, camera, q.post, imaging.exposure);
+    if (q.post && q.ssao && SSAO2RenderingPipeline.IsSupported) {
+      occlusion = new SSAO2RenderingPipeline(
+        "ssao",
+        scene,
+        { ssaoRatio: 0.5, blurRatio: 1 },
+        [camera],
+      );
+      occlusion.radius = 1.4;
+      occlusion.totalStrength = 1.1;
+      occlusion.base = 0.08;
+      occlusion.samples = q.samples > 1 ? 24 : 16;
+      occlusion.maxZ = 120;
+      occlusion.minZAspect = 0.4;
+      occlusion.expensiveBlur = true;
+      occlusion.bilateralSoften = 0.04;
+    }
     if (q.post) {
       pipeline = new DefaultRenderingPipeline("post", true, scene, [camera]);
       pipeline.samples = q.samples;
-      pipeline.fxaaEnabled = true;
+      // Multisampling smooths edges on Ultra; FXAA does it otherwise.
+      pipeline.fxaaEnabled = q.samples <= 1;
+      // Bloom picks out the sun, torch flames and lit windows.
       pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.82;
-      pipeline.bloomWeight = 0.28;
+      pipeline.bloomThreshold = 0.9;
+      pipeline.bloomWeight = 0.32;
+      pipeline.bloomKernel = 64;
       pipeline.bloomScale = 0.5;
+      pipeline.sharpenEnabled = true;
+      pipeline.sharpen.edgeAmount = 0.18;
+      pipeline.chromaticAberrationEnabled = false;
+      pipeline.depthOfFieldEnabled = false;
       pipeline.imageProcessing.vignetteEnabled = true;
-      pipeline.imageProcessing.vignetteWeight = 1.1;
+      pipeline.imageProcessing.vignetteWeight = 0.9;
+      pipeline.imageProcessing.vignetteStretch = 0.2;
+      pipeline.imageProcessing.vignetteColor = new Color4(0.06, 0.03, 0.02, 0);
     }
   }
   quality(presets.medium);
@@ -509,6 +568,7 @@ export async function create(
       );
       const now = sky(combat.conditions.hour, wet);
       atmosphere.update(now, p, underwater, wet);
+      town.update(v, now.night, seconds);
       materials.update(now.night, wet);
       drift += seconds;
       for (const waves of surfaces) {

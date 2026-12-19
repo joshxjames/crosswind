@@ -136,6 +136,33 @@ it("resolves each graphics level to renderer settings", () => {
     expect(order[i].shadows).toBeGreaterThanOrEqual(order[i - 1].shadows);
     expect(order[i].scale).toBeLessThanOrEqual(order[i - 1].scale);
     expect(order[i].samples).toBeGreaterThanOrEqual(order[i - 1].samples);
+    expect(order[i].cascades).toBeGreaterThanOrEqual(order[i - 1].cascades);
+    expect(order[i].environment).toBeGreaterThanOrEqual(
+      order[i - 1].environment,
+    );
+    expect(order[i].clouds).toBeGreaterThanOrEqual(order[i - 1].clouds);
+    // A costly effect, once on, stays on at every higher level.
+    for (const key of [
+      "post",
+      "ssao",
+      "volumetric",
+      "contact",
+      "grade",
+    ] as const)
+      if (order[i - 1][key]) expect(order[i][key]).toBe(true);
+  }
+  // Low stays cheap: no shadows, sky capture or screen-space effects.
+  expect(presets.low).toMatchObject({
+    shadows: 0,
+    environment: 0,
+    post: false,
+    ssao: false,
+    volumetric: false,
+  });
+  // Screen-space effects need the post-processing pipeline.
+  for (const q of order) {
+    if (q.ssao || q.volumetric) expect(q.post).toBe(true);
+    if (q.cascades) expect(q.shadows).toBeGreaterThan(0);
   }
   // Auto adapts, and falls to Low on a software renderer.
   expect(resolve("auto", custom, false)).toEqual({
@@ -159,7 +186,10 @@ it("resolves each graphics level to renderer settings", () => {
     false,
   );
   expect(mine).toMatchObject({
-    shadows: 4096,
+    shadows: 2048,
+    cascades: 3,
+    contact: true,
+    ssao: true,
     grass: false,
     post: true,
     scale: 2,

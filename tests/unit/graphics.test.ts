@@ -8,14 +8,23 @@ import {
   startHour,
 } from "../../src/daylight";
 import {
+  ashlar,
+  cobbles,
   dot,
-  facade,
-  facadeGrid,
+  glazing,
   heights,
+  houseFacade,
+  houseTile,
   normalMap,
+  planks,
   scorch,
   surfaceMap,
+  type Pixels,
 } from "../../src/textures";
+import { faceUVs, finishOf, surfaceFor, tintFor } from "../../src/materials";
+import { materials as stock } from "../../src/catalog";
+import { damageColour } from "../../src/building";
+import { box } from "../../src/world";
 import { Combat } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { spawn } from "../../src/controller";
@@ -174,32 +183,126 @@ it("builds unit normals and packed surface data", () => {
     expect(s.data[i + 2]).toBe(0);
   }
 });
-it("draws a building face with dark panes and some lit windows", () => {
-  const size = 128,
-    f = facade(size, 5);
-  const at = (image: typeof f.colour, u: number, v: number) => {
-    const i = (Math.floor(v * size) * size + Math.floor(u * size)) * 4;
-    return Array.from(image.data.slice(i, i + 3));
-  };
-  let lit = 0;
-  for (let row = 0; row < facadeGrid.rows; row++)
-    for (let column = 0; column < facadeGrid.columns; column++) {
-      const u = (column + 0.5) / facadeGrid.columns,
-        v = (row + 0.5) / facadeGrid.rows;
-      // The middle of every cell is glass, darker than the wall beside it.
-      const pane = at(f.colour, u, v),
-        wall = at(f.colour, (column + 0.08) / facadeGrid.columns, v);
-      expect(pane[0]).toBeLessThan(100);
-      expect(wall[0]).toBeGreaterThan(200);
-      if (at(f.glow, u, v)[0] > 200) lit++;
-      // Walls never glow.
-      expect(at(f.glow, (column + 0.08) / facadeGrid.columns, v)).toEqual([
-        0, 0, 0,
-      ]);
+// The largest step across the wrapped seam of an image, against the
+// largest step inside it, on one channel.
+function seams(p: Pixels, channel: number) {
+  const w = p.size,
+    h = p.rows ?? p.size,
+    at = (x: number, y: number) => p.data[(y * w + x) * 4 + channel];
+  let inside = 0,
+    seam = 0;
+  for (let y = 0; y < h; y++) {
+    seam = Math.max(seam, Math.abs(at(0, y) - at(w - 1, y)));
+    for (let x = 1; x < w; x++)
+      inside = Math.max(inside, Math.abs(at(x, y) - at(x - 1, y)));
+  }
+  for (let x = 0; x < w; x++) {
+    seam = Math.max(seam, Math.abs(at(x, 0) - at(x, h - 1)));
+    for (let y = 1; y < h; y++)
+      inside = Math.max(inside, Math.abs(at(x, y) - at(x, y - 1)));
+  }
+  return { seam, inside };
+}
+it("generates medieval surfaces that tile and repeat from their seed", () => {
+  for (const make of [ashlar, cobbles, planks]) {
+    const a = make(64),
+      b = make(64);
+    expect(a.colour.data).toEqual(b.colour.data);
+    expect(a.normal.data.length).toBe(64 * 64 * 4);
+    for (const image of [a.colour, a.normal])
+      for (const c of [0, 1, 2]) {
+        const { seam, inside } = seams(image, c);
+        expect(seam).toBeLessThanOrEqual(inside * 1.1);
+      }
+    // Height in the normal map's alpha has real relief for parallax.
+    let lo = 255,
+      hi = 0;
+    for (let i = 3; i < a.normal.data.length; i += 4) {
+      lo = Math.min(lo, a.normal.data[i]);
+      hi = Math.max(hi, a.normal.data[i]);
     }
-  expect(lit).toBeGreaterThan(2);
-  expect(lit).toBeLessThan(facadeGrid.rows * facadeGrid.columns - 1);
-  expect(facade(size, 5).glow.data).toEqual(f.glow.data);
+    expect(hi - lo).toBeGreaterThan(100);
+    // Stone and wood are not metal.
+    for (let i = 2; i < a.surface.data.length; i += 4)
+      expect(a.surface.data[i]).toBeLessThan(200);
+  }
+});
+it("lays a house front in storeys: stone at the foot, plaster above", () => {
+  const f = houseFacade(32),
+    rows = f.colour.rows!;
+  expect(rows).toBe(
+    32 * houseTile.storeys * (houseTile.storey / houseTile.width),
+  );
+  const mask = f.plaster!,
+    share = (y0: number, y1: number) => {
+      let sum = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = 0; x < 32; x++) sum += mask[y * 32 + x];
+      return sum / (32 * (y1 - y0));
+    };
+  const storey = rows / houseTile.storeys;
+  expect(share(0, storey - 1)).toBe(0);
+  expect(share(storey + 1, rows)).toBeGreaterThan(0.85);
+  // The house's UVs start each wall at its foot and count whole storeys.
+  const house = box(0, 4.5, 0, 10, 9, 12, "#cfbfac");
+  expect(finishOf(house)).toBe("facade");
+  const [front] = faceUVs(house);
+  expect(front[1]).toBe(0);
+  expect(front[3]).toBeCloseTo(3 / houseTile.storeys);
+  expect(front[2] - front[0]).toBeCloseTo(10 / houseTile.width);
+});
+it("glows warm through leaded glass but not through the lead", () => {
+  const g = glazing(64);
+  let lit = 0,
+    dark = 0;
+  for (let i = 0; i < g.glow!.data.length; i += 4) {
+    if (g.glow!.data[i] > 120) lit++;
+    if (g.glow!.data[i] < 10) dark++;
+    // Warm: red over green over blue.
+    expect(g.glow!.data[i]).toBeGreaterThanOrEqual(g.glow!.data[i + 1]);
+    expect(g.glow!.data[i + 1]).toBeGreaterThanOrEqual(g.glow!.data[i + 2]);
+  }
+  expect(lit).toBeGreaterThan(64 * 64 * 0.5);
+  expect(dark).toBeGreaterThan(64 * 4);
+});
+it("maps the palette to medieval materials", () => {
+  // The yard and city palette.
+  expect(surfaceFor("#cedae0")).toBe("ashlar");
+  expect(surfaceFor("#8ca0af")).toBe("ashlar");
+  expect(surfaceFor("#475f74")).toBe("rubble");
+  expect(surfaceFor("#475f74", "timber")).toBe("oak");
+  expect(surfaceFor("#6f7c87", "timber")).toBe("oak");
+  expect(surfaceFor("#b9583f")).toBe("tiles");
+  expect(surfaceFor("#858f96", "paving")).toBe("cobbles");
+  expect(surfaceFor("#c5c0b5", "paving")).toBe("flags");
+  expect(surfaceFor("#98ad7d", "paving")).toBe("turf");
+  expect(surfaceFor("#adbdc6", "ground")).toBe("earth");
+  expect(surfaceFor("#557d64")).toBe("leaves");
+  expect(surfaceFor("#cfbfac", "facade")).toBe("house");
+  expect(surfaceFor("#cfbfac", "keep")).toBe("keep");
+  expect(surfaceFor("#ffffff", "smooth")).toBe("plain");
+  // Gameplay colours keep their colour: orange bars and beams, mint pads
+  // and gold rings.
+  expect(surfaceFor("#ff672d")).toBe("painted");
+  expect(surfaceFor("#38bba7")).toBe("canvas");
+  expect(surfaceFor("#ffb638")).toBe("gilt");
+  for (const c of ["#ff672d", "#38bba7", "#ffb638"]) {
+    const t = tintFor(surfaceFor(c), c),
+      top = Math.max(t.r, t.g, t.b),
+      low = Math.min(t.r, t.g, t.b);
+    expect(low / top).toBeLessThan(0.45);
+  }
+  // Built pieces stay wood, stone and iron however damaged they are.
+  for (let stage = 0; stage < 4; stage++) {
+    expect(surfaceFor(damageColour(stock[0].colour, stage))).toBe("planks");
+    expect(surfaceFor(damageColour(stock[1].colour, stage))).toBe("ashlar");
+    expect(surfaceFor(damageColour(stock[2].colour, stage))).toBe("iron");
+  }
+  // Shapes pick finishes: the ground, a street, a post, a block.
+  expect(finishOf(box(0, -0.5, 0, 256, 1, 256, "#adbdc6"))).toBe("ground");
+  expect(finishOf(box(0, 0.01, 0, 3, 0.01, 32, "#858f96"))).toBe("paving");
+  expect(finishOf(box(0, 1.6, 0, 0.25, 3.2, 0.25, "#475f74"))).toBe("timber");
+  expect(finishOf(box(0, 1, 0, 4, 2, 3, "#8ca0af"))).toBe("detail");
 });
 it("fades particle dots and scorch marks to nothing at the rim", () => {
   for (const image of [dot(32), scorch(32, 3)]) {

@@ -1,3 +1,16 @@
+# Medieval look
+
+The town and its surroundings are redressed as a medieval landscape. Gameplay geometry, collision, holds and routes are unchanged; everything added is render-only and generated in code (no downloaded assets).
+
+- Surfaces (src/textures.ts, src/materials.ts): procedural 512² PBR sets for cobbles, flagstones, packed earth, turf, ashlar, rubble, keep stone, oak, planks, painted wood, roof tiles, iron, canvas, leaves and leaded glass. House fronts are a stone ground storey with limewashed plaster above, tiled in whole 3 m storeys. A palette and shape mapping (`surfaceFor`, `finishOf`) picks the material and keeps gameplay colours saturated. Textures now repeat (they were clamped before). Relief mapping on high/ultra.
+- Architecture (src/architecture.ts, src/architectureVisuals.ts): timber framing, windows with shutters, doors, quoins and plinths on houses; arrow slits and corbels on the towers; stone arches on both gates; buttresses, parapet and merlons on the town walls. Tested to stay within 0.12 m of faces, clear of every grip band and off walkable tops.
+- Lighting (src/sky.ts, src/atmosphere.ts, src/daylight.ts): procedural sky with clouds, sun, moon and stars following the hour and weather; image-based lighting from a sky capture; exponential height fog with sun inscattering; view distance 700 m; cascaded shadows, SSAO, bloom, colour grading and ACES on high/ultra, light shafts on ultra.
+- Nature (src/nature.ts, src/natureVisuals.ts): terrain out to 2.7 km with fields, hills, forest and snowy mountains, a river, a castle on a crag and a windmill; about 6,000 instanced swaying trees outside the walls; grass clumps with two detail levels, wildflowers, shrubs, moss and ivy inside; clearer pool water.
+- Props (asset pipeline, src/dressing.ts, src/dressingVisuals.ts): crates, kegs, chests, harvest piles, platforms and the cell re-skinned; straw training dummies and archery butts; patrol kit; about 1,400 walk-through dressing pieces (stalls, carts, wells, hay, banners, torches, lanterns, braziers) kept off routes, spawns and objectives; waving cloth and flame particles. Real torch point lights are off for stability.
+- Bow fix: a release made while the next arrow was still nocking used to be dropped silently; it now looses as soon as the bow is ready (within 0.75 s).
+
+What this does not deliver: it is not photoreal; procedural textures and low-poly models stand in for scanned assets. Start-up is a few seconds longer (texture generation is about 3 s). On the Intel iGPU used for testing, high ran about 26–36 ms a frame and ultra up to about 59 ms, measured with other browsers loading the GPU; low is 7–13 ms. Not checked: other GPUs, phones, WebGPU, rain on the new materials. Known flaws seen in screenshots: faint diagonal streaks in the sky in one wide view, and some old teal beams and bridges that still look out of place.
+
 # Right-click removal and side flying kick
 
 - In build mode right mouse (the aim key, following a rebind) removes the highlighted piece through the same path as Delete: one removal per click, two clicks for a piece holding others up, the same refusal notices. It no longer leaves build mode; Z does. Outside build mode right mouse still aims, blocks and draws.

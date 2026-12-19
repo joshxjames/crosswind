@@ -249,3 +249,91 @@ export function createEffects(scene: Scene) {
   };
 }
 export type Effects = ReturnType<typeof createEffects>;
+// Standing fires: torches, lanterns and braziers. A few particle systems
+// burn continuously and are handed to the fires nearest the camera, so the
+// cost stays the same however many fires the town has. Each slot keeps its
+// fire while that fire stays among the nearest, so flames do not jump.
+type Fire = Point & { size: number };
+export function createFires(scene: Scene, slots = 6) {
+  const texture = RawTexture.CreateRGBATexture(
+    dot(32, 1.3).data,
+    32,
+    32,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  const make = (name: string, capacity: number) => {
+    const s = new ParticleSystem(name, capacity, scene);
+    s.particleTexture = texture;
+    s.emitter = new Vector3(0, -100, 0);
+    s.blendMode = ParticleSystem.BLENDMODE_ADD;
+    s.updateSpeed = 1 / 60;
+    s.emitRate = 0;
+    s.start();
+    return s;
+  };
+  const burning = Array.from({ length: slots }, (_, i) => {
+    const flame = make("fire" + i, 60);
+    flame.color1 = new Color4(1, 0.78, 0.36, 0.9);
+    flame.color2 = new Color4(1, 0.48, 0.12, 0.8);
+    flame.colorDead = new Color4(0.5, 0.08, 0, 0);
+    flame.minLifeTime = 0.22;
+    flame.maxLifeTime = 0.48;
+    flame.minEmitPower = 0.2;
+    flame.maxEmitPower = 0.55;
+    flame.direction1 = new Vector3(-0.15, 1, -0.15);
+    flame.direction2 = new Vector3(0.15, 1.6, 0.15);
+    flame.gravity = new Vector3(0, 1.4, 0);
+    const embers = make("embers" + i, 24);
+    embers.color1 = new Color4(1, 0.72, 0.3, 1);
+    embers.color2 = new Color4(1, 0.4, 0.08, 1);
+    embers.colorDead = new Color4(0.4, 0.05, 0, 0);
+    embers.minSize = 0.015;
+    embers.maxSize = 0.035;
+    embers.minLifeTime = 0.6;
+    embers.maxLifeTime = 1.3;
+    embers.minEmitPower = 0.3;
+    embers.maxEmitPower = 0.9;
+    embers.direction1 = new Vector3(-0.4, 1, -0.4);
+    embers.direction2 = new Vector3(0.4, 1.8, 0.4);
+    embers.gravity = new Vector3(0, 0.6, 0);
+    return { flame, embers, fire: undefined as Fire | undefined };
+  });
+  return {
+    // Burn at the given fires, nearest first. Strength 0 puts all out.
+    update(fires: Fire[], strength: number, seconds: number) {
+      const ratio = scene.getAnimationRatio() || 1;
+      const keep = new Set(fires.slice(0, slots));
+      for (const slot of burning)
+        if (slot.fire && !keep.has(slot.fire)) slot.fire = undefined;
+      const taken = new Set(burning.map((s) => s.fire));
+      for (const fire of keep) {
+        if (taken.has(fire)) continue;
+        const slot = burning.find((s) => !s.fire);
+        if (!slot) break;
+        slot.fire = fire;
+        taken.add(fire);
+      }
+      for (const { flame, embers, fire } of burning) {
+        flame.updateSpeed = embers.updateSpeed = Math.min(seconds, 0.1) / ratio;
+        const on = fire && strength > 0;
+        flame.emitRate = on ? 46 * strength * fire.size : 0;
+        embers.emitRate = on ? 5 * strength * fire.size : 0;
+        if (!fire) continue;
+        const size = fire.size;
+        flame.minSize = 0.07 * size;
+        flame.maxSize = 0.2 * size;
+        const half = 0.04 * size;
+        flame.minEmitBox = new Vector3(-half, 0, -half);
+        flame.maxEmitBox = new Vector3(half, half, half);
+        embers.minEmitBox = flame.minEmitBox;
+        embers.maxEmitBox = flame.maxEmitBox;
+        (flame.emitter as Vector3).set(fire.x, fire.y, fire.z);
+        (embers.emitter as Vector3).set(fire.x, fire.y + 0.05, fire.z);
+      }
+    },
+  };
+}
+export type Fires = ReturnType<typeof createFires>;

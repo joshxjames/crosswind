@@ -114,8 +114,8 @@
         {
           "model": "models/props/barrel.lod1.glb",
           "distance": 22,
-          "triangles": 60,
-          "bytes": 5800
+          "triangles": 308,
+          "bytes": 12564
         }
       ],
       "dimensions": [
@@ -124,9 +124,9 @@
         0.8
       ],
       "scale": 1,
-      "triangles": 72,
-      "bytes": 7220,
-      "sha256": "898e6585c5a49280c02cc2310ea2fb4547a09757d65cbbb1e9a1a5421f4df9e9",
+      "triangles": 380,
+      "bytes": 16460,
+      "sha256": "740237b4fb0519b9e3ed169bcc9de7b484ef6b96301ae9a967e17d8580589154",
       "collision": {
         "type": "box",
         "size": [
@@ -136,10 +136,11 @@
         ]
       },
       "materials": [
-        "#c8402f",
-        "#ffac37",
-        "#192e40",
-        "#c0e1eb"
+        "#6b4a2f",
+        "#3d3b38",
+        "#4a3423",
+        "#8e2a22",
+        "#2a2725"
       ],
       "sockets": {},
       "traversal": [],
@@ -147,7 +148,7 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Explosive barrel. Origin at the centre of its base."
+      "provenance": "Generated procedurally. Black powder keg: an oak cask with iron hoops and a madder-red warning band. Origin at the centre of its base."
     },
     {
       "id": "prop.crate",
@@ -167,9 +168,9 @@
         1.2
       ],
       "scale": 1,
-      "triangles": 156,
-      "bytes": 10232,
-      "sha256": "10b04822f43c476acce84fb83a968ec2ea1f4199d62a79f17a73f75ed1cc5d0d",
+      "triangles": 324,
+      "bytes": 20836,
+      "sha256": "63f9e9c99b9df21db78d2fe1b7935edf5f9c4f213caae99e454cb62a47e20ee1",
       "collision": {
         "type": "box",
         "size": [
@@ -179,8 +180,10 @@
         ]
       },
       "materials": [
-        "#b9834d",
-        "#8f6238"
+        "#8a6440",
+        "#6b4a2f",
+        "#4a3423",
+        "#3d3b38"
       ],
       "sockets": {},
       "traversal": [
@@ -191,22 +194,29 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Pushable wooden crate. Origin at the centre of its base."
+      "provenance": "Generated procedurally. Pushable crate: timber boards in an oak frame with diagonal braces and iron corners. Origin at the centre of its base."
     },
     {
       "id": "prop.cell",
       "category": "props",
       "model": "models/props/cell.glb",
-      "lods": [],
+      "lods": [
+        {
+          "model": "models/props/cell.lod1.glb",
+          "distance": 22,
+          "triangles": 72,
+          "bytes": 6516
+        }
+      ],
       "dimensions": [
         0.4,
         0.5,
         0.4
       ],
       "scale": 1,
-      "triangles": 48,
-      "bytes": 5152,
-      "sha256": "e1bd4e3f9d926ec066dcf05e2e7bbbaf734caa89e2f3d0fdf9d1458a761bedb4",
+      "triangles": 120,
+      "bytes": 9112,
+      "sha256": "e4a7ee7bd8c01e12c1ba8dc46993c6deb351376b788d290ee6b66b47557a3a7b",
       "collision": {
         "type": "box",
         "size": [
@@ -217,10 +227,16 @@
       },
       "materials": [
         "#ffcf70",
-        "#475f74",
-        "#c0e1eb"
+        "#3d3b38",
+        "#b08d3c"
       ],
-      "sockets": {},
+      "sockets": {
+        "glow": [
+          0,
+          0.25,
+          0
+        ]
+      },
       "traversal": [
         "carry"
       ],
@@ -228,7 +244,912 @@
       "skeleton": null,
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Power cell that can be carried. Origin at the centre of its base."
+      "provenance": "Generated procedurally. The carried relic: a brass and iron reliquary lantern with a glowing amber heart. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.dummy",
+      "category": "props",
+      "model": "models/props/dummy.glb",
+      "lods": [
+        {
+          "model": "models/props/dummy.lod1.glb",
+          "distance": 22,
+          "triangles": 228,
+          "bytes": 13624
+        }
+      ],
+      "dimensions": [
+        1.08,
+        2,
+        0.72
+      ],
+      "scale": 1,
+      "triangles": 348,
+      "bytes": 20184,
+      "sha256": "61fa45aecac5716422f9afc4940b0f9686348cca505c823926f8e6425c310f1c",
+      "collision": {
+        "type": "box",
+        "size": [
+          1.08,
+          2,
+          0.72
+        ]
+      },
+      "materials": [
+        "#6b4a2f",
+        "#8a6440",
+        "#b99d5c",
+        "#a88a5c",
+        "#8e2a22",
+        "#d8ccb0",
+        "#a68a5e",
+        "#3d3b38",
+        "#5a5752"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Training dummy: a straw-stuffed sack body on an oak post and crossbar, with a sackcloth head under an iron kettle helm and a painted mark. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.butt",
+      "category": "props",
+      "model": "models/props/butt.glb",
+      "lods": [
+        {
+          "model": "models/props/butt.lod1.glb",
+          "distance": 22,
+          "triangles": 36,
+          "bytes": 4512
+        }
+      ],
+      "dimensions": [
+        1.45,
+        1.44,
+        1.45
+      ],
+      "scale": 1,
+      "triangles": 360,
+      "bytes": 19748,
+      "sha256": "3fd65430cedace2c117eb7dedf341b9ccc51aa77981aadb4fc7ab484cd3c1160",
+      "collision": {
+        "type": "box",
+        "size": [
+          1.45,
+          1.44,
+          1.45
+        ]
+      },
+      "materials": [
+        "#6b4a2f",
+        "#a68d52",
+        "#b99d5c",
+        "#a88a5c",
+        "#d8ccb0",
+        "#8e2a22",
+        "#b8862b"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Archery butt: two bound straw bales on a pallet in an oak frame, the target face painted in linen, madder and ochre rings. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.lift",
+      "category": "props",
+      "model": "models/props/lift.glb",
+      "lods": [
+        {
+          "model": "models/props/lift.lod1.glb",
+          "distance": 22,
+          "triangles": 168,
+          "bytes": 12348
+        }
+      ],
+      "dimensions": [
+        3,
+        0.24,
+        3
+      ],
+      "scale": 1,
+      "triangles": 216,
+      "bytes": 15716,
+      "sha256": "884d422b7b7b21a324ead505f3972d9fe4df8b636e16c96e8c12346fcd0ed7b6",
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          0.24,
+          3
+        ]
+      },
+      "materials": [
+        "#7a5f45",
+        "#8a6440",
+        "#6b4a2f",
+        "#3d3b38",
+        "#5a5752"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Wooden lift: timber deck boards on oak bearers with an iron rim and corner rings. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.raft",
+      "category": "props",
+      "model": "models/props/raft.glb",
+      "lods": [],
+      "dimensions": [
+        2.4,
+        0.3,
+        2.4
+      ],
+      "scale": 1,
+      "triangles": 280,
+      "bytes": 11972,
+      "sha256": "6bdcd982995b99abc93bfd9a4dd043442462ed7d24da50a4d255cd3a5afafdbb",
+      "collision": {
+        "type": "box",
+        "size": [
+          2.4,
+          0.3,
+          2.4
+        ]
+      },
+      "materials": [
+        "#6b4a2f",
+        "#5b4330",
+        "#a88a5c"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Ferry raft: eight lashed logs with rope bindings. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.portcullis",
+      "category": "props",
+      "model": "models/props/portcullis.glb",
+      "lods": [],
+      "dimensions": [
+        0.3,
+        3,
+        2
+      ],
+      "scale": 1,
+      "triangles": 168,
+      "bytes": 11564,
+      "sha256": "1e035793d96e97b2610c0f0b4a75b5c6e63c19a5d8ff6c3b50ba518707a9de45",
+      "collision": {
+        "type": "box",
+        "size": [
+          0.3,
+          3,
+          2
+        ]
+      },
+      "materials": [
+        "#6b4a2f",
+        "#3d3b38",
+        "#5a5752"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Vault portcullis: an iron grille hung from an oak beam, its bars pointed at the foot. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.chest",
+      "category": "props",
+      "model": "models/props/chest.glb",
+      "lods": [
+        {
+          "model": "models/props/chest.lod1.glb",
+          "distance": 22,
+          "triangles": 24,
+          "bytes": 2316
+        }
+      ],
+      "dimensions": [
+        1.2,
+        0.36,
+        0.88
+      ],
+      "scale": 1,
+      "triangles": 72,
+      "bytes": 5664,
+      "sha256": "f5985675843c47ea525f0f30c773252f603c722978570ced0535440d990a44af",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#5a5752"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Iron straps and corner brackets that bind a chest or pallet base of 1.18 by 0.86 m. Origin at the centre of the base's foot."
+    },
+    {
+      "id": "prop.chestlid",
+      "category": "props",
+      "model": "models/props/chestlid.glb",
+      "lods": [
+        {
+          "model": "models/props/chestlid.lod1.glb",
+          "distance": 22,
+          "triangles": 200,
+          "bytes": 8808
+        }
+      ],
+      "dimensions": [
+        1.22,
+        0.39,
+        0.925
+      ],
+      "scale": 1,
+      "triangles": 224,
+      "bytes": 10876,
+      "sha256": "35f503a865313a1084a7fae349426eb65249d2654c651323650799c7cb4757b9",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#3d3b38",
+        "#b08d3c"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Domed oak chest lid with iron bands, a brass lock plate and hasp. Origin at the centre of the seam."
+    },
+    {
+      "id": "prop.logs",
+      "category": "props",
+      "model": "models/props/logs.glb",
+      "lods": [],
+      "dimensions": [
+        1.05,
+        0.17,
+        0.71
+      ],
+      "scale": 1,
+      "triangles": 224,
+      "bytes": 10064,
+      "sha256": "ec0bd8bf81a14af2186491a9bddf235999454a5df3baf6bf01c490e84b53f9ee",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#b48a5a",
+        "#5b4330"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One layer of a timber pile: four barked logs. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.stones",
+      "category": "props",
+      "model": "models/props/stones.glb",
+      "lods": [],
+      "dimensions": [
+        1.0284,
+        0.16,
+        0.6999
+      ],
+      "scale": 1,
+      "triangles": 72,
+      "bytes": 5820,
+      "sha256": "b960eeeede6372a6f0b63849bb6a098d638f1ffbef76723816f85b8f1fcfa11f",
+      "collision": null,
+      "materials": [
+        "#8b857a",
+        "#6e6a62"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One layer of a stone pile: rough dressed blocks. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.ingots",
+      "category": "props",
+      "model": "models/props/ingots.glb",
+      "lods": [],
+      "dimensions": [
+        1.0572,
+        0.1,
+        0.7393
+      ],
+      "scale": 1,
+      "triangles": 148,
+      "bytes": 10084,
+      "sha256": "426a5c51f720981b49ba6fd27d2c63bd9741ecbdc84142c9bcae5c9ffd79ea2c",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#5a5752",
+        "#7a4a2a"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One layer of scrap: iron bars, rusted plate and a broken hoop. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.sacks",
+      "category": "props",
+      "model": "models/props/sacks.glb",
+      "lods": [
+        {
+          "model": "models/props/sacks.lod1.glb",
+          "distance": 22,
+          "triangles": 72,
+          "bytes": 3464
+        }
+      ],
+      "dimensions": [
+        1.06,
+        0.1698,
+        0.7
+      ],
+      "scale": 1,
+      "triangles": 152,
+      "bytes": 8176,
+      "sha256": "d3040c2a4b6138ae4648c65ae30837310368e2abe73aaaa598089d571d1e8fa5",
+      "collision": null,
+      "materials": [
+        "#d8ccb0",
+        "#a88a5c",
+        "#b8862b"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One layer of saltpetre: two tied linen sacks lying side by side. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.ore",
+      "category": "props",
+      "model": "models/props/ore.glb",
+      "lods": [
+        {
+          "model": "models/props/ore.lod1.glb",
+          "distance": 22,
+          "triangles": 84,
+          "bytes": 6160
+        }
+      ],
+      "dimensions": [
+        1,
+        0.17,
+        0.7
+      ],
+      "scale": 1,
+      "triangles": 108,
+      "bytes": 7460,
+      "sha256": "4eddada85de6eda3cb078431c709ca787f149a6c4a0c71b6be316752c7071e8d",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#4a3423",
+        "#c9b23a"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. One layer of sulfur: yellow ore heaped on an oak tray. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.cask",
+      "category": "props",
+      "model": "models/props/cask.glb",
+      "lods": [],
+      "dimensions": [
+        0.56,
+        0.8,
+        0.56
+      ],
+      "scale": 1,
+      "triangles": 308,
+      "bytes": 12568,
+      "sha256": "04ad7278fd7c537c42354c92e55c2115a4a6134fe5c0bd32bfb9d6afb8eac605",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#3d3b38",
+        "#4a3423"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Small oak cask for town dressing. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.sack",
+      "category": "props",
+      "model": "models/props/sack.glb",
+      "lods": [
+        {
+          "model": "models/props/sack.lod1.glb",
+          "distance": 22,
+          "triangles": 72,
+          "bytes": 3468
+        }
+      ],
+      "dimensions": [
+        0.46,
+        0.62,
+        0.3804
+      ],
+      "scale": 1,
+      "triangles": 136,
+      "bytes": 6388,
+      "sha256": "bb214c2f6fdffa920554b3cc021c8be973492db57759ab9cf0def02c5ab70ee6",
+      "collision": null,
+      "materials": [
+        "#a68a5e",
+        "#a88a5c"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Upright burlap sack tied at the neck. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.hay",
+      "category": "props",
+      "model": "models/props/hay.glb",
+      "lods": [
+        {
+          "model": "models/props/hay.lod1.glb",
+          "distance": 22,
+          "triangles": 12,
+          "bytes": 1672
+        }
+      ],
+      "dimensions": [
+        1,
+        0.5125,
+        0.555
+      ],
+      "scale": 1,
+      "triangles": 48,
+      "bytes": 5132,
+      "sha256": "0ab417a213b9bba835344499afa6769ef2f24179e292f1eab0b3796605b6ea4e",
+      "collision": null,
+      "materials": [
+        "#b99d5c",
+        "#a88a5c",
+        "#a68d52"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Hay bale bound with two twines. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.cratestack",
+      "category": "props",
+      "model": "models/props/cratestack.glb",
+      "lods": [
+        {
+          "model": "models/props/cratestack.lod1.glb",
+          "distance": 22,
+          "triangles": 132,
+          "bytes": 9724
+        }
+      ],
+      "dimensions": [
+        1.4809,
+        1.36,
+        0.7732
+      ],
+      "scale": 1,
+      "triangles": 144,
+      "bytes": 10372,
+      "sha256": "4e415b8560396becaee5b0ff099bbe06b36a20c556adc55f32c59a2f3b396371",
+      "collision": null,
+      "materials": [
+        "#8a6440",
+        "#3d3b38",
+        "#4a3423"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Two banded crates with a third on top. Back to +Z. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.cart",
+      "category": "props",
+      "model": "models/props/cart.glb",
+      "lods": [
+        {
+          "model": "models/props/cart.lod1.glb",
+          "distance": 22,
+          "triangles": 388,
+          "bytes": 18328
+        }
+      ],
+      "dimensions": [
+        2.8195,
+        1.205,
+        1.44
+      ],
+      "scale": 1,
+      "triangles": 592,
+      "bytes": 28392,
+      "sha256": "de3f77d7ae9d6c3cccc10b4438fef1fa2f6e16664ee2e6a772ac31f95c027c81",
+      "collision": null,
+      "materials": [
+        "#8a6440",
+        "#6b4a2f",
+        "#4a3423",
+        "#3d3b38",
+        "#a68a5e",
+        "#d8ccb0"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Two-wheeled handcart loaded with sacks, its shafts resting on the ground. Long along X. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.well",
+      "category": "props",
+      "model": "models/props/well.glb",
+      "lods": [
+        {
+          "model": "models/props/well.lod1.glb",
+          "distance": 22,
+          "triangles": 204,
+          "bytes": 9624
+        }
+      ],
+      "dimensions": [
+        2.3,
+        2.7169,
+        1.7239
+      ],
+      "scale": 1,
+      "triangles": 452,
+      "bytes": 22864,
+      "sha256": "63c8059c2ef084a373f9da36ee4e5d6e37e323505d34d23d78fe586b544e5494",
+      "collision": null,
+      "materials": [
+        "#8b857a",
+        "#6e6a62",
+        "#151c1f",
+        "#6b4a2f",
+        "#8a6440",
+        "#3d3b38",
+        "#5b4636",
+        "#a88a5c"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Stone well with an oak winding frame, a shingled roof and a bucket. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.fence",
+      "category": "props",
+      "model": "models/props/fence.glb",
+      "lods": [],
+      "dimensions": [
+        2,
+        1,
+        0.12
+      ],
+      "scale": 1,
+      "triangles": 60,
+      "bytes": 5804,
+      "sha256": "1e2f3e2a571291c49a8ce9f45ef0b24c1497c91056c3f4d9784ae68474492a6e",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#8a6440",
+        "#7a5f45"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Two metre run of split-rail fence along X. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.lantern",
+      "category": "props",
+      "model": "models/props/lantern.glb",
+      "lods": [
+        {
+          "model": "models/props/lantern.lod1.glb",
+          "distance": 22,
+          "triangles": 88,
+          "bytes": 5884
+        }
+      ],
+      "dimensions": [
+        0.22,
+        0.59,
+        0.41
+      ],
+      "scale": 1,
+      "triangles": 148,
+      "bytes": 9124,
+      "sha256": "cb7e0906b64d81e470e9d02ab7fdcacfe588efe1ea909beaf15f4891cb31c156",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#e9b25a"
+      ],
+      "sockets": {
+        "flame": [
+          0,
+          0.19,
+          -0.105
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Iron wall lantern on a bracket, glazed in amber. Back to +Z, against a wall. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.torch",
+      "category": "props",
+      "model": "models/props/torch.glb",
+      "lods": [],
+      "dimensions": [
+        0.12,
+        0.5839,
+        0.3727
+      ],
+      "scale": 1,
+      "triangles": 100,
+      "bytes": 6716,
+      "sha256": "a448b4424111c20efb36c0e930a8ab2070941dc682ed35461f3c53f39ba04c07",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#6b4a2f",
+        "#2a2725"
+      ],
+      "sockets": {
+        "flame": [
+          0,
+          0.607236,
+          -0.143675
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Pitch torch in an iron wall sconce, leaning out from the wall. Back to +Z. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.brazier",
+      "category": "props",
+      "model": "models/props/brazier.glb",
+      "lods": [],
+      "dimensions": [
+        0.7,
+        1.1359,
+        0.7
+      ],
+      "scale": 1,
+      "triangles": 236,
+      "bytes": 11972,
+      "sha256": "d36f5dda93cb69c4cf485ad02d1cc4ca15ea6fc042602231108eb3938584de43",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#5a5752",
+        "#8a2f12",
+        "#2a2725"
+      ],
+      "sockets": {
+        "flame": [
+          0,
+          1.14,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Iron fire bowl on a tripod, heaped with glowing coals. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.stall",
+      "category": "props",
+      "model": "models/props/stall.glb",
+      "lods": [
+        {
+          "model": "models/props/stall.lod1.glb",
+          "distance": 22,
+          "triangles": 72,
+          "bytes": 5816
+        }
+      ],
+      "dimensions": [
+        2.96,
+        2.72,
+        1.88
+      ],
+      "scale": 1,
+      "triangles": 380,
+      "bytes": 23112,
+      "sha256": "c30c3d06d115072897540e034342d0ff2d31ea68102f2a89a1b8be1df486e045",
+      "collision": null,
+      "materials": [
+        "#6b4a2f",
+        "#8a6440",
+        "#7a5f45",
+        "#9c7a45",
+        "#9b2f24",
+        "#6f8a3a",
+        "#c28a4b",
+        "#3d3b38",
+        "#a68a5e"
+      ],
+      "sockets": {
+        "awning": [
+          0,
+          2.72,
+          0.94
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Market stall frame and counter with baskets, bread and crates. Back to +Z, against a wall; the cloth awning is drawn separately. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.bannerpole",
+      "category": "props",
+      "model": "models/props/bannerpole.glb",
+      "lods": [
+        {
+          "model": "models/props/bannerpole.lod1.glb",
+          "distance": 22,
+          "triangles": 72,
+          "bytes": 5524
+        }
+      ],
+      "dimensions": [
+        1.15,
+        4.34,
+        0.5
+      ],
+      "scale": 1,
+      "triangles": 114,
+      "bytes": 7896,
+      "sha256": "6aa9250ce972e054fa9148ca22638897bd7e0a6ddd7e9927a80f16ce63659212",
+      "collision": null,
+      "materials": [
+        "#8b857a",
+        "#6e6a62",
+        "#6b4a2f",
+        "#b08d3c"
+      ],
+      "sockets": {
+        "banner": [
+          0,
+          3.93,
+          -0.07
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Banner pole on a stone footing with a crossbar and brass finial; the cloth is drawn separately. Origin at the centre of its base."
+    },
+    {
+      "id": "prop.anvil",
+      "category": "props",
+      "model": "models/props/anvil.glb",
+      "lods": [
+        {
+          "model": "models/props/anvil.lod1.glb",
+          "distance": 22,
+          "triangles": 172,
+          "bytes": 10768
+        }
+      ],
+      "dimensions": [
+        3.0124,
+        0.975,
+        0.6778
+      ],
+      "scale": 1,
+      "triangles": 362,
+      "bytes": 20772,
+      "sha256": "6b2c121f2ff0ac3a500a1db6b825423a589560596299b39d171d8219178c88a1",
+      "collision": null,
+      "materials": [
+        "#8a6440",
+        "#6b4a2f",
+        "#7a5f45",
+        "#3d3b38",
+        "#b48a5a",
+        "#5a5752",
+        "#151c1f"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. Smith's corner: a work bench with hammer and tongs, an anvil on an oak stump and a quench tub. Back to +Z. Origin at the centre of its base."
     },
     {
       "id": "character.humanoid",

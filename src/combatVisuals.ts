@@ -24,14 +24,19 @@ const ink = "#192e40",
   aqua = "#24dcc2";
 // Held and dropped weapons come from the asset pipeline. Slot 0 is bare hands.
 const models = ["", "weapon.sword", "weapon.dagger", "weapon.bow"];
-// Harvest piles by what they yield: timber, stone, scrap, saltpetre, sulfur.
+// Harvest piles by what they yield: logs, dressed stone, iron scrap,
+// sacks of saltpetre and heaps of sulfur, one layer per harvest left.
 const piles: { [id: number]: string } = {
-  [ids.wood]: "#d78849",
-  [ids.stone]: "#b7c1cd",
-  [ids.metal]: "#478ba7",
-  [ids.saltpetre]: "#ece8dc",
-  [ids.sulfur]: "#e3c837",
+  [ids.wood]: "prop.logs",
+  [ids.stone]: "prop.stones",
+  [ids.metal]: "prop.ingots",
+  [ids.saltpetre]: "prop.sacks",
+  [ids.sulfur]: "prop.ore",
 };
+// Training dummies: leather pauldrons on the crossbar and straw-padded
+// arms that swing up on a wind-up.
+const leather = "#5b3a24",
+  straw = "#b99d5c";
 export function combatVisuals(
   mesh: (b: Box) => Mesh,
   scene: Scene,
@@ -100,16 +105,22 @@ export function combatVisuals(
   let muzzle: Point | undefined;
   const resources = sites.map((site) => {
     const { x, y, z } = site;
+    // The chest or pallet base is a solid box. Iron straps bind it.
+    const place = (id: string, dy: number, turn = 0, scale = 1) => {
+      const m = library.spawn(id);
+      m.position.set(x, y + dy, z);
+      m.rotation.y = turn;
+      m.scaling.set(scale, 1, scale);
+      return m;
+    };
     if (site.kind === "cache") {
-      const lid = mesh(box(x, y + 0.49, z, 1.2, 0.26, 0.9, gold));
-      mesh(box(x, y + 0.25, z - 0.45, 0.26, 0.23, 0.06, gold));
-      for (const side of [-1, 1])
-        mesh(box(x + side * 0.42, y + 0.19, z - 0.45, 0.09, 0.31, 0.04, steel));
-      return [lid];
+      place("prop.chest", 0);
+      // The lid goes once the chest is emptied.
+      return [place("prop.chestlid", 0.35)];
     }
-    const colour = piles[site.loot[0].id];
+    const id = piles[site.loot[0].id];
     return [0, 1, 2].map((i) =>
-      mesh(box(x, y + 0.44 + i * 0.17, z, 1.05 - i * 0.09, 0.16, 0.73, colour)),
+      place(id, 0.355 + i * 0.17, i % 2 ? Math.PI : 0, 1 - i * 0.08),
     );
   });
   const targets = [...bots, ...crates, ...breakables].map((b, i) => {
@@ -124,15 +135,25 @@ export function combatVisuals(
       dress.parent = root;
       dress.position.y = -b.h / 2;
     }
+    // Dummies and archery butts are dressed with the pipeline's models.
+    if (!prop) {
+      root.isVisible = false;
+      const dress = library.spawn(bot ? "prop.dummy" : "prop.butt");
+      dress.parent = root;
+      dress.position.y = -b.h / 2;
+    }
     const details = prop
       ? []
       : bot
         ? [
-            box(0, 0.58, -0.37, 0.84, 0.23, 0.11, ink),
-            box(0, 0.58, -0.44, 0.54, 0.06, 0.05, steel),
-            ...[-1, 1].map((s) => box(s * 0.62, 0.1, 0, 0.2, 0.69, 0.44, ink)),
+            ...[-1, 1].map((s) =>
+              box(s * 0.36, 0.43, 0, 0.26, 0.07, 0.3, leather),
+            ),
+            ...[-1, 1].map((s) =>
+              box(s * 0.62, 0.1, 0, 0.15, 0.69, 0.18, straw),
+            ),
           ]
-        : [-1, 1].map((s) => box(s * 0.48, 0, -0.73, 0.13, 1.44, 0.04, gold));
+        : [];
     const parts = details.map((d) => {
       const m = mesh(d);
       m.parent = root;

@@ -23,12 +23,12 @@ export const clock = (hour: number) => {
     String(minutes % 60).padStart(2, "0")
   );
 };
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
 ];
-const smooth = (t: number) => {
+export const smooth = (t: number) => {
   const k = Math.min(1, Math.max(0, t));
   return k * k * (3 - 2 * k);
 };
@@ -103,6 +103,54 @@ export function sky(hour: number, rain = 0): Sky {
 function unit(v: Rgb): Rgb {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
+}
+export const lin = (c: Rgb, k = 1): Rgb => [
+  c[0] ** 2.2 * k,
+  c[1] ** 2.2 * k,
+  c[2] ** 2.2 * k,
+];
+// What the renderer draws from the hour and the weather beyond the values
+// above: sky and fog colours in linear light, cloud tones and fog density.
+export function skyLook(s: Sky, rain: number) {
+  const height = s.sun[1];
+  // 1 with the sun on the horizon, 0 once it is well up.
+  const low = 1 - smooth(Math.abs(height) / 0.42);
+  // The sun reddens as it sinks.
+  const sunTint = mix([1, 0.93, 0.8], [1, 0.5, 0.2], low);
+  const above = smooth((height + 0.06) / 0.16);
+  const clear = 1 - 0.85 * rain;
+  // A golden haze on the horizon by day. Overcast skies stay grey.
+  const horizon = mix(
+    s.horizon,
+    [0.95, 0.84, 0.68],
+    (0.22 + 0.25 * low) * s.daylight * (1 - rain),
+  );
+  return {
+    horizon,
+    zenith: s.zenith,
+    // Linear, high dynamic range: the disc runs well past white for bloom.
+    sun: lin(sunTint, 3.2 * above * clear),
+    // Inscattering towards the sun, on the sky's horizon and in the fog.
+    glow: lin(sunTint, (0.12 + 0.75 * low) * above * clear),
+    cloudLit: mix(
+      lin([0.12, 0.14, 0.2]),
+      lin(
+        mix(
+          mix([1, 1, 1], sunTint, 0.55 + 0.4 * low),
+          [0.62, 0.64, 0.68],
+          rain,
+        ),
+      ),
+      s.daylight,
+    ),
+    cloudShade: mix(
+      lin([0.04, 0.05, 0.08]),
+      lin(mix(mix(s.zenith, [0.55, 0.55, 0.6], 0.6), [0.33, 0.35, 0.39], rain)),
+      s.daylight,
+    ),
+    // Fog thickens in rain and a little at dawn and dusk.
+    density: 0.0048 + 0.003 * low * s.daylight + 0.011 * rain,
+  };
 }
 export const skyLabel = (s: Sky) =>
   s.night > 0.6

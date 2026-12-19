@@ -14,6 +14,15 @@ const builds = {
   Archer: { height: 1.76, shoulders: 0.96 },
   Elite: { height: 1.96, shoulders: 1.16 },
 };
+// Medieval kit by role: kettle helms and tabards for the watch, a hood for
+// the archer, a straw hat for townsfolk, and a crested helm for the elite.
+const iron = "#3d3b38",
+  ironWorn = "#5a5752",
+  tabards: { [role: string]: string } = {
+    Guard: "#2c4a73",
+    Melee: "#8e2a22",
+    Elite: "#b8862b",
+  };
 // Seconds a defeated figure stays on the ground before it is removed.
 const linger = 2.6;
 export function patrolVisuals(
@@ -60,7 +69,33 @@ export function patrolVisuals(
     }
     if (a.role === "Melee") {
       hand.rotation.x = 0.7;
-      part(box(0, 0, 0.45, 0.075, 0.08, 0.9, "#c6d9de"), hand);
+      part(box(0, 0, 0.5, 0.06, 0.07, 0.86, "#c6d9de"), hand);
+      part(box(0, 0, 0.05, 0.26, 0.05, 0.05, "#b08d3c"), hand);
+      // A round-topped shield on the off arm.
+      const arm = figure.socket("LeftLowerArm", -0.08, -0.12, 0);
+      part(box(0, 0, 0, 0.04, 0.5, 0.4, tabards.Melee), arm);
+      part(box(-0.025, 0, 0, 0.02, 0.1, 0.1, ironWorn), arm);
+    }
+    const head = figure.socket("Head");
+    if (a.role === "Archer")
+      part(box(0, 0.15, -0.02, 0.29, 0.27, 0.27, "#3f4f2c"), head);
+    else if (a.role === "Civilian") {
+      part(box(0, 0.255, 0, 0.42, 0.025, 0.42, "#b99d5c"), head);
+      part(box(0, 0.29, 0, 0.24, 0.06, 0.24, "#b99d5c"), head);
+    } else {
+      // A kettle helm: a brim and a crown, crested for the elite.
+      part(box(0, 0.255, 0, 0.37, 0.025, 0.37, iron), head);
+      part(box(0, 0.3, 0, 0.27, 0.08, 0.28, ironWorn), head);
+      if (a.role === "Elite")
+        part(box(0, 0.37, 0, 0.05, 0.07, 0.24, gold), head);
+    }
+    const tabard = tabards[a.role];
+    if (tabard) {
+      // Hung in front: the pack is on the back.
+      part(
+        box(0, -0.02, 0.145, 0.32, 0.56, 0.02, tabard),
+        figure.socket("Chest"),
+      );
     }
     if (a.role === "Elite")
       part(box(0, 0.2, 0, 0.6, 0.12, 0.34, gold), figure.socket("Chest"));

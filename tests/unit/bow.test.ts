@@ -51,6 +51,22 @@ it("looses a quick, weaker snap shot on a tap", () => {
   run(15);
   expect(bot.hp).toBe(45);
 });
+it("still looses a tap made while the next arrow is nocking", () => {
+  const { c, run } = range();
+  const before = c.pack.count(ids.arrows);
+  run(1, "Fire");
+  run(1);
+  expect(c.arrows.length).toBe(1);
+  // Straight after the shot the bow is still recovering and nocking.
+  run(2);
+  run(1, "Fire");
+  run(1);
+  expect(c.arrows.length).toBe(1);
+  run(60);
+  // Only once.
+  run(120);
+  expect(before - c.pack.count(ids.arrows)).toBe(2);
+});
 it("hits harder, faster and further from a full draw, capped", () => {
   const { c, run, bot, names } = range();
   run(fullDraw * 3, "Aim");

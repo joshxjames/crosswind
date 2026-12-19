@@ -124,7 +124,7 @@ export function installSites() {
   for (const b of bases) if (!solids.includes(b)) solids.push(b);
 }
 const bases = sites.map((s) =>
-  box(s.x, s.y + 0.175, s.z, 1.18, 0.35, 0.86, "#294659"),
+  box(s.x, s.y + 0.175, s.z, 1.18, 0.35, 0.86, "#4a3423"),
 );
 const distance = (p: Point, q: Point) =>
   Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
