@@ -2,7 +2,9 @@ import { solids, waters, type Box, type Water } from "./world";
 import { tick, traversal, surface, timed, rollTuning } from "./traversal";
 export { camera } from "./camera";
 export const dt = 1 / 60;
-const radius = 0.32;
+// The capsule's radius. Its round foot rests on the corner of a top it has
+// walked part way off (see bounds below).
+export const radius = 0.32;
 export const spawn = () => ({
   x: 0,
   y: 0,
@@ -35,6 +37,9 @@ export const spawn = () => ({
   flipped: false,
   // Ticks into the belly skid after diving prone.
   lie: 0,
+  // A flying attack holds the speed it was carried at through the air: the
+  // steering leaves it be until the feet are down.
+  coast: false,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -366,6 +371,7 @@ export function move(
   // The traversal tick ends a slide that reached its longest time.
   if (wasSliding && p.tr.action !== "Slide") p.slideCool = slideTuning.cooldown;
   if (held) {
+    p.coast = false;
     endSlide(p);
     settle(p);
     // Holding on or riding gives the blink back for the next jump.
@@ -386,6 +392,7 @@ export function move(
       p.y > w.floor - 0.5,
   );
   if (pool) {
+    p.coast = false;
     endSlide(p);
     settle(p);
     if (prone(p)) t.action = "";
@@ -395,6 +402,7 @@ export function move(
   breathe(p, false);
   // Already in the air, a jump press is a blink. It cuts a flip short.
   if (!p.grounded && jump) {
+    p.coast = false;
     const warps = t.warps;
     blink(p, yaw);
     if (t.warps !== warps) p.flip = 0;
@@ -550,8 +558,8 @@ export function move(
   } else if (rising) {
     p.vx *= 0.8;
     p.vz *= 0.8;
-  } else if (!flatDive) {
-    // A prone dive keeps its line through the air.
+  } else if (!flatDive && !(p.coast && !p.grounded)) {
+    // A prone dive keeps its line through the air, as does a flying attack.
     p.vx += dx * rate;
     p.vz += dz * rate;
   }
@@ -626,7 +634,7 @@ export function move(
     }
   }
   p.grounded = p.vy <= 0 && next <= floor + (p.grounded ? 0.28 : 0);
-  if (p.grounded) t.blinked = false;
+  if (p.grounded) t.blinked = p.coast = false;
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;

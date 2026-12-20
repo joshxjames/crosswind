@@ -1,6 +1,6 @@
 import type { Motion } from "./animator";
 import type { Combat } from "./combat";
-import type { Player } from "./controller";
+import { radius, type Player } from "./controller";
 import type { Agent } from "./patrol";
 import {
   index,
@@ -92,6 +92,7 @@ export class PlayerDriver {
       m.upper = c.move.clip;
       m.scrub = 1 - c.swing / c.move.ticks;
       m.legs = c.move.body ? 1 : Math.max(0, 1 - m.speed / 1.5);
+      if (c.move.carry) m.legs = carriedLegs(c, c.move);
     } else if (c.swing && !ranged) {
       m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
       m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);
@@ -101,6 +102,19 @@ export class PlayerDriver {
     } else if (ranged) m.upper = "aim";
     return m;
   }
+}
+// A flying kick takes the legs over from the stride it starts in through
+// its planted take-off, and once the feet are down again hands them back
+// to the run over a few ticks instead of holding its own landing.
+function carriedLegs(c: Combat, move: NonNullable<Combat["move"]>) {
+  const at = move.ticks - c.swing,
+    smooth = (u: number) => u * u * (3 - 2 * u);
+  const into = smooth(
+    Math.min(1, (at + 1) / (Math.max(move.rise ?? 0, 3) + 3)),
+  );
+  const out =
+    c.touchdown < 0 ? 1 : 1 - smooth(Math.min(1, (at - c.touchdown) / 6));
+  return Math.min(into, out);
 }
 export class AgentDriver {
   private travelled = 0;
@@ -168,6 +182,34 @@ export function floorAt(x: number, z: number, y: number, step = 0.45) {
   }
   return best;
 }
+// The top whose edge the capsule rests on, when it does. Part way off a
+// top, the capsule's round foot rides down the corner, so the controller
+// puts the player up to its radius out from the edge and up to 0.2 m below
+// the top before the fall begins. Returns how far the top is above `y` and
+// the shortest way in to it, or nothing when the centre stands on a floor.
+export function edgeAt(x: number, z: number, y: number) {
+  if (floorAt(x, z, y, 0.002) >= y - 0.002) return;
+  let best: { rise: number; x: number; z: number } | undefined;
+  for (const b of solids) {
+    if (b.angle) continue;
+    const side = b.cross ? z - b.z : x - b.x,
+      run = b.cross ? x - b.x : z - b.z,
+      out = Math.max(0, Math.abs(side) - b.w / 2),
+      along = Math.max(0, Math.abs(run) - b.d / 2),
+      gap = Math.hypot(out, along);
+    if (gap <= 0 || gap >= radius) continue;
+    const top = b.y + b.h / 2,
+      rest = top - radius + Math.sqrt(radius * radius - gap * gap);
+    if (Math.abs(rest - y) > 0.002 || (best && top - y <= best.rise)) continue;
+    // In along the side and run axes, then to world x and z.
+    const a = -Math.sign(side) * out,
+      c = -Math.sign(run) * along;
+    best = b.cross
+      ? { rise: top - y, x: c, z: a }
+      : { rise: top - y, x: a, z: c };
+  }
+  return best;
+}
 type Stance = { x: number; y: number; z: number; facing: number };
 const toWorld = (s: Stance, v: Vec): Vec => [
   s.x + v[0] * Math.cos(s.facing) + v[2] * Math.sin(s.facing),
@@ -191,9 +233,14 @@ const planted = new Set([
 const feet = [index.LeftFoot, index.RightFoot];
 // Foot placement: each foot follows the surface beneath it and the hips sink
 // far enough for the lower foot to reach. Level ground leaves the pose alone.
+// Part way off an edge the figure is drawn standing on the top, drawn in
+// over the edge, rather than sunk below it with the capsule.
 export class Grounding {
   private offset = [0, 0];
   private weight = 0;
+  // The figure's offset onto the top whose edge the capsule rests on: world
+  // x, height and world z.
+  private edge: Vec = [0, 0, 0];
   apply(
     rig: Rig,
     pose: Pose,
@@ -207,12 +254,23 @@ export class Grounding {
     this.weight += (want - this.weight) * k;
     if (this.weight < 0.01) {
       this.offset = [0, 0];
+      this.edge = [0, 0, 0];
       return;
     }
+    const e = on ? edgeAt(s.x, s.z, s.y) : undefined,
+      goal = e ? [e.x, e.rise, e.z] : [0, 0, 0];
+    this.edge = this.edge.map((v, i) => v + (goal[i] - v) * k) as Vec;
+    const [ex, lift, ez] = this.edge.map((v) => v * this.weight),
+      c = Math.cos(s.facing),
+      n = Math.sin(s.facing),
+      y = s.y + lift;
+    pose.root[0] += ex * c - ez * n;
+    pose.root[1] += lift;
+    pose.root[2] += ex * n + ez * c;
     const solved = solve(rig, pose);
     feet.forEach((foot, i) => {
       const [x, , z] = toWorld(s, solved.at[foot]);
-      let rise = floorAt(x, z, s.y) - s.y;
+      let rise = floorAt(x, z, y) - y;
       // Over a drop the foot keeps its animated height.
       if (!Number.isFinite(rise) || rise < -0.45) rise = 0;
       this.offset[i] += (rise - this.offset[i]) * k;

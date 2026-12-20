@@ -1,3 +1,12 @@
+# Blink burst, foot-placed gaits, roof feet, smooth flying kick and air kick
+
+- Blink: at the arrival point, streaks and mist rush inward for 0.12 s around a growing core, then a flash, an expanding ring and outward wisps; the figure grows back from a thin streak with a slight overshoot (src/blinkLook.ts, effects.ts). The vanish point gets a small inward burst only when the camera is over 3 m from it, because the camera jumps to the destination. The blink sound is an inward rush then a burst. Gameplay is unchanged.
+- Gaits (src/locomotion.ts): walk, a new jog, run and sprint are built from foot placement for each model's own legs: pinned heel-to-toe stance, swing through heel recovery and knee drive, flight phase at jog and faster, counter-rotating pelvis and chest, arms against the opposite leg, lean rising with speed. Stance sliding fell from 0.4–1.2 m/s to under 0.1 m/s. The fallback humanoid.glb budget is now 1152 KiB for the denser keys.
+- Roof feet: drawn-only boxes over walkable tops (gilt tower caps 15 cm proud, stall stripes, skywalk and yard strips) now sit at most 4 mm above them (`skin` in world.ts), and a capsule resting on a roof corner is drawn up onto the edge. tests/unit/roofs.test.ts checks about 330 roofs and their edges.
+- Flying kick: the last stride plants and springs, one take-off impulse, a ballistic arc with no facing snap, and a landing on a running stride. A melee attack in the air at 4.5 m/s or faster (without C) is now a mid-air kick that keeps the jump's speed and arc; slower, or with C held, it is the hammer fist, drop stab or plunge, which now shed speed over several ticks.
+
+Not checked in play: how the blink sounds, the gait transitions into slide, roll, vault and climb, kicking off roofs. The flying kick always springs off the left foot.
+
 # Imported CC0 kits: integration
 
 The three sections below landed together: Quaternius characters and outfits on our rig, house fronts from the Medieval Village MegaKit, and props from the Fantasy Props MegaKit, the village kit and KayKit. Raw downloads live in vendor/ (git-ignored); only converted models and downscaled textures are committed, and every one is listed with its source in docs/ASSET_LICENSES.md.

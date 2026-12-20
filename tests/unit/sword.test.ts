@@ -31,6 +31,7 @@ import {
   slash3,
   swordMoves,
 } from "../../src/moves/sword";
+import { flyingRise } from "../../src/moves/kicks";
 
 beforeEach(restoreRange);
 afterEach(restoreRange);
@@ -174,7 +175,13 @@ it("flying-kicks forward from a sprint", () => {
   move(p, keys, 0, false);
   c.step(p, new Set([...keys, "Fire"]), 0, 0, p);
   expect(c.move).toBe(flyingKick);
-  expect(p.vz).toBeGreaterThan(before + 2);
+  // No sudden burst across the ground: the stride plants, then one push off.
+  expect(p.vz).toBeCloseTo(before, 5);
+  for (let i = 0; i < flyingRise; i++) {
+    move(p, keys, 0, false);
+    c.step(p, keys, 0, 0, p);
+  }
+  expect(p.vz).toBeGreaterThan(before + 1);
   expect(p.grounded).toBe(false);
   // Let go of the keys: the leap still carries the player on further than
   // a sprinter coming to a stop.
@@ -186,9 +193,11 @@ it("flying-kicks forward from a sprint", () => {
     move(stop, new Set(), 0, false);
   }
   expect(p.z - from).toBeGreaterThan(stop.z - from + 0.3);
-  // The kick owns the legs even on the move.
+  // The kick owns the legs even on the move, in the air.
+  Object.assign(p, { grounded: false, vy: 1 });
   c.move = flyingKick;
   c.swing = 10;
+  c.touchdown = -1;
   const m = new PlayerDriver().motion(1 / 60, p, c, 0);
   expect(m.upper).toBe("swordFlyingKick");
   expect(m.legs).toBe(1);
@@ -199,10 +208,20 @@ it("plunges from the air and strikes on touching down", () => {
   p.state = "Fall";
   p.vy = 1;
   p.vx = 6;
-  run(1, "Fire");
+  // Moving this fast it takes crouch held to choose the plunge.
+  run(1, "Fire", "KeyC");
   expect(c.move).toBe(plunge);
   expect(p.vy).toBeLessThan(-8);
-  // Falling all but straight down: no landing roll.
+  // Shedding the speed across over a few ticks, not at once, to fall all
+  // but straight down: no landing roll.
+  expect(Math.hypot(p.vx, p.vz)).toBeGreaterThan(3);
+  let was = Math.hypot(p.vx, p.vz);
+  for (let i = 0; i < 6; i++) {
+    run(1);
+    const v = Math.hypot(p.vx, p.vz);
+    expect(was - v).toBeLessThan(2);
+    was = v;
+  }
   expect(Math.hypot(p.vx, p.vz)).toBeLessThanOrEqual(1.5);
   // Held short of the blow however long the fall.
   run(60);

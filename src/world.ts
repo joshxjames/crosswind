@@ -22,6 +22,10 @@ export const box = (
   colour: string,
   angle = 0,
 ): Box => ({ x, y, z, w, h, d, colour, angle });
+// The most that paint drawn over a top the player stands on (stripes,
+// plates, edge bands) may rise above it: enough to keep it from flickering
+// with the top, too little to bury the feet.
+export const skin = 0.004;
 const ice = "#cedae0",
   stone = "#8ca0af",
   dark = "#475f74",
@@ -99,7 +103,7 @@ for (const b of solids.slice(1, 9)) {
   decor.push(
     box(
       b.x,
-      b.y + b.h / 2 + 0.01,
+      b.y + b.h / 2 + skin - 0.015,
       b.z - b.d / 2 + 0.11,
       b.w,
       0.03,

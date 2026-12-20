@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1023452,
-      "sha256": "b9169701ac00fae6835eaa408c001479bd9ab5f4b466d728d86e5e0c87f8652c",
+      "bytes": 1117728,
+      "sha256": "f9630ce035318636b17f4510860e4bd536e697c64e5219152c698c0791ad0449",
       "collision": null,
       "materials": [
         "vertex"
@@ -683,6 +683,7 @@
       "animations": [
         "idle",
         "walk",
+        "jog",
         "run",
         "sprint",
         "crouchWalk",
@@ -736,6 +737,7 @@
         "swordTeep",
         "swordSideKick",
         "swordFlyingKick",
+        "swordAirKick",
         "swordSlash1",
         "swordSlash1b",
         "swordSlash2",
@@ -746,6 +748,7 @@
         "daggerTeep",
         "daggerSpinKick",
         "daggerFlyingKick",
+        "daggerAirKick",
         "daggerStab",
         "daggerSlash",
         "daggerBackhand",
@@ -759,6 +762,7 @@
         "fistAxeKick",
         "fistSpinKick",
         "fistFlyingKick",
+        "fistAirKick",
         "fistJab",
         "fistCross",
         "fistHook",

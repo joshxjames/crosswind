@@ -265,15 +265,18 @@ it("plays combat on the upper body without disturbing the legs", () => {
     const moved = angle(plain.pose.q[i], armed.pose.q[i]);
     if (upperMask[i] === 0) expect(moved, name).toBeLessThan(1e-9);
   });
+  // The guard takes the sword arm up and across, whatever the stride. (The
+  // shoulder rather than the elbow: running, the elbow already bends near
+  // the guard's angle.)
   expect(
-    angle(plain.pose.q[index.RightLowerArm], armed.pose.q[index.RightLowerArm]),
+    angle(plain.pose.q[index.RightUpperArm], armed.pose.q[index.RightUpperArm]),
   ).toBeGreaterThan(0.5);
   expect(armed.pose.root).toEqual(plain.pose.root);
   // The action fades out instead of snapping back.
   armed.update(1 / 60, moving);
   const fading = angle(
-    plain.pose.q[index.RightLowerArm],
-    armed.pose.q[index.RightLowerArm],
+    plain.pose.q[index.RightUpperArm],
+    armed.pose.q[index.RightUpperArm],
   );
   run(plain, moving, 1 / 60);
   expect(fading).toBeGreaterThan(0.3);

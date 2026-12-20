@@ -332,11 +332,17 @@ export const recipes: { [name: string]: Recipe } = {
   mantle: {
     layers: [noise(400, 900, 0.22, 0.9, "bandpass", 1, { attack: 0.06 })],
   },
+  // The blink, timed with its look (blinkLook): an inward rush that swells
+  // and is cut off as the mist collapses, then the burst where the player
+  // reappears, a soft thump under a falling hiss and a glassy ring.
   blink: {
     layers: [
-      noise(3200, 900, 0.3, 0.7, "bandpass", 2, { attack: 0.02 }),
-      tone("sine", 1400, 500, 0.25, 0.2),
-      tone("sine", 2100, 700, 0.2, 0.12, { delay: 0.04 }),
+      noise(400, 2600, 0.03, 0.75, "bandpass", 1.6, { attack: 0.1 }),
+      tone("sine", 220, 640, 0.03, 0.12, { attack: 0.1 }),
+      noise(2800, 450, 0.42, 0.85, "bandpass", 1.1, { delay: 0.12 }),
+      tone("sine", 150, 48, 0.24, 0.55, { delay: 0.12 }),
+      tone("triangle", 1760, 1180, 0.38, 0.09, { delay: 0.125 }),
+      tone("sine", 2640, 1990, 0.3, 0.05, { delay: 0.14 }),
     ],
   },
   whoosh: {

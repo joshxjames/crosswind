@@ -7,6 +7,7 @@ import {
   type Vec,
 } from "./skeleton";
 import { moves } from "./moves/index";
+import { gaitSource } from "./locomotion";
 
 // Authored keyframes. Angles are degrees as [x, y, z] per joint, root is the
 // hip offset in metres for the 1.81 m reference figure. Joints left out of a
@@ -51,7 +52,7 @@ export type Clip = {
   tracks: Track[];
 };
 const joints = Object.keys(short) as Joint[];
-function compile(name: string, s: Source): Clip {
+export function compile(name: string, s: Source): Clip {
   return {
     name,
     seconds: s.seconds,
@@ -380,48 +381,10 @@ const sources: { [name: string]: Source } = {
       },
     ],
   },
-  walk: {
-    seconds: 0.95,
-    loop: true,
-    pace: 3,
-    events: steps,
-    keys: gait({
-      stride: 24,
-      lift: 36,
-      arms: 18,
-      elbow: 12,
-      lean: 3,
-      bounce: 0.02,
-    }),
-  },
-  run: {
-    seconds: 0.64,
-    loop: true,
-    pace: 6,
-    events: steps,
-    keys: gait({
-      stride: 38,
-      lift: 72,
-      arms: 40,
-      elbow: 72,
-      lean: 11,
-      bounce: 0.045,
-    }),
-  },
-  sprint: {
-    seconds: 0.5,
-    loop: true,
-    pace: 9,
-    events: steps,
-    keys: gait({
-      stride: 50,
-      lift: 98,
-      arms: 56,
-      elbow: 88,
-      lean: 20,
-      bounce: 0.06,
-    }),
-  },
+  walk: gaitSource("walk"),
+  jog: gaitSource("jog"),
+  run: gaitSource("run"),
+  sprint: gaitSource("sprint"),
   crouchWalk: {
     seconds: 0.9,
     loop: true,

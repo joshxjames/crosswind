@@ -139,7 +139,16 @@ export const flyingKick = kick("flyingKick", "dagger", {
   reach: 1.15,
   recover: 32,
   cost: 12,
-  lunge: 3,
+  lunge: 1.5,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
+// In the air on the move: the same kick, carried on by the jump.
+export const airKick = kick("airKick", "dagger", {
+  damage: 1.55,
+  reach: 1.15,
+  recover: 30,
+  cost: 12,
   cue: "swingHeavy",
   label: "Flying kick",
 });
@@ -151,11 +160,12 @@ export const daggerMoves: Moveset = {
   heavy: [double, spin],
   link: [teep, spinKick],
   run: flyingKick,
+  aerial: airKick,
   air: drop,
 };
 
 export const dagger: { [name: string]: Source } = {
-  ...kickClips("dagger", ready, ["teep", "spinKick", "flyingKick"]),
+  ...kickClips("dagger", ready, ["teep", "spinKick", "flyingKick", "airKick"]),
   // A straight, fast thrust from the waist, the left hand drawn back.
   daggerStab: {
     seconds: 0.13,

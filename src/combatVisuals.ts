@@ -266,7 +266,8 @@ export function combatVisuals(
     p: Player,
     c: Combat,
     pitch: number,
-    palm: { at: Point; turn: Quat },
+    // `scale` shrinks the held weapon with the figure, as in a blink.
+    palm: { at: Point; turn: Quat; scale?: number },
   ) => {
     resources.forEach((parts, i) =>
       parts.forEach((m, n) => m.setEnabled(c.pack.remaining[i] > n)),
@@ -324,6 +325,7 @@ export function combatVisuals(
           (p.facing * 180) / Math.PI,
         );
     hand.position.set(palm.at.x, palm.at.y, palm.at.z);
+    hand.scaling.setAll(palm.scale ?? 1);
     (hand.rotationQuaternion ??= new Quaternion()).set(q[0], q[1], q[2], q[3]);
     // The arrow's place on the bow, relative to the player, to shoot from.
     const tip = rotate(q, muzzles[c.slot] as [number, number, number]);

@@ -61,8 +61,8 @@ export const structureDamage: { [k in Source]: number } = {
 type Damage = { target: Target; amount: number; source?: Source; at?: Point };
 // One authored melee move. A weapon with a move set plays these in place of
 // the shared light and heavy swings: its combo in order, a heavy, a heavy
-// linked straight off the combo's last blow, a flying kick from a sprint and
-// an attack in the air.
+// linked straight off the combo's last blow, a flying kick from a sprint, a
+// kick carried by a jump on the move and a downward attack in the air.
 export type Move = {
   // Upper-body clip played through the swing, scrubbed by its progress.
   clip: string;
@@ -82,8 +82,14 @@ export type Move = {
   cost?: number;
   // Forward speed given at the start, in metres per second.
   lunge?: number;
-  // Upward speed given at the start on the ground: the move leaps.
+  // Upward speed given on the ground: the move leaps, `rise` ticks after
+  // its start (else at once), the lunge going with it as one push off.
   leap?: number;
+  rise?: number;
+  // The horizontal speed the move is carried at holds through the air until
+  // the feet are down: the steering does not slow or turn it, and the blow
+  // goes the way the body travels rather than the way the camera looks.
+  carry?: boolean;
   // Downward speed given at the start of an attack in the air.
   slam?: number;
   // The blow waits for the feet to touch down, and takes the landing.
@@ -106,8 +112,15 @@ export type Moveset = {
   link?: Pick;
   // From a sprint.
   run?: Pick;
+  // In the air moving at `aerialSpeed` or more, crouch not held: it keeps the
+  // jump's speed and arc and lands running.
+  aerial?: Pick;
+  // In the air otherwise, slow or with crouch held: down onto the mark.
   air?: Pick;
 };
+// Ground speed in metres per second above which an attack in the air is the
+// aerial one: a run (6) or sprint (9) jump, not a walk or a standing hop.
+export const aerialSpeed = 4.5;
 // Move sets by weapon name. Weapons without one use the shared swings.
 export const movesets: { [weapon: string]: Moveset | undefined } = {
   Dagger: daggerMoves,
@@ -237,6 +250,15 @@ export class Combat {
   heavy = false;
   // The move set move under way, and the ticks of its blows still to land.
   move?: Move;
+  // For a carried move: whether its leap has gone, whether it has been in
+  // the air, and the tick of it the feet came down on, else -1.
+  private leapt = false;
+  private flew = false;
+  touchdown = -1;
+  // Speed across the ground as the move began.
+  private entry = 0;
+  // Crouch held this tick: an attack in the air goes down onto the mark.
+  private crouched = false;
   private blows: number[] = [];
   private turns = new Map<Move[], number>();
   feedback = "";
@@ -533,10 +555,17 @@ export class Combat {
   }
   // A move from the weapon's set: the combo in order, unless the player is
   // in the air or sprinting or sliding, which have their own attacks. A
-  // heavy straight off the combo's last blow is its link.
+  // heavy straight off the combo's last blow is its link. In the air a jump
+  // on the move kicks on with the jump; slow, or with crouch held, the
+  // attack goes down onto the mark.
   private perform(p: Player, yaw: number, set: Moveset, heavy: boolean) {
     const w = this.weapon;
-    const air = !heavy && !p.grounded ? set.air : undefined,
+    const aloft = !heavy && !p.grounded,
+      aerial =
+        aloft && !this.crouched && Math.hypot(p.vx, p.vz) >= aerialSpeed
+          ? set.aerial
+          : undefined,
+      air = aerial ?? (aloft ? set.air : undefined),
       run =
         !heavy && !air && ["Sprint", "Slide"].includes(p.state)
           ? set.run
@@ -572,16 +601,21 @@ export class Combat {
     this.cooldown = move.recover ?? Math.round(w.interval * (heavy ? 1.65 : 1));
     this.window = this.cooldown + 30;
     this.cue(move.cue ?? (heavy ? "swingHeavy" : "whoosh"), p);
-    p.facing = yaw;
-    if (move.lunge) {
+    this.leapt = this.flew = false;
+    this.touchdown = -1;
+    this.entry = Math.hypot(p.vx, p.vz);
+    // A carried move goes the way the body is already travelling, turning
+    // with it; anything else turns at once to the camera.
+    if (!move.carry) p.facing = yaw;
+    if (move.lunge && !move.leap) {
       p.vx += Math.sin(yaw) * move.lunge;
       p.vz += Math.cos(yaw) * move.lunge;
     }
     if (move.slam && !p.grounded) p.vy = Math.min(p.vy, -move.slam);
-    // A leap leaves the ground as a jump would, with no flip on the way.
-    if (move.leap && p.grounded) {
-      p.vy = Math.max(p.vy, move.leap);
-      p.grounded = false;
+    if (move.carry && !p.grounded) {
+      p.coast = true;
+      // No front flip through a kick.
+      p.flip = 0;
       p.flipped = true;
     }
     this.notify(move.label ?? (heavy ? "Heavy strike" : "Combo " + n));
@@ -597,6 +631,8 @@ export class Combat {
   // Land the blows of the move under way whose tick has come.
   private land(p: Player, yaw: number) {
     const m = this.move;
+    if (m && this.swing) this.carried(p, m);
+    if (m?.carry) yaw = p.facing;
     // A plunge holds just short of its blow until the feet are down, falling
     // all but straight so the landing is no roll, then strikes on the spot.
     if (m?.plunge && this.blows.length) {
@@ -604,10 +640,13 @@ export class Combat {
       if (!p.grounded) {
         this.swing = Math.max(this.swing, hold + 1);
         this.cooldown = Math.max(this.cooldown, 1);
-        const v = Math.hypot(p.vx, p.vz);
-        if (v > 1.5) {
-          p.vx *= 1.5 / v;
-          p.vz *= 1.5 / v;
+        // Shed the speed across over a few ticks, not in one: no more than
+        // 70% of it is left after each tick of the move.
+        const v = Math.hypot(p.vx, p.vz),
+          most = Math.max(1.5, this.entry * 0.7 ** (m.ticks - this.swing + 1));
+        if (v > most) {
+          p.vx *= most / v;
+          p.vz *= most / v;
         }
         return;
       }
@@ -622,6 +661,30 @@ export class Combat {
       if (this.strike(p, yaw, range, amount, m.arc))
         if (m.impact) this.cue(m.impact, p);
     }
+  }
+  // The leap of a move that leaps, once its planted stride is done: up and on
+  // as one push off the ground, the lunge along the way the body faces. Off
+  // the ground, a carried move holds its speed until the feet are down.
+  private carried(p: Player, m: Move) {
+    const at = m.ticks - this.swing;
+    if (m.leap && !this.leapt && at >= (m.rise ?? 0)) {
+      this.leapt = true;
+      // Run off an edge in the stride: it is a kick in the air already.
+      if (p.grounded) {
+        p.vy = Math.max(p.vy, m.leap);
+        p.grounded = false;
+        // A leap leaves the ground as a jump would, with no flip on the way.
+        p.flipped = true;
+        if (m.lunge) {
+          p.vx += Math.sin(p.facing) * m.lunge;
+          p.vz += Math.cos(p.facing) * m.lunge;
+        }
+      }
+    }
+    if (!m.carry) return;
+    if (!p.grounded) {
+      this.flew = p.coast = true;
+    } else if (this.flew && this.touchdown < 0) this.touchdown = at;
   }
   // A melee blow at everything in front within range. True if it struck.
   strike(p: Player, yaw: number, range: number, amount: number, arc = 0.58) {
@@ -937,9 +1000,17 @@ export class Combat {
       )
         this.parryLock = parryLockout;
       if (!this.guard) this.parried = false;
-      if (this.guard || this.swing || keys.has("Aim") || this.pulling)
+      // A carried move keeps facing the way it travels.
+      const carried = this.swing && this.move?.carry;
+      if (
+        this.guard ||
+        (this.swing && !carried) ||
+        keys.has("Aim") ||
+        this.pulling
+      )
         p.facing = yaw;
       const heavy = melee && tap("KeyH");
+      this.crouched = keys.has("KeyC");
       if (
         !bow &&
         !this.cooldown &&

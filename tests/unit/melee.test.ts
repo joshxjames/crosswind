@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
+  aerialSpeed,
   Combat,
   movesets,
   restoreRange,
@@ -11,11 +12,18 @@ import { clips } from "../../src/clips";
 import { Animator, sample } from "../../src/animator";
 import { PlayerDriver } from "../../src/characterMotion";
 import { move, spawn as start } from "../../src/controller";
-import { index, makeRig, restPose, rotate, solve } from "../../src/skeleton";
+import {
+  index,
+  makeRig,
+  restPose,
+  rotate,
+  solve,
+  type Pose,
+} from "../../src/skeleton";
 import { daggerMoves } from "../../src/moves/dagger";
 import { fistMoves, frontKick } from "../../src/moves/fists";
 import { swordMoves } from "../../src/moves/sword";
-import { flyingLeap } from "../../src/moves/kicks";
+import { flyingLeap, flyingRise } from "../../src/moves/kicks";
 
 beforeEach(restoreRange);
 afterEach(restoreRange);
@@ -24,7 +32,9 @@ const fists = weapons.findIndex((w) => w.name === "Fists"),
   dagger = weapons.findIndex((w) => w.name === "Dagger"),
   sword = weapons.findIndex((w) => w.name === "Sword");
 const every = (s: Moveset) =>
-  [...s.combo, s.heavy, s.link, s.run, s.air].flat().filter(Boolean) as Move[];
+  [...s.combo, s.heavy, s.link, s.run, s.aerial, s.air]
+    .flat()
+    .filter(Boolean) as Move[];
 const all = [...every(fistMoves), ...every(daggerMoves)];
 // Every kick of every weapon, the sword's too.
 const kicks = [
@@ -142,8 +152,12 @@ it.each([
   p.state = "Sprint";
   run(1, "Fire");
   expect(c.move?.clip).toBe(dash);
-  // A leap that carries the player on along the facing (+z here).
-  expect(p.vz).toBeGreaterThan(2);
+  // The last stride plants first, then a leap that carries the player on
+  // along the facing (+z here).
+  expect(p.grounded).toBe(true);
+  expect(p.vy).toBe(0);
+  run(flyingRise);
+  expect(p.vz).toBeGreaterThan(1);
   expect(p.vy).toBe(flyingLeap);
   expect(p.grounded).toBe(false);
   expect(c.combo).toBe(0);
@@ -334,23 +348,38 @@ it.each([
     expect(kick.clip).toBe(clip);
     expect(kick.body).toBe(true);
     expect(kick.limb).toBe("footR");
-    expect(p.vz).toBeGreaterThan(pace + 2);
-    // Off the ground at once, and still in the air when the blow lands.
-    for (let i = 1; i < kick.hits[0]; i++) tick(keys);
+    // A planted stride, then off the ground in one push: up and a little
+    // on from the sprint, no faster across the ground before it.
+    for (let i = 0; i < flyingRise; i++) {
+      expect(p.grounded).toBe(true);
+      expect(p.vz).toBeCloseTo(pace, 5);
+      tick(keys);
+    }
+    expect(p.vy).toBe(flyingLeap);
+    expect(p.vz).toBeGreaterThan(pace + 1);
+    expect(p.vz).toBeLessThan(pace + 2);
+    // Still in the air when the blow lands.
+    for (let i = flyingRise + 1; i < kick.hits[0]; i++) tick(keys);
     expect(p.grounded).toBe(false);
     expect(bot.hp).toBe(100);
     tick(keys);
     expect(p.grounded).toBe(false);
     expect(bot.hp).toBe(100 - Math.round(weapons[slot].damage * kick.damage));
-    // Back on the feet before the move is over, with no flip on the way.
+    // The kick owns the legs in the air.
+    const driven = () => new PlayerDriver().motion(1 / 60, p, c, 0);
+    expect(driven().upper).toBe(clip);
+    expect(driven().legs).toBe(1);
+    // Back on the feet before the move is over, with no flip on the way,
+    // still running, and handing the legs back to the run.
     for (let i = 0; i < kick.ticks - kick.hits[0] - 2; i++) tick(keys);
     expect(p.grounded).toBe(true);
     expect(p.flip).toBe(0);
-    // The kick owns the legs in the air.
-    c.swing = 10;
-    const m = new PlayerDriver().motion(1 / 60, p, c, 0);
-    expect(m.upper).toBe(clip);
-    expect(m.legs).toBe(1);
+    expect(p.state).toBe("Sprint");
+    expect(c.touchdown).toBeGreaterThan(kick.hits[0]);
+    const landed = driven().legs!;
+    tick(keys);
+    expect(driven().upper).toBe(clip);
+    expect(driven().legs).toBeLessThan(landed);
   },
 );
 it.each([
@@ -420,6 +449,9 @@ it.each([
     // The clip's tick on each step, as the motion driver scrubs it.
     const played = () => kick.ticks - c.swing;
     let struck = false;
+    // The planted stride before the feet leave.
+    for (let i = 0; i < flyingRise; i++) tick(keys);
+    expect(p.grounded).toBe(false);
     while (!p.grounded) {
       const was = played();
       tick(keys);
@@ -441,6 +473,132 @@ it.each([
       }
     }
     expect(struck, clip).toBe(true);
+  },
+);
+// The largest turn of any joint between two poses, in degrees.
+const turn = (a: Pose, b: Pose) =>
+  Math.max(
+    ...a.q.map((q, i) => {
+      const d = Math.abs(
+        q[0] * b.q[i][0] +
+          q[1] * b.q[i][1] +
+          q[2] * b.q[i][2] +
+          q[3] * b.q[i][3],
+      );
+      return (2 * Math.acos(Math.min(1, d)) * 180) / Math.PI;
+    }),
+  );
+it.each([
+  ["fists", fists],
+  ["dagger", dagger],
+  ["sword", sword],
+])("flies the %s flying kick without a jolt in speed or pose", (_, slot) => {
+  const kick = movesets[weapons[slot].name]!.run as Move;
+  // The clip itself flows: no joint turns more than 45 degrees in a tick
+  // (the knee snapping out is the fastest), and none turns a corner, its
+  // speed changing by no more than 24 degrees a tick from one to the next.
+  const clip = clips[kick.clip],
+    poses = [...Array(kick.ticks + 1).keys()].map((i) =>
+      sample(clip, i / kick.ticks, rig, restPose()),
+    );
+  const speeds = poses.slice(1).map((q, i) => turn(q, poses[i]));
+  expect(Math.max(...speeds), kick.clip).toBeLessThan(45);
+  for (let i = 1; i < speeds.length; i++)
+    expect(
+      Math.abs(speeds[i] - speeds[i - 1]),
+      kick.clip + " @" + i,
+    ).toBeLessThan(24);
+  // In the game, from whatever stride of the sprint it starts in: the
+  // velocity changes by no more than gravity and a little steering in any
+  // tick, except the one push off the ground and the feet meeting it, and
+  // the pose as drawn never jumps more than 50 degrees in a tick.
+  for (let lead = 40; lead < 52; lead += 3) {
+    // Out in the open, clear of the bots.
+    const { p, c, keys, tick } = sprint(slot);
+    Object.assign(p, { x: -40, z: -60 });
+    const a = new Animator(rig),
+      d = new PlayerDriver();
+    const frame = () => {
+      const pose = a.update(1 / 60, d.motion(1 / 60, p, c, 0));
+      return { q: pose.q.map((q) => [...q]), root: [...pose.root] } as Pose;
+    };
+    for (let i = 0; i < lead; i++) {
+      tick(keys);
+      frame();
+    }
+    let last = frame(),
+      v = [p.vx, p.vy, p.vz],
+      pushes = 0;
+    const pace = Math.hypot(p.vx, p.vz);
+    for (let i = 0; i < kick.ticks + 12; i++) {
+      const air = !p.grounded;
+      tick(i ? keys : new Set([...keys, "Fire"]));
+      const across = Math.hypot(p.vx - v[0], p.vz - v[2]),
+        up = p.vy - v[1] + (p.grounded ? 0 : 20 / 60);
+      if (across > 0.75 || (Math.abs(up) > 0.01 && !(air && p.grounded)))
+        pushes++;
+      expect(Math.hypot(p.vx, p.vz)).toBeGreaterThan(pace * 0.95);
+      v = [p.vx, p.vy, p.vz];
+      const now = frame();
+      expect(turn(now, last), kick.clip + " @" + i).toBeLessThan(50);
+      last = now;
+    }
+    // Just the take-off.
+    expect(pushes, kick.clip).toBe(1);
+    expect(p.state).toBe("Sprint");
+  }
+});
+it.each([
+  ["fists", fists, "fistAirKick", "fistHammer"],
+  ["dagger", dagger, "daggerAirKick", "daggerDrop"],
+  ["sword", sword, "swordAirKick", "swordPlunge"],
+])(
+  "kicks on through a sprint jump with the %s, and drops only when slow or crouched",
+  (_, slot, aerial, drop) => {
+    const { p, c, keys, tick, bot } = sprint(slot);
+    // Late in a sprint jump, the bot a jump and a kick away.
+    while (p.z < bot.body.z - bot.body.d / 2 - 7.6) tick(keys);
+    expect(p.state).toBe("Sprint");
+    move(p, keys, 0, true);
+    c.step(p, keys, 0, 0, p);
+    for (let i = 0; i < 30; i++) tick(keys);
+    expect(p.grounded).toBe(false);
+    const pace = Math.hypot(p.vx, p.vz);
+    expect(pace).toBeGreaterThan(aerialSpeed);
+    // Let go of the keys: the kick carries the jump on regardless.
+    tick(new Set(["Fire"]));
+    const kick = c.move!;
+    expect(kick.clip).toBe(aerial);
+    expect(kick.carry).toBe(true);
+    // The jump's own arc: gravity alone on the way down, no slam, the speed
+    // across held, until the feet are down.
+    let vy = p.vy,
+      ticks = 0;
+    while (!p.grounded) {
+      expect(Math.hypot(p.vx, p.vz)).toBeGreaterThanOrEqual(pace * 0.8);
+      tick(new Set());
+      if (!p.grounded) expect(p.vy).toBeCloseTo(vy - 20 / 60, 5);
+      vy = p.vy;
+      expect(++ticks).toBeLessThan(60);
+    }
+    expect(bot.hp).toBe(100 - Math.round(weapons[slot].damage * kick.damage));
+    // Down running, no stumble.
+    expect(Math.hypot(p.vx, p.vz)).toBeGreaterThanOrEqual(pace * 0.8);
+    expect(p.tr.action).toBe("");
+    // Slow in the air, or with crouch held however fast: down onto the mark.
+    for (const [speed, held] of [
+      [aerialSpeed - 1, []],
+      [9, ["KeyC"]],
+    ] as const) {
+      const r = sprint(slot);
+      for (let i = 0; i < 40; i++) r.tick(new Set());
+      Object.assign(r.p, { grounded: false, vy: 1, vz: speed, state: "Fall" });
+      r.c.step(r.p, new Set(["Fire", ...held]), 0, 0, r.p);
+      expect(r.c.move?.clip).toBe(drop);
+      expect(r.p.vy).toBeLessThan(-4);
+      // The speed across is never cut by more than a third in a tick.
+      expect(Math.hypot(r.p.vx, r.p.vz)).toBeGreaterThan(speed * 0.65);
+    }
   },
 );
 it("carries the sprint on through the flying kick", () => {
@@ -498,7 +656,7 @@ it("kicks with the foot out in front, the other planted unless airborne", () => 
     // The kicking foot extended well out ahead at the blow, off the ground.
     expect(hit[kicking][2], m.clip).toBeGreaterThan(0.55);
     expect(hit[kicking][1], m.clip).toBeGreaterThan(0.45);
-    if (m.leap) continue;
+    if (m.leap || m.carry) continue;
     // Standing kicks keep the support foot down where it started.
     const first = at(0)[support];
     for (let i = 0; i <= m.ticks; i++) {

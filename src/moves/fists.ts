@@ -179,7 +179,16 @@ export const flyingKick = kick("flyingKick", "fist", {
   reach: 1.4,
   recover: 32,
   cost: 12,
-  lunge: 3,
+  lunge: 1.5,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
+// In the air on the move: the same kick, carried on by the jump.
+export const airKick = kick("airKick", "fist", {
+  damage: 2,
+  reach: 1.4,
+  recover: 30,
+  cost: 12,
   cue: "swingHeavy",
   label: "Flying kick",
 });
@@ -192,6 +201,7 @@ export const fistMoves: Moveset = {
   heavy: [haymaker, sideKick, backfist, axeKick, frontKick, spinKick],
   link: spinKick,
   run: flyingKick,
+  aerial: airKick,
   air: hammer,
 };
 
@@ -203,6 +213,7 @@ export const fists: { [name: string]: Source } = {
     "axeKick",
     "spinKick",
     "flyingKick",
+    "airKick",
   ]),
   // Lead hand snaps straight out, the left shoulder turning in behind it.
   fistJab: {

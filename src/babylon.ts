@@ -58,6 +58,7 @@ import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
 import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
+import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
@@ -479,6 +480,8 @@ export async function create(
   }
   function configure(q: Quality) {
     nature.quality(q);
+    // Low settings (no shadows, no grass) burst half the particles.
+    effects.detail(!q.shadows && !q.grass ? 0.5 : 1);
     materials.relief(q.relief);
     // Low runs without image lighting; its figures skip the fine relief too.
     characterDetail(q.environment > 0);
@@ -543,6 +546,8 @@ export async function create(
   let muzzle: { x: number; y: number; z: number } | undefined;
   let debugLines: Mesh[] = [],
     seenWarps = 0;
+  // Seconds since the last blink.
+  let blinkAge = Infinity;
   const counters = new SceneInstrumentation(scene),
     probe = new EngineInstrumentation(engine),
     renderer = String(engine.getGlInfo().renderer ?? "");
@@ -686,14 +691,35 @@ export async function create(
       const pose = animator.update(seconds, motion);
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
-      // A blink: mist where the player vanished and where they reappear.
-      // A respawn resets the count to zero: that is not a blink.
+      // A blink: mist and light rush in to a core where the player
+      // reappears, then burst out of it as the figure grows back (see
+      // blinkLook). Where they left is about where the camera now is, so a
+      // wisp gathers there only when the camera is well clear of it. A
+      // respawn resets the count to zero: that is not a blink.
       const blinked = p.tr.warps > seenWarps;
+      if (p.tr.warps < seenWarps) blinkAge = Infinity;
       seenWarps = p.tr.warps;
+      const wasAge = blinkAge;
+      blinkAge += seconds;
       if (blinked) {
+        blinkAge = 0;
+        const core = blinkTarget(p, p);
+        effects.burst("gather", core, 56);
+        effects.burst("gatherMist", core, 16);
+        effects.burst("pinch", core, 2);
         const from = p.tr.warpFrom;
-        if (from) effects.burst("mist", { ...from, y: from.y + 0.9 }, 45);
-        effects.burst("mist", { x: p.x, y: p.y + 0.9, z: p.z }, 45);
+        if (
+          from &&
+          Math.hypot(v.x - from.x, v.y - from.y - blinkCore, v.z - from.z) > 3
+        )
+          effects.burst("gather", { ...from, y: from.y + blinkCore }, 24);
+      }
+      if (wasAge < blinkTimes.gather && blinkAge >= blinkTimes.gather) {
+        const core = { x: p.x, y: p.y + blinkCore, z: p.z };
+        effects.burst("flare", core, 3);
+        effects.burst("shock", core, 48);
+        effects.burst("scatter", core, 16);
+        effects.burst("motes", core, 34);
       }
       for (const event of animator.events) {
         if (event.startsWith("foot")) {
@@ -765,17 +791,20 @@ export async function create(
         Math.max(0, mount.weight + (swing ? 1 : -1) * seconds * 8),
       );
       const m = mount.weight * mount.weight * (3 - 2 * mount.weight);
+      // In a blink the figure grows out of the core where it arrived.
+      const figure = blinkFigure(blinkAge);
       const origin = {
         x: p.x + mount.x * m,
-        y: p.y + mount.y * m,
+        y: p.y + mount.y * m + blinkCore * (1 - figure.tall),
         z: p.z + mount.z * m,
       };
       hero.root.position.set(origin.x, origin.y, origin.z);
       hero.root.rotation.set(mount.tilt * m, p.facing, 0);
-      // Hidden in the first moments of a blink, and when the camera is
+      hero.root.scaling.set(figure.wide, figure.tall, figure.wide);
+      // Hidden while it is a speck in a blink, and when the camera is
       // pressed up against the figure.
       hero.root.setEnabled(
-        Math.hypot(v.x - p.x, v.z - p.z) >= 0.62 && p.tr.blink <= 6,
+        Math.hypot(v.x - p.x, v.z - p.z) >= 0.62 && figure.wide > 0.02,
       );
       hero.apply(pose);
       // Fingers close round a held weapon and a handhold, and rest loosely
@@ -798,11 +827,12 @@ export async function create(
         grip = rotate(turn, [0, -0.07, 0.02]);
       const hand = {
         at: {
-          x: origin.x + palm[0] + grip[0],
-          y: origin.y + palm[1] + grip[1],
-          z: origin.z + palm[2] + grip[2],
+          x: origin.x + (palm[0] + grip[0]) * figure.wide,
+          y: origin.y + (palm[1] + grip[1]) * figure.tall,
+          z: origin.z + (palm[2] + grip[2]) * figure.wide,
         },
         turn,
+        scale: figure.wide,
       };
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);

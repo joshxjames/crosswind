@@ -140,7 +140,16 @@ export const flyingKick = kick("flyingKick", "sword", {
   reach: 0.8,
   recover: 32,
   cost: 12,
-  lunge: 3,
+  lunge: 1.5,
+  cue: "swingHeavy",
+  label: "Flying kick",
+});
+// In the air on the move: the same kick, carried on by the jump.
+export const airKick = kick("airKick", "sword", {
+  damage: 0.95,
+  reach: 0.8,
+  recover: 30,
+  cost: 12,
   cue: "swingHeavy",
   label: "Flying kick",
 });
@@ -151,11 +160,12 @@ export const swordMoves: Moveset = {
   heavy: cleave,
   link: [teep, sideKick],
   run: flyingKick,
+  aerial: airKick,
   air: plunge,
 };
 
 export const sword: { [name: string]: Source } = {
-  ...kickClips("sword", guard, ["teep", "sideKick", "flyingKick"]),
+  ...kickClips("sword", guard, ["teep", "sideKick", "flyingKick", "airKick"]),
   swordSlash1: {
     seconds: slash1.ticks / 60,
     events: [[at(slash1), "strike"]],

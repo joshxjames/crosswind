@@ -45,7 +45,7 @@ Each manifest entry records:
 | animations, skeleton | clip names and the skeleton specification, for characters |
 | licence, source, provenance | terms, the source file and how the model was made |
 
-Validation checks that every file is well-formed glTF 2.0 with one scene, has finite positions inside its declared bounds, unit normals, in-range indices and triangles that wind with their normals, is between 1 cm and 50 m across, fits its size budget of 64 KB for a static model and 1 MB for a character, matches the manifest's dimensions, triangle count, size and hash, exactly fills its collision box and contains its sockets. For a skinned model it also checks the joint names and order against the humanoid specification, that parents precede children, that skin weights sum to one, and that every animation targets joints with ordered key times and unit rotations. The manifest must have unique ids, a known category, a licence and a provenance for every entry.
+Validation checks that every file is well-formed glTF 2.0 with one scene, has finite positions inside its declared bounds, unit normals, in-range indices and triangles that wind with their normals, is between 1 cm and 50 m across, fits its size budget of 64 KB for a static model and 1.125 MB for a character, matches the manifest's dimensions, triangle count, size and hash, exactly fills its collision box and contains its sockets. For a skinned model it also checks the joint names and order against the humanoid specification, that parents precede children, that skin weights sum to one, and that every animation targets joints with ordered key times and unit rotations. The manifest must have unique ids, a known category, a licence and a provenance for every entry.
 
 ## In the game
 

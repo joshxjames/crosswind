@@ -17,22 +17,51 @@ import { dot, scorch } from "./textures";
 // their own position.
 type Point = { x: number; y: number; z: number };
 export type Burst =
-  "dust" | "smoke" | "sparks" | "fuse" | "splash" | "flash" | "mist";
-const looks: {
-  [K in Burst]: {
-    capacity: number;
-    colours: [number[], number[], number[]];
-    size: [number, number];
-    life: [number, number];
-    power: [number, number];
-    gravity: number;
-    spread: number;
-    lift: number;
-    add?: boolean;
-    // Half the width of the box particles start in. 0.12 m if not given.
-    box?: number;
-  };
-} = {
+  | "dust"
+  | "smoke"
+  | "sparks"
+  | "fuse"
+  | "splash"
+  | "flash"
+  | "gather"
+  | "gatherMist"
+  | "pinch"
+  | "flare"
+  | "shock"
+  | "scatter"
+  | "motes";
+type Colour = [number, number, number, number];
+type Look = {
+  capacity: number;
+  colours: [number[], number[], number[]];
+  size: [number, number];
+  life: [number, number];
+  power: [number, number];
+  gravity: number;
+  spread: number;
+  lift: number;
+  add?: boolean;
+  // Half the width of the box particles start in. 0.12 m if not given.
+  box?: number;
+  // Start on a shell (a sphere, taller than wide by `tall`) or an even ring
+  // round the emitter, `radius` out, instead of in the box. Particles fly
+  // straight out from the centre, or with `inward` straight in, timed to
+  // reach it as they die.
+  shape?: "shell" | "ring";
+  radius?: [number, number];
+  tall?: number;
+  inward?: boolean;
+  // Drawn as streaks along their flight, this many times longer than wide.
+  streak?: [number, number];
+  // Speed, size and colour over each particle's life, 0 to 1. Colours
+  // given here replace `colours`.
+  speed?: [number, number][];
+  grow?: [number, number][];
+  tint?: [number, Colour][];
+};
+// The blink's mist: cool, pale blue and white.
+const ice: Colour = [0.62, 0.8, 1, 0];
+const looks: { [K in Burst]: Look } = {
   dust: {
     capacity: 120,
     colours: [
@@ -47,20 +76,213 @@ const looks: {
     spread: 1,
     lift: 0.5,
   },
-  // The blink: a pale, quick puff where the player vanishes and reappears.
-  mist: {
+  // The blink, where the player reappears (see blinkLook): streaks of light
+  // and wisps of mist rush in from all round to a point, while a core of
+  // light swells there.
+  gather: {
     capacity: 160,
     colours: [
-      [0.82, 0.9, 0.98, 0.5],
-      [0.7, 0.8, 0.92, 0.3],
-      [0.7, 0.8, 0.92, 0],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
     ],
-    size: [0.5, 1.4],
-    life: [0.4, 0.9],
-    power: [0.4, 1.6],
-    gravity: 0.3,
-    spread: 1,
-    lift: 0.8,
+    size: [0.035, 0.065],
+    life: [0.095, 0.12],
+    power: [1, 1],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    add: true,
+    shape: "shell",
+    radius: [0.9, 1.6],
+    tall: 1.3,
+    inward: true,
+    streak: [5, 9],
+    speed: [
+      [0, 0.35],
+      [1, 1.65],
+    ],
+    tint: [
+      [0, ice],
+      [0.3, [0.7, 0.86, 1, 0.75]],
+      [1, [1, 1, 1, 1]],
+    ],
+  },
+  gatherMist: {
+    capacity: 60,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.55, 0.95],
+    life: [0.1, 0.12],
+    power: [1, 1],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    shape: "shell",
+    radius: [0.6, 1.1],
+    tall: 1.3,
+    inward: true,
+    speed: [
+      [0, 0.5],
+      [1, 1.5],
+    ],
+    grow: [
+      [0, 1],
+      [1, 0.2],
+    ],
+    tint: [
+      [0, [0.8, 0.88, 1, 0]],
+      [0.4, [0.78, 0.86, 0.98, 0.35]],
+      [1, [0.92, 0.96, 1, 0.1]],
+    ],
+  },
+  pinch: {
+    capacity: 12,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.5, 0.6],
+    life: [0.125, 0.135],
+    power: [0, 0],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    add: true,
+    box: 0.02,
+    grow: [
+      [0, 0.05],
+      [0.8, 0.55],
+      [1, 1.1],
+    ],
+    tint: [
+      [0, [0.6, 0.8, 1, 0]],
+      [0.7, [0.85, 0.93, 1, 0.8]],
+      [1, [1, 1, 1, 1]],
+    ],
+  },
+  // Then the core bursts: a flash, a ring of light rushing out level, wisps of mist flung out that slow and drift up as they
+  // fade, and motes of light scattering.
+  flare: {
+    capacity: 12,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.8, 1.1],
+    life: [0.12, 0.18],
+    power: [0, 0],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    add: true,
+    box: 0.04,
+    grow: [
+      [0, 0.25],
+      [0.15, 1.2],
+      [1, 0.5],
+    ],
+    tint: [
+      [0, [1, 1, 1, 0.9]],
+      [0.3, [0.6, 0.8, 1, 0.4]],
+      [1, ice],
+    ],
+  },
+  shock: {
+    capacity: 160,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.14, 0.2],
+    life: [0.36, 0.44],
+    power: [9, 10],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    add: true,
+    shape: "ring",
+    radius: [0.2, 0.3],
+    speed: [
+      [0, 1.4],
+      [0.2, 0.5],
+      [1, 0.05],
+    ],
+    grow: [
+      [0, 0.7],
+      [1, 2.1],
+    ],
+    tint: [
+      [0, [0.55, 0.75, 1, 0.45]],
+      [0.5, [0.4, 0.6, 1, 0.2]],
+      [1, [0.3, 0.5, 1, 0]],
+    ],
+  },
+  scatter: {
+    capacity: 100,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.45, 0.8],
+    life: [0.7, 1.1],
+    power: [3, 5.5],
+    gravity: 0.7,
+    spread: 0,
+    lift: 0,
+    shape: "shell",
+    radius: [0.1, 0.35],
+    tall: 1.4,
+    speed: [
+      [0, 1.5],
+      [0.25, 0.35],
+      [1, 0.08],
+    ],
+    grow: [
+      [0, 0.5],
+      [1, 2],
+    ],
+    tint: [
+      [0, [0.8, 0.86, 0.95, 0.32]],
+      [0.4, [0.72, 0.8, 0.92, 0.18]],
+      [1, [0.68, 0.76, 0.9, 0]],
+    ],
+  },
+  motes: {
+    capacity: 100,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.025, 0.045],
+    life: [0.35, 0.75],
+    power: [4, 8],
+    gravity: 1.2,
+    spread: 0,
+    lift: 0,
+    add: true,
+    shape: "shell",
+    radius: [0.15, 0.3],
+    tall: 1.3,
+    streak: [3, 5],
+    speed: [
+      [0, 1.3],
+      [0.3, 0.45],
+      [1, 0.12],
+    ],
+    tint: [
+      [0, [1, 1, 1, 1]],
+      [0.5, [0.75, 0.88, 1, 0.8]],
+      [1, ice],
+    ],
   },
   smoke: {
     capacity: 160,
@@ -138,6 +360,40 @@ const looks: {
     add: true,
   },
 };
+// Particles that start on a shell or ring round the emitter and fly
+// straight out from its centre, or straight in to it.
+function shaped(s: ParticleSystem, look: Look) {
+  const [near, far] = look.radius ?? [0.5, 0.5],
+    tall = look.tall ?? 1,
+    out = new Vector3();
+  let turn = 0;
+  s.startPositionFunction = (_matrix, position) => {
+    const at = s.emitter as Vector3;
+    if (look.shape === "ring") {
+      // Evenly round, with a little jitter so the ring is not beaded.
+      turn += 2.399963;
+      const a = turn + (Math.random() - 0.5) * 0.2;
+      out.set(Math.sin(a), (Math.random() - 0.5) * 0.08, Math.cos(a));
+    } else {
+      // Uniform over the sphere.
+      const y = Math.random() * 2 - 1,
+        a = Math.random() * Math.PI * 2,
+        r = Math.sqrt(1 - y * y);
+      out.set(r * Math.sin(a), y, r * Math.cos(a));
+    }
+    const d = near + Math.random() * (far - near);
+    position.set(at.x + out.x * d, at.y + out.y * d * tall, at.z + out.z * d);
+  };
+  s.startDirectionFunction = (_matrix, direction, particle) => {
+    if (look.inward) {
+      // Arrive at the centre as the particle dies. The speed curve over
+      // life averages one, so the distance comes out right.
+      const at = s.emitter as Vector3;
+      at.subtractToRef(particle.position, direction);
+      direction.scaleInPlace(1 / particle.lifeTime);
+    } else direction.copyFrom(out);
+  };
+}
 export function createEffects(scene: Scene) {
   const sprite = (data: ReturnType<typeof dot>) =>
     RawTexture.CreateRGBATexture(
@@ -175,6 +431,15 @@ export function createEffects(scene: Scene) {
     s.blendMode = look.add
       ? ParticleSystem.BLENDMODE_ADD
       : ParticleSystem.BLENDMODE_STANDARD;
+    if (look.shape) shaped(s, look);
+    if (look.streak) {
+      s.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
+      [s.minScaleY, s.maxScaleY] = look.streak;
+    }
+    for (const [at, k] of look.speed ?? []) s.addVelocityGradient(at, k);
+    for (const [at, k] of look.grow ?? []) s.addSizeGradient(at, k);
+    for (const [at, c] of look.tint ?? [])
+      s.addColorGradient(at, new Color4(c[0], c[1], c[2], c[3]));
     s.emitRate = 0;
     s.updateSpeed = 1 / 60;
     s.start();
@@ -200,9 +465,15 @@ export function createEffects(scene: Scene) {
     return { m: m as Mesh, age: Infinity };
   });
   const fade = 40;
+  // Fewer particles in each burst on low settings.
+  let detail = 1;
   return {
     burst(kind: Burst, at: Point, count: number) {
+      count = Math.max(1, Math.round(count * detail));
       queue.push({ kind, at: { ...at }, count });
+    },
+    detail(k: number) {
+      detail = k;
     },
     // Leave a mark on the ground. The caller supplies the ground height.
     scorch(at: Point, radius: number) {

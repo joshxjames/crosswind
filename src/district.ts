@@ -1,4 +1,4 @@
-import { box, type Box, solids } from "./world";
+import { box, skin, type Box, solids } from "./world";
 import type { Point } from "./controller";
 
 export const size = 256,
@@ -163,7 +163,9 @@ export function generate(seed = 812) {
   function tower(x: number, z: number, h: number) {
     block(x, z, 8, 8, h, shell);
     add(x, h + 1.5, z, 5, 3, 5, rust);
-    paint(x, h + 3, z, 5.15, 0.3, 5.15, gold);
+    // The gilt cap skins the walkable top, never standing on it: anything
+    // drawn over a top the player stands on rises no more than `skin`.
+    paint(x, h + 3 + skin - 0.15, z, 5.15, 0.3, 5.15, gold);
     paint(x, h + 4.3, z, 0.14, 2.6, 0.14, slate);
     paint(x + 0.88, h + 5, z, 1.7, 0.85, 0.12, woad);
   }
@@ -172,7 +174,7 @@ export function generate(seed = 812) {
     add(x, 2.72, z, 4, 0.18, 3.2, c);
     add(x, 0.47, z, 3.3, 0.94, 1.28, shell);
     for (let i = -1; i <= 1; i++) {
-      paint(x + i * 1.15, 2.83, z, 0.46, 0.06, 3.2, white);
+      paint(x + i * 1.15, 2.81 + skin - 0.03, z, 0.46, 0.06, 3.2, white);
       paint(x + i, 0.99, z, 0.84, 0.24, 0.77, [gold, woad, rust][i + 1]);
     }
   }
@@ -223,13 +225,14 @@ export function generate(seed = 812) {
   for (let i = 0; i < 24; i++)
     add(52, (i + 1) / 8, -44.225 + i * 0.35, 3, (i + 1) / 4, 0.35, slate);
   add(64, 5.8, -30, 12, 0.4, 4, deck);
-  for (const z of [-31.85, -28.15]) paint(64, 6.01, z, 12, 0.03, 0.18, gold);
+  for (const z of [-31.85, -28.15])
+    paint(64, 6 + skin - 0.015, z, 12, 0.03, 0.18, gold);
   for (const x of [81, 85]) add(x, 2, -12, 0.15, 4, 0.15, slate);
   // Raised swing under the arcade on a side lane.
   add(83, 4, -12, 4, 0.18, 0.16, gold).feature = "bar";
   add(76, 0.16, -21, 6, 0.32, 4, pad).feature = "soft";
   for (const z of [-40, -12]) paint(64, 0.058, z, 3, 0.02, 3, gold);
-  paint(64, 6.015, -30, 3, 0.025, 3, gold);
+  paint(64, 6 + skin - 0.0125, -30, 3, 0.025, 3, gold);
   gate(64, 34);
   gate(-64, 55);
   hall(64, -12);
