@@ -174,6 +174,8 @@ const fades: { [clip: string]: number } = {
   bowAirShot: 0.02,
   bowNock: 0.1,
   bowBash: 0.04,
+  // Into the sling from the held bow, which it has no key for.
+  bowSling: 0.1,
   parrySword: 0.04,
   parryDagger: 0.04,
   parryFists: 0.04,
@@ -216,19 +218,8 @@ export const upperMask = names.map((name) =>
       ? 0.5
       : 1,
 );
-const aiming = new Set([
-  "aim",
-  "aimLong",
-  "shoot",
-  "shootLong",
-  "bowDraw",
-  "bowHold",
-  "bowTremble",
-  "bowRelease",
-  "bowQuickShot",
-  "bowRunShot",
-  "bowAirShot",
-]);
+// The bow's own clips are pitched by the archer's form (src/bowForm.ts).
+const aiming = new Set(["aimLong", "shoot", "shootLong"]);
 const ease = (t: number) => t * t * (3 - 2 * t);
 export function sample(clip: Clip, phase: number, rig: Rig, out: Pose) {
   const tracks = clip.tracks,

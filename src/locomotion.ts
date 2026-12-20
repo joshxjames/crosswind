@@ -45,9 +45,11 @@ export type Gait = {
   // The least the stance knee bends, degrees.
   knee: number;
   // Swing path of the ankle relative to the hip: heel recovery behind the
-  // body and the knee drive in front, as [phase of the swing 0 to 1,
-  // forward, height above the ground].
+  // body, the ankle passing under the knee as the thigh comes through, and
+  // the knee drive in front, as [phase of the swing 0 to 1, forward, height
+  // above the ground].
   recover: [number, number, number];
+  pass?: [number, number, number];
   drive: [number, number, number];
   // Toes lifted towards the shin through the swing, degrees.
   flex: number;
@@ -110,6 +112,7 @@ function scaled(g: Gait, k: number, depth: number): Gait {
     bob: g.bob * k,
     sway: g.sway * k,
     recover: point(g.recover),
+    pass: g.pass && point(g.pass),
     drive: point(g.drive),
   };
 }
@@ -197,6 +200,7 @@ function footAt(g: Gait, u: number, sole: Sole): Foot {
   const points: [number, number, number][] = [
     [0, start.z, start.y],
     g.recover,
+    ...(g.pass ? [g.pass] : []),
     g.drive,
     [1, end.z, end.y],
   ];
@@ -343,13 +347,9 @@ function stretch(g: Gait, t: number, y: number, { rig, leg, sole }: Frame) {
   });
   return worst;
 }
-// The keys of one cycle, built for a rig: the reference figure unless
-// another is given. Root offsets are stored, as for every clip, for the
-// reference height.
-export function locomotion(gait: Gait, rig = reference): Key[] {
-  const frame = frameOf(rig),
-    g = scaled(gait, frame.leg / referenceLeg, frame.sole.depth);
-  // Lower the hips until every stance leg keeps its least bend.
+// The hip height over the cycle: lowered until every stance leg keeps its
+// least bend.
+function standing(g: Gait, frame: Frame) {
   let base = 0;
   for (let pass = 0; pass < 4; pass++) {
     let most = Infinity;
@@ -359,6 +359,75 @@ export function locomotion(gait: Gait, rig = reference): Key[] {
     }
     base += most;
   }
+  return base;
+}
+// The left hip joint at phase t, the hips at height `base`.
+function hipAt(g: Gait, t: number, base: number, rig: Rig) {
+  const pose = restPose(),
+    { bob, sway } = body(g, t);
+  pose.root = [sway, base + bob, 0];
+  upper(g, t, pose);
+  return solve(rig, pose).at[index.LeftUpperLeg];
+}
+const fitted = new WeakMap<Gait, number>();
+// Swing points are written for the reference figure's legs, thigh and shin
+// of a length. On a figure with a shorter thigh or a longer shin, the same
+// ankle path, only scaled, would fold the knee further and lift the thigh
+// higher. Move each swing point to where this figure's ankle is with the
+// thigh and knee at the angles the reference figure has there.
+function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
+  let home = fitted.get(gait);
+  if (home === undefined) {
+    home = standing(gait, frameOf(reference));
+    fitted.set(gait, home);
+  }
+  const bones = (r: Rig) => [
+    length(r.offsets[index.LeftLowerLeg]),
+    length(r.offsets[index.LeftFoot]),
+  ];
+  const [t0, s0] = bones(reference),
+    [t1, s1] = bones(rig);
+  const point = (
+    [u, z, y]: [number, number, number],
+    to: [number, number, number],
+  ): [number, number, number] => {
+    const t = strike.left + g.duty + u * (1 - g.duty);
+    const h = hipAt(gait, t, home, reference);
+    const dz = z - h[2],
+      dy = y - h[1];
+    const d = Math.min(t0 + s0 - 1e-4, Math.max(1e-3, Math.hypot(dz, dy)));
+    // Thigh angle forward of straight down, and the knee's bend.
+    const open = Math.acos(
+      Math.min(1, Math.max(-1, (t0 * t0 + d * d - s0 * s0) / (2 * t0 * d))),
+    );
+    const thigh = Math.atan2(dz, -dy) + open;
+    const knee = Math.acos(
+      Math.min(1, Math.max(-1, (t0 * t0 + s0 * s0 - d * d) / (2 * t0 * s0))),
+    );
+    const shin = thigh - (Math.PI - knee);
+    const at = hipAt(g, t, base, rig);
+    // Never lower than the scaled path: the foot stays clear of the ground.
+    return [
+      u,
+      at[2] + t1 * Math.sin(thigh) + s1 * Math.sin(shin),
+      Math.max(to[2], at[1] - t1 * Math.cos(thigh) - s1 * Math.cos(shin)),
+    ];
+  };
+  return {
+    ...g,
+    recover: point(gait.recover, g.recover),
+    pass: gait.pass && g.pass && point(gait.pass, g.pass),
+    drive: point(gait.drive, g.drive),
+  };
+}
+// The keys of one cycle, built for a rig: the reference figure unless
+// another is given. Root offsets are stored, as for every clip, for the
+// reference height.
+export function locomotion(gait: Gait, rig = reference): Key[] {
+  const frame = frameOf(rig),
+    fit = scaled(gait, frame.leg / referenceLeg, frame.sole.depth),
+    base = standing(fit, frame),
+    g = rig === reference ? fit : refit(gait, fit, base, frame);
   // When the left thigh is furthest forward and back, to time the arms by.
   const thigh = Array.from({ length: 96 }, (_, i) => {
     const t = i / 96,
@@ -467,8 +536,9 @@ export const gaits = {
     push: 50,
     bob: 0.05,
     knee: 18,
-    recover: [0.35, -0.2, 0.3],
-    drive: [0.72, 0.3, 0.24],
+    recover: [0.32, -0.22, 0.26],
+    pass: [0.5, 0.06, 0.16],
+    drive: [0.78, 0.26, 0.11],
     flex: 12,
     lean: 10,
     rock: 2,
@@ -493,8 +563,9 @@ export const gaits = {
     push: 58,
     bob: 0.06,
     knee: 16,
-    recover: [0.3, -0.22, 0.5],
-    drive: [0.72, 0.32, 0.2],
+    recover: [0.27, -0.25, 0.45],
+    pass: [0.5, 0.02, 0.28],
+    drive: [0.78, 0.3, 0.15],
     flex: 14,
     lean: 15,
     rock: 2.5,
@@ -520,7 +591,8 @@ export const gaits = {
     bob: 0.05,
     knee: 18,
     recover: [0.28, -0.15, 0.52],
-    drive: [0.66, 0.4, 0.26],
+    pass: [0.48, 0.05, 0.36],
+    drive: [0.72, 0.38, 0.2],
     flex: 16,
     lean: 25,
     rock: 3,

@@ -15,7 +15,8 @@ import { bombRadius, bots, crates, fuseTicks, type Combat } from "./combat";
 import { breakables, glass } from "./props";
 import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
-import { euler, multiply, rotate, type Quat } from "./skeleton";
+import { euler, multiply, rotate, type Quat, type Vec } from "./skeleton";
+import { bowPlacement } from "./sling";
 import { assetInfo } from "./assets";
 import { bowString } from "./archery";
 import { signal as heraldry } from "./materials";
@@ -122,9 +123,10 @@ export function combatVisuals(
       const e = m.getBoundingInfo().boundingBox.extendSize;
       return e.y > 0.55 && e.x < 0.02 && e.z < 0.02;
     });
-  function stringUp(c: Combat) {
+  // `back`: how far behind the grip the archer's form has the nock.
+  function stringUp(c: Combat, back?: number) {
     const { arrow, pull } = bowString(c);
-    const nock = stringZ - pull * pullLength;
+    const nock = back === undefined ? stringZ - pull * pullLength : -back;
     nocked.setEnabled(arrow);
     nocked.position.set(0, 0, nock);
     nocked.rotation.y = Math.atan2(rest, -nock);
@@ -267,7 +269,15 @@ export function combatVisuals(
     c: Combat,
     pitch: number,
     // `scale` shrinks the held weapon with the figure, as in a blink.
-    palm: { at: Point; turn: Quat; scale?: number },
+    // `back` is where a bow slung for the run rides, `nock` how far
+    // behind the grip the drawn string is.
+    palm: {
+      at: Point;
+      turn: Quat;
+      scale?: number;
+      back?: { at: Point; turn: Quat };
+      nock?: number;
+    },
   ) => {
     resources.forEach((parts, i) =>
       parts.forEach((m, n) => m.setEnabled(c.pack.remaining[i] > n)),
@@ -317,25 +327,40 @@ export function combatVisuals(
     );
     const hand = held[c.slot];
     const melee = c.weapon.mode === "melee";
-    stringUp(c);
+    stringUp(c, palm.nock);
     const q = melee
       ? multiply(palm.turn, fist)
       : euler(
           ((c.reload ? 0.72 : pitch) * 180) / Math.PI,
           (p.facing * 180) / Math.PI,
         );
-    hand.position.set(palm.at.x, palm.at.y, palm.at.z);
+    // The bow goes over the shoulder onto the back to run (src/sling.ts).
+    const placed =
+      c.weapon.mode === "arrow" && palm.back && c.sling.pos > 0
+        ? bowPlacement(
+            c.sling.pos,
+            { at: [palm.at.x, palm.at.y, palm.at.z], turn: q },
+            {
+              at: [palm.back.at.x, palm.back.at.y, palm.back.at.z],
+              turn: palm.back.turn,
+            },
+          )
+        : { at: [palm.at.x, palm.at.y, palm.at.z] as Vec, turn: q };
+    const [x, y, z] = placed.at,
+      turn = placed.turn;
+    hand.position.set(x, y, z);
     hand.scaling.setAll(palm.scale ?? 1);
-    (hand.rotationQuaternion ??= new Quaternion()).set(q[0], q[1], q[2], q[3]);
+    (hand.rotationQuaternion ??= new Quaternion()).set(
+      turn[0],
+      turn[1],
+      turn[2],
+      turn[3],
+    );
     // The arrow's place on the bow, relative to the player, to shoot from.
-    const tip = rotate(q, muzzles[c.slot] as [number, number, number]);
+    const tip = rotate(turn, muzzles[c.slot] as [number, number, number]);
     muzzle = melee
       ? undefined
-      : {
-          x: palm.at.x + tip[0] - p.x,
-          y: palm.at.y + tip[1] - p.y,
-          z: palm.at.z + tip[2] - p.z,
-        };
+      : { x: x + tip[0] - p.x, y: y + tip[1] - p.y, z: z + tip[2] - p.z };
     for (const [i, obj] of targets.entries()) {
       const t = c.targets[i];
       obj.root.setEnabled(!!t.hp);

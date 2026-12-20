@@ -13,6 +13,7 @@ import {
 } from "./skeleton";
 import { solids } from "./world";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
+import { slingUpper } from "./sling";
 import {
   descent,
   footing,
@@ -99,7 +100,12 @@ export class PlayerDriver {
     } else if (this.swap) {
       m.upper = "switch";
       m.scrub = 1 - this.swap / 0.28;
-    } else if (ranged) m.upper = "aim";
+    } else if (ranged) {
+      // The bow slung for a run leaves the arms to the gait.
+      const slung = c.weapon.mode === "arrow" && slingUpper(c.sling);
+      if (slung) Object.assign(m, slung);
+      else m.upper = "aim";
+    }
     return m;
   }
 }

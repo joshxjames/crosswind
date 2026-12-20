@@ -1,3 +1,14 @@
+# Bow draw form, bow slung on the back, lower run knees, black blink, quieter steps
+
+- Pack animations: none of the downloaded packs has a bow draw (KayKit has crossbow aims on chibi proportions). The only Quaternius locomotion clip, the legacy Jog_Fwd_Loop, is a static pose (all keys identical). KayKit's Running_A/B/C were used only as reference thigh angles (56–60°).
+- Bow draw (src/bowForm.ts, src/moves/bow.ts): the archer turns side-on (about 60° at full draw), bow arm out along the arrow, string hand at the jaw with the elbow behind and level. The aim pitch now bends the upper body from the waist instead of each arm about the chest, and arm IK puts the string fingers on the nock, so the arrow sits on the string. Measured against each skinned mesh (tests/unit/bodyVolume.ts, bowForm.test.ts: 5 figures, 35 phases, 5 pitches): forearms, hands and arrow went 9–29 cm into the torso before, at most 2.5 cm now (4.5 cm skin fold at the peasant's armpit, the same as arms held straight out).
+- Bow on the back (src/sling.ts, src/moves/sling.ts): with the bow equipped, running at 4.5 m/s or more for 0.2 s slings it diagonally across the back (0.3 s motion over the right shoulder) and the arms swing freely; below 3.5 m/s for 8 ticks, or aiming or pressing attack, brings it back (0.27 s). Presses during the unsling are kept (hold draws, a tap shoots via the queued window). NPC archers never run fast enough to sling.
+- Run (src/locomotion.ts): a new swing point keeps the folded foot low as it passes under the body, and imported rigs with a short thigh are refitted to the reference angles. Peak thigh lift: jog 68→49°, run 73→58°, sprint 87→70° (rangerf run was 82°).
+- Blink mist is black: the arrival streaks, core, burst, ring, wisps and flecks are dark and alpha blended (additive blending cannot show black).
+- Footsteps about 25% quieter for the player (sprint 0.72, run 0.45, walk 0.34, sneak 0.22) and NPCs (0.42).
+
+Not checked in play by a person. Aiming steeply down (66°) bends the archer far forward and the bow's lower limb reaches the shins. The bow-bash pose is better but not covered by the clip test. NPC archers have the new stance without the string-hand fitting. The bow passes close behind the hood for a frame or two while slinging.
+
 # Bow and arrow sounds
 
 - Drawing: a glove rub and first creak on draw, then creak grains every 5 ticks whose pitch and level rise with draw progress, a faint strain at full draw, a wavering creak while trembling, and a falling creak when a draw is let down without a shot.

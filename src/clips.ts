@@ -142,13 +142,15 @@ const guard = {
   foreL: [-118] as Angles,
   chest: [4, -8] as Angles,
 };
-// The bow held out at arm's length, the other hand at the string.
+// The bow held out at arm's length, the other hand at the string: the
+// bow's ready stance (`brace` in src/moves/bow.ts).
 const drawn = {
-  armR: [-84, -6, 2] as Angles,
+  head: [0, -2] as Angles,
+  armR: [-89, -14] as Angles,
   foreR: [-4] as Angles,
-  armL: [-76, 30, -4] as Angles,
-  foreL: [-26] as Angles,
-  chest: [2, 6] as Angles,
+  armL: [-27, 87, -89] as Angles,
+  foreL: [-72] as Angles,
+  handL: [20, -180, -117] as Angles,
 };
 // Hanging from a ledge: both arms up, the body drawn a quarter metre lower
 // than gameplay holds it so the arms are nearly straight to the hands on
@@ -1516,7 +1518,7 @@ const sources: { [name: string]: Source } = {
     seconds: 0.13,
     events: [[0, "shot"]],
     keys: [
-      { t: 0, ...drawn, armR: [-98, -6, 2], foreR: [-22], chest: [-4, 6] },
+      { t: 0, ...drawn, armR: [-98, -19], foreR: [-22], chest: [-4] },
       { t: 1, ...drawn },
     ],
   },

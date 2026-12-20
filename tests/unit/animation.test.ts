@@ -15,6 +15,7 @@ import {
   type Vec,
 } from "../../src/skeleton";
 import { clips, retarget } from "../../src/clips";
+import { BowForm } from "../../src/bowForm";
 import {
   Animator,
   baseClip,
@@ -312,13 +313,21 @@ it("fires each event of a scrubbed attack exactly once", () => {
   expect(run(a, { state: "HardLand", speed: 0 }, 0.1)).toEqual(["hardLand"]);
 });
 it("lifts the arms with the aim pitch", () => {
-  const level = new Animator(rig),
-    high = new Animator(rig);
-  run(level, { state: "Idle", speed: 0, upper: "aim", pitch: 0 }, 0.4);
-  run(high, { state: "Idle", speed: 0, upper: "aim", pitch: -0.6 }, 0.4);
-  const hand = (a: Animator) => solve(rig, a.pose).at[index.RightHand];
-  expect(hand(high)[1]).toBeGreaterThan(hand(level)[1] + 0.1);
-  expect(hand(level)[2]).toBeGreaterThan(0.4);
+  // The bow's clips are pitched by the archer's form after the animator.
+  const aimed = (pitch: number) => {
+    const a = new Animator(rig),
+      form = new BowForm();
+    const m: Motion = { state: "Idle", speed: 0, upper: "aim", pitch };
+    for (let t = 0; t < 0.4; t += 1 / 60) {
+      a.update(1 / 60, m);
+      form.apply(rig, a.pose, 1 / 60, "aim", pitch, { arrow: true, pull: 0 });
+    }
+    return solve(rig, a.pose).at[index.RightHand];
+  };
+  const level = aimed(0),
+    high = aimed(-0.6);
+  expect(high[1]).toBeGreaterThan(level[1] + 0.1);
+  expect(level[2]).toBeGreaterThan(0.4);
 });
 it("retargets the same clips onto other proportions and naming schemes", () => {
   const tall = makeRig(1.96, 1.16),

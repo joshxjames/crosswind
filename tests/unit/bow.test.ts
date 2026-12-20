@@ -4,8 +4,9 @@ import { bowSlot, ids } from "../../src/inventory";
 import { spawn } from "../../src/controller";
 import { clips } from "../../src/clips";
 import { PlayerDriver } from "../../src/characterMotion";
-import { sample } from "../../src/animator";
-import { index, makeRig, restPose, solve } from "../../src/skeleton";
+import { index, makeRig, solve } from "../../src/skeleton";
+import { stringFingers } from "../../src/bowForm";
+import { aimedPose } from "./bowGeometry";
 import {
   bash,
   bowString,
@@ -270,28 +271,31 @@ it("shoots on the run and in the air with their own upper-body clips", () => {
   ])
     expect(clips[name], name).toBeDefined();
 });
-it("draws the string hand back to the cheek and flings it back on release", () => {
+it("draws the string hand back to the jaw and flings it back on release", () => {
   const rig = makeRig();
-  const at = (clip: string, phase: number) => {
-    const s = solve(rig, sample(clips[clip], phase, rig, restPose()));
+  // As the game poses it: the animator, then the archer's form with the
+  // arrow on the string for the draw.
+  const at = (clip: string, phase: number, pull = -1) => {
+    const s = solve(rig, aimedPose(rig, clip, phase, 0, pull));
     return {
       left: s.at[index.LeftHand],
+      fingers: stringFingers(rig, s),
       right: s.at[index.RightHand],
       head: s.at[index.Head],
     };
   };
-  const ready = at("bowDraw", 0),
-    full = at("bowDraw", 1),
+  const ready = at("bowDraw", 0, 0),
+    full = at("bowDraw", 1, 1),
     loose = at("bowRelease", 0.15);
   // Ready: both hands out in front at the bow.
   expect(ready.left[2]).toBeGreaterThan(0.35);
-  // Full draw: the string hand at the face, the bow arm still out front.
-  const cheek = Math.hypot(
-    full.left[0] - full.head[0],
-    full.left[1] - full.head[1],
-    full.left[2] - full.head[2],
+  // Full draw: the string fingers at the jaw, the bow arm still out front.
+  const jaw = Math.hypot(
+    full.fingers[0] - full.head[0],
+    full.fingers[1] - full.head[1],
+    full.fingers[2] - full.head[2],
   );
-  expect(cheek).toBeLessThan(0.2);
+  expect(jaw).toBeLessThan(0.2);
   expect(full.right[2]).toBeGreaterThan(0.35);
   // The release: the string hand flies back and out past the ear.
   expect(loose.left[0]).toBeLessThan(full.left[0] - 0.2);

@@ -246,8 +246,11 @@ it("leans further and drives the knees higher the faster it goes", () => {
       }),
     );
   expect(drive("walk")).toBeLessThan(45);
-  expect(drive("run")).toBeGreaterThan(55);
+  expect(drive("jog")).toBeLessThan(drive("run") - 5);
+  expect(drive("run")).toBeGreaterThan(52);
+  expect(drive("run")).toBeLessThan(63);
   expect(drive("sprint")).toBeGreaterThan(drive("run") + 8);
+  expect(drive("sprint")).toBeLessThan(78);
   // Heel recovery: the swing heel folds up behind towards the seat.
   const fold = (name: string) =>
     Math.max(
@@ -261,6 +264,60 @@ it("leans further and drives the knees higher the faster it goes", () => {
       const ahead = rotate(f.solved.turn[index.Head], [0, 0, 1]);
       expect(Math.abs(Math.asin(ahead[1])), name).toBeLessThan(0.1);
     }
+});
+it("lifts the knees as a runner does, not as in a high-knee drill", () => {
+  // Peak thigh angle forward of vertical and the highest the knee comes,
+  // as a share of the standing hip height, played as the game plays them.
+  // Runners swing the thigh to about 45 degrees jogging, 50 to 65 running
+  // and 70 or so sprinting; the gaits once drove it to 68, 73 and 87, the
+  // knee near hip height at a sprint. The bands hold for figures with a
+  // shorter thigh than shin, too.
+  const lift = (rig: Rig, state: string, speed: number) => {
+    const hip = solve(rig, restPose()).at[index.LeftUpperLeg][1];
+    let thigh = -Infinity,
+      knee = 0;
+    for (const { pose } of play(rig, state, speed).frames) {
+      const h = pose.at[index.LeftUpperLeg],
+        k = pose.at[index.LeftLowerLeg];
+      thigh = Math.max(
+        thigh,
+        (Math.atan2(k[2] - h[2], h[1] - k[1]) * 180) / Math.PI,
+      );
+      knee = Math.max(knee, k[1] / hip);
+    }
+    return { thigh, knee };
+  };
+  const female = modelRig(
+    parseModel(
+      new Uint8Array(
+        readFileSync(
+          resolve(__dirname, "../../assets/models/characters/rangerf.glb"),
+        ),
+      ),
+    ),
+  );
+  const bands = [
+    ["Run", speeds.Jog, 42, 55, 0.66],
+    ["Run", speeds.Run, 52, 63, 0.73],
+    ["Sprint", speeds.Sprint, 64, 76, 0.82],
+  ] as const;
+  for (const [name, rig] of [
+    ["reference", reference],
+    ["ranger", ranger],
+    ["rangerf", female],
+  ] as const) {
+    const seen = bands.map(([state, speed, low, high, top]) => {
+      const l = lift(rig, state, speed),
+        label = `${name} ${state} at ${speed}`;
+      expect(l.thigh, label).toBeGreaterThan(low);
+      expect(l.thigh, label).toBeLessThan(high);
+      expect(l.knee, label).toBeLessThan(top);
+      return l.thigh;
+    });
+    seen.forEach(
+      (t, i) => i && expect(t, name).toBeGreaterThan(seen[i - 1] + 5),
+    );
+  }
 });
 it("bobs a few centimetres, lowest over the foot when running", () => {
   for (const name of ["run", "sprint"]) {

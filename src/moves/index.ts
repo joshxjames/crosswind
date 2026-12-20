@@ -5,6 +5,7 @@ import { sword } from "./sword";
 import { dagger } from "./dagger";
 import { fists } from "./fists";
 import { bow } from "./bow";
+import { sling } from "./sling";
 import { parry } from "./parry";
 import { parkour } from "./parkour";
 import { climb } from "./climb";
@@ -14,6 +15,7 @@ export const moves: { [name: string]: Source } = {
   ...dagger,
   ...fists,
   ...bow,
+  ...sling,
   ...parry,
   ...parkour,
   ...climb,

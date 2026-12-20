@@ -115,6 +115,8 @@ export function bowString(c: Combat) {
     c.ammo.loaded > 0 &&
     !c.reload &&
     !c.bash &&
-    !c.recoil;
+    !c.recoil &&
+    // Off the string while the bow goes over the shoulder.
+    c.sling.pos < 0.3;
   return { arrow, pull: arrow ? drawn(c.draw) : 0 };
 }

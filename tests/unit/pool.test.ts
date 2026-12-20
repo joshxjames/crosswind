@@ -130,6 +130,8 @@ it("leaves the water by the steps and cannot attack while swimming", () => {
   expect(p.y).toBeGreaterThan(2.7);
   expect(p.tr.swim).toBe(false);
   expect(p.state).not.toBe("Swim");
+  // Standing at the top: running on, the bow would go on the back.
+  p.vx = p.vz = 0;
   for (let i = 0; i < 30; i++) c.step(p, new Set(), south, 0, p);
   // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), south, 0, p);

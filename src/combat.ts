@@ -230,6 +230,7 @@ function intersect(a: Point, d: Point, b: Box) {
   return near;
 }
 import { Builder } from "./building";
+import { Sling } from "./sling";
 import { onMover } from "./rides";
 export class Combat {
   patrol?: Patrol;
@@ -314,6 +315,9 @@ export class Combat {
   loose = "bowQuickShot";
   recoilTicks = 8;
   nockTicks = 0;
+  // The bow slung on the back while running (src/sling.ts). It must be
+  // back in hand before the string can be drawn.
+  sling = new Sling();
   // The parry: a lockout after a guard that missed, the turn-aside after a
   // deflection, the window for a riposte, and whether this swing is one.
   parryLock = 0;
@@ -1163,8 +1167,28 @@ export class Combat {
       }
       const w = this.weapon,
         a = this.ammo;
-      // The bow nocks its next arrow by itself whenever it is empty.
-      if (w.mode === "arrow" && !a.loaded && a.reserve && !this.reload) {
+      // Running with the bow slings it on the back; aiming, drawing, a shot
+      // or a nock under way, or slowing down brings it back to hand.
+      this.sling.step({
+        bow: w.mode === "arrow",
+        speed: Math.hypot(p.vx, p.vz),
+        grounded: p.grounded,
+        wants:
+          this.aiming ||
+          this.pulling ||
+          !!(this.queued || this.draw || this.reload || this.recoil) ||
+          !!this.bash,
+      });
+      const ready = this.sling.ready;
+      // The bow nocks its next arrow by itself whenever it is empty, once
+      // it is in hand.
+      if (
+        w.mode === "arrow" &&
+        !a.loaded &&
+        a.reserve &&
+        !this.reload &&
+        ready
+      ) {
         this.reload = this.nockTicks = Math.round(w.reload * this.perks.reload);
         this.cue("bow.quiver", p, 0.8);
       }
@@ -1191,23 +1215,33 @@ export class Combat {
       if (!bow || this.pulling) this.queued = 0;
       if (this.queued) {
         this.queued--;
-        if (a.loaded > 0 && !this.reload && !this.cooldown) {
+        if (a.loaded > 0 && !this.reload && !this.cooldown && ready) {
           this.queued = 0;
           this.attack(p, yaw, pitch, eye, false);
         }
       }
       // Holding right mouse or attack with an arrow on the string draws it.
       const drawing =
-        bow && (this.aiming || this.pulling) && a.loaded > 0 && !this.reload;
+        bow &&
+        (this.aiming || this.pulling) &&
+        a.loaded > 0 &&
+        !this.reload &&
+        ready;
       if (drawing && !this.draw) this.cue("draw", p, 0.7);
       this.draw = drawing ? Math.min(this.draw + 1, 3600) : 0;
       // Pressing attack: a bash at an enemy close in front when not aiming;
       // while aiming, the arrow goes at once; otherwise the draw begins,
       // waiting on the nock if the next arrow is still coming.
       if (bow && tap("Fire") && !this.pulling) {
-        if (!this.aiming && !this.cooldown && this.bowBash(p, yaw)) {
+        // Slung on the back, the press brings the bow round and starts the
+        // draw as soon as it is in hand.
+        if (!this.aiming && !this.cooldown && ready && this.bowBash(p, yaw)) {
           // The stave swung instead.
-        } else if (this.aiming || (!a.loaded && !this.reload)) {
+        } else if (
+          (this.aiming && ready) ||
+          // Empty, unless there is an arrow to nock once the bow is round.
+          (!a.loaded && !this.reload && (ready || !a.reserve))
+        ) {
           if (!this.cooldown) this.attack(p, yaw, pitch, eye, false);
         } else this.pulling = true;
       }

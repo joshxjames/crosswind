@@ -1,58 +1,64 @@
 import type { Angles, Key, Source } from "../clips";
 
 // Clips for bow moves, merged into the clip table by name. The right hand
-// holds the bow out towards the target and the left hand draws the string,
-// so the draw pulls the left hand back to the cheek with its elbow high and
-// out behind, the shoulders turned a little side-on.
+// holds the bow out towards the target and the left hand draws the string.
+// Drawing turns the archer side-on, the bow shoulder towards the target:
+// the bow arm straight out along the arrow, the string hand coming back
+// along the arrow to the jaw with its elbow high and behind, the head
+// turned back over the bow shoulder to look down the arrow. The archer's
+// form (src/bowForm.ts) pitches all of it to the aim and puts the string
+// hand on the nock exactly; the arm angles here were fitted so that the
+// reference figure's hand is already there.
 type Pose = Omit<Key, "t">;
-// The arrow on the string, the bow at arm's length: the ready stance.
+// The arrow on the string, the bow out in front: the ready stance, square
+// enough that the string hand reaches the string.
 const brace: Pose = {
-  chest: [2, 6],
-  armR: [-84, -6, 2],
+  head: [0, -2],
+  armR: [-89, -14],
   foreR: [-4],
-  armL: [-76, 30, -4],
-  foreL: [-26],
-};
-// Half way: the string hand passing the chest, the back starting to work.
-const half: Pose = {
-  chest: [-1, 10],
-  spine: [-1, 4],
-  head: [0, -6],
-  armR: [-72, -12, -13],
-  foreR: [-22],
-  armL: [-50, 18, 29],
+  armL: [-27, 87, -89],
   foreL: [-72],
+  handL: [20, -180, -117],
 };
-// Full draw: string hand anchored at the cheek, drawing elbow high and
-// back, the chest opened and turned side-on, the head along the arrow.
+// Half way: the shoulders coming round, the string hand passing the chin.
+const half: Pose = {
+  spine: [0, -12],
+  chest: [0, -14],
+  neck: [0, 8],
+  head: [0, 12],
+  armR: [-101, -5],
+  foreR: [-4],
+  armL: [-8, 76, -114],
+  foreL: [-79],
+  handL: [17, 71, -85],
+};
+// Full draw: side-on, the string hand anchored at the jaw, the drawing
+// elbow up and back in line with the arrow, the head along the arrow.
 const full: Pose = {
-  chest: [-3, 16],
-  spine: [-2, 8],
-  head: [2, -14],
-  armR: [-71, -13, -21],
-  foreR: [-19],
-  armL: [-13, 53, 93],
-  foreL: [-104],
-  handL: [0, 0, -10],
+  spine: [0, -30],
+  chest: [0, -45],
+  neck: [0, 24],
+  head: [0, 36, -4],
+  armR: [-104, 45],
+  foreR: [-4],
+  armL: [-14, 97, -122],
+  foreL: [-87],
+  handL: [11, 77, -50],
 };
 // Just after the release: the string hand flies back and out past the ear
 // while the bow arm holds still.
 const followThrough: Pose = {
   ...full,
-  armL: [-68, -90, -65],
-  foreL: [-67],
-  handL: [-20],
+  armL: [-40, 2, -82],
+  foreL: [-130],
+  handL: [30, 134, -130],
 };
-// A snap draw low at the hip, the string hand at the belly.
-const hip: Pose = {
-  chest: [2, -8],
-  spine: [0, -4],
-  head: [6],
-  armR: [-48, 1, 0],
-  foreR: [-21],
-  armL: [-6, 48, 9],
-  foreL: [-74],
-};
+// A snap shot: loosed from half way through the draw.
+const hip: Pose = { ...half, head: [4, 12] };
+// On the run, and in the air leaning back with the bow up.
+const run: Pose = { ...half, chest: [4, -14], spine: [2, -12] };
+const lean: Pose = { chest: [-12, -45], spine: [-6, -30], head: [-6, 36, -4] };
+const air: Pose = { ...full, ...lean };
 // The string hand flicking off the string to the side after a snap shot.
 const flick = (p: Pose): Pose => ({
   ...p,
@@ -65,8 +71,8 @@ const at = (t: number, p: Pose): Key => ({ t, ...p });
 const shake = (t: number, r: number, l: number): Key =>
   at(t, {
     ...full,
-    armR: [-71 + r, -13 - r / 2, -21],
-    armL: [-13 + l, 53, 93 - l],
+    armR: [-104 + r, 45 - r / 2],
+    chest: [l / 2, -45],
   });
 export const bow: { [name: string]: Source } = {
   // Drawing the string, scrubbed by how far through the draw it is.
@@ -81,7 +87,7 @@ export const bow: { [name: string]: Source } = {
     loop: true,
     keys: [
       at(0, full),
-      at(0.5, { ...full, chest: [-4, 16], armR: [-72, -13, -21] }),
+      at(0.5, { ...full, chest: [-1, -45], armR: [-105, 45] }),
     ],
   },
   // Held too long: the arms tremble under the weight of the draw.
@@ -102,7 +108,7 @@ export const bow: { [name: string]: Source } = {
     keys: [
       at(0, full),
       at(0.15, followThrough),
-      at(0.6, { ...followThrough, armR: [-74, -13, -20] }),
+      at(0.6, { ...followThrough, armR: [-100, 45] }),
       at(1, brace),
     ],
   },
@@ -112,30 +118,14 @@ export const bow: { [name: string]: Source } = {
     events: [[0, "shot"]],
     keys: [at(0, hip), at(0.3, flick(hip)), at(1, brace)],
   },
-  // On the move: the bow held across the chest, the shoulders turned
-  // against the stride so the legs keep running beneath.
+  // On the move: a half draw, the shoulders turned less, leaning into the
+  // stride so the legs keep running beneath.
   bowRunShot: {
     seconds: 0.15,
     events: [[0, "shot"]],
     keys: [
-      at(0, {
-        chest: [4, -14],
-        spine: [2, -8],
-        head: [0, 10],
-        armR: [-66, -8, -6],
-        foreR: [-16],
-        armL: [-30, 40, 30],
-        foreL: [-80],
-      }),
-      at(
-        0.3,
-        flick({
-          chest: [4, -10],
-          spine: [2, -6],
-          armR: [-68, -8, -6],
-          foreR: [-16],
-        }),
-      ),
+      at(0, run),
+      at(0.3, flick({ ...run, chest: [4, -10], spine: [2, -8] })),
       at(1, brace),
     ],
   },
@@ -144,24 +134,9 @@ export const bow: { [name: string]: Source } = {
     seconds: 0.2,
     events: [[0, "shot"]],
     keys: [
-      at(0, {
-        chest: [-12, 16],
-        spine: [-6, 8],
-        head: [-6, -12],
-        armR: [-79, -13, -18],
-        foreR: [-18],
-        armL: [-99, 40, 27],
-        foreL: [-62],
-      }),
-      at(0.3, {
-        chest: [-10, 14],
-        spine: [-5, 6],
-        armR: [-80, -13, -18],
-        foreR: [-18],
-        armL: [-80, -60, -60],
-        foreL: [-50],
-      }),
-      at(1, { ...brace, chest: [-4, 6] }),
+      at(0, air),
+      at(0.3, { ...followThrough, ...lean }),
+      at(1, { ...brace, chest: [-4] }),
     ],
   },
   // Nocking the next arrow: reach over the shoulder to the quiver on the
@@ -179,26 +154,21 @@ export const bow: { [name: string]: Source } = {
         head: [6, -12],
         armR: [-40, 0, 10],
         foreR: [-30],
-        armL: [-101, 67, 57],
-        foreL: [-89],
-        handL: [20],
+        armL: [-42, 160, 138],
+        foreL: [-84],
+        handL: [-46, 104, -152],
       }),
       at(0.5, {
         chest: [2, -6],
         head: [8, -8],
         armR: [-42, -2, 6],
         foreR: [-34],
-        armL: [-120, 50, 40],
-        foreL: [-60],
+        armL: [-49, 116, -179],
+        foreL: [-72],
+        handL: [-10, 116, -159],
       }),
-      at(0.75, {
-        chest: [2],
-        head: [14],
-        armR: [-46, -5, -8],
-        foreR: [-41],
-        armL: [-37, 17, 37],
-        foreL: [-42],
-      }),
+      // The arrow laid on the string at the bow, the head down to it.
+      at(0.75, { ...brace, head: [14, -2] }),
       at(1, brace),
     ],
   },
@@ -225,10 +195,10 @@ export const bow: { [name: string]: Source } = {
         foreL: [-60],
       }),
       at(1, {
-        chest: [6, -28],
+        chest: [6, -20],
         spine: [3, -12],
-        armR: [-55, -30, -10],
-        foreR: [-30],
+        armR: [-60, -8, -14],
+        foreR: [-20],
         armL: [-20, 0, -20],
         foreL: [-50],
       }),

@@ -99,6 +99,8 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);
   expect(p.z).toBeGreaterThan(-15.8);
+  // Standing on the roof: running on, the bow would go on the back.
+  p.vx = p.vz = 0;
   c.bag[bowSlot].owned = true;
   c.equip(bowSlot);
   // Built walls are sturdy: a wood wall takes 16 arrows.

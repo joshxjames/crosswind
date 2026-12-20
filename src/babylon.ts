@@ -38,13 +38,42 @@ import { outfits } from "./figure";
 import { createModelCharacter, loadCharacterModel } from "./characterModel";
 import { modelRig } from "./characterRig";
 import { Animator } from "./animator";
+import { bowString } from "./archery";
+import { BowForm } from "./bowForm";
 import {
   Grounding,
   PlayerDriver,
   gripHands,
   swingMount,
 } from "./characterMotion";
-import { euler, index, makeRig, multiply, rotate, solve } from "./skeleton";
+import {
+  euler,
+  index,
+  makeRig,
+  multiply,
+  rotate,
+  solve,
+  type Quat,
+  type Vec,
+} from "./skeleton";
+import { backMount } from "./sling";
+// A placement in character space, carried into the world with the figure.
+function worldMount(
+  m: { at: Vec; turn: Quat },
+  facing: Quat,
+  origin: { x: number; y: number; z: number },
+  figure: { wide: number; tall: number },
+) {
+  const at = rotate(facing, m.at);
+  return {
+    at: {
+      x: origin.x + at[0] * figure.wide,
+      y: origin.y + at[1] * figure.tall,
+      z: origin.z + at[2] * figure.wide,
+    },
+    turn: multiply(facing, m.turn),
+  };
+}
 import { buildVisuals } from "./buildVisuals";
 import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals } from "./combatVisuals";
@@ -451,6 +480,9 @@ export async function create(
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding();
+  // The archer's form over the bow clips: pitched to the aim, the string
+  // hand on the nock.
+  const bowForm = new BowForm();
   atmosphere.cast(hero.mesh);
   const mount = { x: 0, y: 0, z: 0, tilt: 0, weight: 0 };
   // Graphics quality: shadows, grass, resolution, sky lighting and the
@@ -689,6 +721,7 @@ export async function create(
       if (motion.state === "Flip" && p.flipTicks)
         motion.step = 1 - p.flip / p.flipTicks;
       const pose = animator.update(seconds, motion);
+      bowForm.apply(rig, pose, seconds, motion.upper, t, bowString(combat));
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
       // A blink: mist and light rush in to a core where the player
@@ -818,7 +851,10 @@ export async function create(
         !p.tr.swim &&
         !p.tr.carry;
       const holding = gripping || p.tr.grip ? 0.85 : 0;
-      hero.grip(Math.max(holding, 0.15), armed ? 1 : Math.max(holding, 0.15));
+      // A bow slung on the back leaves the bow hand open.
+      const fist =
+        armed && !(combat.weapon.mode === "arrow" && combat.sling.onBack);
+      hero.grip(Math.max(holding, 0.15), fist ? 1 : Math.max(holding, 0.15));
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
         facing = euler(0, (p.facing * 180) / Math.PI),
@@ -833,6 +869,10 @@ export async function create(
         },
         turn,
         scale: figure.wide,
+        // How far behind the grip the nocked arrow sits on the string.
+        nock: bowForm.back,
+        // Where a bow slung for the run rides on the back.
+        back: worldMount(backMount(rig, solved), facing, origin, figure),
       };
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);

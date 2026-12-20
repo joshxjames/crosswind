@@ -59,8 +59,6 @@ type Look = {
   grow?: [number, number][];
   tint?: [number, Colour][];
 };
-// The blink's mist: cool, pale blue and white.
-const ice: Colour = [0.62, 0.8, 1, 0];
 const looks: { [K in Burst]: Look } = {
   dust: {
     capacity: 120,
@@ -76,9 +74,9 @@ const looks: { [K in Burst]: Look } = {
     spread: 1,
     lift: 0.5,
   },
-  // The blink, where the player reappears (see blinkLook): streaks of light
-  // and wisps of mist rush in from all round to a point, while a core of
-  // light swells there.
+  // The blink, where the player reappears (see blinkLook): streaks and
+  // wisps of black mist rush in from all round to a point, while a dark core
+  // swells there. Plain blending, not additive: black cannot be added.
   gather: {
     capacity: 160,
     colours: [
@@ -92,7 +90,6 @@ const looks: { [K in Burst]: Look } = {
     gravity: 0,
     spread: 0,
     lift: 0,
-    add: true,
     shape: "shell",
     radius: [0.9, 1.6],
     tall: 1.3,
@@ -103,9 +100,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 1.65],
     ],
     tint: [
-      [0, ice],
-      [0.3, [0.7, 0.86, 1, 0.75]],
-      [1, [1, 1, 1, 1]],
+      [0, [0.05, 0.05, 0.06, 0]],
+      [0.3, [0.04, 0.04, 0.05, 0.7]],
+      [1, [0, 0, 0, 0.9]],
     ],
   },
   gatherMist: {
@@ -134,9 +131,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 0.2],
     ],
     tint: [
-      [0, [0.8, 0.88, 1, 0]],
-      [0.4, [0.78, 0.86, 0.98, 0.35]],
-      [1, [0.92, 0.96, 1, 0.1]],
+      [0, [0.06, 0.06, 0.07, 0]],
+      [0.4, [0.04, 0.04, 0.05, 0.6]],
+      [1, [0.02, 0.02, 0.02, 0.3]],
     ],
   },
   pinch: {
@@ -152,7 +149,6 @@ const looks: { [K in Burst]: Look } = {
     gravity: 0,
     spread: 0,
     lift: 0,
-    add: true,
     box: 0.02,
     grow: [
       [0, 0.05],
@@ -160,13 +156,13 @@ const looks: { [K in Burst]: Look } = {
       [1, 1.1],
     ],
     tint: [
-      [0, [0.6, 0.8, 1, 0]],
-      [0.7, [0.85, 0.93, 1, 0.8]],
-      [1, [1, 1, 1, 1]],
+      [0, [0, 0, 0, 0]],
+      [0.7, [0.02, 0.02, 0.03, 0.85]],
+      [1, [0, 0, 0, 1]],
     ],
   },
-  // Then the core bursts: a flash, a ring of light rushing out level, wisps of mist flung out that slow and drift up as they
-  // fade, and motes of light scattering.
+  // Then the core bursts: a dark puff, a ring of black mist rushing out level, wisps flung out that slow and drift up as they
+  // fade, and dark flecks scattering.
   flare: {
     capacity: 12,
     colours: [
@@ -180,7 +176,6 @@ const looks: { [K in Burst]: Look } = {
     gravity: 0,
     spread: 0,
     lift: 0,
-    add: true,
     box: 0.04,
     grow: [
       [0, 0.25],
@@ -188,9 +183,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 0.5],
     ],
     tint: [
-      [0, [1, 1, 1, 0.9]],
-      [0.3, [0.6, 0.8, 1, 0.4]],
-      [1, ice],
+      [0, [0, 0, 0, 0.7]],
+      [0.3, [0.03, 0.03, 0.04, 0.4]],
+      [1, [0.05, 0.05, 0.06, 0]],
     ],
   },
   shock: {
@@ -206,7 +201,6 @@ const looks: { [K in Burst]: Look } = {
     gravity: 0,
     spread: 0,
     lift: 0,
-    add: true,
     shape: "ring",
     radius: [0.2, 0.3],
     speed: [
@@ -219,9 +213,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 2.1],
     ],
     tint: [
-      [0, [0.55, 0.75, 1, 0.45]],
-      [0.5, [0.4, 0.6, 1, 0.2]],
-      [1, [0.3, 0.5, 1, 0]],
+      [0, [0.03, 0.03, 0.04, 0.7]],
+      [0.5, [0.05, 0.05, 0.06, 0.35]],
+      [1, [0.08, 0.08, 0.09, 0]],
     ],
   },
   scatter: {
@@ -250,9 +244,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 2],
     ],
     tint: [
-      [0, [0.8, 0.86, 0.95, 0.32]],
-      [0.4, [0.72, 0.8, 0.92, 0.18]],
-      [1, [0.68, 0.76, 0.9, 0]],
+      [0, [0.05, 0.05, 0.06, 0.6]],
+      [0.4, [0.08, 0.08, 0.09, 0.35]],
+      [1, [0.12, 0.12, 0.13, 0]],
     ],
   },
   motes: {
@@ -268,7 +262,6 @@ const looks: { [K in Burst]: Look } = {
     gravity: 1.2,
     spread: 0,
     lift: 0,
-    add: true,
     shape: "shell",
     radius: [0.15, 0.3],
     tall: 1.3,
@@ -279,9 +272,9 @@ const looks: { [K in Burst]: Look } = {
       [1, 0.12],
     ],
     tint: [
-      [0, [1, 1, 1, 1]],
-      [0.5, [0.75, 0.88, 1, 0.8]],
-      [1, ice],
+      [0, [0, 0, 0, 1]],
+      [0.5, [0.03, 0.03, 0.04, 0.8]],
+      [1, [0.02, 0.02, 0.03, 0]],
     ],
   },
   smoke: {
