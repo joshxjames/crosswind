@@ -71,6 +71,7 @@ const about = (axis: Vec, angle: number): Quat => {
   const s = Math.sin(angle / 2);
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
 };
+const mirrorFore: Quat = [0, 1, 0, 0];
 const angleOf = (q: Quat) => 2 * Math.acos(Math.min(1, Math.abs(q[3])));
 
 // The sword as the right hand holds it in a solved pose: the point of the
@@ -104,7 +105,12 @@ export function offHand(rig: Rig, pose: Pose, last?: number) {
       wrist = sub(at, rotate(turn, palmGrip));
     work.q = pose.q.slice();
     reach(rig, work, index.LeftHand, wrist, pole);
-    const fore = solve(rig, work).turn[index.LeftLowerArm];
+    // The turn is the right hand's, so it is measured against the left
+    // forearm turned half round about its length, the mirror of it.
+    const fore = multiply(
+      solve(rig, work).turn[index.LeftLowerArm],
+      mirrorFore,
+    );
     return {
       roll,
       turn,
@@ -136,7 +142,7 @@ export function offHand(rig: Rig, pose: Pose, last?: number) {
   return { at, ...best, pole, hilt: h };
 }
 // The left elbow mirrors the right across the chest, as two hands on one
-// hilt hold them, and bends a little more down and out, clear of it.
+// hilt hold them, and bends further down, out and forward, clear of it.
 export function leftPole(s: Solved): Vec {
   const chest = s.turn[index.Chest],
     elbow = rotate(
@@ -144,7 +150,7 @@ export function leftPole(s: Solved): Vec {
       sub(s.at[index.RightLowerArm], s.at[index.RightUpperArm]),
     );
   const e = unit([-elbow[0], elbow[1], elbow[2]]);
-  return rotate(chest, [e[0] - 0.25, e[1] - 0.25, e[2]]);
+  return rotate(chest, [e[0] - 0.55, e[1] - 0.4, e[2] + 0.2]);
 }
 // Put the left hand on the hilt, by `weight`. Where the hilt is further
 // from the left shoulder than the arm reaches, the right arm brings it in

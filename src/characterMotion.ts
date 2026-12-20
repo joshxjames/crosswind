@@ -712,7 +712,7 @@ export function limb(
   steer = weight,
 ) {
   if (weight <= 0) return;
-  if (steer >= 1) return untwist(rig, pose, end, target, pole, weight);
+  if (steer >= 1) return reach(rig, pose, end, target, pole, weight);
   const now = bendOf(rig, pose, end);
   const s = solve(rig, pose),
     a = s.at[parents[parents[end]]],
@@ -739,37 +739,7 @@ export function limb(
     bend: Vec = [0, 1, 2].map(
       (i) => from[i] * Math.cos(angle) + k[i] * Math.sin(angle),
     ) as Vec;
-  untwist(rig, pose, end, target, bend, weight);
-}
-// reach in skeleton.ts frames a limb with its front, local +Z, towards the
-// way it bends, as a knee does. An elbow bends the other way, the forearm
-// coming forward onto the biceps, so a solved arm would be turned half
-// round about its own length from the clips, its elbow bent backwards
-// within the mesh, and would flip over the tick the IK takes hold or lets
-// go. Each arm bone is turned back about its own length, which leaves
-// every joint where reach put it.
-function untwist(
-  rig: Rig,
-  pose: Pose,
-  end: number,
-  target: Vec,
-  pole: Vec,
-  weight: number,
-) {
-  reach(rig, pose, end, target, pole, weight);
-  if (end !== index.LeftHand && end !== index.RightHand) return;
-  const lower = parents[end],
-    upper = parents[lower],
-    s = solve(rig, pose),
-    half = (v: Vec): Quat => {
-      const u = unit(v);
-      return [u[0], u[1], u[2], 0];
-    },
-    a = multiply(s.turn[upper], half(rig.offsets[lower])),
-    b = multiply(s.turn[lower], half(rig.offsets[end]));
-  pose.q[upper] = multiply(conjugate(s.turn[parents[upper]]), a);
-  pose.q[lower] = multiply(conjugate(a), b);
-  pose.q[end] = multiply(conjugate(b), s.turn[end]);
+  reach(rig, pose, end, target, bend, weight);
 }
 const cross3 = (a: Vec, b: Vec): Vec => [
   a[1] * b[2] - a[2] * b[1],

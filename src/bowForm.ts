@@ -8,7 +8,6 @@ import {
   rotate,
   solve,
   type Pose,
-  type Quat,
   type Rig,
   type Solved,
   type Vec,
@@ -90,12 +89,8 @@ function turnBone(rig: Rig, pose: Pose, bone: number, by: number) {
     pose.q[bone],
   );
 }
-// Two-bone reach for an arm. The solver keeps a limb's front on the side
-// it bends towards, as a knee does; an elbow bends the other way, so the
-// arm is turned half round about its own length after, which leaves the
-// elbow and hand where they were and gives the elbow its own bend.
-const half: Quat = [0, 1, 0, 0],
-  unhalf: Quat = [0, -1, 0, 0];
+// Two-bone reach for an arm, blended by turning each bone part of the way
+// rather than moving the hand part of the way.
 export function reachArm(
   rig: Rig,
   pose: Pose,
@@ -109,9 +104,6 @@ export function reachArm(
     upper = hand - 2;
   const before = [pose.q[upper], pose.q[lower], pose.q[hand]];
   reach(rig, pose, hand, target, pole);
-  pose.q[upper] = multiply(pose.q[upper], half);
-  pose.q[lower] = multiply(multiply(unhalf, pose.q[lower]), half);
-  pose.q[hand] = multiply(unhalf, pose.q[hand]);
   if (weight < 1)
     for (let i = 0; i < 3; i++)
       pose.q[upper + i] = nlerp(before[i], pose.q[upper + i], weight);

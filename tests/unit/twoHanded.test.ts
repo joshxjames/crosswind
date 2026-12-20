@@ -147,12 +147,14 @@ it("keeps both hands on the hilt through the two-handed moves", () => {
 // How deep a part may go: the top of the arm presses into the side of the
 // chest as skinned meshes do when an arm comes forward and across (arms
 // straight out and 20 degrees in already go 4.4 cm into the peasant), the
-// heavy peasant's more.
+// heavy peasant's more: 9.3 cm at the top of the cleave, measured with the
+// arms turned as the clips turn them, where a half-turned arm's crushed
+// shoulder had read shallower.
 const allowed = (part: string) =>
   part.endsWith("Head")
     ? 0.05
     : part.startsWith("upperArm")
-      ? 0.08
+      ? 0.095
       : part.startsWith("hand")
         ? 0.04
         : 0.045;

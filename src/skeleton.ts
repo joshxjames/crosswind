@@ -251,8 +251,22 @@ export function reach(
     const y = times(along, -1);
     return fromAxes(hinge, y, cross(hinge, y));
   };
-  const upperWorld = frame(first),
+  let upperWorld = frame(first),
     lowerWorld = frame(second);
+  // That frame suits a knee. An elbow bends the other way, the forearm
+  // coming forward onto the biceps, so an arm framed so would be turned half
+  // round about its own length from the clips, its elbow bent backwards
+  // within the mesh, and would flip over the tick the IK takes hold or lets
+  // go. Each arm bone is turned back about its own length, which leaves
+  // every joint where it is.
+  if (end === index.LeftHand || end === index.RightHand) {
+    const half = (v: Vec): Quat => {
+      const u = unit(v, [0, -1, 0]);
+      return [u[0], u[1], u[2], 0];
+    };
+    upperWorld = multiply(upperWorld, half(rig.offsets[lower]));
+    lowerWorld = multiply(lowerWorld, half(rig.offsets[end]));
+  }
   pose.q[upper] = multiply(conjugate(s.turn[base]), upperWorld);
   pose.q[lower] = multiply(conjugate(upperWorld), lowerWorld);
   pose.q[end] = multiply(conjugate(lowerWorld), s.turn[end]);

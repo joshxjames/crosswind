@@ -1,3 +1,11 @@
+# Arm twist fixed in the shared IK
+
+- src/skeleton.ts `reach`: the half-turn about each arm bone's length that the climb code applied after it (characterMotion `untwist`, now removed) is part of `reach` itself, so every arm solve keeps the elbow's crease forward: bow draw (src/bowForm.ts `reachArm`, whose own half-turn is removed), sword and dagger sheathing (src/holster.ts), the two-handed grip (src/twoHand.ts) and the wall fit (src/worldFit.ts). Joint positions are unchanged; only each arm bone's turn about its own length. Solved arms against the clips' own arm turns: mean 146° off → 34° (new test "solves an arm to the turn the clips give it").
+- src/twoHand.ts: the off hand's roll round the hilt is still judged against the mirrored forearm, so it takes the rolls it took before. The left elbow's pole is further out, down and forward (0.55 out, 0.4 down, 0.2 forward off the mirrored right elbow; was 0.25, 0.25, 0) because the half-turned arm had crushed the shoulder skin and read shallower. Upper-arm allowance in the chest 8 → 9.5 cm, for the heavy peasant at the top of the cleave (9.3 cm).
+- src/worldFit.ts: forearm sample radius 5.5 → 6.5 cm, its broad way now facing where the arm bends (the bow arm beside a wall went 1.6 cm in).
+
+Not checked in play by a person.
+
 # Look up, smooth climbing, limbs out of walls, two-handed sword, assassinations
 
 - Camera (src/camera.ts `lookPitch`, `boomPitch`, `bodyPitch`, `cameraFloor`): the view pitches from 1.3 rad up (was 0.12) to 1.15 down. Past 0.3 up the boom stops lowering and only the view tilts, so the player stays at the bottom of the frame; the camera never goes below 0.3 m over open ground. The body follows the pitch only to 0.6 up.

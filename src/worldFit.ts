@@ -42,7 +42,8 @@ import { holding, sheathHands, type Blade, type Fits } from "./holster";
 export const limbRadius = {
   knuckle: 0.045,
   wrist: 0.04,
-  forearm: 0.055,
+  // across the forearm, its broad way
+  forearm: 0.065,
   elbow: 0.06,
   knee: 0.1,
   ankle: 0.06,

@@ -127,6 +127,35 @@ it("leaves a limb alone at its own position and clamps beyond its length", () =>
   const moved = solve(rig, half).at[hand];
   expect(gap(moved, goal)).toBeCloseTo(gap(before.at[hand], goal) / 2, 3);
 });
+// An arm solved back onto the hand and elbow a clip already gives it
+// keeps the clip's turn about its own length: the elbow's crease forward,
+// not turned half round within the mesh. Near-straight arms, whose bend
+// the clip barely shows, are left out.
+it("solves an arm to the turn the clips give it", () => {
+  const turns: number[] = [];
+  for (const clip of ["swordChop", "swordSlash1", "idle", "run", "bowDraw"])
+    for (let i = 0; i <= 10; i++) {
+      const pose = sample(clips[clip], i / 10, rig, restPose());
+      for (const hand of [index.LeftHand, index.RightHand]) {
+        const s = solve(rig, pose),
+          upper = parents[parents[hand]],
+          a = s.at[upper],
+          e = s.at[parents[hand]],
+          h = s.at[hand];
+        const d: Vec = [h[0] - a[0], h[1] - a[1], h[2] - a[2]],
+          m: Vec = [e[0] - a[0], e[1] - a[1], e[2] - a[2]],
+          t = (m[0] * d[0] + m[1] * d[1] + m[2] * d[2]) / length(d) ** 2,
+          pole: Vec = [m[0] - t * d[0], m[1] - t * d[1], m[2] - t * d[2]];
+        if (length(pole) < 0.05) continue;
+        const solved = { q: pose.q.slice(), root: pose.root };
+        reach(rig, solved, hand, h, pole);
+        turns.push(angle(s.turn[upper], solve(rig, solved).turn[upper]));
+      }
+    }
+  turns.sort((x, y) => x - y);
+  expect(turns.length).toBeGreaterThan(40);
+  expect(turns[Math.floor(turns.length / 2)]).toBeLessThan(Math.PI / 4);
+});
 it("ships every animation the design lists, with valid data", () => {
   for (const name of [
     "idle",
