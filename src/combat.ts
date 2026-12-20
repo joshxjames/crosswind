@@ -101,6 +101,13 @@ export type Move = {
   // How wide the blow sweeps: the cosine of the widest angle off the facing
   // it still hits at, else 0.58 (about 55 degrees).
   arc?: number;
+  // Where each blow sweeps, degrees round from the facing (positive to the
+  // right), else straight ahead: a spin's blows go round the player. No
+  // target takes more than one blow of a move that sweeps.
+  sweep?: number[];
+  // The feet are planted: the move stops the player where they stand and
+  // holds them there while it lasts, on the ground.
+  plant?: boolean;
   // Stamina spent, else 7 for a light and 22 for a heavy move.
   cost?: number;
   // Forward speed given at the start, in metres per second.
@@ -135,6 +142,10 @@ export type Moveset = {
   heavy: Pick;
   // A heavy pressed straight after the combo's last blow, in its window.
   link?: Pick;
+  // A heavy pressed in the combo's window after any earlier blow.
+  mid?: Pick;
+  // A heavy on the move, at `movingSpeed` or more across the ground.
+  moving?: Pick;
   // From a sprint.
   run?: Pick;
   // In the air moving at `aerialSpeed` or more, crouch not held: it keeps the
@@ -146,6 +157,9 @@ export type Moveset = {
 // Ground speed in metres per second above which an attack in the air is the
 // aerial one: a run (6) or sprint (9) jump, not a walk or a standing hop.
 export const aerialSpeed = 4.5;
+// Ground speed above which a heavy is the one on the move: a run (6) or a
+// sprint (9), not a walk (3).
+export const movingSpeed = 4;
 // Move sets by weapon name. Weapons without one use the shared swings.
 export const movesets: { [weapon: string]: Moveset | undefined } = {
   Dagger: daggerMoves,
@@ -288,6 +302,10 @@ export class Combat {
   touchdown = -1;
   // Speed across the ground as the move began.
   private entry = 0;
+  // The targets a sweeping move has struck, and where a planted move holds
+  // the player, once its first strides are shed.
+  private swept = new Set<Target>();
+  private anchor?: { x: number; z: number };
   // Crouch held this tick: an attack in the air goes down onto the mark.
   private crouched = false;
   private blows: number[] = [];
@@ -686,6 +704,15 @@ export class Combat {
       link =
         heavy && p.grounded && this.window && this.combo === set.combo.length
           ? set.link
+          : undefined,
+      // A heavy on the run, and one in the middle of the combo.
+      moving =
+        heavy && p.grounded && Math.hypot(p.vx, p.vz) >= movingSpeed
+          ? set.moving
+          : undefined,
+      mid =
+        heavy && p.grounded && this.window && this.combo > 0
+          ? set.mid
           : undefined;
     const n =
       heavy || air || run
@@ -694,7 +721,10 @@ export class Combat {
           ? (this.combo % set.combo.length) + 1
           : 1;
     const move = this.pick(
-      link ?? (heavy ? set.heavy : (air ?? run ?? set.combo[n - 1])),
+      link ??
+        moving ??
+        mid ??
+        (heavy ? set.heavy : (air ?? run ?? set.combo[n - 1])),
     );
     const cost = move.cost ?? (heavy ? 22 : 7);
     if (p.stamina < cost) {
@@ -717,6 +747,8 @@ export class Combat {
     this.leapt = this.flew = false;
     this.touchdown = -1;
     this.entry = Math.hypot(p.vx, p.vz);
+    this.swept.clear();
+    this.anchor = undefined;
     // A carried move goes the way the body is already travelling, turning
     // with it; anything else turns at once to the camera.
     if (!move.carry) p.facing = yaw;
@@ -745,6 +777,7 @@ export class Combat {
   private land(p: Player, yaw: number) {
     const m = this.move;
     if (m && this.swing) this.carried(p, m);
+    if (m?.plant && this.swing) this.planted(p, m);
     if (m?.carry) yaw = p.facing;
     // A plunge holds just short of its blow until the feet are down, falling
     // all but straight so the landing is no roll, then strikes on the spot.
@@ -771,9 +804,41 @@ export class Combat {
       this.blows.shift();
       const range = this.weapon.range * (m.reach ?? 1);
       const amount = Math.round(this.power * m.damage);
-      if (this.strike(p, yaw, range, amount, m.arc))
+      // A sweeping move's blows go round the player, each where the blade
+      // passes, and strike each target once.
+      const round = m.sweep?.[m.hits.length - this.blows.length - 1] ?? 0;
+      const once = m.sweep ? this.swept : undefined;
+      if (
+        this.strike(
+          p,
+          yaw + (round * Math.PI) / 180,
+          range,
+          amount,
+          m.arc,
+          once,
+        )
+      )
         if (m.impact) this.cue(m.impact, p);
     }
+  }
+  // A planted move sheds the speed it began with over its first few ticks,
+  // then holds the player still on that spot, the gait stopped, while the
+  // move lasts: its feet pivot and step on the ground they stand on.
+  private planted(p: Player, m: Move) {
+    if (!p.grounded || onMover(p)) {
+      this.anchor = undefined;
+      return;
+    }
+    if (!this.anchor && m.ticks - this.swing < 4) {
+      p.vx *= 0.45;
+      p.vz *= 0.45;
+    } else {
+      this.anchor ??= { x: p.x, z: p.z };
+      p.x = this.anchor.x;
+      p.z = this.anchor.z;
+      p.vx = p.vz = 0;
+    }
+    if (["Walk", "Run", "Sprint"].includes(p.state)) p.state = "Idle";
   }
   // The leap of a move that leaps, once its planted stride is done: up and on
   // as one push off the ground, the lunge along the way the body faces. Off
@@ -800,7 +865,14 @@ export class Combat {
     } else if (this.flew && this.touchdown < 0) this.touchdown = at;
   }
   // A melee blow at everything in front within range. True if it struck.
-  strike(p: Player, yaw: number, range: number, amount: number, arc = 0.58) {
+  strike(
+    p: Player,
+    yaw: number,
+    range: number,
+    amount: number,
+    arc = 0.58,
+    once?: Set<Target>,
+  ) {
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     const f = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
     let struck = false;
@@ -808,6 +880,7 @@ export class Combat {
     const riposte = this.riposteHit;
     if (riposte) amount = Math.round(amount * riposteBonus);
     for (const target of this.targets) {
+      if (once?.has(target)) continue;
       const b =
           target.parts?.reduce(
             (closest, part) =>
@@ -825,6 +898,7 @@ export class Combat {
         continue;
       const hit = this.cast(start, dir, range);
       if (hit.target === target) {
+        once?.add(target);
         // Heard where it lands, by what struck what.
         const sound = this.impact(p, target);
         this.cue(sound.name, hit.point, sound.gain);
@@ -1180,6 +1254,7 @@ export class Combat {
     }
     const free =
       !this.build.active &&
+      !this.patrol?.takedowns.busy &&
       !p.tr.grip &&
       !p.tr.dive &&
       !p.tr.action &&

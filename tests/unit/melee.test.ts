@@ -638,10 +638,12 @@ it("links a kick off each weapon's combo finisher", () => {
       expect(c.heavy).toBe(true);
       expect(c.combo).toBe(0);
     }
-    // A heavy out of the combo's middle is the plain heavy.
+    // A heavy out of the combo's middle is the plain heavy, or the set's
+    // own heavy for the middle of the combo.
     attack();
     p.stamina = 100;
-    const heavies = [movesets[c.weapon.name]!.heavy].flat();
+    const set = movesets[c.weapon.name]!,
+      heavies = [set.mid ?? set.heavy].flat();
     expect(heavies.map((m) => m.clip)).toContain(attack("KeyH").clip);
   }
 });

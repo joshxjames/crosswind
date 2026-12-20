@@ -40,7 +40,7 @@ export const budgets = {
   buildings: 512 * 1024,
   // Almost all of it the clips; the gaits are keyed densely around each
   // footfall so the feet stay planted.
-  character: 1152 * 1024,
+  character: 1408 * 1024,
 };
 export const budgetFor = (
   entry: Pick<Entry, "skeleton" | "licence"> & { category?: string },

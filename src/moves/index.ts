@@ -9,6 +9,7 @@ import { sling } from "./sling";
 import { parry } from "./parry";
 import { parkour } from "./parkour";
 import { climb } from "./climb";
+import { takedown } from "./takedown";
 
 export const moves: { [name: string]: Source } = {
   ...sword,
@@ -19,4 +20,5 @@ export const moves: { [name: string]: Source } = {
   ...parry,
   ...parkour,
   ...climb,
+  ...takedown,
 };

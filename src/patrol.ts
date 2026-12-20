@@ -99,6 +99,7 @@ export class Agent {
 }
 import { coverStatus } from "./stealth";
 import { patrolRoutes } from "./district";
+import { Takedowns } from "./takedown";
 export class Patrol {
   agents = [
     new Agent("Guard", [pt(0, -9), pt(0, -15), pt(4, -15), pt(4, -9)]),
@@ -110,6 +111,8 @@ export class Patrol {
   nav = new Navigation();
   frame = 0;
   lure = 0;
+  // Paired takedowns under way, and the bodies they leave.
+  takedowns = new Takedowns();
   constructor(
     readonly combat: Combat,
     cityMode = false,
@@ -471,6 +474,7 @@ export class Patrol {
   // Set by the developer tools to hold every agent still.
   frozen = false;
   step(p: Player, yaw: number) {
+    this.takedowns.step(this, p);
     if (this.frozen) return;
     this.frame++;
     if (this.lure) this.lure--;
@@ -478,7 +482,7 @@ export class Patrol {
     if (this.frame % 18 === 0 && p.grounded && Math.hypot(p.vx, p.vz) > 3.1)
       this.hear(p, (p.state === "Sprint" ? 10 : 5) * this.combat.perks.noise);
     for (const [i, a] of this.agents.entries()) {
-      if (!a.target.hp) continue;
+      if (!a.target.hp || this.takedowns.holds(a)) continue;
       if (a.target.flash === 7) a.injured = true;
       if (a.staggered) a.staggered--;
       if (a.target.stun) {

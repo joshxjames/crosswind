@@ -7,6 +7,7 @@ import {
   type Vec,
 } from "./skeleton";
 import { moves } from "./moves/index";
+import { alignTracks } from "./moves/smooth";
 import { gaitSource } from "./locomotion";
 
 // Authored keyframes. Angles are degrees as [x, y, z] per joint, root is the
@@ -40,6 +41,9 @@ export type Source = {
   // Ground speed the cycle was authored for. Playback follows actual speed.
   pace?: number;
   events?: [number, string][];
+  // Played along a smooth curve through the keys rather than straight
+  // from key to key (see src/moves/smooth.ts).
+  smooth?: boolean;
   keys: Key[];
 };
 export type Track = { t: number; q: Quat[]; root: Vec };
@@ -50,23 +54,27 @@ export type Clip = {
   pace: number;
   events: [number, string][];
   tracks: Track[];
+  smooth?: boolean;
 };
 const joints = Object.keys(short) as Joint[];
 export function compile(name: string, s: Source): Clip {
+  const tracks = s.keys.map((k) => {
+    const q = names.map(() => euler(0));
+    for (const j of joints) {
+      const a = k[j];
+      if (a) q[index[short[j]]] = euler(a[0], a[1] ?? 0, a[2] ?? 0);
+    }
+    return { t: k.t, q, root: k.root ?? [0, 0, 0] };
+  });
+  if (s.smooth) alignTracks(tracks);
   return {
     name,
     seconds: s.seconds,
     loop: !!s.loop,
     pace: s.pace ?? 0,
     events: s.events ?? [],
-    tracks: s.keys.map((k) => {
-      const q = names.map(() => euler(0));
-      for (const j of joints) {
-        const a = k[j];
-        if (a) q[index[short[j]]] = euler(a[0], a[1] ?? 0, a[2] ?? 0);
-      }
-      return { t: k.t, q, root: k.root ?? [0, 0, 0] };
-    }),
+    tracks,
+    ...(s.smooth ? { smooth: true } : {}),
   };
 }
 // One locomotion cycle sampled into eight keys. Left foot leads at t = 0.25.
@@ -1140,11 +1148,13 @@ const sources: { [name: string]: Source } = {
     seconds: 2.2,
     events: [[0.68, "hand"]],
     keys: mantleUp,
+    smooth: true,
   },
   mantleRight: {
     seconds: 2.2,
     events: [[0.68, "hand"]],
     keys: mantleUp.map(mirror),
+    smooth: true,
   },
   // One storey up or down, stepping with the left leg, and the mirrors.
   climbLeft: {
@@ -1154,6 +1164,7 @@ const sources: { [name: string]: Source } = {
       [0.75, "hand"],
     ],
     keys: climbUp,
+    smooth: true,
   },
   climbRight: {
     seconds: 0.9,
@@ -1162,6 +1173,7 @@ const sources: { [name: string]: Source } = {
       [0.75, "hand"],
     ],
     keys: climbUp.map(mirror),
+    smooth: true,
   },
   climb: {
     seconds: 0.8,

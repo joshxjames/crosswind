@@ -1,6 +1,7 @@
 import type { Player } from "./controller";
 import type { Patrol, Agent } from "./patrol";
 import { box, decor, solids } from "./world";
+import { attention, label, specs, styleFor, type Kind } from "./takedown";
 
 const cover = [
   [0, -7.25],
@@ -43,14 +44,13 @@ export function coverStatus(p: Player) {
     return "";
   return p.height < 1.5 ? "Concealed" : "C to hide";
 }
-function method(p: Player, a: Agent, yaw: number, reach = 0) {
+function method(p: Player, a: Agent, yaw: number, reach = 0): Kind | undefined {
   const dx = a.pos.x - p.x,
     dz = a.pos.z - p.z,
     r = Math.hypot(dx, dz),
     rise = p.y - a.pos.y;
   if (
     !a.target.hp ||
-    a.role === "Civilian" ||
     a.group === "Engaged" ||
     a.alert >= 0.8 ||
     a.traversing ||
@@ -77,8 +77,11 @@ function method(p: Player, a: Agent, yaw: number, reach = 0) {
     if (p.vy < 0 && rise >= 1.35 && rise <= 3.8 && r < 1.35) return "Aerial";
     return;
   }
+  // A sprint or a slide is too fast and too loud to take hold.
   if (
     r < 0.15 ||
+    p.state === "Sprint" ||
+    p.state === "Slide" ||
     Math.abs(rise) > 0.55 ||
     dx * Math.sin(yaw) + dz * Math.cos(yaw) < 0.5 * r
   )
@@ -95,6 +98,7 @@ export function opportunity(patrol: Patrol, p: Player, yaw: number) {
     c.reload ||
     c.guard ||
     c.swing ||
+    patrol.takedowns.busy ||
     p.tr.action ||
     p.tr.dive ||
     !p.health
@@ -103,6 +107,8 @@ export function opportunity(patrol: Patrol, p: Player, yaw: number) {
   for (const a of patrol.agents) {
     const kind = method(p, a, yaw, c.perks.reach);
     if (!kind) continue;
+    // Townsfolk are not pulled off ledges.
+    if (kind === "Ledge" && a.role === "Civilian") continue;
     const from = {
       x: p.x,
       z: p.z,
@@ -121,24 +127,53 @@ export function opportunity(patrol: Patrol, p: Player, yaw: number) {
       ).body
     )
       continue;
-    return { kind, a };
+    // Room behind the target for the player to take hold from.
+    if (kind === "Rear" || kind === "Ambush") {
+      const away =
+          kind === "Rear"
+            ? { x: -Math.sin(a.yaw), z: -Math.cos(a.yaw) }
+            : { x: -x / Math.hypot(x, z), z: -z / Math.hypot(x, z) },
+        gap = specs[styleFor(c.weapon.name, a.role === "Civilian", kind)].gap;
+      if (
+        c.cast(
+          { x: a.pos.x, y: a.pos.y + 1, z: a.pos.z },
+          { x: away.x, y: 0, z: away.z },
+          gap + 0.25,
+          a.target.body,
+        ).body
+      )
+        continue;
+    }
+    // Someone else who would see it is named in the prompt.
+    const watched = patrol.agents.some((b) => attention(patrol, b, a) > 0);
+    return {
+      kind,
+      a,
+      watched,
+      label: label(kind, a.role === "Civilian") + (watched ? " (watched)" : ""),
+    };
   }
 }
 export function takedown(patrol: Patrol, p: Player, yaw: number) {
+  if (patrol.takedowns.busy) return;
   const hit = opportunity(patrol, p, yaw),
     c = patrol.combat;
   if (!hit) {
     c.notify("No stealth opening");
     return;
   }
-  c.damage({ target: hit.a.target, amount: hit.a.target.hp });
-  c.cooldown = 32;
-  c.swing = 12;
-  c.finisher = 30;
-  c.notify(hit.kind + " takedown");
-  c.cue("takedown", p);
-  c.events.push({ type: "takedown", method: hit.kind });
-  patrol.hear(hit.a.pos, hit.kind === "Aerial" ? 6 : 2.5);
+  // From a ledge the target is pulled over at once; otherwise the player
+  // closes in and the paired takedown plays out (src/takedown.ts).
+  if (hit.kind === "Ledge") {
+    patrol.takedowns.instant(patrol, hit.a, hit.kind);
+    c.cooldown = 32;
+    c.swing = 12;
+    c.finisher = 30;
+    c.cue("takedown", p);
+    patrol.hear(hit.a.pos, 2.5);
+    return;
+  }
+  patrol.takedowns.start(patrol, p, hit.a, hit.kind);
 }
 export function distract(patrol: Patrol, p: Player, yaw: number) {
   const c = patrol.combat;

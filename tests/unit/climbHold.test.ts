@@ -320,11 +320,12 @@ it("pushes the hips out from the wall as the feet walk up it, then pushes slowly
     const at = (k: number) => ks.findIndex((v) => v >= k);
     const feet = tall === 3 ? mantleFeet : leapFeet;
     // Both feet on the wall: the body out from its hang on the arms,
-    // the hips 10 to 30 cm further from the face, never into it.
+    // the hips 10 to 30 cm further from the face, never into it, and a
+    // little further where the head would lean into a ledge's strip.
     for (let i = at(feet[1].on); i < at(feet[1].off - 0.02); i++) {
       expect(zs[i]).toBeLessThan(95.64 - 0.06);
       expect(hang - hips[i]).toBeGreaterThan(0.1);
-      expect(hang - hips[i]).toBeLessThan(0.3);
+      expect(hang - hips[i], `${tall} k ${ks[i]}`).toBeLessThan(0.35);
     }
     for (const z of zs.slice(0, at(0.6))) expect(z).toBeLessThan(95.64 + 1e-9);
     // The push is slowest early on, as the weight comes onto the foot.

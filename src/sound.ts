@@ -393,6 +393,33 @@ export const recipes: { [name: string]: Recipe } = {
       }),
     ],
   },
+  // The two-handed overhead strike: a soft rush as the blade goes up over
+  // the head, then a deep, heavy whoosh down through the strike, 0.45 s in.
+  swishOverhead: {
+    layers: [
+      noise(300, 900, 0.18, 0.35, "bandpass", 1.6, { attack: 0.1 }),
+      noise(320, 1500, 0.26, 1.2, "bandpass", 2, { attack: 0.08, delay: 0.33 }),
+      noise(1400, 2400, 0.12, 0.3, "bandpass", 1.4, { delay: 0.4 }),
+    ],
+  },
+  // The spin: the blade comes round level twice as fast as a sweep, a
+  // whoosh that swells as it passes in front, again behind, and dies away.
+  swishSpin: {
+    layers: [
+      noise(450, 1700, 0.16, 0.9, "bandpass", 1.8, {
+        attack: 0.07,
+        delay: 0.22,
+      }),
+      noise(380, 1300, 0.16, 0.75, "bandpass", 1.8, {
+        attack: 0.06,
+        delay: 0.36,
+      }),
+      noise(600, 2000, 0.2, 0.55, "bandpass", 1.6, {
+        attack: 0.06,
+        delay: 0.47,
+      }),
+    ],
+  },
   swishLunge: {
     layers: [noise(900, 2800, 0.18, 1, "bandpass", 3, { attack: 0.1 })],
   },

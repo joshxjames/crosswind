@@ -40,6 +40,8 @@ type Grip = Face & {
   settle?: number;
   // A direction pressed during a move, taken when it ends.
   queue?: number;
+  // Ticks since the hold was caught, for drawing the hands reaching it.
+  age?: number;
 };
 // Ticks for each move: 2.8 s stepping up a storey, walking the feet up
 // the wall, a slow, hard push up onto the ledge on one leg, a crouch and a
@@ -118,6 +120,9 @@ export type Plant = {
   ledge: boolean;
   drop?: number;
   in?: number;
+  // On the wall, `drop` below the hold the hands take rather than the one
+  // they leave.
+  grab?: boolean;
 };
 // Up a storey: the stepping foot on the wall low, the other higher, the
 // stepping foot onto the ledge, the other beside it, both springing off
@@ -127,6 +132,31 @@ export const leapFeet: Plant[] = [
   { leg: -1, lift: 0.08, on: 0.155, off: 0.3, ledge: false, drop: 0.95 },
   { leg: 1, lift: 0.19, on: leap.plant[0], off: leap.plant[1], ledge: true },
   { leg: -1, lift: 0.42, on: 0.53, off: leap.plant[1], ledge: true },
+];
+// A short reach between holds close together: the stepping foot onto the
+// wall, the other a little above it, both pushing as the body rises, then
+// each stepping up again under the new hold before the hang takes them.
+export const reachFeet: Plant[] = [
+  { leg: 1, lift: 0.03, on: 0.15, off: 0.4, ledge: false, drop: 1.5 },
+  { leg: -1, lift: 0.12, on: 0.25, off: 0.48, ledge: false, drop: 1.25 },
+  {
+    leg: 1,
+    lift: 0.4,
+    on: 0.58,
+    off: 0.84,
+    ledge: false,
+    drop: 1.6,
+    grab: true,
+  },
+  {
+    leg: -1,
+    lift: 0.48,
+    on: 0.66,
+    off: 0.86,
+    ledge: false,
+    drop: 1.4,
+    grab: true,
+  },
 ];
 // Climbing down a ledge. The body crouches on the wall, both knees pulled
 // up, until `crouch`; the hands let go over `letGo` as the stepping leg
@@ -725,6 +755,8 @@ export function tick(
   const g = t.grip;
   if (g) {
     const { x, z, b } = g;
+    // Dropping down to a hang from a top, the hands take it on arrival.
+    g.age = p.state === "ControlledDrop" ? 0 : (g.age ?? 0) + 1;
     if (!solids.includes(b) || keys.has("KeyC") || p.stamina <= 0)
       return release();
     // Swinging and running along a wall tire the arms. Hanging from a
@@ -892,6 +924,7 @@ export function tick(
       g.b = caught.b;
       g.path = [hangAt(p, caught.b, x, z, caught.h)];
       g.settle = settleTicks;
+      g.age = 0;
       p.state = "Climb";
       return true;
     }

@@ -82,17 +82,18 @@ it("combos three timed light hits and consumes stamina", () => {
 it("heavy strikes require range and stamina", () => {
   const { p, c, bot, run } = round();
   run(1, "KeyH");
-  run(50);
+  run(60);
   expect(bot.hp).toBe(100);
   p.z = -13.5;
   run(1, "KeyH");
-  // The heavy blow lands on its hit tick.
+  // The heavy blow (the sword's overhead strike) lands on its hit tick.
   run(c.move!.hits[0]);
-  expect(bot.hp).toBe(36);
-  run(50);
+  const left = 100 - Math.round(c.power * c.move!.damage);
+  expect(bot.hp).toBe(left);
+  run(60);
   p.stamina = 0;
   run(1, "KeyH");
-  expect(bot.hp).toBe(36);
+  expect(bot.hp).toBe(left);
 });
 it.each([
   ["late", 100],

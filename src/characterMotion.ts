@@ -12,6 +12,7 @@ import {
   multiply,
   nlerp,
   reach,
+  parents,
   rotate,
   solve,
   type Pose,
@@ -19,9 +20,11 @@ import {
   type Rig,
   type Vec,
 } from "./skeleton";
-import { solids } from "./world";
+import { solids, type Box } from "./world";
+import { holds as holdsOf } from "./holds";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
 import { slingUpper } from "./sling";
+import { victimMotion } from "./takedown";
 import {
   descent,
   footing,
@@ -29,6 +32,7 @@ import {
   leap,
   leapFeet,
   mantleFeet,
+  reachFeet,
   mantling,
   reach as shortReach,
   shimmyPhase,
@@ -55,6 +59,9 @@ export class PlayerDriver {
     this.health = p.health;
     this.swap = Math.max(0, this.swap - dt);
     this.hurt = Math.max(0, this.hurt - dt);
+    // A takedown under way plays its own clip (src/takedown.ts).
+    const paired = c.patrol?.takedowns.playerMotion();
+    if (paired) return { ...paired, pitch };
     const lateral = p.vx * Math.cos(p.facing) - p.vz * Math.sin(p.facing);
     const forward = p.vx * Math.sin(p.facing) + p.vz * Math.cos(p.facing);
     const m: Motion = {
@@ -157,6 +164,9 @@ export class AgentDriver {
       this.speed += (moved / dt - this.speed) * Math.min(1, dt * 12);
     }
     this.travelled = a.travelled;
+    // Held in a takedown, or lying where one left it (src/takedown.ts).
+    const paired = victimMotion(a);
+    if (paired) return paired;
     // A wind-up that reaches zero has struck: play the follow-through.
     if (this.windup && !t.windup && t.hp && a.role !== "Archer")
       this.follow = 0.22;
@@ -377,6 +387,11 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
       (b.x - p.x) * g.x +
       (b.z - p.z) * g.z -
       Math.abs(g.x * b.w + g.z * b.d) / 2;
+  // The head, chest and hips keep out of the wall and its strips, the
+  // figure drawn out from the face as far as the clip leans them into it;
+  // the hands and feet are fitted after, where they hold.
+  const slabs = wallSlabs(p, wall);
+  bodyOut(rig, pose, p, slabs);
   const corner = (h: number) => {
     const out = wall - (Math.abs(h - top) < 0.01 ? 0 : stripDepth);
     return toLocal(p, p.x + g.x * out, h, p.z + g.z * out);
@@ -395,6 +410,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   // it gripped while the body slides along beneath it.
   const m = g.move,
     k = m ? m.tick / m.ticks : 0,
+    caught = m ? 1 : caughtOf(g.age),
     fade = 0.08,
     shimmy = m?.kind === "shimmy" ? shimmyPhase(k) : undefined;
   const holds = [index.LeftHand, index.RightHand].map((hand, i) => {
@@ -440,18 +456,27 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
     at[0] += side * half + shift;
     at[1] += lift;
     at[2] -= lift * 0.5;
+    // Out of the hands' range the hold is let go of, easing off over the
+    // last 10 cm rather than all at once. Catching it, the hands go for it
+    // from as far below as a hold can be caught, easing in over 40 cm as
+    // the body rises.
     const low = (m ? 0.2 : 0.55) * rig.scale,
-      high = (m ? 2.15 : 1.95) * rig.scale;
-    const hold = ledgeHand(rig, pose, hand, side, at);
+      high = (m ? 2.15 : caught < 1 ? 2.6 : 1.95) * rig.scale,
+      edge = (!m && caught < 1 ? 0.4 : 0.1) * rig.scale;
+    const hold = ledgeHand(rig, pose, hand, side, at, caught < 1);
     // Pressing down on a ledge the body has risen too far above to reach,
-    // the hand lets go, the arm straight.
-    if (m && !shimmy) w = Math.min(w, (hold.slack + 0.01) / 0.03);
-    return {
-      hand,
-      side,
-      w: w > 0 && at[1] <= high && at[1] >= low ? w : 0,
-      ...hold,
-    };
+    // the hand lets go, the arm straightening.
+    // Still on the hold it is leaving, it lifts off slowly; nor does it
+    // press there with the shoulder right over it, the arm folded flat,
+    // where the elbow could go either way round.
+    const leaving = !!m && !shimmy && h === m.release;
+    if (m && !shimmy)
+      w = Math.min(w, (hold.slack + 0.01) / (leaving ? 0.2 : 0.08));
+    if (leaving) w = Math.min(w, (hold.open - 0.12) / 0.1);
+    w *= caught;
+    w *= Math.min(1, Math.max(0, (high - at[1]) / edge));
+    w *= Math.min(1, Math.max(0, (at[1] - low) / edge));
+    return { hand, side, w: Math.max(0, w), ...hold };
   });
   // Short arms that cannot reach the hold from the hang lift the body until
   // they can.
@@ -461,7 +486,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   if (held) holds.forEach((d, i) => (held[i] = Math.min(1, d.w)));
   for (const d of holds) {
     if (d.w <= 0) continue;
-    reach(rig, pose, d.hand, d.wrist, d.pole, d.w);
+    limb(rig, pose, d.hand, d.wrist, d.pole, d.w);
     const s = solve(rig, pose),
       turn = nlerp(s.turn[d.hand], d.turn, Math.min(1, d.w));
     pose.q[d.hand] = multiply(conjugate(s.turn[d.hand - 1]), turn);
@@ -470,17 +495,287 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   if (m && m.kind !== "shimmy") {
     if (m.kind === "down") stepFoot(rig, pose, p, m, wall);
     else climbFeet(rig, pose, p, m, wall);
-    // A free hand reaching up past the face keeps out of the wall.
-    const below = top - p.y;
-    for (const hand of [index.LeftHand, index.RightHand]) {
-      const at = solve(rig, pose).at[hand],
-        face = wall - handClear * rig.scale;
-      if (at[1] < below && at[2] > face)
-        reach(rig, pose, hand, [at[0], at[1], face], [0, -0.4, -0.6]);
-    }
+  }
+  // A hand not wholly on the hold, reaching for it or free, keeps out of
+  // the wall and the ledge strips standing out from it, and so do the feet
+  // and, turning about the line from hip to ankle or shoulder to wrist,
+  // the knees and elbows.
+  for (const [i, hand] of [index.LeftHand, index.RightHand].entries()) {
+    // A hand settling onto its hold is let onto it over the last of the way.
+    const free = Math.min(1, (1 - holds[i].w) * 4);
+    if (free > 0) endOut(rig, pose, p, hand, handSpots, slabs, free);
+    midOut(rig, pose, p, hand, limbClear.elbow, slabs);
+  }
+  for (const foot of [index.LeftFoot, index.RightFoot]) {
+    endOut(rig, pose, p, foot, footSpots, slabs);
+    midOut(rig, pose, p, foot, limbClear.knee, slabs);
   }
   return placed;
 }
+// How far the round of each part of a limb keeps from a wall, in metres on
+// the reference figure: the sphere about the knee, the elbow, and about
+// points on the hand and foot, each in its own bone's frame.
+export const limbClear = {
+  knee: 0.07,
+  elbow: 0.045,
+  shin: 0.07,
+  forearm: 0.05,
+};
+type Spot = { at: Vec; r: number };
+const handSpots: Spot[] = [
+  { at: [0, 0, 0], r: 0.035 },
+  { at: [0, -0.05, 0], r: 0.03 },
+  { at: [0, -0.095, 0], r: 0.025 },
+  { at: [0, -0.15, 0], r: 0.015 },
+];
+const footSpots: Spot[] = [
+  { at: [0, 0, 0], r: 0.03 },
+  { at: [0, -0.015, 0.19], r: 0.015 },
+  { at: [0, -0.01, -0.05], r: 0.025 },
+];
+// The face a gripped wall shows the body, in character space: the face of
+// every box flush with the gripped one and level with the body, from the
+// bottom to the top of each, with the storey strips standing out from it.
+type Slab = { face: number; lo: number; hi: number };
+function wallSlabs(p: Player, wall: number): Slab[] {
+  const g = p.tr.grip!,
+    plane = (a: Box) =>
+      a.x * g.x + a.z * g.z - Math.abs(g.x * a.w + g.z * a.d) / 2,
+    at = plane(g.b),
+    out: Slab[] = [];
+  for (const a of solids) {
+    if (a.angle || a.feature || Math.abs(plane(a) - at) > 0.05) continue;
+    const side = Math.abs((p.x - a.x) * g.z - (p.z - a.z) * g.x);
+    if (side > Math.abs(g.z * a.w + g.x * a.d) / 2 + 0.6) continue;
+    const face = wall + plane(a) - at,
+      top = a.y + a.h / 2;
+    out.push({ face, lo: a.y - a.h / 2, hi: top });
+    for (const h of holdsOf(a))
+      if (h < top - 0.01)
+        out.push({ face: face - stripDepth, lo: h - 0.14, hi: h });
+  }
+  return out;
+}
+// How far towards the wall, in character space, a sphere of radius r at
+// height y (in the world) and z can be. Over the top of a box, or under
+// it, past its face, it is clear of that box: it is on it or beneath it,
+// unless `over` is set, for the trunk, which must not lie on the edge
+// either.
+function zLimit(slabs: Slab[], y: number, z: number, r: number, over = false) {
+  let limit = Infinity;
+  for (const s of slabs) {
+    if (y >= s.lo && y <= s.hi) limit = Math.min(limit, s.face - r);
+    else if (z <= s.face || over) {
+      const dy = y > s.hi ? y - s.hi : s.lo - y;
+      if (dy < r) limit = Math.min(limit, s.face - Math.sqrt(r * r - dy * dy));
+    }
+  }
+  return limit;
+}
+// The round of the trunk: about the chest, the head and the hips, in
+// metres on the reference figure, each in its own bone's frame.
+const bodySpots: [number, Vec, number][] = [
+  [index.Chest, [0, 0.12, 0.03], 0.12],
+  [index.Head, [0, 0.1, 0.02], 0.11],
+  [index.Hips, [0, 0, 0], 0.12],
+];
+function bodyOut(rig: Rig, pose: Pose, p: Player, slabs: Slab[]) {
+  const s = solve(rig, pose);
+  let push = 0;
+  for (const [bone, at, r] of bodySpots) {
+    const o = rotate(s.turn[bone], at.map((v) => v * rig.scale) as Vec),
+      v = s.at[bone].map((x, j) => x + o[j]);
+    push = Math.max(
+      push,
+      v[2] - zLimit(slabs, p.y + v[1], v[2], r * rig.scale, true),
+    );
+  }
+  if (push > 0) pose.root[2] -= push;
+}
+// Push a hand or foot straight out from the wall far enough for each of
+// its spots to clear it, and the shin above a foot. The limb keeps its own
+// bend.
+function endOut(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  end: number,
+  spots: Spot[],
+  slabs: Slab[],
+  weight = 1,
+) {
+  const s = solve(rig, pose),
+    hand = end === index.LeftHand || end === index.RightHand;
+  let push = 0,
+    lift = 0;
+  for (const { at, r } of spots) {
+    const o = rotate(s.turn[end], at.map((v) => v * rig.scale) as Vec),
+      v = s.at[end].map((x, j) => x + o[j]),
+      y = p.y + v[1],
+      round = r * rig.scale;
+    push = Math.max(push, v[2] - zLimit(slabs, y, v[2], round));
+    // A hand over a top, come down into it, rises back onto it.
+    if (hand)
+      for (const b of slabs)
+        if (v[2] > b.face && y < b.hi + round && y > b.hi - 0.15)
+          lift = Math.max(lift, b.hi + round - y);
+  }
+  // Along the shin above a foot, the forearm above a hand.
+  for (const f of [0.35, 0.7]) {
+    const k = s.at[end - 1],
+      v = k.map((x, j) => x + (s.at[end][j] - x) * f),
+      r = (hand ? limbClear.forearm : limbClear.shin) * rig.scale;
+    push = Math.max(push, v[2] - zLimit(slabs, p.y + v[1], v[2], r));
+  }
+  push *= weight;
+  lift *= weight;
+  if (push <= 1e-4 && lift <= 1e-4) return;
+  const at = s.at[end];
+  limb(rig, pose, end, [at[0], at[1] + lift, at[2] - push], [0, 0, 1], 1, 0);
+}
+// Turn a knee or elbow, of radius r, about the line from the hip to the
+// ankle or the shoulder to the wrist, the least way that takes it out of
+// the wall, leaving the hand or foot where it is.
+function midOut(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  end: number,
+  r: number,
+  slabs: Slab[],
+) {
+  const s = solve(rig, pose),
+    a = s.at[parents[parents[end]]],
+    k = s.at[parents[end]],
+    e = s.at[end],
+    radius = r * rig.scale,
+    limit = zLimit(slabs, p.y + k[1], k[2], radius);
+  if (k[2] <= limit) return;
+  const u = unit([e[0] - a[0], e[1] - a[1], e[2] - a[2]]),
+    t = (k[0] - a[0]) * u[0] + (k[1] - a[1]) * u[1] + (k[2] - a[2]) * u[2],
+    c: Vec = [a[0] + u[0] * t, a[1] + u[1] * t, a[2] + u[2] * t],
+    off: Vec = [k[0] - c[0], k[1] - c[1], k[2] - c[2]],
+    rho = Math.hypot(...off);
+  if (rho < 1e-3) return;
+  const e1 = off.map((v) => v / rho) as Vec,
+    e2 = cross3(u, e1),
+    R = Math.hypot(e1[2], e2[2]);
+  if (R < 1e-6) return;
+  // The knee's z round the circle is c + rho R cos(angle - phi).
+  const phi = Math.atan2(e2[2], e1[2]),
+    want = (limit - c[2]) / (rho * R);
+  let angle: number;
+  if (want <= -1) angle = phi + Math.PI;
+  else {
+    const spread = Math.acos(Math.min(1, want)),
+      wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x)),
+      a1 = wrap(phi + spread),
+      a2 = wrap(phi - spread);
+    // Of the two ways round, the one that takes the joint out to its own
+    // side, away from the body: the same way tick after tick.
+    const side = [index.LeftHand, index.LeftFoot].includes(end) ? -1 : 1,
+      out = (x: number) => side * (e1[0] * Math.cos(x) + e2[0] * Math.sin(x));
+    angle = out(a1) > out(a2) ? a1 : a2;
+  }
+  const bend = [0, 1, 2].map(
+    (i) => e1[i] * Math.cos(angle) + e2[i] * Math.sin(angle),
+  ) as Vec;
+  limb(rig, pose, end, e, bend, 1);
+}
+// How far through catching a ledge the hands are, 0 to 1: they reach from
+// wherever the jump or fall had them to the hold over the first few ticks
+// of the grip instead of all at once.
+export const catchTicks = 10;
+const caughtOf = (age: number | undefined) =>
+  smoothstep(Math.min(1, (age ?? catchTicks) / catchTicks));
+// The way a limb ending at `end` bends now, square to the limb: towards
+// the front of the thigh for a knee, the back of the upper arm for an
+// elbow, as the clips bend them. Read off the bone's own frame, so it holds
+// for a straight limb too.
+function bendOf(rig: Rig, pose: Pose, end: number): Vec {
+  const arm = end === index.LeftHand || end === index.RightHand,
+    upper = parents[parents[end]];
+  return rotate(solve(rig, pose).turn[upper], [0, 0, arm ? -1 : 1]);
+}
+// Two-bone IK that eases its bend as well as its reach: the middle joint
+// bends `steer` of the way from the way the limb bends now towards the
+// pole, turning about the limb rather than jumping across to the pole's
+// side the tick the IK takes hold. A limb taken over with a low weight
+// keeps the clip's knee or elbow; at `steer` 1 it bends to the pole.
+export function limb(
+  rig: Rig,
+  pose: Pose,
+  end: number,
+  target: Vec,
+  pole: Vec,
+  weight = 1,
+  steer = weight,
+) {
+  if (weight <= 0) return;
+  if (steer >= 1) return untwist(rig, pose, end, target, pole, weight);
+  const now = bendOf(rig, pose, end);
+  const s = solve(rig, pose),
+    a = s.at[parents[parents[end]]],
+    w = Math.min(1, weight),
+    goal = s.at[end].map((v, i) => v + (target[i] - v) * w),
+    d = unit([goal[0] - a[0], goal[1] - a[1], goal[2] - a[2]]);
+  // Both bends square to the line to where the end goes this time, as
+  // reach takes them, and the turn between.
+  const flat = (v: Vec): Vec => {
+    const t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+    return unit([v[0] - t * d[0], v[1] - t * d[1], v[2] - t * d[2]]);
+  };
+  const from = flat(now),
+    to = flat(pole),
+    c = Math.max(
+      -1,
+      Math.min(1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]),
+    ),
+    n = cross3(from, to),
+    sin = n[0] * d[0] + n[1] * d[1] + n[2] * d[2],
+    angle = Math.atan2(sin, c) * Math.max(0, Math.min(1, steer));
+  // Rodrigues about d, which `from` is square to.
+  const k = cross3(d, from),
+    bend: Vec = [0, 1, 2].map(
+      (i) => from[i] * Math.cos(angle) + k[i] * Math.sin(angle),
+    ) as Vec;
+  untwist(rig, pose, end, target, bend, weight);
+}
+// reach in skeleton.ts frames a limb with its front, local +Z, towards the
+// way it bends, as a knee does. An elbow bends the other way, the forearm
+// coming forward onto the biceps, so a solved arm would be turned half
+// round about its own length from the clips, its elbow bent backwards
+// within the mesh, and would flip over the tick the IK takes hold or lets
+// go. Each arm bone is turned back about its own length, which leaves
+// every joint where reach put it.
+function untwist(
+  rig: Rig,
+  pose: Pose,
+  end: number,
+  target: Vec,
+  pole: Vec,
+  weight: number,
+) {
+  reach(rig, pose, end, target, pole, weight);
+  if (end !== index.LeftHand && end !== index.RightHand) return;
+  const lower = parents[end],
+    upper = parents[lower],
+    s = solve(rig, pose),
+    half = (v: Vec): Quat => {
+      const u = unit(v);
+      return [u[0], u[1], u[2], 0];
+    },
+    a = multiply(s.turn[upper], half(rig.offsets[lower])),
+    b = multiply(s.turn[lower], half(rig.offsets[end]));
+  pose.q[upper] = multiply(conjugate(s.turn[parents[upper]]), a);
+  pose.q[lower] = multiply(conjugate(a), b);
+  pose.q[end] = multiply(conjugate(b), s.turn[end]);
+}
+const cross3 = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 // How far a free hand stays out from the face of the wall: its wrist the
 // hand's thickness off it.
 export const handClear = 0.06;
@@ -497,7 +792,14 @@ export const stripDepth = 0.12;
 // wrist goes. Returns the wrist's place, the hand's turn, the way the
 // elbow bends, how far the shoulder would have to rise for the arm to
 // reach up to it and how much the arm has to spare reaching down to it.
-function ledgeHand(rig: Rig, pose: Pose, hand: number, side: number, at: Vec) {
+function ledgeHand(
+  rig: Rig,
+  pose: Pose,
+  hand: number,
+  side: number,
+  at: Vec,
+  catching = false,
+) {
   const s = solve(rig, pose),
     shoulder = s.at[hand - 2],
     { knuckle, palm } = handShape(rig, side),
@@ -522,14 +824,22 @@ function ledgeHand(rig: Rig, pose: Pose, hand: number, side: number, at: Vec) {
     dx = wrist[0] - shoulder[0],
     dz = wrist[2] - shoulder[2],
     dy = wrist[1] - shoulder[1],
-    level = Math.sqrt(Math.max(0, arm * arm - dx * dx - dz * dz));
-  // Hanging, the elbows bend out and back; pressing, back and up, as the
-  // shoulders come over the hands.
-  const pole: Vec = [
-    side * (0.7 - 0.4 * press),
-    -0.4 + 0.7 * press,
-    -0.6 - 0.4 * press,
-  ];
+    // How high the arm reaches above the shoulder at the hold's distance
+    // out from it. Catching a hold from a jump short of the wall, as if it
+    // were no further out than most of the arm: further, rising would not
+    // bring it into reach, and the body would be lifted all the way to it.
+    across = dx * dx + dz * dz,
+    level = Math.sqrt(
+      Math.max(
+        0,
+        arm * arm - (catching ? Math.min(across, (0.8 * arm) ** 2) : across),
+      ),
+    );
+  // The elbows bend out, back and down, hanging and pressing alike: never
+  // straight back or up, which the line from the shoulder to a hand on the
+  // ledge comes round to as the shoulder rises past it, flipping the elbow
+  // over.
+  const pole: Vec = [side * 0.7, -0.4, -0.6];
   return {
     wrist,
     turn,
@@ -537,6 +847,9 @@ function ledgeHand(rig: Rig, pose: Pose, hand: number, side: number, at: Vec) {
     short: Math.max(0, dy - level),
     // How much further than the wrist the arm could reach, below it.
     slack: dy < 0 ? arm - Math.hypot(dx, dy, dz) : arm,
+    // How far the arm is from folded up, the wrist at the shoulder, as a
+    // share of its length.
+    open: Math.hypot(dx, dy, dz) / arm,
   };
 }
 // A hand's turn hooked over a ledge's corner and pressing on its top, in
@@ -657,7 +970,7 @@ function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
   const fits = k < on ? 1 : Math.min((leg - 0.02 - distance) / 0.06, above);
   const w = Math.min(timed, fits) * footing(gapOf(m));
   if (w <= 0) return;
-  reach(rig, pose, foot, target, [side * 0.8, 0.3, 0.5], w);
+  limb(rig, pose, foot, target, [side * 0.8, 0.3, 0.5], w);
   // Flat on the ledge, the toes turned out along the strip.
   const s = solve(rig, pose),
     flat = euler(0, side * footTurn[0]),
@@ -675,11 +988,10 @@ function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
 // should the hip get out of the leg's reach. A short reach between holds
 // close together leaves the feet to the clip.
 function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
-  if (m.kind === "up" && gapOf(m) < storeyGap) return;
   const g = p.tr.grip!,
     k = m.tick / m.ticks,
     over = m.kind === "mantle",
-    plan = over ? mantleFeet : leapFeet,
+    plan = over ? mantleFeet : gapOf(m) < storeyGap ? reachFeet : leapFeet,
     scale = rig.scale,
     ankle = ankleHeight(rig),
     fade = 0.05,
@@ -692,7 +1004,7 @@ function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
     if (!q.ledge) {
       turn = euler(-wallTilt, side * 8);
       const toe = rotate(turn, [0, -ankle, footToe * scale]);
-      y = m.release - (q.drop ?? 1) * scale;
+      y = (q.grab ? m.grab : m.release) - (q.drop ?? 1) * scale;
       d = toe[2] + 0.005;
     } else if (over) {
       turn = euler(0, side * footTurn[1]);
@@ -721,33 +1033,50 @@ function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
       prev = i > 0 ? plants[i - 1] : undefined,
       at = place(q, side),
       s0 = solve(rig, pose);
+    // The knee out to the side on the wall, clear of it; up over a foot
+    // above the hip, and forward and out once the hip is over it.
+    const poleOf = (q: Plant, target: Vec): Vec => {
+      const high = Math.min(1, Math.max(0, (s0.at[hip][1] - target[1]) / 0.5));
+      return !q.ledge
+        ? [side * 0.8, 0.5, 0.15]
+        : [
+            side * (0.4 + 0.4 * high),
+            1 - 0.8 * high,
+            (over ? 0.4 : 0.25) + 0.2 * high,
+          ];
+    };
     let target = local(at),
       turn = at.turn,
-      w = 1;
+      w = 1,
+      pole = poleOf(q, target),
+      // How far the knee turns from the clip's bend to the pole.
+      steer = 1;
     const planted = i >= 0 && k >= q.on;
-    if (i < 0) w = 1 - smoothstep(Math.min(1, (k - q.off) / fade));
-    else if (prev && k < q.lift)
+    if (i < 0) w = steer = 1 - smoothstep(Math.min(1, (k - q.off) / fade));
+    else if (prev && k < q.lift) {
       // Taken off the last spot, back to the clip until it lifts again.
-      [target, turn, w] = [
-        local(place(prev, side)),
-        place(prev, side).turn,
-        1 - smoothstep(Math.min(1, (k - prev.off) / fade)),
-      ];
-    else if (k < q.lift) w = 0;
+      const was = place(prev, side);
+      target = local(was);
+      turn = was.turn;
+      pole = poleOf(prev, target);
+      w = steer = 1 - smoothstep(Math.min(1, (k - prev.off) / fade));
+    } else if (k < q.lift) w = 0;
     else if (!planted) {
       // On its way, from the last spot or from where the clip has it: out
       // from the wall and in square to it, or up over the corner of the
-      // ledge and down onto it.
-      const u = smoothstep((k - q.lift) / (q.on - q.lift)),
-        from =
-          prev && q.lift <= prev.off + 1e-6
-            ? place(prev, side)
-            : {
-                x: s0.at[foot][0] + drift,
-                y: p.y + s0.at[foot][1],
-                d: wall - s0.at[foot][2],
-                turn: s0.turn[foot],
-              },
+      // ledge and down onto it. From the clip the knee turns to the pole
+      // as the foot goes; from a spot, from that spot's pole to this one's.
+      const chained = prev && q.lift <= prev.off + 1e-6,
+        start = chained ? Math.max(q.lift, prev.off) : q.lift,
+        u = smoothstep((k - start) / (q.on - start)),
+        from = chained
+          ? place(prev, side)
+          : {
+              x: s0.at[foot][0] + drift,
+              y: p.y + s0.at[foot][1],
+              d: wall - s0.at[foot][2],
+              turn: s0.turn[foot],
+            },
         lift = swingClear * scale,
         c1 = q.ledge
           ? {
@@ -769,23 +1098,16 @@ function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
         d: bez(from.d, c1.d, c2.d, at.d),
       });
       turn = nlerp(from.turn, at.turn, smoothstep(Math.min(1, u * 1.3)));
+      const to = poleOf(q, target);
+      if (chained) {
+        const was = poleOf(prev, target);
+        pole = [0, 1, 2].map((j) => was[j] + (to[j] - was[j]) * u) as Vec;
+      } else [pole, steer] = [to, u];
     }
     if (w <= 0) continue;
-    const leg0 = length(rig.offsets[foot - 1]) + length(rig.offsets[foot]),
-      distance = Math.hypot(...target.map((v, j) => v - s0.at[hip][j]));
-    if (planted) w = Math.min(w, (leg0 - 0.004 - distance) / 0.03);
-    if (w <= 0) continue;
-    // The knee out to the side on the wall, clear of it; up over a foot
-    // above the hip, and forward and out once the hip is over it.
-    const high = Math.min(1, Math.max(0, (s0.at[hip][1] - target[1]) / 0.5)),
-      pole: Vec = !q.ledge
-        ? [side * 0.8, 0.5, 0.15]
-        : [
-            side * (0.4 + 0.4 * high),
-            1 - 0.8 * high,
-            (over ? 0.4 : 0.25) + 0.2 * high,
-          ];
-    reach(rig, pose, foot, target, pole, Math.min(1, w));
+    // Out of the leg's reach the foot comes off its spot as far as the leg
+    // straightens, rather than letting go.
+    limb(rig, pose, foot, target, pole, Math.min(1, w), steer);
     const s = solve(rig, pose),
       set = nlerp(s.turn[foot], turn, Math.min(1, w));
     pose.q[foot] = multiply(conjugate(s.turn[foot - 1]), set);

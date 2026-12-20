@@ -6,7 +6,7 @@ import { Patrol } from "../../src/patrol";
 import { move, spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
 import { ids, installSites, sites } from "../../src/inventory";
-import { plantCover } from "../../src/stealth";
+import { opportunity, plantCover } from "../../src/stealth";
 import { installRides } from "../../src/rides";
 import { solids } from "../../src/world";
 
@@ -209,6 +209,9 @@ it("reports harvests, patrol defeats, takedowns, distractions and builds", () =>
   c.patrol = new Patrol(c, false, true);
   const p = { ...spawn(), z: -7.25 };
   c.step(p, new Set(["KeyJ"]), Math.PI, 0, p);
+  // The takedown plays out before the target goes down.
+  for (let i = 0; i < 300 && c.patrol.takedowns.busy; i++)
+    c.step(p, new Set(), Math.PI, 0, p);
   expect(c.events).toEqual([
     { type: "defeat", kind: "npc", role: "Guard" },
     { type: "takedown", method: "Rear" },
@@ -240,7 +243,7 @@ it("can finish the stealth mission unseen by sneaking to the fence", () => {
   let yaw = Math.PI;
   const step = (keys: string[]) => {
     const held = new Set(keys);
-    move(p, held, yaw, false);
+    move(p, patrol.takedowns.filter(held), yaw, false);
     c.step(p, held, yaw, 0.18, p);
     t.update(
       facts({
@@ -257,7 +260,17 @@ it("can finish the stealth mission unseen by sneaking to the fence", () => {
     );
   };
   for (let i = 0; i < 20; i++) step(["KeyC"]);
+  // The man-at-arms on his rounds would see it: wait in the foliage until
+  // the prompt no longer says the takedown is watched.
+  expect(opportunity(patrol, p, yaw)?.watched).toBe(true);
+  for (let i = 0; i < 400 && opportunity(patrol, p, yaw)?.watched; i++)
+    step(["KeyC"]);
+  expect(opportunity(patrol, p, yaw)).toMatchObject({
+    kind: "Rear",
+    watched: false,
+  });
   step(["KeyC", "KeyJ"]);
+  for (let i = 0; i < 300 && patrol.takedowns.busy; i++) step(["KeyC"]);
   expect(t.done(0)).toBe(true);
   for (let i = 0; i < 900 && t.status === "active"; i++) {
     yaw = Math.atan2(5 - p.x, -24 - p.z);

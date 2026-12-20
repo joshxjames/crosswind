@@ -89,7 +89,7 @@ export function blowOf(weapon: string, limb?: string): Blow {
 // haymakers and hammer fists, the spinning, flying and axe kicks, and the
 // big sword and dagger moves.
 const heavyClip =
-  /Hook|Uppercut|Haymaker|Backfist|Hammer|Roundhouse|SpinKick|FlyingKick|AirKick|AxeKick|SideKick|Cleave|Chop|Plunge|Slash3|Double|Spin|Drop|Gut/;
+  /Hook|Uppercut|Haymaker|Backfist|Hammer|Roundhouse|SpinKick|FlyingKick|AirKick|AxeKick|SideKick|Cleave|Overhead|Chop|Plunge|Slash3|Double|Spin|Drop|Gut/;
 export const heavyBlow = (clip = "", heavy = false) =>
   heavy || heavyClip.test(clip);
 

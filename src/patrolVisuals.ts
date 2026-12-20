@@ -20,6 +20,8 @@ import {
 import { modelRig } from "./characterRig";
 import { dyes } from "./clothTint";
 import { wearHelm, type Helm } from "./armour";
+import { lying } from "./takedown";
+import { rigs, victimHands } from "./takedownPose";
 
 // Every role shares the player's clips. Only the proportions differ.
 const builds = {
@@ -115,6 +117,7 @@ export function patrolVisuals(
   function create(a: Agent, n: number) {
     const { height } = builds[a.role];
     const { rig, figure, helm } = figureFor(a, n);
+    rigs.set(a, rig);
     const colour = a.profile.colour,
       gold = "#ffbc38";
     const animator = new Animator(rig),
@@ -171,10 +174,14 @@ export function patrolVisuals(
         const t = a.target,
           alive = t.hp > 0;
         fallen = alive ? 0 : fallen + seconds;
-        root.setEnabled(alive || fallen < linger);
+        // A takedown leaves its body lying where it fell.
+        root.setEnabled(alive || fallen < linger || lying(a));
         root.position.set(a.pos.x, a.pos.y, a.pos.z);
         root.rotation.y = a.yaw;
-        figure.apply(animator.update(seconds, driver.motion(seconds, a)));
+        const pose = animator.update(seconds, driver.motion(seconds, a));
+        // Held in a takedown, the hands go to the player's arm.
+        victimHands(rig, pose, a, current);
+        figure.apply(pose);
         // Weapon hands close round their grips; the others hang loose.
         if ("grip" in figure) figure.grip(0.2, a.role === "Civilian" ? 0.2 : 1);
         marker.setEnabled(alive && a.group !== "Routine");

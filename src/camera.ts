@@ -1,6 +1,19 @@
 import { solids } from "./world";
 import type { Player, Point } from "./controller";
 
+// How far the view can pitch, in radians (positive looks down): nearly
+// straight up and well down. The body follows the pitch only within
+// `bodyPitch`, so the archer does not fold backwards to look at the sky.
+export const lookPitch = { up: -1.3, down: 1.15 };
+// Past this the camera stops swinging lower and only tilts its view up,
+// so the player stays in the bottom of the frame against the sky.
+export const boomPitch = -0.3;
+export const bodyPitch = { up: -0.6, down: 1.15 };
+// Looking up swings the camera low behind the player. Roofs and other
+// solids already stop the boom; the open ground (y = 0) has no box, so the
+// camera never sinks below this height and slides in along the boom instead.
+export const cameraFloor = 0.3;
+
 // Intersect the entire boom with padded boxes in each obstacle's local frame.
 export function camera(
   p: Player,
@@ -11,6 +24,7 @@ export function camera(
   lag: Point = { x: 0, y: 0, z: 0 },
 ) {
   const start = { x: p.x, y: p.y + p.height * 0.68, z: p.z };
+  pitch = Math.max(boomPitch, pitch);
   const dx =
     lag.x -
     distance * Math.sin(yaw) * Math.cos(pitch) +
@@ -49,6 +63,8 @@ export function camera(
     }
     if (near <= far) reach = near;
   }
+  if (dy < 0 && start.y > cameraFloor && start.y + dy * reach < cameraFloor)
+    reach = Math.max(0.05, (start.y - cameraFloor) / -dy);
   return {
     x: start.x + dx * reach,
     y: start.y + dy * reach,

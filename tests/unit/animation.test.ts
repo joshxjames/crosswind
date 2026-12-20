@@ -452,11 +452,12 @@ it("translates player combat state into upper-body actions", () => {
   c.swing = 12;
   expect(upper()).toMatchObject({ upper: "heavy", scrub: 0.5 });
   c.swing = 0;
-  // The parry window plays the weapon's own parry; a held guard blocks.
+  // The parry window plays the weapon's own parry; a held guard blocks,
+  // the sword two-handed in its own guard.
   c.guard = 5;
   expect(upper().upper).toBe("parrySword");
   c.guard = 40;
-  expect(upper().upper).toBe("block");
+  expect(upper().upper).toBe("blockSword");
   c.guard = 0;
   c.bag[bowSlot].owned = true;
   c.equip(bowSlot);
@@ -502,7 +503,8 @@ it("sets the combat presentation timers from real actions", () => {
   quiet.patrol = new Patrol(quiet, false, true);
   const q = { ...spawn(), z: -7.25 };
   quiet.step(q, new Set(["KeyJ"]), Math.PI, 0, q);
-  expect(quiet.finisher).toBe(30);
+  // A rear takedown is a paired move of its own (src/takedown.ts).
+  expect(quiet.patrol.takedowns.busy).toBe(true);
 });
 it("drives NPC figures from patrol state", () => {
   const c = new Combat(),

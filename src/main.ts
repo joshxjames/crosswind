@@ -46,7 +46,7 @@ import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
 import { prepareSurfaces } from "./surfaces";
 import { spawn, dt, move } from "./controller";
-import { Rig, edgePush, mouseDelta } from "./camera";
+import { Rig, edgePush, lookPitch, mouseDelta } from "./camera";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
 const hud = document.querySelector("aside")!;
@@ -911,7 +911,7 @@ async function launch() {
   };
   function look(dx: number, dy: number) {
     yaw += dx;
-    pitch = Math.max(-0.12, Math.min(1.15, pitch + dy));
+    pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch + dy));
   }
   window.onpointermove = (e) => {
     buttons(e);
@@ -1114,7 +1114,15 @@ async function launch() {
       const carried = stepCarry(p, input);
       // No damage: health high enough that one fall cannot empty it.
       if (dev.god) p.health = 1e6;
-      move(p, input, yaw, jump, view.ground);
+      // A takedown under way holds the player (src/takedown.ts).
+      const held = combat.patrol?.takedowns;
+      move(
+        p,
+        held?.filter(input) ?? input,
+        yaw,
+        jump && !held?.busy,
+        view.ground,
+      );
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;
       ticks++;
@@ -1410,9 +1418,7 @@ async function launch() {
       );
       guide.textContent = [
         spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
-        opening
-          ? keymap.label("takedown") + " " + opening.kind + " takedown"
-          : "",
+        opening ? keymap.label("takedown") + " " + opening.label : "",
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : keymap.label("distract") + " Distract",

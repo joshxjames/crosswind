@@ -1,4 +1,6 @@
 import { clips, compile, type Clip } from "./clips";
+import { smoothSample } from "./moves/smooth";
+import { pairedStates } from "./moves/takedown";
 import {
   gaits as gaitTable,
   gaitSource,
@@ -100,6 +102,8 @@ const table: { [state: string]: string } = {
   Underwater: "swim",
   Tread: "tread",
   Defeat: "defeat",
+  // Paired takedowns (src/takedown.ts) name their clips as their states.
+  ...pairedStates,
 };
 // Below this ground speed a run is a jog: a shorter, slower stride rather
 // than the run's full stride played slowly.
@@ -242,6 +246,11 @@ export function sample(clip: Clip, phase: number, rig: Rig, out: Pose) {
     a = last;
     t = ((phase - last.t + 1) % 1) / (1 - last.t + first.t);
   } else if (phase >= last.t) a = b = last;
+  // A climbing clip follows a smooth curve through its keys.
+  if (clip.smooth && a !== b && !clip.loop) {
+    smoothSample(tracks, tracks.indexOf(a), phase, rig.scale, out);
+    return out;
+  }
   for (let i = 0; i < names.length; i++) out.q[i] = nlerp(a.q[i], b.q[i], t);
   out.root = [
     (a.root[0] + (b.root[0] - a.root[0]) * t) * rig.scale,

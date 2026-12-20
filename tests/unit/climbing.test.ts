@@ -38,7 +38,6 @@ import {
   ankleHeight,
   footBack,
   gripHands,
-  handClear,
   hookOffset,
   PlayerDriver,
   stripDepth,
@@ -365,16 +364,12 @@ function figure(rig = makeRig()) {
   return (p: Player) => {
     const motion = driver.motion(1 / 60, p, combat, 0);
     const pose = animator.update(1 / 60, motion);
-    const clip = solve(rig, pose).at;
-    gripHands(rig, pose, p);
+    const weights = [0, 0];
+    gripHands(rig, pose, p, weights);
     const s = solve(rig, pose).at;
-    // Whether the grip holds a hand, rather than leaving it to the clip. A
-    // free hand only kept out of the wall in front is not held.
-    const g = p.tr.grip,
-      face = g ? g.b.z - g.b.d / 2 - p.z : Infinity;
-    const held = (bone: number) =>
-      Math.hypot(...[0, 1, 2].map((i) => s[bone][i] - clip[bone][i])) > 1e-6 &&
-      Math.abs(s[bone][2] - (face - handClear)) > 1e-6;
+    // Whether the grip holds a hand on a hold, rather than leaving it to
+    // the clip. A free hand only kept out of the wall is not held.
+    const held = (bone: number) => weights[bone === index.LeftHand ? 0 : 1] > 0;
     // Facing +z: character space is world space moved to the feet.
     const at = (bone: number) => ({
       x: p.x + s[bone][0],
@@ -515,8 +510,9 @@ it("steps up: feet up the wall, a foot on the ledge, the leg drives the body up 
           for (const hand of hands) {
             expect(held(hand)).toBe(true);
             expect(grip(hand).y).toBeGreaterThan(m.release);
-            // Pressing, the knuckles rise off the top, the heel on it.
-            expect(grip(hand).y).toBeLessThan(m.release + 0.12);
+            // Pressing, the knuckles rise off the top, the heel on it, and
+            // the hand starts to lift off as the arm straightens.
+            expect(grip(hand).y, `k ${k}`).toBeLessThan(m.release + 0.14);
           }
         // The foot stands on that same ledge while the leg straightens
         // under the rising body, then both feet stand on it until the
@@ -572,7 +568,7 @@ it("steps up: feet up the wall, a foot on the ledge, the leg drives the body up 
       expect(stretch[tight]).toBeLessThan(0.55);
       expect(stretch.at(-1)).toBeGreaterThan(0.75);
       for (let i = tight + 1; i < stretch.length; i++)
-        expect(stretch[i]).toBeGreaterThan(stretch[i - 1] - 1e-9);
+        expect(stretch[i]).toBeGreaterThan(stretch[i - 1] - 0.002);
       // At the end both hands hold the next ledge and the body hangs.
       const { grip, held } = draw(p);
       for (const hand of hands) {

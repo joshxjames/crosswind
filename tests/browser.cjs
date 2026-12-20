@@ -525,10 +525,12 @@ async function run() {
     await page.waitForFunction(
       () =>
         document.querySelector("#guide").textContent.includes("Concealed") &&
-        document.querySelector("#guide").textContent.includes("Rear"),
+        document.querySelector("#guide").textContent.includes("Assassinate"),
     );
     await page.keyboard.press("j");
     await hud("Hostiles 3/4");
+    // The body is let down before the hands are free again.
+    await page.waitForTimeout(1500);
     await page.keyboard.up("c");
     await page.keyboard.press("n");
     await page.waitForFunction(() =>

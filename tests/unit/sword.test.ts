@@ -24,6 +24,7 @@ import {
   chop,
   cleave,
   flyingKick,
+  overhead,
   plunge,
   slash1,
   slash1b,
@@ -38,7 +39,7 @@ afterEach(restoreRange);
 const rig = makeRig();
 const sword = weapons.findIndex((w) => w.name === "Sword");
 const power = weapons[sword].damage;
-const all = [slash1, slash1b, slash2, slash3, chop, cleave, plunge];
+const all = [slash1, slash1b, slash2, slash3, chop, cleave, overhead, plunge];
 
 // The sword in the figure's own frame (+z ahead, +x right) at a phase of a
 // clip: the hand, and the blade's tip. The blade runs along the hand's +Z,
@@ -144,8 +145,10 @@ it("winds up the finisher overhead and hits harder and further with it", () => {
   q.run(1);
   expect(q.bot.hp).toBe(100 - Math.round(power * chop.damage));
 });
-it("swings the heavy two-handed and lands it late", () => {
-  const { c, run, bot } = round();
+it("swings the cleave two-handed in the combo and lands it late", () => {
+  const { c, run, bot, attack } = round();
+  attack();
+  bot.hp = 100;
   run(1, "KeyH");
   expect(c.move).toBe(cleave);
   expect(c.heavy).toBe(true);

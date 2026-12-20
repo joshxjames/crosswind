@@ -11,7 +11,12 @@ function setup() {
   const p = { ...spawn(), z: -7.25 };
   const [a, civilian, , , elite] = patrol.agents;
   const act = () => c.step(p, new Set(["KeyJ"]), Math.PI, 0, p);
-  return { p, a, c, patrol, civilian, elite, act };
+  // A takedown plays out over a second or two (src/takedown.ts).
+  const finish = () => {
+    for (let i = 0; i < 400 && patrol.takedowns.busy; i++)
+      c.step(p, new Set(), Math.PI, 0, p);
+  };
+  return { p, a, c, patrol, civilian, elite, act, finish };
 }
 it("requires facing, rear position and an unengaged target", () => {
   const { p, a, patrol, act } = setup();
@@ -26,10 +31,14 @@ it("requires facing, rear position and an unengaged target", () => {
   expect(opportunity(patrol, p, Math.PI)?.kind).toBe("Rear");
 });
 it("uses combat damage and prevents repeated kills", () => {
-  const { act, c, patrol } = setup();
+  const { act, finish, c, patrol } = setup();
   act();
   act();
-  expect(c.feedback).toBe("Rear takedown");
+  finish();
+  expect(c.feedback).toBe("Guard assassinated");
+  expect(patrol.remaining).toBe(3);
+  act();
+  finish();
   expect(patrol.remaining).toBe(3);
 });
 it("rejects a strike through cover", () => {
@@ -42,13 +51,17 @@ it("rejects a strike through cover", () => {
     solids.pop();
   }
 });
-it("excludes civilians", () => {
-  const { p, civilian, act } = setup();
+it("knocks civilians out instead of killing them", () => {
+  const { p, civilian, patrol, act, finish } = setup();
   p.x = -4;
   p.z = -11.5;
   civilian.yaw = Math.PI;
+  expect(opportunity(patrol, p, Math.PI)?.label).toMatch(/^Knock out/);
   act();
   expect(civilian.target.hp).toBe(60);
+  finish();
+  expect(civilian.target.hp).toBe(0);
+  expect(patrol.takedowns.bodies[0]).toMatchObject({ lethal: false });
 });
 it("hides crouched players until inspected up close", () => {
   const { p, a, patrol } = setup();
@@ -63,12 +76,13 @@ it("hides crouched players until inspected up close", () => {
   expect(patrol.canSee(a, p)).toBe(true);
 });
 it("limits aerial attacks to descending players within reach", () => {
-  const { p, a, patrol, act } = setup();
+  const { p, a, patrol, act, finish } = setup();
   Object.assign(p, { grounded: false, y: 2, z: -9, vy: 1 });
   expect(opportunity(patrol, p, 0)).toBeUndefined();
   p.vy = -3;
   expect(opportunity(patrol, p, 0)?.kind).toBe("Aerial");
   act();
+  finish();
   expect(a.target.hp).toBe(0);
 });
 it("requires a real grip at the rooftop lip", () => {

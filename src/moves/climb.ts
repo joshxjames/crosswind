@@ -268,14 +268,34 @@ const stepUp: Key[] = [
     shinR: [22],
     footR: [-6],
   },
-  // Crouched to spring, the knees out to the sides, the arms swung back.
+  // Sinking to spring, the arms swung back.
+  {
+    t: 0.735,
+    root: [0, -0.29, 0.01],
+    armL: [36, 0, -14],
+    foreL: [-24],
+    armR: [36, 0, 14],
+    foreR: [-24],
+    hips: [12],
+    spine: [6],
+    chest: [5],
+    head: [-36],
+    legL: [-55, 0, -24],
+    shinL: [79],
+    footL: [-24],
+    legR: [-55, 0, 24],
+    shinR: [79],
+    footR: [-24],
+  },
+  // Crouched to spring, the knees out to the sides, the arms already
+  // swinging forward and out.
   {
     t: 0.755,
     root: [0, -0.37, -0.02],
-    armL: [34, 0, -14],
-    foreL: [-24],
-    armR: [34, 0, 14],
-    foreR: [-24],
+    armL: [4, 0, -30],
+    foreL: [-40],
+    armR: [4, 0, 30],
+    foreR: [-40],
     hips: [14],
     spine: [8],
     chest: [6],
@@ -287,14 +307,34 @@ const stepUp: Key[] = [
     shinR: [100],
     footR: [-30],
   },
+  // Driving up off both feet, the arms swinging forward and out to the
+  // sides, elbows bent, clear of the wall.
+  {
+    t: 0.768,
+    root: [0, -0.22, 0.03],
+    armL: [-50, 0, -42],
+    foreL: [-56],
+    armR: [-54, 0, 42],
+    foreR: [-56],
+    hips: [6],
+    spine: [3],
+    chest: [1],
+    head: [-35],
+    legL: [-38, 0, -18],
+    shinL: [54],
+    footL: [-15],
+    legR: [-38, 0, 18],
+    shinR: [54],
+    footR: [-15],
+  },
   // Springing up off the toes, the arms swinging up.
   {
     t: 0.78,
     root: [0, -0.07, 0.08],
-    armL: [-120, 0, -10],
-    foreL: [-20],
-    armR: [-130, 0, 10],
-    foreR: [-16],
+    armL: [-104, 0, -28],
+    foreL: [-34],
+    armR: [-110, 0, 28],
+    foreR: [-30],
     hips: [-2],
     spine: [-2],
     chest: [-4],
@@ -540,9 +580,19 @@ const down: [number, string][] = [
 ];
 export const climb: { [name: string]: Source } = {
   // One storey up, stepping with the left leg, and its mirror.
-  leapLeft: { seconds: 2.8, events: up, keys: stepUp },
-  leapRight: { seconds: 2.8, events: up, keys: mirrored(stepUp) },
+  leapLeft: { seconds: 2.8, events: up, keys: stepUp, smooth: true },
+  leapRight: {
+    seconds: 2.8,
+    events: up,
+    keys: mirrored(stepUp),
+    smooth: true,
+  },
   // One storey down, stepping with the left leg, and its mirror.
-  climbDownLeft: { seconds: 1, events: down, keys: stepDown },
-  climbDownRight: { seconds: 1, events: down, keys: mirrored(stepDown) },
+  climbDownLeft: { seconds: 1, events: down, keys: stepDown, smooth: true },
+  climbDownRight: {
+    seconds: 1,
+    events: down,
+    keys: mirrored(stepDown),
+    smooth: true,
+  },
 };

@@ -1,3 +1,4 @@
+import { bodyPitch } from "./camera";
 import {
   Mesh,
   Engine,
@@ -40,6 +41,8 @@ import { modelRig } from "./characterRig";
 import { Animator } from "./animator";
 import { bowString } from "./archery";
 import { BowForm } from "./bowForm";
+import { TwoHands } from "./twoHand";
+import { pairHands } from "./takedownPose";
 import {
   Grounding,
   PlayerDriver,
@@ -95,6 +98,7 @@ import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
+import { WorldFit, fitOptions, fitting } from "./worldFit";
 import { createNature, rippleWater } from "./natureVisuals";
 import { presets, type Quality } from "./quality";
 import { storeyed, strips } from "./holds";
@@ -483,10 +487,12 @@ export async function create(
     : { ...createCharacter(scene, rig, outfits.hero), grip() {} };
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
-    grounding = new Grounding();
+    grounding = new Grounding(),
+    worldFit = new WorldFit();
   // The archer's form over the bow clips: pitched to the aim, the string
   // hand on the nock.
   const bowForm = new BowForm();
+  const twoHands = new TwoHands();
   atmosphere.cast(hero.mesh);
   // The sheaths fitted to the hero's own body, and the sword's baldric laid
   // on it (src/holster.ts, src/baldric.ts).
@@ -740,12 +746,19 @@ export async function create(
         );
       });
       // Animation follows gameplay: sample the pose, then fit it to the world.
-      const motion = driver.motion(seconds, p, combat, t);
+      // The body leans to the view only so far (see bodyPitch).
+      const lean = Math.max(bodyPitch.up, Math.min(bodyPitch.down, t));
+      const motion = driver.motion(seconds, p, combat, lean);
       // A flip is timed to the fall it is in, so it plays at its progress.
       if (motion.state === "Flip" && p.flipTicks)
         motion.step = 1 - p.flip / p.flipTicks;
       const pose = animator.update(seconds, motion);
-      bowForm.apply(rig, pose, seconds, motion.upper, t, bowString(combat));
+      bowForm.apply(rig, pose, seconds, motion.upper, lean, bowString(combat));
+      // The longsword's heavy blows and guard take the left hand to the hilt.
+      twoHands.update(seconds, motion.upper, motion.scrub);
+      twoHands.apply(rig, pose);
+      // In a takedown the hands go to the target (src/takedownPose.ts).
+      pairHands(rig, pose, p, combat.patrol);
       // Particles: dust from hard footfalls and landings, sparks where shots
       // land, fire and smoke from blasts, spray on hitting water.
       // A blink: mist and light rush in to a core where the player
@@ -840,6 +853,15 @@ export async function create(
           p.state,
           p.grounded && !p.tr.action,
         );
+      // Limbs bent back out of walls and props (src/worldFit.ts).
+      worldFit.apply(
+        rig,
+        pose,
+        seconds,
+        p,
+        fitting(p) && !gripping,
+        fitOptions(combat, motion.upper, p, fits),
+      );
       // Hang the figure from a swing bar, easing in and out of the mount.
       const swing = swingMount(p, rig);
       if (swing) Object.assign(mount, swing);
@@ -871,6 +893,7 @@ export async function create(
       const sheathing =
         blade &&
         sheathHands(rig, pose, blade, free ? combat.sling.pos : 0, fits);
+      worldFit.elbows(rig, pose);
       hero.apply(pose);
       // Fingers close round a held weapon and a handhold, and rest loosely
       // otherwise.
@@ -885,7 +908,12 @@ export async function create(
       const holding = gripping || p.tr.grip ? handCurl(p) : 0;
       // A bow slung or a blade sheathed leaves the hand open.
       const fist = armed && !(combat.sling.weapon && combat.sling.onBack);
-      hero.grip(Math.max(holding, 0.15), fist ? 1 : Math.max(holding, 0.15));
+      // The left closes on the hilt with the right when both hold it.
+      const both = fist ? twoHands.weight : 0;
+      hero.grip(
+        Math.max(holding, 0.15, both),
+        fist ? 1 : Math.max(holding, 0.15),
+      );
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
         facing = euler(0, (p.facing * 180) / Math.PI),
@@ -912,6 +940,8 @@ export async function create(
         },
         strap,
       };
+      // The animator blends on from the pose without the fit.
+      worldFit.restore(pose);
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);
       buildings.draw(combat.build);

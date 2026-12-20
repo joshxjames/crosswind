@@ -78,7 +78,8 @@ export function parryUpper(c: Combat): Upper | undefined {
   if (!c.guard) return;
   if (c.guard <= parryWindow)
     return { upper: "parry" + name, scrub: (0.45 * c.guard) / parryWindow };
-  return { upper: "block" };
+  // The sword holds its guard two-handed, its own way.
+  return { upper: name === "Sword" ? "blockSword" : "block" };
 }
 // The bow's upper body: a bash, the release, nocking the next arrow, the
 // draw and holding it. Nothing to do leaves the bow held ready.
