@@ -2,7 +2,15 @@ import type { Motion } from "./animator";
 import type { Combat } from "./combat";
 import type { Player } from "./controller";
 import type { Agent } from "./patrol";
-import { index, reach, solve, type Pose, type Rig, type Vec } from "./skeleton";
+import {
+  index,
+  length,
+  reach,
+  solve,
+  type Pose,
+  type Rig,
+  type Vec,
+} from "./skeleton";
 import { solids } from "./world";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
 import {
@@ -377,7 +385,8 @@ function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
     timed = Math.min(u * u * (3 - 2 * u), (off - k) / fade);
   if (timed <= 0) return;
   const at = solve(rig, pose).at[hip],
-    leg = 0.84 * rig.scale,
+    // Thigh and shin: 0.84 m on the reference figure.
+    leg = length(rig.offsets[foot - 1]) + length(rig.offsets[foot]),
     distance = Math.hypot(...target.map((v, i) => v - at[i]));
   // Going down the hip stays above the foot: below it the foot slips off.
   const above = m.kind === "down" ? (at[1] - target[1] - 0.12) / 0.1 : 1;

@@ -3,8 +3,10 @@
 // meshes, materials, nodes, skins and animations.
 
 export const FLOAT = 5126,
+  UINT = 5125,
   USHORT = 5123,
-  UBYTE = 5121;
+  UBYTE = 5121,
+  BYTE = 5120;
 type Json = { [key: string]: unknown };
 export type Gltf = {
   asset: { version: string; generator: string };
@@ -22,14 +24,23 @@ export type Gltf = {
 };
 const widths: { [type: string]: number } = {
   SCALAR: 1,
+  VEC2: 2,
   VEC3: 3,
   VEC4: 4,
   MAT4: 16,
 };
 const bytes: { [component: number]: number } = {
   [FLOAT]: 4,
+  [UINT]: 4,
   [USHORT]: 2,
   [UBYTE]: 1,
+  [BYTE]: 1,
+};
+// Largest stored value of a normalised integer component.
+const ranges: { [component: number]: number } = {
+  [USHORT]: 65535,
+  [UBYTE]: 255,
+  [BYTE]: 127,
 };
 // Collects accessors into one buffer, each aligned to four bytes.
 export class Builder {
@@ -51,19 +62,45 @@ export class Builder {
     type: keyof typeof widths,
     component = FLOAT,
     target?: number,
+    // Normalised integers store values in 0..1 (or -1..1 for BYTE).
+    normalized = false,
   ) {
+    const width = widths[type],
+      size = bytes[component];
+    const stored = normalized
+      ? values.map((v) => Math.round(v * ranges[component]))
+      : values;
     const array =
       component === FLOAT
-        ? new Float32Array(values)
-        : component === USHORT
-          ? new Uint16Array(values)
-          : new Uint8Array(values);
-    const raw = new Uint8Array(array.buffer);
+        ? new Float32Array(stored)
+        : component === UINT
+          ? new Uint32Array(stored)
+          : component === USHORT
+            ? new Uint16Array(stored)
+            : component === BYTE
+              ? new Int8Array(stored)
+              : new Uint8Array(stored);
+    let raw = new Uint8Array(array.buffer);
+    // Vertex attributes start every element on four bytes.
+    const stride =
+      target === 34962 && (width * size) % 4
+        ? Math.ceil((width * size) / 4) * 4
+        : 0;
+    if (stride) {
+      const packed = new Uint8Array((values.length / width) * stride);
+      for (let i = 0; i < values.length / width; i++)
+        packed.set(
+          raw.subarray(i * width * size, (i + 1) * width * size),
+          i * stride,
+        );
+      raw = packed;
+    }
     const view: Json = {
       buffer: 0,
       byteOffset: this.length,
       byteLength: raw.length,
     };
+    if (stride) view.byteStride = stride;
     if (target) view.target = target;
     this.json.bufferViews.push(view);
     this.chunks.push(raw);
@@ -73,13 +110,13 @@ export class Builder {
       this.chunks.push(new Uint8Array(pad));
       this.length += pad;
     }
-    const width = widths[type];
     const accessor: Json = {
       bufferView: this.json.bufferViews.length - 1,
       componentType: component,
       count: values.length / width,
       type,
     };
+    if (normalized) accessor.normalized = true;
     // Bounds are required for positions and useful for every float accessor.
     if (component === FLOAT && width <= 4) {
       const min = Array<number>(width).fill(Infinity),
@@ -163,22 +200,35 @@ export function values(doc: ReturnType<typeof read>, accessor: number) {
   const a = doc.json.accessors[accessor] as {
     bufferView: number;
     componentType: number;
+    normalized?: boolean;
     count: number;
     type: string;
   };
   const view = doc.json.bufferViews[a.bufferView] as {
     byteOffset: number;
     byteLength: number;
+    byteStride?: number;
   };
   const size = bytes[a.componentType],
-    n = a.count * widths[a.type];
-  if (n * size > view.byteLength) throw Error("Accessor overruns its view");
+    width = widths[a.type],
+    n = a.count * width,
+    stride = view.byteStride ?? width * size;
+  if ((a.count - 1) * stride + width * size > view.byteLength)
+    throw Error("Accessor overruns its view");
   const data = new DataView(doc.bin.buffer, view.byteOffset, view.byteLength);
-  return Array.from({ length: n }, (_, i) =>
-    a.componentType === FLOAT
-      ? data.getFloat32(i * 4, true)
-      : a.componentType === USHORT
-        ? data.getUint16(i * 2, true)
-        : data.getUint8(i),
-  );
+  const scale = a.normalized ? 1 / ranges[a.componentType] : 1;
+  return Array.from({ length: n }, (_, i) => {
+    const at = Math.floor(i / width) * stride + (i % width) * size;
+    const v =
+      a.componentType === FLOAT
+        ? data.getFloat32(at, true)
+        : a.componentType === UINT
+          ? data.getUint32(at, true)
+          : a.componentType === USHORT
+            ? data.getUint16(at, true)
+            : a.componentType === BYTE
+              ? data.getInt8(at)
+              : data.getUint8(at);
+    return a.normalized ? Math.max(-1, v * scale) : v;
+  });
 }

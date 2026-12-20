@@ -146,96 +146,6 @@
       "provenance": "Generated procedurally. Round shield of painted boards with an iron rim and boss, its face towards -X. Origin at its centre."
     },
     {
-      "id": "prop.barrel",
-      "category": "props",
-      "model": "models/props/barrel.glb",
-      "lods": [
-        {
-          "model": "models/props/barrel.lod1.glb",
-          "distance": 22,
-          "triangles": 308,
-          "bytes": 12564
-        }
-      ],
-      "dimensions": [
-        0.8,
-        1.1,
-        0.8
-      ],
-      "scale": 1,
-      "triangles": 380,
-      "bytes": 16460,
-      "sha256": "740237b4fb0519b9e3ed169bcc9de7b484ef6b96301ae9a967e17d8580589154",
-      "collision": {
-        "type": "box",
-        "size": [
-          0.8,
-          1.1,
-          0.8
-        ]
-      },
-      "materials": [
-        "#6b4a2f",
-        "#3d3b38",
-        "#4a3423",
-        "#8e2a22",
-        "#2a2725"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Black powder keg: an oak cask with iron hoops and a madder-red warning band. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.crate",
-      "category": "props",
-      "model": "models/props/crate.glb",
-      "lods": [
-        {
-          "model": "models/props/crate.lod1.glb",
-          "distance": 22,
-          "triangles": 12,
-          "bytes": 1700
-        }
-      ],
-      "dimensions": [
-        1.2,
-        1.2,
-        1.2
-      ],
-      "scale": 1,
-      "triangles": 324,
-      "bytes": 20836,
-      "sha256": "63f9e9c99b9df21db78d2fe1b7935edf5f9c4f213caae99e454cb62a47e20ee1",
-      "collision": {
-        "type": "box",
-        "size": [
-          1.2,
-          1.2,
-          1.2
-        ]
-      },
-      "materials": [
-        "#8a6440",
-        "#6b4a2f",
-        "#4a3423",
-        "#3d3b38"
-      ],
-      "sockets": {},
-      "traversal": [
-        "pushable",
-        "mantle"
-      ],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Pushable crate: timber boards in an oak frame with diagonal braces and iron corners. Origin at the centre of its base."
-    },
-    {
       "id": "prop.cell",
       "category": "props",
       "model": "models/props/cell.glb",
@@ -284,54 +194,6 @@
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
       "provenance": "Generated procedurally. The carried relic: a brass and iron reliquary lantern with a glowing amber heart. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.dummy",
-      "category": "props",
-      "model": "models/props/dummy.glb",
-      "lods": [
-        {
-          "model": "models/props/dummy.lod1.glb",
-          "distance": 22,
-          "triangles": 228,
-          "bytes": 13624
-        }
-      ],
-      "dimensions": [
-        1.08,
-        2,
-        0.72
-      ],
-      "scale": 1,
-      "triangles": 348,
-      "bytes": 20184,
-      "sha256": "61fa45aecac5716422f9afc4940b0f9686348cca505c823926f8e6425c310f1c",
-      "collision": {
-        "type": "box",
-        "size": [
-          1.08,
-          2,
-          0.72
-        ]
-      },
-      "materials": [
-        "#6b4a2f",
-        "#8a6440",
-        "#b99d5c",
-        "#a88a5c",
-        "#8e2a22",
-        "#d8ccb0",
-        "#a68a5e",
-        "#3d3b38",
-        "#5a5752"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Training dummy: a straw-stuffed sack body on an oak post and crossbar, with a sackcloth head under an iron kettle helm and a painted mark. Origin at the centre of its base."
     },
     {
       "id": "prop.butt",
@@ -494,75 +356,6 @@
       "provenance": "Generated procedurally. Vault portcullis: an iron grille hung from an oak beam, its bars pointed at the foot. Origin at the centre of its base."
     },
     {
-      "id": "prop.chest",
-      "category": "props",
-      "model": "models/props/chest.glb",
-      "lods": [
-        {
-          "model": "models/props/chest.lod1.glb",
-          "distance": 22,
-          "triangles": 24,
-          "bytes": 2316
-        }
-      ],
-      "dimensions": [
-        1.2,
-        0.36,
-        0.88
-      ],
-      "scale": 1,
-      "triangles": 72,
-      "bytes": 5664,
-      "sha256": "f5985675843c47ea525f0f30c773252f603c722978570ced0535440d990a44af",
-      "collision": null,
-      "materials": [
-        "#3d3b38",
-        "#5a5752"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Iron straps and corner brackets that bind a chest or pallet base of 1.18 by 0.86 m. Origin at the centre of the base's foot."
-    },
-    {
-      "id": "prop.chestlid",
-      "category": "props",
-      "model": "models/props/chestlid.glb",
-      "lods": [
-        {
-          "model": "models/props/chestlid.lod1.glb",
-          "distance": 22,
-          "triangles": 200,
-          "bytes": 8808
-        }
-      ],
-      "dimensions": [
-        1.22,
-        0.39,
-        0.925
-      ],
-      "scale": 1,
-      "triangles": 224,
-      "bytes": 10876,
-      "sha256": "35f503a865313a1084a7fae349426eb65249d2654c651323650799c7cb4757b9",
-      "collision": null,
-      "materials": [
-        "#6b4a2f",
-        "#3d3b38",
-        "#b08d3c"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Domed oak chest lid with iron bands, a brass lock plate and hasp. Origin at the centre of the seam."
-    },
-    {
       "id": "prop.logs",
       "category": "props",
       "model": "models/props/logs.glb",
@@ -716,68 +509,6 @@
       "provenance": "Generated procedurally. One layer of sulfur: yellow ore heaped on an oak tray. Origin at the centre of its base."
     },
     {
-      "id": "prop.cask",
-      "category": "props",
-      "model": "models/props/cask.glb",
-      "lods": [],
-      "dimensions": [
-        0.56,
-        0.8,
-        0.56
-      ],
-      "scale": 1,
-      "triangles": 308,
-      "bytes": 12568,
-      "sha256": "04ad7278fd7c537c42354c92e55c2115a4a6134fe5c0bd32bfb9d6afb8eac605",
-      "collision": null,
-      "materials": [
-        "#6b4a2f",
-        "#3d3b38",
-        "#4a3423"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Small oak cask for town dressing. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.sack",
-      "category": "props",
-      "model": "models/props/sack.glb",
-      "lods": [
-        {
-          "model": "models/props/sack.lod1.glb",
-          "distance": 22,
-          "triangles": 72,
-          "bytes": 3468
-        }
-      ],
-      "dimensions": [
-        0.46,
-        0.62,
-        0.3804
-      ],
-      "scale": 1,
-      "triangles": 136,
-      "bytes": 6388,
-      "sha256": "bb214c2f6fdffa920554b3cc021c8be973492db57759ab9cf0def02c5ab70ee6",
-      "collision": null,
-      "materials": [
-        "#a68a5e",
-        "#a88a5c"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Upright burlap sack tied at the neck. Origin at the centre of its base."
-    },
-    {
       "id": "prop.hay",
       "category": "props",
       "model": "models/props/hay.glb",
@@ -811,79 +542,6 @@
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
       "provenance": "Generated procedurally. Hay bale bound with two twines. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.cratestack",
-      "category": "props",
-      "model": "models/props/cratestack.glb",
-      "lods": [
-        {
-          "model": "models/props/cratestack.lod1.glb",
-          "distance": 22,
-          "triangles": 132,
-          "bytes": 9724
-        }
-      ],
-      "dimensions": [
-        1.4809,
-        1.36,
-        0.7732
-      ],
-      "scale": 1,
-      "triangles": 144,
-      "bytes": 10372,
-      "sha256": "4e415b8560396becaee5b0ff099bbe06b36a20c556adc55f32c59a2f3b396371",
-      "collision": null,
-      "materials": [
-        "#8a6440",
-        "#3d3b38",
-        "#4a3423"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Two banded crates with a third on top. Back to +Z. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.cart",
-      "category": "props",
-      "model": "models/props/cart.glb",
-      "lods": [
-        {
-          "model": "models/props/cart.lod1.glb",
-          "distance": 22,
-          "triangles": 388,
-          "bytes": 18328
-        }
-      ],
-      "dimensions": [
-        2.8195,
-        1.205,
-        1.44
-      ],
-      "scale": 1,
-      "triangles": 592,
-      "bytes": 28392,
-      "sha256": "de3f77d7ae9d6c3cccc10b4438fef1fa2f6e16664ee2e6a772ac31f95c027c81",
-      "collision": null,
-      "materials": [
-        "#8a6440",
-        "#6b4a2f",
-        "#4a3423",
-        "#3d3b38",
-        "#a68a5e",
-        "#d8ccb0"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Two-wheeled handcart loaded with sacks, its shafts resting on the ground. Long along X. Origin at the centre of its base."
     },
     {
       "id": "prop.well",
@@ -926,108 +584,6 @@
       "provenance": "Generated procedurally. Stone well with an oak winding frame, a shingled roof and a bucket. Origin at the centre of its base."
     },
     {
-      "id": "prop.fence",
-      "category": "props",
-      "model": "models/props/fence.glb",
-      "lods": [],
-      "dimensions": [
-        2,
-        1,
-        0.12
-      ],
-      "scale": 1,
-      "triangles": 60,
-      "bytes": 5804,
-      "sha256": "1e2f3e2a571291c49a8ce9f45ef0b24c1497c91056c3f4d9784ae68474492a6e",
-      "collision": null,
-      "materials": [
-        "#6b4a2f",
-        "#8a6440",
-        "#7a5f45"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Two metre run of split-rail fence along X. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.lantern",
-      "category": "props",
-      "model": "models/props/lantern.glb",
-      "lods": [
-        {
-          "model": "models/props/lantern.lod1.glb",
-          "distance": 22,
-          "triangles": 88,
-          "bytes": 5884
-        }
-      ],
-      "dimensions": [
-        0.22,
-        0.59,
-        0.41
-      ],
-      "scale": 1,
-      "triangles": 148,
-      "bytes": 9124,
-      "sha256": "cb7e0906b64d81e470e9d02ab7fdcacfe588efe1ea909beaf15f4891cb31c156",
-      "collision": null,
-      "materials": [
-        "#3d3b38",
-        "#e9b25a"
-      ],
-      "sockets": {
-        "flame": [
-          0,
-          0.19,
-          -0.105
-        ]
-      },
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Iron wall lantern on a bracket, glazed in amber. Back to +Z, against a wall. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.torch",
-      "category": "props",
-      "model": "models/props/torch.glb",
-      "lods": [],
-      "dimensions": [
-        0.12,
-        0.5839,
-        0.3727
-      ],
-      "scale": 1,
-      "triangles": 100,
-      "bytes": 6716,
-      "sha256": "a448b4424111c20efb36c0e930a8ab2070941dc682ed35461f3c53f39ba04c07",
-      "collision": null,
-      "materials": [
-        "#3d3b38",
-        "#6b4a2f",
-        "#2a2725"
-      ],
-      "sockets": {
-        "flame": [
-          0,
-          0.607236,
-          -0.143675
-        ]
-      },
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Pitch torch in an iron wall sconce, leaning out from the wall. Back to +Z. Origin at the centre of its base."
-    },
-    {
       "id": "prop.brazier",
       "category": "props",
       "model": "models/props/brazier.glb",
@@ -1061,53 +617,6 @@
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
       "provenance": "Generated procedurally. Iron fire bowl on a tripod, heaped with glowing coals. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.stall",
-      "category": "props",
-      "model": "models/props/stall.glb",
-      "lods": [
-        {
-          "model": "models/props/stall.lod1.glb",
-          "distance": 22,
-          "triangles": 72,
-          "bytes": 5816
-        }
-      ],
-      "dimensions": [
-        2.96,
-        2.72,
-        1.88
-      ],
-      "scale": 1,
-      "triangles": 380,
-      "bytes": 23112,
-      "sha256": "c30c3d06d115072897540e034342d0ff2d31ea68102f2a89a1b8be1df486e045",
-      "collision": null,
-      "materials": [
-        "#6b4a2f",
-        "#8a6440",
-        "#7a5f45",
-        "#9c7a45",
-        "#9b2f24",
-        "#6f8a3a",
-        "#c28a4b",
-        "#3d3b38",
-        "#a68a5e"
-      ],
-      "sockets": {
-        "awning": [
-          0,
-          2.72,
-          0.94
-        ]
-      },
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Market stall frame and counter with baskets, bread and crates. Back to +Z, against a wall; the cloth awning is drawn separately. Origin at the centre of its base."
     },
     {
       "id": "prop.bannerpole",
@@ -1150,45 +659,6 @@
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "tools/asset-pipeline/sources.ts",
       "provenance": "Generated procedurally. Banner pole on a stone footing with a crossbar and brass finial; the cloth is drawn separately. Origin at the centre of its base."
-    },
-    {
-      "id": "prop.anvil",
-      "category": "props",
-      "model": "models/props/anvil.glb",
-      "lods": [
-        {
-          "model": "models/props/anvil.lod1.glb",
-          "distance": 22,
-          "triangles": 172,
-          "bytes": 10768
-        }
-      ],
-      "dimensions": [
-        3.0124,
-        0.975,
-        0.6778
-      ],
-      "scale": 1,
-      "triangles": 362,
-      "bytes": 20772,
-      "sha256": "6b2c121f2ff0ac3a500a1db6b825423a589560596299b39d171d8219178c88a1",
-      "collision": null,
-      "materials": [
-        "#8a6440",
-        "#6b4a2f",
-        "#7a5f45",
-        "#3d3b38",
-        "#b48a5a",
-        "#5a5752",
-        "#151c1f"
-      ],
-      "sockets": {},
-      "traversal": [],
-      "animations": [],
-      "skeleton": null,
-      "licence": "Original work made for Crosswind. No third-party content.",
-      "source": "tools/asset-pipeline/sources.ts",
-      "provenance": "Generated procedurally. Smith's corner: a work bench with hammer and tongs, an anvil on an oak stump and a quench tub. Back to +Z. Origin at the centre of its base."
     },
     {
       "id": "character.humanoid",
@@ -1328,6 +798,1739 @@
       "licence": "Original work made for Crosswind. No third-party content.",
       "source": "src/skeleton.ts, src/figure.ts, src/clips.ts",
       "provenance": "Generated procedurally from the game's skeleton, lofted figure and keyframed clips. Reference height 1.81 m. The game builds this figure at run time, and this file is the interchange copy for modelling tools."
+    },
+    {
+      "id": "character.ranger",
+      "category": "characters",
+      "model": "models/characters/ranger.glb",
+      "lods": [],
+      "dimensions": [
+        1.7578,
+        1.8248,
+        0.3629
+      ],
+      "scale": 1,
+      "triangles": 31540,
+      "bytes": 896792,
+      "sha256": "1e51477efaad2381948e72cbc98c89294a4300e50f0da5a0ddaa334826af91f9",
+      "collision": null,
+      "materials": [
+        "#4a5a2c",
+        "#c08a68",
+        "#6b4a30",
+        "#3a2a1e"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": "crosswind-humanoid-17-fingers",
+      "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
+      "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
+      "provenance": "Male ranger: tunic, hood, pauldron, bracers, belts, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body and its buzzed hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "textures": [
+        {
+          "path": "models/characters/textures/ranger_orm.jpg",
+          "bytes": 118926,
+          "sha256": "8057686509c3c7771fdc9e4d2552d73687ab25d411959ada9b1668760bab0968"
+        },
+        {
+          "path": "models/characters/textures/ranger_base.jpg",
+          "bytes": 326603,
+          "sha256": "bb53079d5b10904cc104442277f27e0ea457dcb35faf00b5391abbb5f776a741"
+        },
+        {
+          "path": "models/characters/textures/ranger_normal.jpg",
+          "bytes": 183975,
+          "sha256": "6071089b82f8a9c1d731a5c8f2d6e4fbf15ad6a2c0f6d2998a90ebd14a4339b7"
+        },
+        {
+          "path": "models/characters/textures/male_skin_orm.jpg",
+          "bytes": 1146,
+          "sha256": "4692a793fefa96fd802c2bbe8762eaf5f179dcfa0c510fa4c158f09021fa49f2"
+        },
+        {
+          "path": "models/characters/textures/male_skin_base.jpg",
+          "bytes": 53188,
+          "sha256": "2ac991f08c344d1f2c86d05ccd2d7478d75a9c0ae4f52a91fa477ed46e957982"
+        },
+        {
+          "path": "models/characters/textures/male_skin_normal.jpg",
+          "bytes": 127878,
+          "sha256": "e9672727762cd90f364cf73d064175bc30f83acdad9219a90d201e9710138977"
+        },
+        {
+          "path": "models/characters/textures/eyes_base.jpg",
+          "bytes": 2397,
+          "sha256": "1f61bed6eb0b80a0817beee2ad1eb4567bcc68a6ba366c2386d69e2da2845e18"
+        },
+        {
+          "path": "models/characters/textures/hair1_base.jpg",
+          "bytes": 31599,
+          "sha256": "610f26925d901442efb7290f5003eba357951452b80ddb9c1ef9e5630625057f"
+        },
+        {
+          "path": "models/characters/textures/hair1_normal.jpg",
+          "bytes": 61097,
+          "sha256": "1ec571fed6c01269d6bd6e8ef8b371539f300b565db4f61b457dbe45eafc630a"
+        }
+      ]
+    },
+    {
+      "id": "character.rangerf",
+      "category": "characters",
+      "model": "models/characters/rangerf.glb",
+      "lods": [],
+      "dimensions": [
+        1.4084,
+        1.7619,
+        0.3423
+      ],
+      "scale": 1,
+      "triangles": 28862,
+      "bytes": 888816,
+      "sha256": "13cb7b4d89bcb334b5f7ba227fe5cf133ca468e39fe5f619d41337ab47136967",
+      "collision": null,
+      "materials": [
+        "#4a5a2c",
+        "#c79474",
+        "#6b4a30",
+        "#4a3324",
+        "#3a2a1e"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": "crosswind-humanoid-17-fingers",
+      "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
+      "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
+      "provenance": "Female ranger: tunic, hood, pauldrons, bracers, belt, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body and its short hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "textures": [
+        {
+          "path": "models/characters/textures/ranger_orm.jpg",
+          "bytes": 118926,
+          "sha256": "8057686509c3c7771fdc9e4d2552d73687ab25d411959ada9b1668760bab0968"
+        },
+        {
+          "path": "models/characters/textures/ranger_base.jpg",
+          "bytes": 326603,
+          "sha256": "bb53079d5b10904cc104442277f27e0ea457dcb35faf00b5391abbb5f776a741"
+        },
+        {
+          "path": "models/characters/textures/ranger_normal.jpg",
+          "bytes": 183975,
+          "sha256": "6071089b82f8a9c1d731a5c8f2d6e4fbf15ad6a2c0f6d2998a90ebd14a4339b7"
+        },
+        {
+          "path": "models/characters/textures/female_skin_orm.jpg",
+          "bytes": 1146,
+          "sha256": "4692a793fefa96fd802c2bbe8762eaf5f179dcfa0c510fa4c158f09021fa49f2"
+        },
+        {
+          "path": "models/characters/textures/female_skin_base.jpg",
+          "bytes": 50420,
+          "sha256": "ddec7eb60247547bbf5dafcbf6b30243fa85b45e702d72174d02e6c2bb77498e"
+        },
+        {
+          "path": "models/characters/textures/female_skin_normal.jpg",
+          "bytes": 103138,
+          "sha256": "8f2024516065562a29c21be22780379da09a9f477f987ab4def50b26f4b4e913"
+        },
+        {
+          "path": "models/characters/textures/eyes_base.jpg",
+          "bytes": 2397,
+          "sha256": "1f61bed6eb0b80a0817beee2ad1eb4567bcc68a6ba366c2386d69e2da2845e18"
+        },
+        {
+          "path": "models/characters/textures/hair2_base.jpg",
+          "bytes": 36573,
+          "sha256": "fc98cc292e94dbb48f32c8e8a74c3ef808613383877fa9908afe127ec0b6c793"
+        },
+        {
+          "path": "models/characters/textures/hair2_normal.jpg",
+          "bytes": 76448,
+          "sha256": "0d4faf1cf208d93750cc343a87216102fa29d7b0adc49d815a9c0c2b90abb51c"
+        },
+        {
+          "path": "models/characters/textures/hair1_base.jpg",
+          "bytes": 31599,
+          "sha256": "610f26925d901442efb7290f5003eba357951452b80ddb9c1ef9e5630625057f"
+        },
+        {
+          "path": "models/characters/textures/hair1_normal.jpg",
+          "bytes": 61097,
+          "sha256": "1ec571fed6c01269d6bd6e8ef8b371539f300b565db4f61b457dbe45eafc630a"
+        }
+      ]
+    },
+    {
+      "id": "character.peasant",
+      "category": "characters",
+      "model": "models/characters/peasant.glb",
+      "lods": [],
+      "dimensions": [
+        1.0454,
+        1.8471,
+        0.337
+      ],
+      "scale": 1,
+      "triangles": 15491,
+      "bytes": 387404,
+      "sha256": "40678a5aa3c07cb16d324d808951462bfbfa5500cb9076683203d6286690eb6f",
+      "collision": null,
+      "materials": [
+        "#6b5238",
+        "#c08a68",
+        "#6b4a30",
+        "#3a2a1e"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": "crosswind-humanoid-17-fingers",
+      "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
+      "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
+      "provenance": "Male peasant: shirt, waistcoat, trousers and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body, parted hair and a beard. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "textures": [
+        {
+          "path": "models/characters/textures/peasant_orm.jpg",
+          "bytes": 95481,
+          "sha256": "0c25145c16a04ab5ca9816dba60af6d68c481c791873f5e188f068c3e890033a"
+        },
+        {
+          "path": "models/characters/textures/peasant_base.jpg",
+          "bytes": 239808,
+          "sha256": "c3ed5808ba876372f3f7456096abdeecc8a014eb94a4be1456a6883c84a8bab8"
+        },
+        {
+          "path": "models/characters/textures/peasant_normal.jpg",
+          "bytes": 164943,
+          "sha256": "3d97c446cab8145e5b2fd7ff0c483201a179bca665242582025946837ff896f4"
+        },
+        {
+          "path": "models/characters/textures/male_skin_orm.jpg",
+          "bytes": 1146,
+          "sha256": "4692a793fefa96fd802c2bbe8762eaf5f179dcfa0c510fa4c158f09021fa49f2"
+        },
+        {
+          "path": "models/characters/textures/male_skin_base.jpg",
+          "bytes": 53188,
+          "sha256": "2ac991f08c344d1f2c86d05ccd2d7478d75a9c0ae4f52a91fa477ed46e957982"
+        },
+        {
+          "path": "models/characters/textures/male_skin_normal.jpg",
+          "bytes": 127878,
+          "sha256": "e9672727762cd90f364cf73d064175bc30f83acdad9219a90d201e9710138977"
+        },
+        {
+          "path": "models/characters/textures/eyes_base.jpg",
+          "bytes": 2397,
+          "sha256": "1f61bed6eb0b80a0817beee2ad1eb4567bcc68a6ba366c2386d69e2da2845e18"
+        },
+        {
+          "path": "models/characters/textures/hair1_base.jpg",
+          "bytes": 31599,
+          "sha256": "610f26925d901442efb7290f5003eba357951452b80ddb9c1ef9e5630625057f"
+        },
+        {
+          "path": "models/characters/textures/hair1_normal.jpg",
+          "bytes": 61097,
+          "sha256": "1ec571fed6c01269d6bd6e8ef8b371539f300b565db4f61b457dbe45eafc630a"
+        }
+      ]
+    },
+    {
+      "id": "character.peasantf",
+      "category": "characters",
+      "model": "models/characters/peasantf.glb",
+      "lods": [],
+      "dimensions": [
+        1.5045,
+        1.7698,
+        0.3453
+      ],
+      "scale": 1,
+      "triangles": 24582,
+      "bytes": 706944,
+      "sha256": "c14e8e9410312041ef8932e470ff98267509131fae59ac2cda7cf1194634bb7c",
+      "collision": null,
+      "materials": [
+        "#6b5238",
+        "#c79474",
+        "#6b4a30",
+        "#4a3324"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": "crosswind-humanoid-17-fingers",
+      "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
+      "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
+      "provenance": "Female peasant: blouse, bodice, skirt and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body, and long hair or buns. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "textures": [
+        {
+          "path": "models/characters/textures/peasant_orm.jpg",
+          "bytes": 95481,
+          "sha256": "0c25145c16a04ab5ca9816dba60af6d68c481c791873f5e188f068c3e890033a"
+        },
+        {
+          "path": "models/characters/textures/peasant_base.jpg",
+          "bytes": 239808,
+          "sha256": "c3ed5808ba876372f3f7456096abdeecc8a014eb94a4be1456a6883c84a8bab8"
+        },
+        {
+          "path": "models/characters/textures/peasant_normal.jpg",
+          "bytes": 164943,
+          "sha256": "3d97c446cab8145e5b2fd7ff0c483201a179bca665242582025946837ff896f4"
+        },
+        {
+          "path": "models/characters/textures/female_skin_orm.jpg",
+          "bytes": 1146,
+          "sha256": "4692a793fefa96fd802c2bbe8762eaf5f179dcfa0c510fa4c158f09021fa49f2"
+        },
+        {
+          "path": "models/characters/textures/female_skin_base.jpg",
+          "bytes": 50420,
+          "sha256": "ddec7eb60247547bbf5dafcbf6b30243fa85b45e702d72174d02e6c2bb77498e"
+        },
+        {
+          "path": "models/characters/textures/female_skin_normal.jpg",
+          "bytes": 103138,
+          "sha256": "8f2024516065562a29c21be22780379da09a9f477f987ab4def50b26f4b4e913"
+        },
+        {
+          "path": "models/characters/textures/eyes_base.jpg",
+          "bytes": 2397,
+          "sha256": "1f61bed6eb0b80a0817beee2ad1eb4567bcc68a6ba366c2386d69e2da2845e18"
+        },
+        {
+          "path": "models/characters/textures/hair2_base.jpg",
+          "bytes": 36573,
+          "sha256": "fc98cc292e94dbb48f32c8e8a74c3ef808613383877fa9908afe127ec0b6c793"
+        },
+        {
+          "path": "models/characters/textures/hair2_normal.jpg",
+          "bytes": 76448,
+          "sha256": "0d4faf1cf208d93750cc343a87216102fa29d7b0adc49d815a9c0c2b90abb51c"
+        }
+      ]
+    },
+    {
+      "id": "prop.barrel",
+      "category": "props",
+      "model": "models/props/barrel.glb",
+      "lods": [],
+      "dimensions": [
+        0.8,
+        1.1,
+        0.8
+      ],
+      "scale": 1,
+      "triangles": 824,
+      "bytes": 36324,
+      "sha256": "6a0a3636d5b264ce3f2cb689a0913e9fe852324823ae19bb9d9756625439ad39",
+      "collision": {
+        "type": "box",
+        "size": [
+          0.8,
+          1.1,
+          0.8
+        ]
+      },
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius oak barrel with iron hoops, fitted to the 0.8 by 1.1 m powder barrel's collision box. Imported by tools/asset-pipeline/kits.ts from Barrel; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.crate",
+      "category": "props",
+      "model": "models/props/crate.glb",
+      "lods": [],
+      "dimensions": [
+        1.2,
+        1.2,
+        1.2
+      ],
+      "scale": 1,
+      "triangles": 1576,
+      "bytes": 46152,
+      "sha256": "830a4359da77060645405196809df7bffa51dfb4a5ac8863c16221277baadff7",
+      "collision": {
+        "type": "box",
+        "size": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [
+        "pushable",
+        "mantle"
+      ],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius iron-cornered plank crate, fitted to the pushable crate's 1.2 m collision box. Imported by tools/asset-pipeline/kits.ts from Crate_Wooden; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.dummy",
+      "category": "props",
+      "model": "models/props/dummy.glb",
+      "lods": [],
+      "dimensions": [
+        1.08,
+        2,
+        0.72
+      ],
+      "scale": 1,
+      "triangles": 2858,
+      "bytes": 68564,
+      "sha256": "1af74cea5fe4bafa17f3d1b002577979966e46381662864f1213dd78c382e9cb",
+      "collision": {
+        "type": "box",
+        "size": [
+          1.08,
+          2,
+          0.72
+        ]
+      },
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas",
+        "#a3392c@cloth"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius straw training dummy on a post, fitted to the training bot's collision box. Imported by tools/asset-pipeline/kits.ts from Dummy; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.chest",
+      "category": "props",
+      "model": "models/props/chest.glb",
+      "lods": [],
+      "dimensions": [
+        1.2526,
+        0.3828,
+        0.9181
+      ],
+      "scale": 1,
+      "triangles": 1421,
+      "bytes": 53320,
+      "sha256": "cd035a2a1c70bd344533b219820522a6da1c85e18884805f5c747a96f4c890e2",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius iron-bound chest without its lid, drawn round the supply cache's box. Origin at the centre of its base. Imported by tools/asset-pipeline/kits.ts from Chest_Wood; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.chestlid",
+      "category": "props",
+      "model": "models/props/chestlid.glb",
+      "lods": [],
+      "dimensions": [
+        1.0902,
+        0.2941,
+        0.8379
+      ],
+      "scale": 1,
+      "triangles": 1118,
+      "bytes": 43072,
+      "sha256": "9575e96dff861373777d8bf685866827f92e2659dfdfed3ac4e5d9383765e854",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius chest lid, which goes once the cache is emptied. Origin at the centre of the seam. Imported by tools/asset-pipeline/kits.ts from Chest_Wood; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.cask",
+      "category": "props",
+      "model": "models/props/cask.glb",
+      "lods": [],
+      "dimensions": [
+        0.6608,
+        0.85,
+        0.6608
+      ],
+      "scale": 1,
+      "triangles": 730,
+      "bytes": 34416,
+      "sha256": "66d26d4f5e6913dc4fb3c3a5736c711e7908d4c856b177a3b73b08b71b4cf344",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius oak barrel with iron hoops, 0.85 m tall. Imported by tools/asset-pipeline/kits.ts from Barrel; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.applecask",
+      "category": "props",
+      "model": "models/props/applecask.glb",
+      "lods": [],
+      "dimensions": [
+        0.6593,
+        0.8481,
+        0.6593
+      ],
+      "scale": 1,
+      "triangles": 1232,
+      "bytes": 42656,
+      "sha256": "0c9c46d56edd1d768bbf594f23b90a228e4bf136c891aa007fcbb7e306f02d03",
+      "collision": null,
+      "materials": [
+        "#2a2725",
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius barrel heaped with apples. Imported by tools/asset-pipeline/kits.ts from Barrel_Apples; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.sack",
+      "category": "props",
+      "model": "models/props/sack.glb",
+      "lods": [],
+      "dimensions": [
+        0.5083,
+        0.6194,
+        0.4256
+      ],
+      "scale": 1,
+      "triangles": 428,
+      "bytes": 13164,
+      "sha256": "809a26b3cff446245eac8400b72784de9c0eca65c205035502e518f1e1f93a36",
+      "collision": null,
+      "materials": [
+        "#8a5f3c@atlas",
+        "#a3392c@cloth"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius tied sack, 0.62 m tall. Imported by tools/asset-pipeline/kits.ts from Bag; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.cratestack",
+      "category": "props",
+      "model": "models/props/cratestack.glb",
+      "lods": [],
+      "dimensions": [
+        1.5183,
+        1.3555,
+        0.8165
+      ],
+      "scale": 1,
+      "triangles": 690,
+      "bytes": 38740,
+      "sha256": "c3e3cef89a5f725ca672a8da66d8104eb113233c91553c8a7c56cad9a862f3ec",
+      "collision": null,
+      "materials": [
+        "#a07650@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Medieval Village MegaKit (https://quaternius.com/packs/medievalvillagemegakit.html)",
+      "provenance": "Three Quaternius village crates: two side by side and one set askew on top. Imported by tools/asset-pipeline/kits.ts from Prop_Crate; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.cart",
+      "category": "props",
+      "model": "models/props/cart.glb",
+      "lods": [],
+      "dimensions": [
+        3.0262,
+        1.15,
+        1.4675
+      ],
+      "scale": 1,
+      "triangles": 1672,
+      "bytes": 66900,
+      "sha256": "c8572ed3846ee6c6fd533d4b23a6cc84a70df7e45eecb208874de19d15ee15d2",
+      "collision": null,
+      "materials": [
+        "#a07650@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Medieval Village MegaKit (https://quaternius.com/packs/medievalvillagemegakit.html)",
+      "provenance": "Quaternius handcart with spoked wheels and shafts, turned to run along X, 1.15 m tall. Imported by tools/asset-pipeline/kits.ts from Prop_Wagon; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.fence",
+      "category": "props",
+      "model": "models/props/fence.glb",
+      "lods": [],
+      "dimensions": [
+        2.0022,
+        0.813,
+        0.1162
+      ],
+      "scale": 1,
+      "triangles": 40,
+      "bytes": 3612,
+      "sha256": "b76d8ed2513c32f9eca1db4c2337d5daa535653a17e105a870f6c8653775ff5e",
+      "collision": null,
+      "materials": [
+        "#a07650@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Medieval Village MegaKit (https://quaternius.com/packs/medievalvillagemegakit.html)",
+      "provenance": "Quaternius split-rail fence section, 2 m long. Imported by tools/asset-pipeline/kits.ts from Prop_WoodenFence_Single; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.torch",
+      "category": "props",
+      "model": "models/props/torch.glb",
+      "lods": [],
+      "dimensions": [
+        0.2147,
+        0.6201,
+        0.3721
+      ],
+      "scale": 1,
+      "triangles": 430,
+      "bytes": 15572,
+      "sha256": "9141556a1f7ece119a4e215739eda02dcd69cd8417f3ee6966ef511addd3963f",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas"
+      ],
+      "sockets": {
+        "flame": [
+          0,
+          0.56,
+          -0.05
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius iron wall torch, 0.62 m tall, with the flame's place in its cage. Imported by tools/asset-pipeline/kits.ts from Torch_Metal; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.lantern",
+      "category": "props",
+      "model": "models/props/lantern.glb",
+      "lods": [],
+      "dimensions": [
+        0.1734,
+        0.6577,
+        0.6429
+      ],
+      "scale": 1,
+      "triangles": 618,
+      "bytes": 26936,
+      "sha256": "c650e7cbc8177dbb8275ee63f27efb25576b1c17722bfddb2c3a7d5fec0e02e2",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas"
+      ],
+      "sockets": {
+        "flame": [
+          0,
+          0.11,
+          -0.24
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius iron wall lantern hanging from a scrolled bracket, 0.66 m tall, with the flame's place in its glass. Imported by tools/asset-pipeline/kits.ts from Lantern_Wall; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.stall",
+      "category": "props",
+      "model": "models/props/stall.glb",
+      "lods": [],
+      "dimensions": [
+        2.0309,
+        2.8899,
+        1.026
+      ],
+      "scale": 1,
+      "triangles": 1020,
+      "bytes": 40824,
+      "sha256": "2c60640e0738f810700eb17f920459e61f98660cae182bf3dd702df10e20897c",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas",
+        "#a3392c@cloth"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius market stall with a cloth canopy, which the game dyes. Back to +Z. Imported by tools/asset-pipeline/kits.ts from Stall_Empty; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.stallcart",
+      "category": "props",
+      "model": "models/props/stallcart.glb",
+      "lods": [],
+      "dimensions": [
+        3.0464,
+        2.6339,
+        1.0708
+      ],
+      "scale": 1,
+      "triangles": 2868,
+      "bytes": 112496,
+      "sha256": "cd4b3d02b198f5ad011b27abc7437e2f6c41ec19cff2ff82d7b78bb588580ec2",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas",
+        "#a3392c@cloth"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius market cart with a cloth canopy, which the game dyes. Back to +Z. Imported by tools/asset-pipeline/kits.ts from Stall_Cart_Empty; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.anvil",
+      "category": "props",
+      "model": "models/props/anvil.glb",
+      "lods": [],
+      "dimensions": [
+        2.9689,
+        1.0746,
+        1.0242
+      ],
+      "scale": 1,
+      "triangles": 2614,
+      "bytes": 99940,
+      "sha256": "b374a593a7fadc40dd7373fd646c53ab9e8e1be74dcc83d8d4e4f771875260d6",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas",
+        "#9c8268@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Smith's corner from Quaternius pieces: a workbench, an anvil on a log and a whetstone. Back to +Z. Imported by tools/asset-pipeline/kits.ts from Workbench, Anvil_Log; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.wallbanner",
+      "category": "props",
+      "model": "models/props/wallbanner.glb",
+      "lods": [],
+      "dimensions": [
+        1.6131,
+        1.6471,
+        0.1906
+      ],
+      "scale": 1,
+      "triangles": 386,
+      "bytes": 12292,
+      "sha256": "9f3314326e40a0ea5361f32565f6a71492f66b4ecc01e26ea09f3a54de2ccbc1",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {
+        "banner": [
+          0.22,
+          1.5,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius banner bracket for a wall; the game hangs a swallow-tailed cloth from its arm. Imported by tools/asset-pipeline/kits.ts from Banner_1; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.wallpennant",
+      "category": "props",
+      "model": "models/props/wallpennant.glb",
+      "lods": [],
+      "dimensions": [
+        1.6131,
+        1.6471,
+        0.1906
+      ],
+      "scale": 1,
+      "triangles": 386,
+      "bytes": 12296,
+      "sha256": "b0f2302f4a9432248239ac7a5f6f7cd728f29de44beb0cd2a3f0ab358ebaeccb",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {
+        "banner": [
+          0.22,
+          1.5,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius banner bracket for a wall; the game hangs a pointed cloth from its arm. Imported by tools/asset-pipeline/kits.ts from Banner_2; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.table",
+      "category": "props",
+      "model": "models/props/table.glb",
+      "lods": [],
+      "dimensions": [
+        2.3358,
+        1.0292,
+        0.8993
+      ],
+      "scale": 1,
+      "triangles": 1626,
+      "bytes": 64052,
+      "sha256": "33cfc61a0adf21965bab60ac26cb2165ff5e7ceb9fc8f7321431125a9b6eff0f",
+      "collision": null,
+      "materials": [
+        "#2a2725",
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius trestle table laid with mugs, a bottle and a candlestick, 2.3 m long. Imported by tools/asset-pipeline/kits.ts from Table_Large, Mug, Bottle_1, CandleStick; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.bench",
+      "category": "props",
+      "model": "models/props/bench.glb",
+      "lods": [],
+      "dimensions": [
+        2.2769,
+        0.4372,
+        0.4381
+      ],
+      "scale": 1,
+      "triangles": 314,
+      "bytes": 13372,
+      "sha256": "b677b44ba8934bb721286f9365354b50bc0e6a5706f94130bb66cc2c00de5f58",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius plank bench, 2.3 m long. Imported by tools/asset-pipeline/kits.ts from Bench; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.stool",
+      "category": "props",
+      "model": "models/props/stool.glb",
+      "lods": [],
+      "dimensions": [
+        0.4034,
+        0.5004,
+        0.4034
+      ],
+      "scale": 1,
+      "triangles": 152,
+      "bytes": 8748,
+      "sha256": "ba6604911cf68417579ff95c52920ca30b3d7c4539c4a8bcc9b05b31c1ef2750",
+      "collision": null,
+      "materials": [
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius three-legged stool. Imported by tools/asset-pipeline/kits.ts from Stool; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.coffer",
+      "category": "props",
+      "model": "models/props/coffer.glb",
+      "lods": [],
+      "dimensions": [
+        1.276,
+        0.7152,
+        0.7554
+      ],
+      "scale": 1,
+      "triangles": 2539,
+      "bytes": 94016,
+      "sha256": "63a142784ea3a3444496104ed8d24b77d114202def1ac0cd5992616544d19ec6",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius iron-bound chest, shut. Imported by tools/asset-pipeline/kits.ts from Chest_Wood; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.weaponstand",
+      "category": "props",
+      "model": "models/props/weaponstand.glb",
+      "lods": [],
+      "dimensions": [
+        1.4004,
+        1.1093,
+        1.1889
+      ],
+      "scale": 1,
+      "triangles": 2018,
+      "bytes": 78264,
+      "sha256": "9855d1cb736b4a0522977b47922ccc2f7b0a07b91fa981b3c2962e6ee8120bf0",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#47464a@atlas",
+        "#5a5752",
+        "#6b4a2f",
+        "#6c6a66",
+        "#7a5f45",
+        "#8a5f3c@atlas",
+        "#9c8268@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius weapon stand with a wooden shield leaning on it. Imported by tools/asset-pipeline/kits.ts from WeaponStand, Shield_Wooden; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.barrelrack",
+      "category": "props",
+      "model": "models/props/barrelrack.glb",
+      "lods": [],
+      "dimensions": [
+        1.3654,
+        1.2574,
+        0.741
+      ],
+      "scale": 1,
+      "triangles": 2202,
+      "bytes": 96880,
+      "sha256": "5f41f1321b39aa47f5e708609ac13aaf3edd0d782c62ec01f2f0201c90e34782",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius rack holding two barrels on their sides. Imported by tools/asset-pipeline/kits.ts from Barrel_Holder; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.produce",
+      "category": "props",
+      "model": "models/props/produce.glb",
+      "lods": [],
+      "dimensions": [
+        0.8486,
+        0.2925,
+        0.5037
+      ],
+      "scale": 1,
+      "triangles": 1018,
+      "bytes": 28312,
+      "sha256": "26ada9228608c82aee52cccc68a60accac46447aca657c5c4a78820b9bdbf7f2",
+      "collision": null,
+      "materials": [
+        "#2a2725",
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius farm crate of apples. Imported by tools/asset-pipeline/kits.ts from FarmCrate_Apple; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.whetstone",
+      "category": "props",
+      "model": "models/props/whetstone.glb",
+      "lods": [],
+      "dimensions": [
+        1.1409,
+        1.1699,
+        0.9018
+      ],
+      "scale": 1,
+      "triangles": 684,
+      "bytes": 30976,
+      "sha256": "db41b18d29115944aa39dc11a521b02e71159fec033b2c4b693ce82a59ac1e92",
+      "collision": null,
+      "materials": [
+        "#2a2725",
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius treadle whetstone. Imported by tools/asset-pipeline/kits.ts from Whetstone; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.bucket",
+      "category": "props",
+      "model": "models/props/bucket.glb",
+      "lods": [],
+      "dimensions": [
+        0.4339,
+        0.2935,
+        0.3851
+      ],
+      "scale": 1,
+      "triangles": 502,
+      "bytes": 19644,
+      "sha256": "d33933dcbafbae149ade2722432c40e4500b89923921d93f366f498fb2ec7b9f",
+      "collision": null,
+      "materials": [
+        "#47464a@atlas",
+        "#8a5f3c@atlas"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/atlas.jpg",
+          "bytes": 314137,
+          "sha256": "4b133b3d3c7162cc1977dc0f32b0ec25bd21d95d7c7a46b5388f235c5e645e0a"
+        },
+        {
+          "path": "models/props/textures/atlas_normal.jpg",
+          "bytes": 449632,
+          "sha256": "06f9862952b6fab0b9abebbe2d362da76c9f0fec6feddf6d06d33f895058e492"
+        },
+        {
+          "path": "models/props/textures/atlas_orm.jpg",
+          "bytes": 256833,
+          "sha256": "8d11fabd770dbe8392386c0e340dd5c8420bb716ad6c5837c582194d8c795967"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Fantasy Props MegaKit (https://quaternius.itch.io/fantasy-props-megakit)",
+      "provenance": "Quaternius wooden bucket with an iron handle. Imported by tools/asset-pipeline/kits.ts from Bucket_Wooden_1; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.barrow",
+      "category": "props",
+      "model": "models/props/barrow.glb",
+      "lods": [],
+      "dimensions": [
+        0.714,
+        0.5652,
+        1.517
+      ],
+      "scale": 1,
+      "triangles": 396,
+      "bytes": 15732,
+      "sha256": "ca04e03ea112e6144fdb51cec507b3ffc7444da6657a29331d24db87b4092091",
+      "collision": null,
+      "materials": [
+        "#3d3b38",
+        "#5a5752",
+        "#5b3a24",
+        "#6b4a2f",
+        "#6c6a66",
+        "#7a5f45"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Kay Lousberg, KayKit Medieval Hexagon Pack 1.0 (https://kaylousberg.com)",
+      "provenance": "KayKit wheelbarrow, 1.5 m long. Imported by tools/asset-pipeline/kits.ts from wheelbarrow; coloured per triangle from the pack's palette texture, matched to the game's palette."
+    },
+    {
+      "id": "prop.vine",
+      "category": "props",
+      "model": "models/props/vine.glb",
+      "lods": [],
+      "dimensions": [
+        1.5358,
+        2.6026,
+        0.219
+      ],
+      "scale": 1,
+      "triangles": 82,
+      "bytes": 4868,
+      "sha256": "7f01ab5739eff034a1525e590914ba778cd553ad2a2d5e76871c14338486a1e8",
+      "collision": null,
+      "materials": [
+        "#4b6a2c@vine"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/vine.png",
+          "bytes": 19498,
+          "sha256": "282ae65341291ca87231dcd01611f59cd819e4d80d0c0273d8dc2f96621168f2"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Medieval Village MegaKit (https://quaternius.com/packs/medievalvillagemegakit.html)",
+      "provenance": "Quaternius climbing ivy for a wall, alpha-tested leaves. Imported by tools/asset-pipeline/kits.ts from Prop_Vine1; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "prop.vinetall",
+      "category": "props",
+      "model": "models/props/vinetall.glb",
+      "lods": [],
+      "dimensions": [
+        1.3861,
+        2.6026,
+        0.2138
+      ],
+      "scale": 1,
+      "triangles": 45,
+      "bytes": 3328,
+      "sha256": "c7135e7e781f3a5b3abf97e5e4451d556ea147a15f7bb44d9843725fd66e1868",
+      "collision": null,
+      "materials": [
+        "#4b6a2c@vine"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "textures": [
+        {
+          "path": "models/props/textures/vine.png",
+          "bytes": 19498,
+          "sha256": "282ae65341291ca87231dcd01611f59cd819e4d80d0c0273d8dc2f96621168f2"
+        }
+      ],
+      "licence": "CC0 1.0 Universal (public domain dedication)",
+      "source": "Quaternius, Medieval Village MegaKit (https://quaternius.com/packs/medievalvillagemegakit.html)",
+      "provenance": "Quaternius climbing ivy for a wall, alpha-tested leaves. Imported by tools/asset-pipeline/kits.ts from Prop_Vine2; textured from the kits' trim sheets, packed into one atlas and downscaled."
+    },
+    {
+      "id": "building.village",
+      "category": "buildings",
+      "model": "models/village/kit.glb",
+      "lods": [],
+      "dimensions": [
+        2.4806,
+        3.1312,
+        0.9072
+      ],
+      "scale": 1,
+      "triangles": 4233,
+      "bytes": 282480,
+      "sha256": "63d8b2bea5ef2e804618922568eb5eea833b253ba4873502451cfcc560feb5f3",
+      "collision": null,
+      "materials": [
+        "#d9cfbd",
+        "#6a4a32",
+        "#8c8478",
+        "#2a323b"
+      ],
+      "sockets": {},
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
+      "source": "Quaternius, Medieval Village MegaKit (Standard), https://quaternius.com/packs/medievalvillagemegakit.html; imported by tools/asset-pipeline/village.ts",
+      "provenance": "27 wall, window, shutter, door and corner modules from the kit, each 2 m wide and 3.12 m tall with its outer face at z = 0, merged into four texture sets (plaster, wood, stone, glass). The textures are the kit's maps downscaled to JPEG at 256 to 1024 px, with roughness packed as glTF occlusion-roughness-metalness. Laid on house fronts by src/facades.ts.",
+      "textures": [
+        {
+          "path": "models/village/textures/plaster_base.jpg",
+          "bytes": 64651,
+          "sha256": "b4e543f36912e71510b53c662ddcaaf8f75e073e6e7a74d8ca247e72152408df"
+        },
+        {
+          "path": "models/village/textures/plaster_normal.jpg",
+          "bytes": 29663,
+          "sha256": "5818804f298e12d9cf86f100d19ba74170ea14673b20917c08d48223afe4d6e3"
+        },
+        {
+          "path": "models/village/textures/plaster_orm.jpg",
+          "bytes": 30906,
+          "sha256": "2e03868cb541178f312ccae3c1d24e51002b7e3c0f7eac88569bdd5dd2163514"
+        },
+        {
+          "path": "models/village/textures/wood_base.jpg",
+          "bytes": 116996,
+          "sha256": "8ee1bd08516c7ded42d06bccd196edd33e098bf50e86b5b50c7989a811023a0d"
+        },
+        {
+          "path": "models/village/textures/wood_normal.jpg",
+          "bytes": 69749,
+          "sha256": "2784bd435509f7565ec5eec3fc78318d7cc3d60f168fc3138b5371cd634c5544"
+        },
+        {
+          "path": "models/village/textures/wood_orm.jpg",
+          "bytes": 58826,
+          "sha256": "a10657d9579fa64ac383ba17201e8cb91cd90c3236f10828877c009115eed0b9"
+        },
+        {
+          "path": "models/village/textures/stone_base.jpg",
+          "bytes": 96401,
+          "sha256": "0d82619b1060c704dc3281e3ae33bc48bdb1ae302484d5a16baa9319248fdae2"
+        },
+        {
+          "path": "models/village/textures/stone_normal.jpg",
+          "bytes": 59302,
+          "sha256": "2ae086bef190728b840af01729ecb300c782abd922694afb9280f645c7fffc4c"
+        },
+        {
+          "path": "models/village/textures/stone_orm.jpg",
+          "bytes": 16162,
+          "sha256": "47aa584d9d69a29e086058f6a3a1014f507e70b3c4c0275713ed7f72b69b6037"
+        }
+      ]
     }
   ]
 }

@@ -327,7 +327,7 @@ export function shade(b: Box, y: number): [number, number, number] {
 }
 // Not every window is lit: a smooth noise over world position dims some
 // rooms and leaves others dark, without a seam through any one window.
-class Lamplight extends MaterialPluginBase {
+export class Lamplight extends MaterialPluginBase {
   constructor(material: Material) {
     super(material, "Lamplight", 160, { LAMPLIGHT: false });
     this._enable(true);

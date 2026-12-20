@@ -15,6 +15,7 @@ import {
 import { missions } from "../../src/missions";
 import { Patrol } from "../../src/patrol";
 import { solids, waters, type Box } from "../../src/world";
+import { GLASS, PLANK } from "../../src/architecture";
 import {
   dressing,
   flames,
@@ -27,6 +28,7 @@ import {
   testRoutes,
   yard,
   yardPieces,
+  variants,
   type Piece,
 } from "../../src/dressing";
 
@@ -91,9 +93,18 @@ it("sizes each piece by its model, turned as it stands", () => {
     expect(turned.d).toBeCloseTo(w);
   }
   for (const p of pieces) {
-    const f = footprint(p.kind, p.yaw);
+    // A variant is one of the kind's listed models, sized by its own.
+    expect([models[p.kind], ...(variants[p.kind] ?? [])]).toContain(p.model);
+    const f = footprint(p.kind, p.yaw, p.model);
     expect([p.w, p.h, p.d]).toEqual([f.w, f.h, f.d]);
+    expect(manifest.assets.some((a) => a.id === p.model)).toBe(true);
   }
+  // Every variant is drawn somewhere.
+  for (const id of Object.values(variants).flat())
+    expect(
+      pieces.some((p) => p.model === id),
+      id,
+    ).toBe(true);
 });
 it("passes through no solid and no other piece", () => {
   const all = [
@@ -261,6 +272,51 @@ it("hangs wall lights below the first storey ledge, against a wall", () => {
           Math.abs(Math.abs(backZ - b.z) - b.d / 2) < 0.5),
     );
     expect(near, p.kind + " at " + p.x + ", " + p.z).toBe(true);
+  }
+});
+it("hangs banners and ivy on walls, clear of windows and doors", () => {
+  const all = [
+    ...new Set([...solids, ...[...city.values()].flatMap((c) => c.solid)]),
+  ];
+  const walls = all.filter(
+    (b) => b.h >= 3.5 && b.w < 100 && b.d < 100 && !b.angle,
+  );
+  const hung = pieces.filter(
+    (p) => p.kind === "wallbanner" || p.kind === "vine",
+  );
+  expect(hung.filter((p) => p.kind === "wallbanner").length).toBeGreaterThan(5);
+  expect(hung.filter((p) => p.kind === "vine").length).toBeGreaterThan(5);
+  for (const p of hung) {
+    const where = p.kind + " at " + p.x.toFixed(2) + ", " + p.z.toFixed(2);
+    // Off the ground, so nothing on foot meets them, and every banner
+    // carries one of the three cloths.
+    expect(p.y, where).toBeGreaterThan(0.5);
+    if (p.kind === "wallbanner")
+      expect(["#8e2a22", "#2c4a73", "#b8862b"]).toContain(p.cloth);
+    const deep = footprint(p.kind, 0, p.model).d / 2,
+      backX = p.x + Math.sin(p.yaw) * deep,
+      backZ = p.z + Math.cos(p.yaw) * deep;
+    const near = walls.some(
+      (b) =>
+        Math.abs(backX - b.x) <= b.w / 2 + 0.5 &&
+        Math.abs(backZ - b.z) <= b.d / 2 + 0.5 &&
+        (Math.abs(Math.abs(backX - b.x) - b.w / 2) < 0.5 ||
+          Math.abs(Math.abs(backZ - b.z) - b.d / 2) < 0.5),
+    );
+    expect(near, where).toBe(true);
+    // No window or door behind it, the banner's cloth included.
+    const r = pieceRect(p),
+      y0 = p.y - (p.kind === "wallbanner" ? 0.8 : 0);
+    for (const b of all.filter((b) => b.colour === GLASS || b.colour === PLANK))
+      expect(
+        b.x + b.w / 2 <= r.x0 - 0.3 ||
+          b.x - b.w / 2 >= r.x1 + 0.3 ||
+          b.z + b.d / 2 <= r.z0 - 0.3 ||
+          b.z - b.d / 2 >= r.z1 + 0.3 ||
+          b.y + b.h / 2 <= y0 ||
+          b.y - b.h / 2 >= p.y + p.h,
+        where,
+      ).toBe(true);
   }
 });
 it("puts a flame on every torch, lantern and brazier", () => {

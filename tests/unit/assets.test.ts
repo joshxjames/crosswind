@@ -21,6 +21,7 @@ import { dressingIds, sources } from "../../tools/asset-pipeline/sources.ts";
 import { humanoidGlb } from "../../tools/asset-pipeline/humanoid.ts";
 import { buildAll, sha256 } from "../../tools/asset-pipeline/build.ts";
 import {
+  budgetFor,
   budgets,
   jointNames,
   validateManifest,
@@ -29,6 +30,8 @@ import {
 } from "../../tools/asset-pipeline/validate.ts";
 import { clips } from "../../src/clips";
 import { makeRig, names, parents, restPose, solve } from "../../src/skeleton";
+import { imported } from "../../tools/asset-pipeline/imported";
+import { kits } from "../../tools/asset-pipeline/kits";
 import { sample } from "../../src/animator";
 import { barrels, gate, pushables } from "../../src/props";
 import { bots, crates } from "../../src/combat";
@@ -115,16 +118,11 @@ it("produces every model within the contract", () => {
     "weapon.dagger",
     "weapon.bow",
     "prop.shield",
-    "prop.barrel",
-    "prop.crate",
     "prop.cell",
-    "prop.dummy",
     "prop.butt",
     "prop.lift",
     "prop.raft",
     "prop.portcullis",
-    "prop.chest",
-    "prop.chestlid",
     "prop.logs",
     "prop.stones",
     "prop.ingots",
@@ -132,15 +130,30 @@ it("produces every model within the contract", () => {
     "prop.ore",
     ...dressingIds,
     "character.humanoid",
+    "character.ranger",
+    "character.rangerf",
+    "character.peasant",
+    "character.peasantf",
+    ...kits.map((k) => k.id),
+    "building.village",
   ]);
   expect(validateManifest(built.manifest, built.models, sha256)).toEqual([]);
   for (const a of built.manifest.assets) {
-    expect(a.licence, a.id).toMatch(/Original work/);
-    expect(a.provenance.length, a.id).toBeGreaterThan(20);
-    expect(a.bytes, a.id).toBeLessThanOrEqual(
-      a.skeleton ? budgets.character : budgets.static,
+    // Only the imported characters and props come from outside, all
+    // under CC0.
+    const kit = kits.some((k) => k.id === a.id) || a.id === "building.village";
+    expect(a.licence, a.id).toMatch(
+      imported.some((c) => c.id === a.id)
+        ? /^CC0 1\.0.*Quaternius/
+        : kit
+          ? /^CC0 1\.0/
+          : /Original work/,
     );
-    expect(a.triangles % 2, a.id).toBe(0);
+    expect(a.provenance.length, a.id).toBeGreaterThan(20);
+    expect(a.bytes, a.id).toBeLessThanOrEqual(budgetFor(a));
+    // Generated models are built from quads.
+    if (!imported.some((c) => c.id === a.id) && !kit)
+      expect(a.triangles % 2, a.id).toBe(0);
   }
   expect(built.manifest).toMatchObject({
     units: "metres",
@@ -228,7 +241,7 @@ it("builds cylinders as closed, outward surfaces", () => {
   const glb = modelGlb(ring);
   expect(
     validateModel(glb, {
-      ...entry("prop.cask"),
+      ...entry("prop.hay"),
       triangles: 4 * 8 - 4 + (2 * 8 - 2),
       dimensions: dimensions(ring.parts),
       sockets: {},
@@ -236,14 +249,47 @@ it("builds cylinders as closed, outward surfaces", () => {
   ).toEqual([]);
 });
 it("generates simpler stand-ins only where they help", () => {
-  const barrel = entry("prop.barrel");
-  expect(barrel.lods.length).toBe(1);
-  expect(barrel.lods[0].triangles).toBeLessThan(barrel.triangles);
-  expect(barrel.lods[0].distance).toBeGreaterThan(10);
+  const butt = entry("prop.butt");
+  expect(butt.lods.length).toBe(1);
+  expect(butt.lods[0].triangles).toBeLessThan(butt.triangles);
+  expect(butt.lods[0].distance).toBeGreaterThan(10);
   expect(entry("weapon.sword").lods).toEqual([]);
   expect(simplify(sources[0].parts.slice(0, 1))).toBeUndefined();
-  const crate = sources.find((s) => s.id === "prop.crate")!;
-  expect(simplify(crate.parts)!.length).toBe(1);
+  const lift = sources.find((s) => s.id === "prop.lift")!;
+  expect(simplify(lift.parts)!.length).toBeLessThan(lift.parts.length);
+});
+it("imports the CC0 props whole, textured from one atlas", () => {
+  for (const k of kits) {
+    const e = entry(k.id);
+    // Credited to their authors, in metres, standing on the origin.
+    expect(e.source, k.id).toMatch(
+      k.pack === "hexagon" ? /Kay Lousberg/ : /Quaternius/,
+    );
+    expect(e.category).toBe("props");
+    expect(Math.max(...e.dimensions), k.id).toBeLessThan(4);
+    expect(e.bytes, k.id).toBeLessThanOrEqual(budgets.imported);
+    // Textured materials name the atlas or the ivy, and the files go with
+    // the model.
+    for (const m of e.materials)
+      expect(m, k.id).toMatch(/^#[0-9a-f]{6}(@(atlas|cloth|vine))?$/);
+    const textured = e.materials.filter((m) => m.includes("@"));
+    expect(e.textures?.length ?? 0, k.id).toBe(
+      textured.some((m) => /@(atlas|cloth)/.test(m))
+        ? 3
+        : textured.length
+          ? 1
+          : 0,
+    );
+  }
+  // The town repeats these hundreds of times: they are kept light.
+  for (const id of [
+    "prop.cask",
+    "prop.sack",
+    "prop.torch",
+    "prop.lantern",
+    "prop.cratestack",
+  ])
+    expect(entry(id).triangles, id).toBeLessThan(1000);
 });
 it("exports the humanoid with the documented skeleton, skin and clips", () => {
   const doc = read(humanoidGlb()),
@@ -328,6 +374,7 @@ it("stores each clip so that it plays back as the game samples it", () => {
 it("catches broken models and manifests", () => {
   const sword = entry("weapon.sword");
   const barrel = built.manifest.assets.findIndex((a) => a.id === "prop.barrel");
+  const butt = built.manifest.assets.findIndex((a) => a.id === "prop.butt");
   const problems = (
     change: (m: Manifest, files: Map<string, Uint8Array>) => void,
   ) => {
@@ -356,7 +403,7 @@ it("catches broken models and manifests", () => {
     /missing socket pommel/,
   );
   expect(problems((_, f) => f.delete(sword.model))).toMatch(/file is missing/);
-  expect(problems((m) => (m.assets[barrel].lods[0].triangles = 999))).toMatch(
+  expect(problems((m) => (m.assets[butt].lods[0].triangles = 999))).toMatch(
     /not simpler/,
   );
   // Tamper with the file itself: reversed winding, then a changed byte.
@@ -400,7 +447,8 @@ it("catches broken models and manifests", () => {
       entry("character.humanoid"),
     ).join(),
   ).toMatch(/weights do not sum to one/);
-});
+  // Each case validates the whole manifest, the imported props included.
+}, 30000);
 it("is deterministic and matches the files in the repository", () => {
   const again = buildAll();
   expect([...again.files.keys()]).toEqual([...built.files.keys()]);
@@ -417,5 +465,84 @@ it("is deterministic and matches the files in the repository", () => {
   );
   for (const a of built.manifest.assets)
     expect(register).toContain("| " + a.id + " |");
-  expect(register).toMatch(/Third-party assets\n\nNone\./);
+  expect(register).toMatch(
+    /Third-party assets\n\nThe character models character\.ranger/,
+  );
+  expect(register).toMatch(/CC0 1\.0 Universal/);
+  expect(register).toMatch(/quaternius\.com\/packs\/universalbasecharacters/);
+  expect(register).toMatch(
+    /quaternius\.com\/packs\/modularcharacteroutfitsfantasy/,
+  );
+});
+it("lists each imported character with its textures and checks them", () => {
+  for (const c of imported) {
+    const e = entry(c.id);
+    expect(e.skeleton).toBe("crosswind-humanoid-17-fingers");
+    expect(e.bytes).toBeLessThanOrEqual(budgets.character);
+    expect(e.textures!.length).toBeGreaterThan(3);
+    expect(e.provenance).toContain("Retargeted");
+    expect(e.source).toMatch(/quaternius\.com/);
+    // Textures stay small: the single-file edition carries them all.
+    for (const t of e.textures!)
+      expect(t.bytes, t.path).toBeLessThan(400 * 1024);
+  }
+  const all = new Set(
+    imported.flatMap((c) => entry(c.id).textures!.map((t) => t.path)),
+  );
+  const total = [...all].reduce(
+    (sum, path) =>
+      sum + readFileSync(resolve(__dirname, "../../assets", path)).length,
+    0,
+  );
+  expect(total).toBeLessThan(2.2 * 1024 * 1024);
+  const problems = (
+    change: (m: Manifest, files: Map<string, Uint8Array>) => void,
+  ) => {
+    const m = clone(built.manifest),
+      files = new Map(built.models);
+    change(m, files);
+    return validateManifest(m, files, sha256).join("\n");
+  };
+  const ranger = built.manifest.assets.findIndex(
+    (a) => a.id === "character.ranger",
+  );
+  const texture = built.manifest.assets[ranger].textures![0].path;
+  expect(problems((_, f) => f.delete(texture))).toMatch(
+    /texture file is missing/,
+  );
+  expect(problems((_, f) => f.set(texture, new Uint8Array(4)))).toMatch(
+    /texture differs/,
+  );
+  expect(problems((m) => m.assets[ranger].textures!.pop())).toMatch(
+    /not listed/,
+  );
+  expect(
+    problems((m) => (m.assets[ranger].skeleton = "crosswind-humanoid-17")),
+  ).toMatch(/skeleton differs/);
+});
+it("keeps the village kit and its textures within their budgets", () => {
+  const village = entry("building.village");
+  expect(village.bytes).toBeLessThanOrEqual(budgets.buildings);
+  const textures = village.textures ?? [];
+  // Colour, normal and packed maps for plaster, wood and stone.
+  expect(textures.map((t) => t.path.split("/").pop()).sort()).toEqual(
+    ["plaster", "stone", "wood"]
+      .flatMap((s) => ["base", "normal", "orm"].map((m) => `${s}_${m}.jpg`))
+      .sort(),
+  );
+  // Inlined in the single-file edition, so kept small: under 768 KB in all.
+  const total = textures.reduce((sum, t) => sum + t.bytes, 0);
+  expect(total).toBeLessThan(768 * 1024);
+  for (const t of textures) {
+    const file = built.models.get(t.path)!;
+    // A baseline JPEG no larger than 1024 px a side.
+    expect([file[0], file[1]], t.path).toEqual([0xff, 0xd8]);
+    let at = 2;
+    while (at < file.length && !(file[at] === 0xff && file[at + 1] === 0xc0))
+      at += 2 + ((file[at + 2] << 8) | file[at + 3]);
+    const height = (file[at + 5] << 8) | file[at + 6],
+      width = (file[at + 7] << 8) | file[at + 8];
+    expect(Math.max(width, height), t.path).toBeLessThanOrEqual(1024);
+    expect(width, t.path).toBe(height);
+  }
 });

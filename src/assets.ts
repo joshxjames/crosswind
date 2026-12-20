@@ -7,6 +7,7 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF/2.0";
 import manifest from "../assets/manifest.json";
+import { lookFor } from "./kitMaterials";
 
 // Runtime side of the asset pipeline. Models are looked up by id in the
 // manifest, loaded once and instantiated as often as needed. Vite resolves
@@ -36,7 +37,11 @@ export async function loadAssets(
   paint: (colour: string) => Material,
 ): Promise<Library> {
   const containers = new Map<string, AssetContainer>();
-  const wanted = manifest.assets.filter((a) => a.category !== "characters");
+  // Characters and the village kit have loaders of their own
+  // (src/characterModel.ts, src/village.ts).
+  const wanted = manifest.assets.filter(
+    (a) => a.category !== "characters" && a.category !== "buildings",
+  );
   await Promise.all(
     wanted
       .flatMap((a) => [a.model, ...a.lods.map((l) => l.model)])
@@ -48,10 +53,11 @@ export async function loadAssets(
         }).catch((e) => {
           throw Error("Asset failed to load: " + path + " (" + e.message + ")");
         });
-        // Models carry palette colours. The game supplies its own materials
-        // so that loaded models and generated geometry are lit alike.
+        // Models carry palette colours, or name a texture of the imported
+        // props. The game supplies its own materials so that loaded models
+        // and generated geometry are lit alike.
         for (const m of container.meshes)
-          if (m.material) m.material = paint(m.material.name);
+          if (m.material) m.material = lookFor(scene, m.material.name, paint);
         for (const m of container.materials) m.dispose();
         containers.set(path, container);
       }),

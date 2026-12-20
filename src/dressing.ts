@@ -29,7 +29,19 @@ export type Kind =
   | "brazier"
   | "stall"
   | "bannerpole"
-  | "anvil";
+  | "anvil"
+  | "wallbanner"
+  | "vine"
+  | "table"
+  | "bench"
+  | "stool"
+  | "coffer"
+  | "weaponstand"
+  | "barrelrack"
+  | "produce"
+  | "whetstone"
+  | "bucket"
+  | "barrow";
 export const models: { [K in Kind]: string } = {
   cask: "prop.cask",
   sack: "prop.sack",
@@ -44,6 +56,26 @@ export const models: { [K in Kind]: string } = {
   stall: "prop.stall",
   bannerpole: "prop.bannerpole",
   anvil: "prop.anvil",
+  wallbanner: "prop.wallbanner",
+  vine: "prop.vine",
+  table: "prop.table",
+  bench: "prop.bench",
+  stool: "prop.stool",
+  coffer: "prop.coffer",
+  weaponstand: "prop.weaponstand",
+  barrelrack: "prop.barrelrack",
+  produce: "prop.produce",
+  whetstone: "prop.whetstone",
+  bucket: "prop.bucket",
+  barrow: "prop.barrow",
+};
+// Other models a kind may be drawn with, picked piece by piece. Each is
+// sized by its own model.
+export const variants: Partial<{ [K in Kind]: string[] }> = {
+  cask: ["prop.cask", "prop.cask", "prop.applecask"],
+  stall: ["prop.stall", "prop.stall", "prop.stallcart"],
+  wallbanner: ["prop.wallbanner", "prop.wallpennant"],
+  vine: ["prop.vine", "prop.vinetall"],
 };
 // Cloth for awnings and banners: madder red, woad blue and ochre.
 export const cloth = ["#8e2a22", "#2c4a73", "#b8862b"];
@@ -51,6 +83,8 @@ export const cloth = ["#8e2a22", "#2c4a73", "#b8862b"];
 // model, whose back is +Z. w, h and d are its upright bounds in the world.
 export type Piece = {
   kind: Kind;
+  // The model it is drawn with: the kind's own or one of its variants.
+  model: string;
   x: number;
   y: number;
   z: number;
@@ -61,8 +95,8 @@ export type Piece = {
   cloth?: string;
 };
 type Rect = { x0: number; x1: number; z0: number; z1: number };
-const size = (kind: Kind) => {
-  const a = manifest.assets.find((m) => m.id === models[kind])!;
+const size = (id: string) => {
+  const a = manifest.assets.find((m) => m.id === id)!;
   return a.dimensions as [number, number, number];
 };
 // Mounted pieces hang on walls at this height, below the first storey ledge.
@@ -93,9 +127,10 @@ export const yardPieces: [Kind, number, number, number][] = [
   ["anvil", 20, -25.6, back],
   ["brazier", 23.2, -25.8, 0],
   ["cart", 27.2, -25.9, back],
-  ["cask", 16.6, -25.5, 0.3],
-  ["cask", 17.35, -25.7, -0.2],
-  ["sack", 15.85, -25.85, 0.5],
+  ["whetstone", 24.6, -25.7, back],
+  ["cask", 16.4, -25.5, 0.3],
+  ["cask", 17.3, -25.7, -0.2],
+  ["sack", 15.5, -25.85, 0.5],
   ["cratestack", 13.6, -26, back],
   // Hay and stores along the west edge behind the range.
   ["hay", -30.2, -21, back / 2],
@@ -103,7 +138,11 @@ export const yardPieces: [Kind, number, number, number][] = [
   ["fence", -28.9, -20.4, back / 2],
   ["cratestack", -30.4, -13.5, back / 2],
   ["cask", -30.5, -11.6, 0.2],
-  ["cask", -30.4, -10.85, -0.4],
+  ["cask", -30.4, -10.7, -0.4],
+  ["coffer", -30.3, -9.2, back / 2],
+  // Arms for the range and the drill ground.
+  ["weaponstand", -30.3, -16.6, back / 2],
+  ["weaponstand", -8.6, -3.4, 0],
   // Banners either side of the start line.
   ["bannerpole", -5.6, -3.2, 0],
   ["bannerpole", 4.8, -3.6, 0],
@@ -326,8 +365,8 @@ class Grid<T extends Rect> {
   }
 }
 // The upright bounds of a piece, for its kind and turn.
-export function footprint(kind: Kind, yaw: number) {
-  const [w, h, d] = size(kind);
+export function footprint(kind: Kind, yaw: number, model = models[kind]) {
+  const [w, h, d] = size(model);
   const c = Math.abs(Math.cos(yaw)),
     s = Math.abs(Math.sin(yaw));
   return { w: c * w + s * d, h, d: s * w + c * d };
@@ -342,6 +381,19 @@ export function dressing(seed = 4127) {
     (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pick = <T>(list: readonly T[]) =>
     list[Math.floor(random() * list.length)];
+  // Variants and the later passes draw from streams of their own, so the
+  // first pass lays out the same whichever models are drawn.
+  const stream = (start: number) => {
+    let at = start >>> 0;
+    return () =>
+      (at = (Math.imul(at, 1664525) + 1013904223) >>> 0) / 4294967296;
+  };
+  const looks = stream(seed * 7 + 3),
+    later = stream(seed * 13 + 11);
+  const look = (kind: Kind) => {
+    const list = variants[kind];
+    return list ? list[Math.floor(looks() * list.length)] : models[kind];
+  };
   const dressed = ornament();
   const world = obstacles(dressed),
     clear = keepClear(dressed),
@@ -396,8 +448,9 @@ export function dressing(seed = 4127) {
     extra: Partial<Piece> = {},
     authored = false,
   ) {
-    const f = footprint(kind, yaw);
-    const piece: Piece = { kind, x, y, z, yaw, ...f, ...extra };
+    const model = extra.model ?? models[kind];
+    const f = footprint(kind, yaw, model);
+    const piece: Piece = { kind, model, x, y, z, yaw, ...f, ...extra };
     const r = toRect(piece),
       ground = y < 0.5;
     if (
@@ -522,7 +575,8 @@ export function dressing(seed = 4127) {
         let kind = pick(clutter);
         // Fewer large pieces, and only where the wall runs on.
         if (kind === "anvil" && random() < 0.6) kind = "cratestack";
-        const f0 = footprint(kind, yaw);
+        const model = look(kind);
+        const f0 = footprint(kind, yaw, model);
         const width = Math.abs(f.nx) ? f0.d : f0.w,
           depth = Math.abs(f.nx) ? f0.w : f0.d;
         const centre = along + width / 2;
@@ -537,6 +591,7 @@ export function dressing(seed = 4127) {
               : yaw;
           const done = tryPlace(kind, spot.x, 0, spot.z, turn, {
             cloth: kind === "stall" ? pick(cloth) : undefined,
+            model,
           });
           if (done && (kind === "cask" || kind === "sack")) {
             // A cluster: one or two more beside it, sometimes a sack on top.
@@ -547,13 +602,10 @@ export function dressing(seed = 4127) {
                 centre + i * (width + 0.05),
                 stand + 0.06 + depth / 2 + (random() - 0.5) * 0.12,
               );
-              tryPlace(
-                random() < 0.6 ? kind : "sack",
-                next.x,
-                0,
-                next.z,
-                yaw + (random() - 0.5) * 0.8,
-              );
+              const other = random() < 0.6 ? kind : "sack";
+              tryPlace(other, next.x, 0, next.z, yaw + (random() - 0.5) * 0.8, {
+                model: look(other),
+              });
             }
           }
           if (done && kind === "stall")
@@ -653,13 +705,104 @@ export function dressing(seed = 4127) {
         if (done) mine.push(done);
       }
   }
+  // A later pass, after everything above: banners and ivy on the walls,
+  // and chests, racks, tables and the like at their feet, in what room is
+  // left.
+  const choose = <T>(list: readonly T[]) =>
+    list[Math.floor(later() * list.length)];
+  // A piece against a face, `along` from its middle, with its foot at y.
+  const against = (
+    f: Face,
+    kind: Kind,
+    along: number,
+    y: number,
+    extra: Partial<Piece> = {},
+    // How far below its foot it reaches (a banner's cloth hangs down).
+    below = 0,
+  ) => {
+    const model = extra.model ?? models[kind],
+      yaw = facing(f),
+      fp = footprint(kind, yaw, model);
+    const width = Math.abs(f.nx) ? fp.d : fp.w,
+      depth = Math.abs(f.nx) ? fp.w : fp.d;
+    if (Math.abs(along) + width / 2 > f.length / 2 - 0.2) return undefined;
+    const stand = proud(f, along, width / 2, y + fp.h, y - below + 0.06, y > 0);
+    if (stand === undefined) return undefined;
+    const spot = at(f, along, stand + 0.04 + depth / 2);
+    return tryPlace(kind, spot.x, y, spot.z, yaw, { ...extra, model });
+  };
+  const goods: Kind[] = [
+    "coffer",
+    "barrelrack",
+    "table",
+    "bucket",
+    "barrow",
+    "produce",
+    "coffer",
+    "stool",
+  ];
+  for (const f of faces) {
+    if (f.length < 3) continue;
+    if (f.top >= 6 && f.length >= 5 && later() < 0.7)
+      against(
+        f,
+        "wallbanner",
+        (later() - 0.5) * (f.length - 3),
+        2.6,
+        { model: look("wallbanner"), cloth: choose(cloth) },
+        0.8,
+      );
+    if (f.top >= 4 && later() < 0.35)
+      against(f, "vine", (later() - 0.5) * (f.length - 2), 0.7, {
+        model: look("vine"),
+      });
+    for (
+      let along = -f.length / 2 + 0.8 + later() * 3;
+      along < f.length / 2 - 0.8;
+      along += 2.5 + later() * 6
+    ) {
+      if (later() > 0.22) continue;
+      const kind = choose(goods);
+      const done = against(f, kind, along, 0);
+      // A bench drawn up to the table.
+      if (done && kind === "table") {
+        const out = size(done.model)[2] / 2 + size(models.bench)[2] / 2 + 0.12;
+        tryPlace(
+          "bench",
+          done.x - Math.sin(done.yaw) * out,
+          0,
+          done.z - Math.cos(done.yaw) * out,
+          done.yaw,
+        );
+      }
+    }
+  }
+  // Produce and stools beside the stalls.
+  for (const stall of placed.filter((p) => p.kind === "stall")) {
+    const [w, , d] = size(stall.model);
+    const c = Math.cos(stall.yaw),
+      s = Math.sin(stall.yaw);
+    for (const side of [-1, 1]) {
+      if (later() < 0.4) continue;
+      const kind = choose(["produce", "stool", "bucket", "produce"] as Kind[]);
+      const lx = side * (w / 2 + 0.45),
+        lz = -d / 2 + 0.3;
+      tryPlace(
+        kind,
+        stall.x + lx * c + lz * s,
+        0,
+        stall.z - lx * s + lz * c,
+        stall.yaw,
+      );
+    }
+  }
   if (seed === 4127) cached = placed;
   return placed;
 }
 // Where flames burn on the placed pieces, from each model's flame socket.
 export function flames(pieces: Piece[]) {
   return pieces.flatMap((p) => {
-    const info = manifest.assets.find((a) => a.id === models[p.kind]);
+    const info = manifest.assets.find((a) => a.id === p.model);
     const s = (info?.sockets as { flame?: number[] } | undefined)?.flame;
     if (!s) return [];
     const c = Math.cos(p.yaw),

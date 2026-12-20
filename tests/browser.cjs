@@ -88,7 +88,10 @@ async function run() {
     await page.locator("#yard").click();
     await page.locator("#tracker").waitFor({ state: "hidden" });
     // Models from the asset pipeline are loaded before play starts.
-    assert.match(await status(), /ASSETS {2}32 models \/ 52 files/);
+    assert.match(
+      await status(),
+      /ASSETS {2}48 models \/ 57 files \/ 4 figures/,
+    );
     // The graphics preset and the time of day are on the telemetry panel.
     assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:0\d/);
     console.log(

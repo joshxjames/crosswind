@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { modelRig, parseModel } from "../../src/characterRig";
 import { expect, it } from "vitest";
 import { move, spawn, type Player } from "../../src/controller";
 import { box, solids } from "../../src/world";
@@ -334,9 +337,8 @@ it("hangs at a ledge when the next one is too far to reach", () => {
 
 // Draw the player as the renderer does: the driver, the animator, then the
 // hands fitted to the ledge. Returns joint positions in world space.
-function figure() {
-  const rig = makeRig(),
-    animator = new Animator(rig),
+function figure(rig = makeRig()) {
+  const animator = new Animator(rig),
     driver = new PlayerDriver(),
     combat = new Combat();
   return (p: Player) => {
@@ -376,6 +378,33 @@ it("hangs from the first ledge with both hands on the ledge strip", () => {
   // The body hangs below the ledge with the arms nearly straight.
   expect(at(index.Head).y).toBeLessThan(3);
   expect(at(index.RightHand).x - at(index.LeftHand).x).toBeCloseTo(0.4, 2);
+});
+it("puts the imported ranger's hands on the ledge strip too", () => {
+  // The ranger's own limb lengths drive the IK, so its hands land on the
+  // hold as the reference figure's do.
+  const model = parseModel(
+    new Uint8Array(
+      readFileSync(
+        resolve(__dirname, "../../assets/models/characters/ranger.glb"),
+      ),
+    ),
+  );
+  const draw = figure(modelRig(model)),
+    p = tower();
+  catchFirst(p);
+  for (let i = 0; i < 40; i++) {
+    move(p, keys("KeyE"), 0, false);
+    draw(p);
+  }
+  const { at, label, held } = draw(p);
+  expect(label).toBe("ledge");
+  for (const hand of [index.LeftHand, index.RightHand]) {
+    expect(held(hand)).toBe(true);
+    expect(at(hand).y).toBeCloseTo(3.02, 2);
+    expect(at(hand).z).toBeGreaterThan(2 - 0.12);
+    expect(at(hand).z).toBeLessThan(2);
+  }
+  expect(at(index.Head).y).toBeLessThan(3);
 });
 // The parts of the figure that touch the wall: none may go into it.
 const touching = [

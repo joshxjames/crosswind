@@ -33,10 +33,6 @@ const piles: { [id: number]: string } = {
   [ids.saltpetre]: "prop.sacks",
   [ids.sulfur]: "prop.ore",
 };
-// Training dummies: leather pauldrons on the crossbar and straw-padded
-// arms that swing up on a wind-up.
-const leather = "#5b3a24",
-  straw = "#b99d5c";
 export function combatVisuals(
   mesh: (b: Box) => Mesh,
   scene: Scene,
@@ -188,29 +184,17 @@ export function combatVisuals(
       dress.position.y = -b.h / 2;
     }
     // Dummies and archery butts are dressed with the pipeline's models.
+    // The dummy model has its own straw arms; the whole dummy rocks back
+    // on its foot on a wind-up and lurches forward as it strikes.
+    let dummy: TransformNode | undefined;
     if (!prop) {
       root.isVisible = false;
       const dress = library.spawn(bot ? "prop.dummy" : "prop.butt");
       dress.parent = root;
       dress.position.y = -b.h / 2;
+      if (bot) dummy = dress;
     }
-    const details = prop
-      ? []
-      : bot
-        ? [
-            ...[-1, 1].map((s) =>
-              box(s * 0.36, 0.43, 0, 0.26, 0.07, 0.3, leather),
-            ),
-            ...[-1, 1].map((s) =>
-              box(s * 0.62, 0.1, 0, 0.15, 0.69, 0.18, straw),
-            ),
-          ]
-        : [];
-    const parts = details.map((d) => {
-      const m = mesh(d);
-      m.parent = root;
-      return m;
-    });
+    const parts: Mesh[] = [];
     const bar = flare(box(0, b.h / 2 + 0.22, 0, 1, 0.075, 0.08, aqua));
     bar.parent = root;
     const signal = flare(box(0, 0.24, -0.41, 0.76, 0.14, 0.1, gold));
@@ -223,6 +207,7 @@ export function combatVisuals(
       bar,
       signal,
       bot,
+      dummy,
       aggregate: undefined as PhysicsAggregate | undefined,
     };
   });
@@ -366,9 +351,8 @@ export function combatVisuals(
       obj.bar.scaling.x = Math.min(1, t.hp / (obj.bot ? 100 : 60));
       obj.signal.setEnabled(!!(t.windup || t.flash));
       obj.signal.scaling.y = t.flash ? 3 : 1;
-      if (obj.bot)
-        for (const arm of obj.parts.slice(2))
-          arm.rotation.x = t.flash ? 0.8 : t.windup ? -1.35 : 0;
+      if (obj.dummy)
+        obj.dummy.rotation.x = t.flash ? -0.22 : t.windup ? 0.16 : 0;
     }
     let i = 0,
       f = 0;

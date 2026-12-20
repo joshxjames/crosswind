@@ -15,8 +15,15 @@ import { outfits } from "../src/figure";
 import { clips } from "../src/clips";
 import { sample } from "../src/animator";
 import { makeRig, restPose } from "../src/skeleton";
+import {
+  createModelCharacter,
+  loadCharacterModel,
+} from "../src/characterModel";
+import { modelRig } from "../src/characterRig";
 
 const query = new URLSearchParams(location.search);
+// ?model=ranger shows an imported character model instead of the figure.
+const modelName = query.get("model");
 const page = Number(query.get("page") ?? 0),
   turn = Number(query.get("turn") ?? 135);
 const perRow = 2,
@@ -47,12 +54,20 @@ const fit = () => {
   camera.orthoBottom = -half / aspect;
   return half;
 };
-const rig = makeRig();
+const loaded = modelName ? await loadCharacterModel(scene, modelName) : null;
+const rig = loaded ? modelRig(loaded.model) : makeRig();
+const grip = Number(query.get("grip") ?? 0.2);
 shown.forEach((name, n) => {
   const row = Math.floor(n / perRow),
     slot = n % perRow;
   phases.forEach((phase, i) => {
-    const figure = createCharacter(scene, rig, outfits.hero);
+    const figure = loaded
+      ? createModelCharacter(scene, rig, loaded, {
+          wear: (query.get("wear") ?? "hood").split(","),
+        })
+      : createCharacter(scene, rig, outfits.hero);
+    if ("grip" in figure)
+      (figure.grip as (l: number, r: number) => void)(grip, grip);
     const pose = restPose();
     sample(clips[name], phase, rig, pose);
     figure.apply(pose);
@@ -87,7 +102,9 @@ for (const [text, to] of [
 ] as const) {
   const link = document.createElement("a");
   link.textContent = text;
-  link.href = `?page=${Math.max(0, to)}&turn=${turn}`;
+  link.href =
+    `?page=${Math.max(0, to)}&turn=${turn}` +
+    (modelName ? "&model=" + modelName : "");
   nav.append(link, " ");
 }
 fit();

@@ -12,6 +12,14 @@ import { Animator } from "./animator";
 import { AgentDriver } from "./characterMotion";
 import { makeRig } from "./skeleton";
 import type { Library } from "./assets";
+import {
+  createModelCharacter,
+  type LoadedModel,
+  type Look,
+} from "./characterModel";
+import { modelRig } from "./characterRig";
+import { dyes } from "./clothTint";
+import { wearHelm, type Helm } from "./armour";
 
 // Every role shares the player's clips. Only the proportions differ.
 const builds = {
@@ -21,9 +29,48 @@ const builds = {
   Archer: { height: 1.76, shoulders: 0.96 },
   Elite: { height: 1.96, shoulders: 1.16 },
 };
-// Clothing and armour by role come from the figure (src/figure.ts). Only
-// the weapons and the shield are separate parts: the pipeline's models,
-// the hero's own arms scaled to each role's hand.
+// Clothing by role comes from the imported outfits (src/characterModel.ts):
+// the watch, the man-at-arms and the elite wear the ranger's outfit without
+// its hood, dyed woad, madder and ochre, under their own helmets; the archer
+// the ranger's in green; townsfolk the peasants'. If a model is missing the
+// procedural figure (src/figure.ts) stands in. The weapons and the shield
+// are the pipeline's models, the hero's own arms scaled to each role's hand.
+export type FigureModels = {
+  [name in "ranger" | "rangerf" | "peasant" | "peasantf"]?: LoadedModel;
+};
+type Dress = { model: keyof FigureModels; look: Look; helm?: Helm };
+const dress: { [role: string]: Dress } = {
+  Guard: {
+    model: "ranger",
+    look: { wear: ["hair"], dye: dyes.woad },
+    helm: "kettle",
+  },
+  Melee: {
+    model: "ranger",
+    look: { wear: ["hair"], dye: dyes.madder },
+    helm: "nasal",
+  },
+  Elite: {
+    model: "ranger",
+    look: { wear: ["hair"], dye: dyes.ochre },
+    helm: "sallet",
+  },
+  Archer: { model: "rangerf", look: { wear: ["hood"] } },
+};
+// Townsfolk take turns: hair, beards and hair colours vary.
+const townsfolkDress: Dress[] = [
+  {
+    model: "peasant",
+    look: { wear: ["hair", "beard"], hair: [0.12, 0.07, 0.035] },
+  },
+  { model: "peasantf", look: { wear: ["hair"], hair: [0.34, 0.13, 0.05] } },
+  { model: "peasant", look: { wear: ["hair"], hair: [0.55, 0.4, 0.2] } },
+  { model: "peasantf", look: { wear: ["buns"], hair: [0.05, 0.035, 0.025] } },
+  {
+    model: "peasant",
+    look: { wear: ["hair", "beard"], hair: [0.32, 0.3, 0.28] },
+  },
+];
 // Seconds a defeated figure stays on the ground before it is removed.
 const linger = 2.6;
 export function patrolVisuals(
@@ -32,12 +79,29 @@ export function patrolVisuals(
   flare: (b: Box) => Mesh,
   cast: (m: AbstractMesh) => void,
   library: Library,
+  models: FigureModels = {},
 ) {
-  function create(a: Agent, n: number) {
+  function figureFor(a: Agent, n: number) {
     const { height, shoulders } = builds[a.role];
+    const d =
+      a.role === "Civilian"
+        ? townsfolkDress[n % townsfolkDress.length]
+        : dress[a.role];
+    const model = models[d.model];
+    if (model) {
+      const rig = modelRig(model.model, height);
+      const figure = createModelCharacter(scene, rig, model, d.look);
+      const helm = d.helm
+        ? wearHelm(
+            scene,
+            d.helm,
+            figure.socket("Head"),
+            rig.height / model.model.height,
+          )
+        : undefined;
+      return { rig, figure, helm };
+    }
     const rig = makeRig(height, shoulders);
-    const colour = a.profile.colour,
-      gold = "#ffbc38";
     const figure = createCharacter(
       scene,
       rig,
@@ -46,10 +110,21 @@ export function patrolVisuals(
           townsfolk[(n + townsfolk.length - 1) % townsfolk.length]
         : outfits[a.role],
     );
+    return { rig, figure, helm: undefined };
+  }
+  function create(a: Agent, n: number) {
+    const { height } = builds[a.role];
+    const { rig, figure, helm } = figureFor(a, n);
+    const colour = a.profile.colour,
+      gold = "#ffbc38";
     const animator = new Animator(rig),
       driver = new AgentDriver();
     const root = figure.root;
     const extras: (Mesh | TransformNode)[] = [];
+    if (helm) {
+      extras.push(helm);
+      cast(helm);
+    }
     cast(figure.mesh);
     function part(b: Box, parent = root as typeof root, lit = true) {
       const m = lit ? mesh(b) : flare(b);
@@ -100,6 +175,8 @@ export function patrolVisuals(
         root.position.set(a.pos.x, a.pos.y, a.pos.z);
         root.rotation.y = a.yaw;
         figure.apply(animator.update(seconds, driver.motion(seconds, a)));
+        // Weapon hands close round their grips; the others hang loose.
+        if ("grip" in figure) figure.grip(0.2, a.role === "Civilian" ? 0.2 : 1);
         marker.setEnabled(alive && a.group !== "Routine");
         marker.rotation.z = Math.PI / 4;
         marker.scaling.y = t.windup ? 2.8 : 1;

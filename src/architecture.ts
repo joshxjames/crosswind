@@ -28,14 +28,14 @@ export const relief = 0.12,
 // tops may carry battlements.
 export const unreachable = 30;
 
-type Face = {
+export type Face = {
   axis: "x" | "z";
   sign: 1 | -1;
   plane: number;
   centre: number;
   length: number;
 };
-const faces = (b: Box): Face[] => [
+export const faces = (b: Box): Face[] => [
   { axis: "x", sign: 1, plane: b.x + b.w / 2, centre: b.z, length: b.d },
   { axis: "x", sign: -1, plane: b.x - b.w / 2, centre: b.z, length: b.d },
   { axis: "z", sign: 1, plane: b.z + b.d / 2, centre: b.x, length: b.w },
@@ -132,7 +132,7 @@ const overlaps = (a: Bounds, b: Bounds, pad = 0) =>
   a.z0 < b.z1 + pad &&
   a.z1 > b.z0 - pad;
 // A small deterministic hash, so a building dresses the same every load.
-function hash(b: Box, k: number) {
+export function hash(b: Box, k: number) {
   let h =
     Math.imul(Math.round(b.x * 8) ^ (k * 0x9e3779b1), 0x85ebca6b) ^
     Math.imul(Math.round(b.z * 8) + Math.round(b.h * 4), 0xc2b2ae35);
@@ -308,7 +308,7 @@ function signboard(f: Face, u: number, y: number) {
 }
 
 // Whether the street in front of a spot on a face is open, for a door.
-function open(f: Face, u: number, b: Box, near: Box[]) {
+export function open(f: Face, u: number, b: Box, near: Box[]) {
   const ahead = slab(
     f,
     u - 0.9,
@@ -323,6 +323,20 @@ function open(f: Face, u: number, b: Box, near: Box[]) {
 }
 // The door bay of a face: the middle one, or left of middle.
 const doorway = (posts: number[]) => Math.floor((posts.length - 1) / 2);
+// The face a house's door goes on, picked by hash among the long ones whose
+// doorway opens onto a clear street, and where along it the door stands.
+export function doorAt(b: Box, near: Box[]) {
+  const long = faces(b).filter((f) => {
+    const p = bays(f.length, 2.2),
+      m = doorway(p);
+    return f.length >= 4 && open(f, (p[m] + p[m + 1]) / 2, b, near);
+  });
+  const face = long[Math.floor(hash(b, 1) * long.length)];
+  if (!face) return;
+  const p = bays(face.length, 2.2),
+    m = doorway(p);
+  return { face, u: (p[m] + p[m + 1]) / 2 };
+}
 // A house: a stone ground storey with a door, windows and quoins, and
 // timber-framed storeys above with posts, braces, rails and jetty joists.
 function house(b: Box, near: Box[]) {
@@ -332,14 +346,11 @@ function house(b: Box, near: Box[]) {
     first = l[1];
   out.push(...plinth(b, 0.42, 0.06));
   out.push(...quoins(b, base + 0.42, first - gripBelow));
-  const sides = faces(b);
-  // The door goes on the face that hash picks among the long ones.
-  const long = sides.filter((f) => {
-      const p = bays(f.length, 2.2),
-        m = doorway(p);
-      return f.length >= 4 && open(f, (p[m] + p[m + 1]) / 2, b, near);
-    }),
-    front = long[Math.floor(hash(b, 1) * long.length)];
+  const sides = faces(b),
+    chosen = doorAt(b, near)?.face,
+    front = sides.find(
+      (f) => f.axis === chosen?.axis && f.sign === chosen.sign,
+    );
   for (const [k, f] of sides.entries()) {
     const posts = bays(f.length, 2.2),
       mid = doorway(posts);

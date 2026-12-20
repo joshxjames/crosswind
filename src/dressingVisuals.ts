@@ -21,7 +21,8 @@ import {
   type UniformBuffer,
 } from "@babylonjs/core";
 import { assetInfo, type Library } from "./assets";
-import { cloth, dressing, flames, models, type Piece } from "./dressing";
+import { cloth, dressing, flames, type Piece } from "./dressing";
+import { kitLook, kitMaterial, lookFor } from "./kitMaterials";
 import { createFires } from "./effects";
 import { dot } from "./textures";
 
@@ -76,11 +77,17 @@ vPositionW = worldPos.xyz;
       };
     }
   };
-type Surface = { positions: number[]; normals: number[]; indices: number[] };
-// The model's triangles by palette colour, in the model's own frame.
+type Surface = {
+  positions: number[];
+  normals: number[];
+  indices: number[];
+  uvs: number[];
+};
+// The model's triangles by material name (a palette colour, or an imported
+// prop's texture), in the model's own frame.
 function geometry(
   library: Library,
-  paint: (colour: string) => Material,
+  look: (name: string) => Material,
   id: string,
 ) {
   const holder = library.spawn(id);
@@ -95,13 +102,19 @@ function geometry(
   for (const m of holder.getChildMeshes(false)) {
     const at = m.getVerticesData("position"),
       normal = m.getVerticesData("normal"),
+      uv = m.getVerticesData("uv"),
       index = m.getIndices();
     if (!at || !normal || !index) continue;
     chain(m);
     const world = m.getWorldMatrix();
-    const colour = colours.find((c) => paint(c) === m.material) ?? colours[0];
+    const colour = colours.find((c) => look(c) === m.material) ?? colours[0];
     let s = out.get(colour);
-    if (!s) out.set(colour, (s = { positions: [], normals: [], indices: [] }));
+    if (!s)
+      out.set(
+        colour,
+        (s = { positions: [], normals: [], indices: [], uvs: [] }),
+      );
+    if (uv) for (const x of uv) s.uvs.push(x);
     const start = s.positions.length / 3;
     const p = new Vector3(),
       n = new Vector3();
@@ -168,19 +181,37 @@ export function dressingVisuals(
   light?: (at: { x: number; y: number; z: number }) => PointLight | undefined,
 ) {
   const pieces = dressing();
+  const look = (name: string) => lookFor(scene, name, paint);
   const shapes = new Map<string, Map<string, Surface>>();
-  for (const id of new Set(pieces.map((p) => models[p.kind])))
-    shapes.set(id, geometry(library, paint, id));
-  // Bake each piece into its square's mesh, its palette colours carried per
-  // vertex, so a square is one mesh for wood, cloth and stone and one for
-  // metal. That keeps the whole town to a few dozen draw calls.
-  const metals = new Set(["#3d3b38", "#5a5752", "#b08d3c"]);
+  for (const id of new Set(pieces.map((p) => p.model)))
+    shapes.set(id, geometry(library, look, id));
+  // Bake each piece into its square's meshes, its colours carried per
+  // vertex: one for palette-coloured wood, cloth and stone, one for metal,
+  // one for the imported props' atlas and one for ivy. That keeps the
+  // whole town to a few dozen draw calls.
+  const metals = new Set(["#3d3b38", "#5a5752", "#b08d3c", "#6c6a66"]);
+  type Finish = "matte" | "metal" | "atlas" | "vine";
+  const finishOf = (name: string): Finish => {
+    const kit = kitLook(name);
+    if (kit === "vine") return "vine";
+    if (kit) return "atlas";
+    return metals.has(name) ? "metal" : "matte";
+  };
   const batches = new Map<string, Surface & { colours: number[] }>();
   const turn = new Matrix();
   const p = new Vector3(),
     n = new Vector3();
   const tints = new Map<string, number[]>();
-  const tint = (colour: string) => {
+  const white = [1, 1, 1, 1];
+  const tint = (colour: string, piece: Piece) => {
+    const kit = kitLook(colour);
+    // Imported props' cloth takes the piece's dye, as a canopy would.
+    if (kit === "cloth" && piece.cloth) {
+      const c = Color3.FromHexString(piece.cloth).toLinearSpace();
+      // The sheet's cloth is near white: the dye shows as it is.
+      return [c.r * 1.15, c.g * 1.15, c.b * 1.15, 1];
+    }
+    if (kit) return white;
     let t = tints.get(colour);
     if (!t) {
       // The colour the material pass gives a model of this colour.
@@ -198,16 +229,23 @@ export function dressingVisuals(
     );
     const square =
       Math.floor(piece.x / region) + "," + Math.floor(piece.z / region);
-    for (const [colour, s] of shapes.get(models[piece.kind])!) {
-      const key = square + "|" + (metals.has(colour) ? "metal" : "matte");
+    for (const [colour, s] of shapes.get(piece.model)!) {
+      const key = square + "|" + finishOf(colour);
       let b = batches.get(key);
       if (!b)
         batches.set(
           key,
-          (b = { positions: [], normals: [], indices: [], colours: [] }),
+          (b = {
+            positions: [],
+            normals: [],
+            indices: [],
+            colours: [],
+            uvs: [],
+          }),
         );
       const start = b.positions.length / 3,
-        c = tint(colour);
+        c = tint(colour, piece);
+      for (const x of s.uvs) b.uvs.push(x);
       for (let i = 0; i < s.positions.length; i += 3) {
         Vector3.TransformCoordinatesFromFloatsToRef(
           s.positions[i],
@@ -242,22 +280,29 @@ export function dressingVisuals(
     }
     return m;
   };
-  const finishes = { metal: finish(true), matte: finish(false) };
+  const finishes: Record<Finish, Material> = {
+    metal: finish(true),
+    matte: finish(false),
+    atlas: kitMaterial(scene, "atlas"),
+    vine: kitMaterial(scene, "vine"),
+  };
   const meshes: Mesh[] = [];
   for (const [key, b] of batches) {
     const m = new Mesh("dressing " + key, scene);
+    const kind = key.split("|")[1] as Finish;
     Object.assign(new VertexData(), {
       positions: b.positions,
       normals: b.normals,
       indices: b.indices,
       colors: b.colours,
+      uvs: b.uvs.length ? b.uvs : null,
     }).applyToMesh(m);
-    m.material = finishes[key.split("|")[1] as "metal" | "matte"];
+    m.material = finishes[kind];
     m.isPickable = false;
     m.receiveShadows = true;
     m.freezeWorldMatrix();
-    // The wood, stone and cloth cast shadows; the thin ironwork need not.
-    if (key.endsWith("matte")) cast(m);
+    // Wood, stone and cloth cast shadows; thin ironwork and leaves need not.
+    if (kind === "matte" || kind === "atlas") cast(m);
     meshes.push(m);
   }
   // Cloth: awnings over the stalls and banners on the poles, one thin
@@ -286,41 +331,43 @@ export function dressingVisuals(
         }),
       ),
     );
-  const awning = (name: string) =>
+  // A narrower cloth for the wall brackets, swallow-tailed or pointed.
+  const hanging = (point: boolean) => (name: string) =>
     sheet(
       scene,
       name,
-      Array.from({ length: 7 }, (_, r) =>
-        Array.from({ length: 9 }, (_, c) => {
-          const x = lerp(-1.56, 1.56, c / 8);
-          // Sloping from the wall to the front rail, then a scalloped valance.
-          if (r <= 4)
-            return [x, lerp(0, -0.42, r / 4), lerp(0.02, -1.9, r / 4)];
-          const scallop = c % 2 ? 0.08 : 0;
-          return [x, -0.42 - (r - 4) * (0.15 - scallop / 2), -1.92];
+      Array.from({ length: 11 }, (_, r) =>
+        Array.from({ length: 5 }, (_, c) => {
+          const x = lerp(-0.38, 0.38, c / 4),
+            middle = 1 - Math.abs(c - 2) / 2;
+          const foot = point
+            ? -1.4 - 0.36 * middle
+            : -1.95 + 0.3 * middle ** 1.5;
+          return [x, lerp(-0.04, foot, r / 10), 0];
         }),
       ),
     );
-  const awningCloth = cloth.map((c) => fabric(c, 1, 0.05));
   const bannerCloth = cloth.map((c) => fabric(c, 2, 0.09));
   const instanced = (
     make: (name: string) => Mesh,
-    kind: Piece["kind"],
+    ids: string[],
     socket: string,
     looks: { m: PBRMaterial }[],
   ) =>
     cloth.map((colour, i) => {
-      const s = (assetInfo(models[kind])!.sockets as Record<string, number[]>)[
-        socket
-      ];
-      const list = pieces.filter((q) => q.kind === kind && q.cloth === colour);
+      const list = pieces.filter(
+        (q) => ids.includes(q.model) && q.cloth === colour,
+      );
       // A mesh of its own each: clones would share the instance buffers.
-      const m = make(kind + " cloth " + i);
+      const m = make(ids[0] + " cloth " + i);
       m.material = looks[i].m;
       m.isPickable = false;
       m.receiveShadows = true;
       const data = new Float32Array(Math.max(1, list.length) * 16);
       list.forEach((q, k) => {
+        const s = (assetInfo(q.model)!.sockets as Record<string, number[]>)[
+          socket
+        ];
         const c = Math.cos(q.yaw),
           sn = Math.sin(q.yaw);
         Matrix.ComposeToRef(
@@ -344,10 +391,11 @@ export function dressingVisuals(
       return m;
     });
   const clothMeshes = [
-    ...instanced(awning, "stall", "awning", awningCloth),
-    ...instanced(banner, "bannerpole", "banner", bannerCloth),
+    ...instanced(banner, ["prop.bannerpole"], "banner", bannerCloth),
+    ...instanced(hanging(false), ["prop.wallbanner"], "banner", bannerCloth),
+    ...instanced(hanging(true), ["prop.wallpennant"], "banner", bannerCloth),
   ];
-  const waves = [...awningCloth, ...bannerCloth].map((c) => c.wave);
+  const waves = bannerCloth.map((c) => c.wave);
   // Flames: a bright teardrop at every fire, flickering. Wall lights are lit
   // from dusk; braziers burn all day.
   const fires = flames(pieces).map((f) => ({
@@ -405,7 +453,7 @@ export function dressingVisuals(
   glass.emissiveColor = new Color3(1.5, 0.72, 0.2);
   const pane = MeshBuilder.CreateBox(
     "lantern light",
-    { width: 0.158, height: 0.228, depth: 0.158 },
+    { width: 0.09, height: 0.13, depth: 0.09 },
     scene,
   );
   pane.material = glass;

@@ -21,6 +21,8 @@ export type Entry = {
   licence: string;
   source: string;
   provenance: string;
+  // Texture files a model refers to, from assets/.
+  textures?: { path: string; bytes: number; sha256: string }[];
 };
 export type Manifest = {
   version: number;
@@ -30,7 +32,24 @@ export type Manifest = {
   handedness: string;
   assets: Entry[];
 };
-export const budgets = { static: 64 * 1024, character: 1024 * 1024 };
+// Imported props keep their sources' detail, textured from a shared atlas.
+export const budgets = {
+  static: 64 * 1024,
+  imported: 160 * 1024,
+  // The village kit: every house-front module in one file.
+  buildings: 512 * 1024,
+  character: 1024 * 1024,
+};
+export const budgetFor = (
+  entry: Pick<Entry, "skeleton" | "licence"> & { category?: string },
+) =>
+  entry.skeleton
+    ? budgets.character
+    : entry.category === "buildings"
+      ? budgets.buildings
+      : entry.licence.startsWith("CC0")
+        ? budgets.imported
+        : budgets.static;
 export const jointNames = [
   "Hips",
   "Spine",
@@ -50,6 +69,12 @@ export const jointNames = [
   "RightLowerLeg",
   "RightFoot",
 ];
+// Imported characters add three bones to each finger and thumb.
+export const fingerJointNames = ["Left", "Right"].flatMap((side) =>
+  ["Thumb", "Index", "Middle", "Ring", "Pinky"].flatMap((d) =>
+    [1, 2, 3].map((n) => side + d + n),
+  ),
+);
 type Node = {
   name?: string;
   mesh?: number;
@@ -74,7 +99,7 @@ export function validateModel(file: Uint8Array, entry: Entry) {
   const { json } = doc;
   if (json.asset?.version !== "2.0") fail("not glTF 2.0");
   if (json.scenes?.length !== 1) fail("expected exactly one scene");
-  const budget = json.skins ? budgets.character : budgets.static;
+  const budget = json.skins ? budgets.character : budgetFor(entry);
   if (file.length > budget) fail("larger than the " + budget + " byte budget");
   const nodes = json.nodes as Node[];
   const min = [Infinity, Infinity, Infinity],
@@ -125,10 +150,14 @@ export function validateModel(file: Uint8Array, entry: Entry) {
           break;
         }
       }
+      // Normals stored in bytes are within a byte's step of unit length.
+      const stored = (json.accessors[a.NORMAL] as { componentType: number })
+        .componentType;
+      const slack = stored === 5126 ? 1e-3 : 0.012;
       for (let v = 0; v < normal.length; v += 3)
         if (
           Math.abs(Math.hypot(normal[v], normal[v + 1], normal[v + 2]) - 1) >
-          1e-3
+          slack
         ) {
           fail("normal is not unit length");
           break;
@@ -173,6 +202,15 @@ export function validateModel(file: Uint8Array, entry: Entry) {
   for (const name of Object.keys(entry.sockets))
     if (!nodes.some((n) => n.name === "socket:" + name))
       fail("missing socket " + name);
+  // Textures are files beside the model, each listed in the manifest.
+  const images = (json as { images?: { uri?: string }[] }).images ?? [];
+  const listed = (entry.textures ?? []).map((t) => t.path);
+  const folder = entry.model.slice(0, entry.model.lastIndexOf("/") + 1);
+  for (const image of images)
+    if (!image.uri || !listed.includes(folder + image.uri))
+      fail("texture not listed in the manifest: " + image.uri);
+  if (listed.length !== images.length)
+    fail("manifest lists textures the model does not use");
   if (json.skins) problems.push(...validateSkin(doc, entry));
   else if (entry.animations.length)
     fail("animations listed without a skeleton");
@@ -189,7 +227,13 @@ function validateSkin(doc: ReturnType<typeof read>, entry: Entry) {
   };
   const joints = skin.joints;
   const named = joints.map((j) => nodes[j].name);
-  if (named.join() !== jointNames.join())
+  const fingered =
+    (json.extras as { skeleton?: string } | undefined)?.skeleton ===
+    "crosswind-humanoid-17-fingers";
+  if (fingered !== (entry.skeleton === "crosswind-humanoid-17-fingers"))
+    fail("skeleton differs from the manifest");
+  const expected = fingered ? [...jointNames, ...fingerJointNames] : jointNames;
+  if (named.join() !== expected.join())
     fail("joints do not match the humanoid specification");
   // Each joint's parent must come earlier in the list.
   const parentOf = new Map<number, number>();
@@ -230,7 +274,7 @@ function validateSkin(doc: ReturnType<typeof read>, entry: Entry) {
   }
   return problems;
 }
-const categories = ["weapons", "props", "characters"];
+const categories = ["weapons", "props", "characters", "buildings"];
 export function validateManifest(
   manifest: Manifest,
   files: Map<string, Uint8Array>,
@@ -258,6 +302,12 @@ export function validateManifest(
     if (file.length !== e.bytes) fail("file size differs from the manifest");
     if (hash(file) !== e.sha256) fail("file hash differs from the manifest");
     problems.push(...validateModel(file, e));
+    for (const t of e.textures ?? []) {
+      const image = files.get(t.path);
+      if (!image) fail("texture file is missing: " + t.path);
+      else if (image.length !== t.bytes || hash(image) !== t.sha256)
+        fail("texture differs from the manifest: " + t.path);
+    }
     let previous = 0;
     for (const lod of e.lods) {
       const coarse = files.get(lod.model);

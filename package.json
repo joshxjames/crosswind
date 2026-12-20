@@ -12,7 +12,10 @@
     "e2e": "node tests/browser.cjs",
     "bench": "node tests/bench.cjs",
     "assets": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts",
-    "assets:check": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts --check"
+    "assets:check": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts --check",
+    "assets:characters": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/characters.ts",
+    "assets:kits": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/kits.ts",
+    "assets:village": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/village.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",

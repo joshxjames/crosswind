@@ -1,8 +1,16 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { read } from "./glb.ts";
+import { read, values } from "./glb.ts";
+import {
+  imported,
+  importedLicence,
+  importedSource,
+  retargeting,
+} from "./imported.ts";
 import { humanoidGlb } from "./humanoid.ts";
+import { kitCredits, kitEntries } from "./kits.ts";
+import { kitEntry, villageCredit } from "./kit.ts";
 import { dimensions, modelGlb, simplify } from "./model.ts";
 import { sources } from "./sources.ts";
 import { validateManifest, type Entry, type Manifest } from "./validate.ts";
@@ -104,6 +112,88 @@ export function buildAll() {
       " m. The game builds this figure at run time, and this file is the " +
       "interchange copy for modelling tools.",
   });
+  // Imported characters: committed files, listed and checked, not rebuilt.
+  for (const c of imported) {
+    const model = "models/characters/" + c.name + ".glb";
+    const glb = new Uint8Array(readFileSync(resolve(root, "assets", model)));
+    const doc = read(glb);
+    models.set(model, glb);
+    const textures = (doc.json as { images?: { uri: string }[] }).images ?? [];
+    for (const t of textures) {
+      const path = "models/characters/" + t.uri;
+      if (!models.has(path))
+        models.set(
+          path,
+          new Uint8Array(readFileSync(resolve(root, "assets", path))),
+        );
+    }
+    const min = [Infinity, Infinity, Infinity],
+      max = [-Infinity, -Infinity, -Infinity];
+    for (const mesh of doc.json.meshes as {
+      primitives: { attributes: { POSITION: number } }[];
+    }[])
+      for (const p of mesh.primitives)
+        values(doc, p.attributes.POSITION).forEach((v, i) => {
+          min[i % 3] = Math.min(min[i % 3], v);
+          max[i % 3] = Math.max(max[i % 3], v);
+        });
+    assets.push({
+      id: c.id,
+      category: "characters",
+      model,
+      lods: [],
+      dimensions: [0, 1, 2].map(
+        (i) => Math.round((max[i] - min[i]) * 1e4) / 1e4,
+      ) as Entry["dimensions"],
+      scale: 1,
+      triangles: triangleCount(glb),
+      bytes: glb.length,
+      sha256: sha256(glb),
+      collision: null,
+      materials: (doc.json.materials as { extras: { colour: string } }[]).map(
+        (m) => m.extras.colour,
+      ),
+      sockets: {},
+      traversal: [],
+      animations: [],
+      skeleton: "crosswind-humanoid-17-fingers",
+      licence: importedLicence,
+      source: importedSource,
+      provenance: c.description + retargeting,
+      textures: textures.map((t) => {
+        const file = models.get("models/characters/" + t.uri)!;
+        return {
+          path: "models/characters/" + t.uri,
+          bytes: file.length,
+          sha256: sha256(file),
+        };
+      }),
+    });
+  }
+  // Imported props (tools/asset-pipeline/kits.ts): committed files, listed
+  // and checked, not rebuilt.
+  const kitFiles = new Set<string>();
+  const committed = (path: string) =>
+    new Uint8Array(readFileSync(resolve(root, "assets", path)));
+  for (const [entry, glb] of kitEntries(committed, sha256)) {
+    models.set(entry.model, glb);
+    kitFiles.add(entry.model);
+    for (const t of entry.textures ?? []) {
+      models.set(t.path, committed(t.path));
+      kitFiles.add(t.path);
+    }
+    assets.push(entry);
+  }
+  // The village kit for house fronts (tools/asset-pipeline/kit.ts), the
+  // same way.
+  const village = kitEntry(sha256);
+  if (village) {
+    for (const [path, file] of village.files) {
+      models.set(path, file);
+      kitFiles.add(path);
+    }
+    assets.push(village.entry);
+  }
   const manifest: Manifest = {
     version: 1,
     units: "metres",
@@ -114,7 +204,13 @@ export function buildAll() {
     assets,
   };
   const text = (s: string) => new TextEncoder().encode(s);
-  for (const [path, file] of models) files.set("assets/" + path, file);
+  for (const [path, file] of models)
+    if (
+      (!path.startsWith("models/characters/") ||
+        path.endsWith("humanoid.glb")) &&
+      !kitFiles.has(path)
+    )
+      files.set("assets/" + path, file);
   files.set(
     "assets/manifest.json",
     text(JSON.stringify(manifest, null, 2) + "\n"),
@@ -144,7 +240,16 @@ function register(manifest: Manifest) {
     "",
     "## Third-party assets",
     "",
-    "None. No textures, models, audio or animation from outside the project are included.",
+    "The character models " +
+      imported.map((c) => c.id).join(", ") +
+      " and their textures (assets/models/characters/, except humanoid.glb) are made from Quaternius's Universal Base Characters (" +
+      "https://quaternius.com/packs/universalbasecharacters.html) and Modular Character Outfits - Fantasy (" +
+      "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html), both released under CC0 1.0 Universal: no rights reserved, no attribution required, credited here anyway. " +
+      "tools/asset-pipeline/characters.ts imports them from the downloads (kept out of the repository under vendor/).",
+    "",
+    kitCredits(manifest),
+    "",
+    villageCredit(manifest),
     "",
   ].join("\n");
 }

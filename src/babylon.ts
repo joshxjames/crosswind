@@ -35,6 +35,8 @@ import {
   createCharacter,
 } from "./character";
 import { outfits } from "./figure";
+import { createModelCharacter, loadCharacterModel } from "./characterModel";
+import { modelRig } from "./characterRig";
 import { Animator } from "./animator";
 import {
   Grounding,
@@ -62,7 +64,8 @@ import { floorAt } from "./characterMotion";
 import { createNature, rippleWater } from "./natureVisuals";
 import { presets, type Quality } from "./quality";
 import { storeyed, strips } from "./holds";
-import { architecture, ribbon } from "./architecture";
+import { architecture, ribbon, style } from "./architecture";
+import { loadVillage } from "./village";
 import { architectureVisuals } from "./architectureVisuals";
 import {
   colours as debugColours,
@@ -227,8 +230,32 @@ export async function create(
   }
   // Loaded models carry no texture coordinates and take the smooth finish.
   const paint = (colour: string) => materials.paint(colour, "smooth");
+  // House fronts from the village kit (src/village.ts), loading alongside
+  // the models. Without it the procedural fronts stay.
+  const villageReady = loadVillage(scene, atmosphere.cast).catch((e: Error) => {
+    console.warn("Using procedural house fronts: " + e.message);
+    return undefined;
+  });
   report(0.7, "Loading models");
-  const library = await loadAssets(scene, paint);
+  // Everyone wears the imported characters (src/characterModel.ts).
+  // ?figure=procedural brings back the generated figures, which are also the
+  // fallback for any model that cannot load.
+  const procedural =
+    new URLSearchParams(location.search).get("figure") === "procedural";
+  const figureModel = (name: string) =>
+    procedural
+      ? Promise.resolve(undefined)
+      : loadCharacterModel(scene, name).catch((e: Error) => {
+          console.warn("Using a procedural figure: " + e.message);
+          return undefined;
+        });
+  const [library, ranger, rangerf, peasant, peasantf] = await Promise.all([
+    loadAssets(scene, paint),
+    figureModel("ranger"),
+    figureModel("rangerf"),
+    figureModel("peasant"),
+    figureModel("peasantf"),
+  ]);
   report(0.9, "Preparing the scene");
   // Dress a collision box with a model whose origin is the base centre.
   function dress(m: Mesh, b: Box, id: string) {
@@ -247,6 +274,7 @@ export async function create(
     flare,
     atmosphere.cast,
     library,
+    { ranger, rangerf, peasant, peasantf },
   );
   const renderCombat = combatVisuals(mesh, scene, library, flare, paint);
   // Moving platforms are drawn each frame and carry no static physics body.
@@ -270,12 +298,18 @@ export async function create(
     (colour) => materials.blend(colour, "detail"),
     atmosphere.cast,
   );
+  const village = await villageReady;
+  // Houses take kit fronts when the kit loaded; everything else, and every
+  // house without it, the procedural dressing.
+  const fronted = (b: Box) => !!village && style(b) === "house";
+  const still = solids.filter((b) => !moving.has(b));
   ornament(
     architecture(
-      solids.filter((b) => !moving.has(b)),
+      still.filter((b) => !fronted(b)),
       solids,
     ),
   );
+  village?.draw(still.filter(fronted), solids);
   installCity();
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
   // town (src/dressing.ts).
@@ -297,15 +331,24 @@ export async function create(
       }
     for (const c of chunks) {
       if (loaded.has(c.id)) continue;
-      if (!dressed.has(c.id)) dressed.set(c.id, architecture(c.solid, solids));
+      if (!dressed.has(c.id))
+        dressed.set(
+          c.id,
+          architecture(
+            c.solid.filter((b) => !fronted(b)),
+            solids,
+          ),
+        );
       const blocks = batch(c.solid, [
           ...c.detail.filter((b) => !ribbon(b)),
           ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
         ]),
-        dress = ornament(dressed.get(c.id)!);
+        dress = ornament(dressed.get(c.id)!),
+        fronts = village?.draw(c.solid.filter(fronted), solids);
       loaded.set(c.id, () => {
         blocks();
         dress();
+        fronts?.();
       });
     }
   }
@@ -400,8 +443,10 @@ export async function create(
   heart.parent = cellMesh;
   const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
   const hit = new PhysicsRaycastResult();
-  const rig = makeRig();
-  const hero = createCharacter(scene, rig, outfits.hero);
+  const rig = ranger ? modelRig(ranger.model) : makeRig();
+  const hero = ranger
+    ? createModelCharacter(scene, rig, ranger, { wear: ["hood"] })
+    : { ...createCharacter(scene, rig, outfits.hero), grip() {} };
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding();
@@ -523,7 +568,12 @@ export async function create(
         return hit.hitPointWorld.y;
     },
     anim: () => animator.label,
-    assets: library.summary,
+    // Imported figures that loaded, of the four.
+    assets:
+      library.summary +
+      " / " +
+      [ranger, rangerf, peasant, peasantf].filter(Boolean).length +
+      " figures",
     quality,
     scale: (level) => engine.setHardwareScalingLevel(level),
     muzzle: () => muzzle,
@@ -595,6 +645,7 @@ export async function create(
       atmosphere.update(now, p, underwater, wet);
       town.update(v, now.night, seconds);
       materials.update(now.night, wet);
+      village?.update(now.night, camera.position);
       characterConditions(now.night, wet);
       drift += seconds;
       for (const waves of surfaces) {
@@ -727,6 +778,18 @@ export async function create(
         Math.hypot(v.x - p.x, v.z - p.z) >= 0.62 && p.tr.blink <= 6,
       );
       hero.apply(pose);
+      // Fingers close round a held weapon and a handhold, and rest loosely
+      // otherwise.
+      const armed =
+        combat.slot !== 0 &&
+        !combat.build.active &&
+        !p.tr.grip &&
+        !p.tr.action &&
+        !p.tr.dive &&
+        !p.tr.swim &&
+        !p.tr.carry;
+      const holding = gripping || p.tr.grip ? 0.85 : 0;
+      hero.grip(Math.max(holding, 0.15), armed ? 1 : Math.max(holding, 0.15));
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
         facing = euler(0, (p.facing * 180) / Math.PI),
