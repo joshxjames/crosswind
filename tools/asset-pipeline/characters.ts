@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { BYTE, Builder, FLOAT, UBYTE, UINT, USHORT } from "./glb.ts";
-import { accessor, readGltf, type SourceGltf } from "./gltf.ts";
+import {
+  accessor,
+  readGltf,
+  type SourceGltf,
+  type SourcePrimitive,
+} from "./gltf.ts";
 import { convertImages, type ImageJob } from "./images.ts";
 import { imported } from "./imported.ts";
 import {
@@ -369,6 +374,15 @@ type Part = {
   except?: string[];
   // Keeps a triangle when all three corners pass (bind-pose positions).
   keep?: (at: V3, weights: Map<string, number>) => boolean;
+  // Armour that the source binds rigidly to one bone but that lies on
+  // skin or cloth bent by several (a pauldron on the upper arm, over a
+  // shoulder shared with the chest): its vertices take the weights of the
+  // surface under them, the `onto` meshes of the same file, so it rides on
+  // that surface instead of lifting off it or cutting into it.
+  // `beneath` is skin the armour reaches past the cloth onto (the bare
+  // upper arm under a pauldron's rim); it counts as further away than the
+  // cloth by 2 cm, so the cloth leads where both are near.
+  follow?: { meshes: string[]; onto: string[]; beneath?: string[] };
 };
 type Material = {
   colour: string;
@@ -588,6 +602,11 @@ export const characters: Character[] = [
         file: outfits + "/Male_Ranger.gltf",
         material: "ranger",
         except: ["Male_Ranger_Head_Hood"],
+        follow: {
+          meshes: ["Male_Ranger_Acc_Pauldron"],
+          onto: ["Male_Ranger_Body.001"],
+          beneath: ["Elf_Male_Body.004"],
+        },
       },
       {
         file: outfits + "/Male_Ranger.gltf",
@@ -607,6 +626,11 @@ export const characters: Character[] = [
         file: outfits + "/Female_Ranger.gltf",
         material: "ranger",
         except: ["Female_Ranger_Head_Hood"],
+        follow: {
+          meshes: ["Female_Ranger_Acc_Pauldrons"],
+          onto: ["Female_Ranger_Body.001"],
+          beneath: ["Elf_Female_Body.002"],
+        },
       },
       {
         file: outfits + "/Female_Ranger.gltf",
@@ -653,6 +677,102 @@ type Primitive = {
   vertices: Vertex[];
   indices: number[];
 };
+// Gives armour the game-bone weights of the surface under it, so the plate
+// bends with the shoulder as the cloth and skin beneath it do instead of
+// riding rigidly on the arm and lifting off the shoulder. Each vertex first
+// blends the weights of the surface vertices about as near as the nearest
+// one (a Gaussian falloff past the nearest distance, so the inner and outer
+// faces of the plate and its rim standing off the arm agree), evened out
+// over the plate's own mesh. The plate then takes, at each distance along
+// the arm from the shoulder, the mean of those weights all round it:
+// weights that change smoothly and only down the arm bend the plate over
+// the shoulder like a hinge, where weights that change round it as well
+// fold it over on itself as the arm goes overhead.
+type Sampled = { at: V3; mixed: Map<number, number>; behind?: number };
+function under(
+  armour: Sampled[],
+  indices: number[],
+  surface: Sampled[],
+  shoulder: V3,
+  elbow: V3,
+  spread = 0.03,
+  passes = 12,
+  band = 0.015,
+) {
+  const blend = (
+    into: Map<number, number>,
+    from: Map<number, number>,
+    w: number,
+  ) => {
+    for (const [b, x] of from) into.set(b, (into.get(b) ?? 0) + x * w);
+  };
+  let field = armour.map((a) => {
+    const d = surface.map(
+      (s) =>
+        Math.hypot(s.at[0] - a.at[0], s.at[1] - a.at[1], s.at[2] - a.at[2]) +
+        (s.behind ?? 0),
+    );
+    const nearest = Math.min(...d);
+    const mixed = new Map<number, number>();
+    let total = 0;
+    surface.forEach((s, i) => {
+      const x = (d[i] - nearest) / spread;
+      if (x > 3) return;
+      const w = Math.exp(-x * x);
+      total += w;
+      blend(mixed, s.mixed, w);
+    });
+    for (const [b, x] of mixed) mixed.set(b, x / total);
+    return mixed;
+  });
+  // Neighbours over the plate's triangles, with vertices split along
+  // seams welded back together.
+  const key = (v: V3) => v.map((x) => Math.round(x * 1e4)).join();
+  const weld = new Map<string, number>();
+  const of = armour.map((a, i) => {
+    const k = key(a.at);
+    if (!weld.has(k)) weld.set(k, i);
+    return weld.get(k)!;
+  });
+  const near = armour.map(() => new Set<number>());
+  for (let t = 0; t < indices.length; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = of[indices[t + k]],
+        b = of[indices[t + ((k + 1) % 3)]];
+      near[a].add(b);
+      near[b].add(a);
+    }
+  for (let pass = 0; pass < passes; pass++)
+    field = field.map((m, i) => {
+      const n = [...near[i]];
+      if (of[i] !== i || !n.length) return m;
+      const out = new Map<number, number>();
+      blend(out, m, 0.5);
+      for (const j of n) blend(out, field[j], 0.5 / n.length);
+      return out;
+    });
+  const axis = sub(elbow, shoulder),
+    l = len(axis);
+  const along = armour.map((a) => {
+    const d = sub(a.at, shoulder);
+    return (d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]) / l;
+  });
+  const means = armour.map((_, i) => {
+    const out = new Map<number, number>();
+    let n = 0;
+    armour.forEach((_, j) => {
+      if (Math.abs(along[j] - along[i]) > band) return;
+      n++;
+      blend(out, field[of[j]], 1);
+    });
+    for (const [b, x] of out) out.set(b, x / n);
+    return out;
+  });
+  armour.forEach((a, i) => {
+    a.mixed.clear();
+    for (const [b, x] of means[i]) if (x > 1e-4) a.mixed.set(b, x);
+  });
+}
 function gather(c: Character, skeleton: Skeleton, bind: Map<string, M4>) {
   const prims = new Map<string, Primitive>();
   for (const part of c.parts) {
@@ -665,48 +785,73 @@ function gather(c: Character, skeleton: Skeleton, bind: Map<string, M4>) {
       mul(bind.get(jointName[j])!, own.slice(j * 16, j * 16 + 16)),
     );
     const same = part.file === c.bind;
+    // A primitive's vertices in the skeleton's bind pose, with their source
+    // weights by bone name and their game-bone weights.
+    const read = (p: SourcePrimitive) => {
+      const pos = accessor(g, p.attributes.POSITION),
+        nor = accessor(g, p.attributes.NORMAL),
+        jo = accessor(g, p.attributes.JOINTS_0),
+        we = accessor(g, p.attributes.WEIGHTS_0);
+      return Array.from({ length: pos.length / 3 }, (_, v) => {
+        let at: V3 = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]],
+          normal: V3 = [nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]];
+        const w = new Map<string, number>();
+        const mixed = new Map<number, number>();
+        let total = 0;
+        for (let k = 0; k < 4; k++) {
+          const weight = we[v * 4 + k];
+          if (weight <= 0) continue;
+          total += weight;
+          const name = jointName[jo[v * 4 + k]];
+          w.set(name, (w.get(name) ?? 0) + weight);
+        }
+        if (!same) {
+          const a: V3 = [0, 0, 0],
+            b: V3 = [0, 0, 0];
+          for (let k = 0; k < 4; k++) {
+            const weight = we[v * 4 + k] / total;
+            if (weight <= 0) continue;
+            const m = transfer[jo[v * 4 + k]];
+            point(m, at).forEach((x, i) => (a[i] += x * weight));
+            direction(m, normal).forEach((x, i) => (b[i] += x * weight));
+          }
+          at = a;
+          normal = b;
+        }
+        for (const [name, weight] of w)
+          for (const [b, share] of target(name))
+            mixed.set(b, (mixed.get(b) ?? 0) + (weight / total) * share);
+        return { at, normal, w, mixed };
+      });
+    };
+    const meshes = (names: string[] = []) =>
+      g.json.meshes
+        .filter((m) => names.includes(m.name ?? ""))
+        .flatMap((m) => m.primitives.flatMap(read));
+    const surface = [
+      ...meshes(part.follow?.onto),
+      ...meshes(part.follow?.beneath).map((s) => ({ ...s, behind: 0.02 })),
+    ];
+    if (part.follow && !surface.length)
+      throw Error(part.file + ": no surface to follow");
     for (const mesh of g.json.meshes) {
       if (part.meshes && !part.meshes.includes(mesh.name ?? "")) continue;
       if (part.except?.includes(mesh.name ?? "")) continue;
+      const follows = part.follow?.meshes.includes(mesh.name ?? "");
       for (const p of mesh.primitives) {
-        const pos = accessor(g, p.attributes.POSITION),
-          nor = accessor(g, p.attributes.NORMAL),
-          uv = accessor(g, p.attributes.TEXCOORD_0),
-          jo = accessor(g, p.attributes.JOINTS_0),
-          we = accessor(g, p.attributes.WEIGHTS_0),
+        const uv = accessor(g, p.attributes.TEXCOORD_0),
           idx = accessor(g, p.indices);
-        const count = pos.length / 3;
+        const source = read(p);
+        if (follows) {
+          // The arm the plate is on, from the shoulder to the elbow.
+          const arm = [...source[0].w.keys()][0];
+          const from = translation(bind.get(arm)!),
+            to = translation(bind.get(arm.replace("upper", "lower"))!);
+          under(source, [...idx], surface, from, to);
+        }
         const verts: Vertex[] = [],
           named: Map<string, number>[] = [];
-        for (let v = 0; v < count; v++) {
-          let at: V3 = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]],
-            normal: V3 = [nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]];
-          const w = new Map<string, number>();
-          const mixed = new Map<number, number>();
-          let total = 0;
-          for (let k = 0; k < 4; k++) {
-            const weight = we[v * 4 + k];
-            if (weight <= 0) continue;
-            total += weight;
-            const name = jointName[jo[v * 4 + k]];
-            w.set(name, (w.get(name) ?? 0) + weight);
-          }
-          if (!same) {
-            const a: V3 = [0, 0, 0],
-              b: V3 = [0, 0, 0];
-            for (let k = 0; k < 4; k++) {
-              const weight = we[v * 4 + k] / total;
-              if (weight <= 0) continue;
-              const m = transfer[jo[v * 4 + k]];
-              point(m, at).forEach((x, i) => (a[i] += x * weight));
-              direction(m, normal).forEach((x, i) => (b[i] += x * weight));
-            }
-            at = a;
-            normal = b;
-          }
-          for (const [name, weight] of w)
-            for (const [b, share] of target(name))
-              mixed.set(b, (mixed.get(b) ?? 0) + (weight / total) * share);
+        for (const [v, { at, normal, w, mixed }] of source.entries()) {
           // Four strongest influences, renormalised.
           const top = [...mixed]
             .sort((x, y) => y[1] - x[1] || x[0] - y[0])

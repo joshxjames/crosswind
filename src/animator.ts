@@ -174,8 +174,11 @@ const fades: { [clip: string]: number } = {
   bowAirShot: 0.02,
   bowNock: 0.1,
   bowBash: 0.04,
-  // Into the sling from the held bow, which it has no key for.
+  // Into the sling from the held bow, which it has no key for, and into
+  // the sheathing from the gait that holds a blade.
   bowSling: 0.1,
+  swordSheathe: 0.1,
+  daggerSheathe: 0.1,
   parrySword: 0.04,
   parryDagger: 0.04,
   parryFists: 0.04,

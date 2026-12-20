@@ -28,22 +28,37 @@ export type Body = {
   weights: number[];
   // Rest position of each of the 17 body joints.
   restAt: Vec[];
+  // Corners of the triangles, three to a triangle, into `rest` (the
+  // imported models only).
+  triangles?: number[];
+  // Each influence's own rest offset of the vertex from its joint, four to
+  // a vertex (the imported models only): where the vertex's inverse bind
+  // matrices put it, which differ where a vertex blends bones the rest
+  // pose turns differently, as at the shoulder.
+  locals?: Vec[];
+  // The 17 body bones' inverse bind matrices, column-major (the imported
+  // models only).
+  inverse?: number[][];
 };
-const file = (name: string) =>
-  new Uint8Array(
-    readFileSync(resolve(__dirname, "../../assets/models/characters", name)),
-  );
+const models = resolve(__dirname, "../../assets/models/characters");
+const file = (name: string, dir = models) =>
+  new Uint8Array(readFileSync(resolve(dir, name)));
 // An imported model, skinned into the rest pose: its inverse bind
 // matrices take the T-pose to the unrotated rest, so every bone of a
 // vertex agrees on where it is at rest.
-export function modelBody(name: string): Body {
-  const model = parseModel(file(name + ".glb"));
+export function modelBody(name: string, dir?: string): Body {
+  const model = parseModel(file(name + ".glb", dir));
   const rig = modelRig(model);
   const rest: Vec[] = [],
     joints: number[] = [],
-    weights: number[] = [];
+    weights: number[] = [],
+    triangles: number[] = [],
+    locals: Vec[] = [],
+    fingers: number[] = [];
   for (const p of model.primitives) {
     if (p.group !== "body" && p.group !== "hood") continue;
+    const first = rest.length;
+    for (const k of p.indices) triangles.push(first + k);
     for (let i = 0; i < p.positions.length / 3; i++) {
       const v = p.positions.slice(i * 3, i * 3 + 3);
       // Finger bones count as their hand.
@@ -53,6 +68,15 @@ export function modelBody(name: string): Body {
           j < 17 ? j : model.names[j].startsWith("Left") ? 7 : index.RightHand,
         );
       const ws = p.weights.slice(i * 4, i * 4 + 4);
+      for (let k = 0; k < 4; k++) {
+        const m = model.inverse[p.joints[i * 4 + k]];
+        fingers.push(p.joints[i * 4 + k] < 17 ? -1 : p.joints[i * 4 + k]);
+        locals.push([
+          m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12],
+          m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13],
+          m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14],
+        ]);
+      }
       // Where the strongest bone puts the vertex at rest.
       const best = ws.indexOf(Math.max(...ws));
       const m = model.inverse[p.joints[i * 4 + best]];
@@ -75,6 +99,12 @@ export function modelBody(name: string): Body {
     const from = model.parents[i] < 0 ? [0, 0, 0] : all[model.parents[i]];
     all.push([from[0] + x, from[1] + y, from[2] + z]);
   });
+  // A finger's offset is from its own joint: move it onto the hand's.
+  fingers.forEach((f, k) => {
+    if (f < 0) return;
+    const hand = all[joints[k]];
+    for (let c = 0; c < 3; c++) locals[k][c] += all[f][c] - hand[c];
+  });
   for (const v of rest as (Vec & { bone?: number })[]) {
     const j = all[v.bone!];
     v[0] += j[0];
@@ -89,6 +119,9 @@ export function modelBody(name: string): Body {
     joints,
     weights,
     restAt: solve(rig, restPose()).at,
+    triangles,
+    locals,
+    inverse: model.inverse.slice(0, 17),
   };
 }
 // The generated fallback figure in the hero's outfit.
@@ -130,6 +163,19 @@ export function skin(b: Body, s: Solved, i: number): Vec {
     const j = b.joints[i * 4 + k],
       r = b.restAt[j];
     const p = rotate(s.turn[j], [v[0] - r[0], v[1] - r[1], v[2] - r[2]]);
+    for (let c = 0; c < 3; c++) out[c] += w * (s.at[j][c] + p[c]);
+  }
+  return out;
+}
+// The same with each influence's own rest offset, as the renderer skins
+// it (finger bones still ride as their hand).
+export function skinExact(b: Body, s: Solved, i: number): Vec {
+  const out: Vec = [0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const w = b.weights[i * 4 + k];
+    if (w <= 0) continue;
+    const j = b.joints[i * 4 + k];
+    const p = rotate(s.turn[j], b.locals![i * 4 + k]);
     for (let c = 0; c < 3; c++) out[c] += w * (s.at[j][c] + p[c]);
   }
   return out;

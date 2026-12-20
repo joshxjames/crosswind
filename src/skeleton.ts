@@ -57,6 +57,18 @@ export type Rig = {
   scale: number;
   offsets: Vec[];
 };
+// A hand in its bone's frame: where the root knuckle of the middle finger
+// is from the wrist, and which way the palm faces, side -1 left or 1 right.
+// Every figure's palm is close to 0.37 of its forearm long, the reference
+// figure's 0.095 m, an imported model's within a few millimetres of its
+// own finger bones; at rest the palm is turned in to the body.
+export function handShape(rig: Rig, side: number) {
+  const forearm = length(rig.offsets[side < 0 ? 7 : 10]);
+  return {
+    knuckle: [0, -0.37 * forearm, 0] as Vec,
+    palm: [-side, 0, 0] as Vec,
+  };
+}
 // Every figure shares the bone list, so one clip set drives all proportions.
 export function makeRig(height = referenceHeight, shoulders = 1): Rig {
   const scale = height / referenceHeight;
@@ -138,7 +150,7 @@ const unit = (a: Vec, fallback: Vec): Vec => {
   return l > 1e-8 ? times(a, 1 / l) : fallback;
 };
 // Rotation whose local X, Y and Z axes are the given orthonormal vectors.
-function fromAxes(x: Vec, y: Vec, z: Vec): Quat {
+export function fromAxes(x: Vec, y: Vec, z: Vec): Quat {
   const trace = x[0] + y[1] + z[2];
   let q: Quat;
   if (trace > 0) {

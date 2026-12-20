@@ -3,11 +3,19 @@ import type { Combat } from "./combat";
 import { radius, type Player } from "./controller";
 import type { Agent } from "./patrol";
 import {
+  conjugate,
+  euler,
+  fromAxes,
+  handShape,
   index,
   length,
+  multiply,
+  nlerp,
   reach,
+  rotate,
   solve,
   type Pose,
+  type Quat,
   type Rig,
   type Vec,
 } from "./skeleton";
@@ -19,6 +27,7 @@ import {
   footing,
   gapOf,
   leap,
+  mantling,
   shimmyPhase,
   type Move,
 } from "./traversal";
@@ -32,7 +41,9 @@ export class PlayerDriver {
   private hurt = 0;
   motion(dt: number, p: Player, c: Combat, pitch: number): Motion {
     if (this.slot !== c.slot) {
-      if (this.slot >= 0) this.swap = 0.28;
+      // A blade taken up is drawn from its sheath instead.
+      const sheathed = c.weapon.mode === "melee" && c.sling.pos > 0;
+      if (this.slot >= 0 && !sheathed) this.swap = 0.28;
       this.slot = c.slot;
     }
     if (p.health < this.health) this.hurt = 0.3;
@@ -97,12 +108,17 @@ export class PlayerDriver {
     } else if (c.swing && !ranged) {
       m.upper = c.heavy ? "heavy" : "light" + (c.combo || 1);
       m.scrub = 1 - c.swing / (c.heavy ? 24 : 12);
+    } else if (c.weapon.mode === "melee" && c.sling.weapon && c.sling.pos > 0) {
+      // A blade going into its sheath or coming out, or sheathed for the
+      // run with the arms left to the gait. Taken up from the hotbar it is
+      // drawn from the sheath instead of the switch.
+      Object.assign(m, slingUpper(c.sling));
     } else if (this.swap) {
       m.upper = "switch";
       m.scrub = 1 - this.swap / 0.28;
     } else if (ranged) {
       // The bow slung for a run leaves the arms to the gait.
-      const slung = c.weapon.mode === "arrow" && slingUpper(c.sling);
+      const slung = c.sling.weapon === "bow" && slingUpper(c.sling);
       if (slung) Object.assign(m, slung);
       else m.upper = "aim";
     }
@@ -315,7 +331,9 @@ export function swingMount(p: Player, rig: Rig) {
   };
 }
 // Hand placement on ledges, bars and swing points while gripping.
-export function gripHands(rig: Rig, pose: Pose, p: Player) {
+// With `held` given, it is set to how firmly each hand, left then right,
+// holds a ledge: 1 on it, 0 free.
+export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   const g = p.tr.grip,
     riding = p.tr.ride?.kind === "zip" || p.tr.ride?.kind === "rope";
   if (!g && !riding) return false;
@@ -344,17 +362,17 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     return place([0, Math.min(g.reach, hangReach * rig.scale), 0.02]);
   if (!["LedgeHang", "Shimmy", "Mantle", "Climb"].includes(p.state))
     return false;
-  // The hands go on the hold the grip is on: on the strip of a storey
-  // ledge, which stands out from the face, or just over the edge of a top.
+  // The hands go on the hold the grip is on: over the corner of the strip
+  // of a storey ledge, which stands out from the face, or of a top.
   const b = g.b,
     top = b.y + b.h / 2,
     wall =
       (b.x - p.x) * g.x +
       (b.z - p.z) * g.z -
       Math.abs(g.x * b.w + g.z * b.d) / 2;
-  const ledge = (h: number) => {
-    const out = wall + (Math.abs(h - top) < 0.01 ? 0.04 : -0.06);
-    return toLocal(p, p.x + g.x * out, h + 0.02, p.z + g.z * out);
+  const corner = (h: number) => {
+    const out = wall - (Math.abs(h - top) < 0.01 ? 0 : stripDepth);
+    return toLocal(p, p.x + g.x * out, h, p.z + g.z * out);
   };
   // During a climbing move each hand lets go of the old hold and takes the
   // new one. Stepping up both press on the old ledge until the body has
@@ -363,7 +381,8 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
   // the other a moment later. Going down both let go as the leg reaches
   // down and the hand on the stepping leg's side catches the lower ledge
   // first. In between the clip moves the arm.
-  // Over the top both hands press on the edge until it is below the hips.
+  // Over the top both hands press on the edge until the body stands over
+  // the foot.
   // A shimmy step goes hand over hand: each hand lifts off the ledge,
   // travels the length of the step and grips again in turn, and stays where
   // it gripped while the body slides along beneath it.
@@ -371,8 +390,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
     k = m ? m.tick / m.ticks : 0,
     fade = 0.08,
     shimmy = m?.kind === "shimmy" ? shimmyPhase(k) : undefined;
-  let placed = false;
-  [index.LeftHand, index.RightHand].forEach((hand, i) => {
+  const holds = [index.LeftHand, index.RightHand].map((hand, i) => {
     const side = i ? 1 : -1;
     let h = g.hold ?? top,
       w = 1,
@@ -390,7 +408,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
         lead = m.kind === "down" ? side === m.leg : side === -m.leg;
       const [off, on] =
         m.kind === "mantle"
-          ? [0.5, 2]
+          ? [mantling.letGo, 2]
           : lead
             ? [phases.letGo[0], phases.lead]
             : [phases.letGo[1], phases.trail];
@@ -401,52 +419,245 @@ export function gripHands(rig: Rig, pose: Pose, p: Player) {
         h = m.grab;
         w = Math.min(1, (k - on) / fade);
       } else w = 0;
+      // The hands stay where they hold while the body sways under them.
+      if (m.kind !== "down")
+        shift = -((p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x);
     }
-    const at = ledge(h);
+    const at = corner(h);
+    at[0] += side * half + shift;
+    at[1] += lift;
+    at[2] -= lift * 0.5;
     const low = (m ? 0.2 : 0.55) * rig.scale,
       high = (m ? 2.15 : 1.95) * rig.scale;
-    if (w <= 0 || at[1] > high || at[1] < low) return;
-    reach(
-      rig,
-      pose,
+    const hold = ledgeHand(rig, pose, hand, side, at);
+    // Pressing down on a ledge the body has risen too far above to reach,
+    // the hand lets go, the arm straight.
+    if (m && !shimmy) w = Math.min(w, (hold.slack + 0.01) / 0.03);
+    return {
       hand,
-      [at[0] + side * half + shift, at[1] + lift, at[2] - lift * 0.5],
-      [side * 0.7, -0.4, -0.6],
-      w,
-    );
-    placed = true;
+      side,
+      w: w > 0 && at[1] <= high && at[1] >= low ? w : 0,
+      ...hold,
+    };
   });
-  if (m?.kind === "up" || m?.kind === "down") stepFoot(rig, pose, p, m, wall);
+  // Short arms that cannot reach the hold from the hang lift the body until
+  // they can.
+  const raise = Math.max(0, ...holds.map((d) => d.short * Math.min(1, d.w)));
+  pose.root[1] += raise;
+  let placed = false;
+  if (held) holds.forEach((d, i) => (held[i] = Math.min(1, d.w)));
+  for (const d of holds) {
+    if (d.w <= 0) continue;
+    reach(rig, pose, d.hand, d.wrist, d.pole, d.w);
+    const s = solve(rig, pose),
+      turn = nlerp(s.turn[d.hand], d.turn, Math.min(1, d.w));
+    pose.q[d.hand] = multiply(conjugate(s.turn[d.hand - 1]), turn);
+    placed = true;
+  }
+  if (m && m.kind !== "shimmy") {
+    stepFoot(rig, pose, p, m, wall);
+    // A free hand reaching up past the face keeps out of the wall.
+    const below = top - p.y;
+    for (const hand of [index.LeftHand, index.RightHand]) {
+      const at = solve(rig, pose).at[hand],
+        face = wall - handClear * rig.scale;
+      if (at[1] < below && at[2] > face)
+        reach(rig, pose, hand, [at[0], at[1], face], [0, -0.4, -0.6]);
+    }
+  }
   return placed;
 }
-// Where a foot stands on a ledge: the ankle just above it, back from the
-// face so the toes rest on the strip or the edge, not inside the wall.
-export const footAbove = 0.07,
-  footBack = 0.1;
+// How far a free hand stays out from the face of the wall: its wrist the
+// hand's thickness off it.
+export const handClear = 0.06;
+// How far a storey ledge's strip stands out from the face (see strips in
+// holds.ts).
+export const stripDepth = 0.12;
+// How a hand holds the corner of a ledge at `at`, in character space, the
+// wall ahead. Hanging below it the fingers hook over the corner, the palm
+// against the face under it and the root knuckles on the corner, the
+// fingers curled over onto the top. Once the shoulder has risen to the
+// ledge the hand turns to press down on it: the heel of the palm on the
+// top at the corner, the fingers in over the top and turned in towards
+// the other hand. The hand's own length, from the rig, sets where the
+// wrist goes. Returns the wrist's place, the hand's turn, the way the
+// elbow bends, how far the shoulder would have to rise for the arm to
+// reach up to it and how much the arm has to spare reaching down to it.
+function ledgeHand(rig: Rig, pose: Pose, hand: number, side: number, at: Vec) {
+  const s = solve(rig, pose),
+    shoulder = s.at[hand - 2],
+    { knuckle, palm } = handShape(rig, side),
+    turns = ledgeTurns(rig, side),
+    thick = ledgeGrip.palmThick * rig.scale;
+  const rise = (shoulder[1] - at[1] + 0.3 * rig.scale) / (0.3 * rig.scale),
+    press = smoothstep(Math.min(1, Math.max(0, rise)));
+  // Hooked: the palm side of the knuckles on the corner. Pressing: the heel
+  // of the palm on the top, just in from the corner. In between the hand
+  // rolls over the corner on its palm, from the knuckles to the heel.
+  const turn = nlerp(turns.hook, turns.press, press),
+    on = rotate(turn, knuckle.map((v) => v * (1 - press)) as Vec),
+    out = rotate(turn, palm);
+  const wrist = at.map(
+    (v, i) =>
+      v -
+      on[i] -
+      out[i] * thick +
+      (i === 2 ? ledgeGrip.pressIn * rig.scale * press : 0),
+  ) as Vec;
+  const arm = length(rig.offsets[hand - 1]) + length(rig.offsets[hand]) - 0.004,
+    dx = wrist[0] - shoulder[0],
+    dz = wrist[2] - shoulder[2],
+    dy = wrist[1] - shoulder[1],
+    level = Math.sqrt(Math.max(0, arm * arm - dx * dx - dz * dz));
+  // Hanging, the elbows bend out and back; pressing, back and up, as the
+  // shoulders come over the hands.
+  const pole: Vec = [
+    side * (0.7 - 0.4 * press),
+    -0.4 + 0.7 * press,
+    -0.6 - 0.4 * press,
+  ];
+  return {
+    wrist,
+    turn,
+    pole,
+    short: Math.max(0, dy - level),
+    // How much further than the wrist the arm could reach, below it.
+    slack: dy < 0 ? arm - Math.hypot(dx, dy, dz) : arm,
+  };
+}
+// A hand's turn hooked over a ledge's corner and pressing on its top, in
+// character space with the wall ahead.
+function ledgeTurns(rig: Rig, side: number) {
+  const { knuckle, palm } = handShape(rig, side),
+    { hookTilt, hookRoll, pressTilt, pressTurn } = ledgeGrip;
+  // The hand's frame: along it to the knuckles, out of the palm, and across.
+  const local = frame(knuckle, palm);
+  const t = (hookTilt * Math.PI) / 180,
+    r = (hookRoll * Math.PI) / 180,
+    u = (pressTilt * Math.PI) / 180;
+  const hook = frame(
+      [0, Math.cos(t), Math.sin(t)],
+      [
+        -side * Math.sin(r),
+        -Math.sin(t) * Math.cos(r),
+        Math.cos(t) * Math.cos(r),
+      ],
+    ),
+    flat = frame(
+      [-side * pressTurn * Math.cos(u), Math.sin(u), Math.cos(u)],
+      [0, -1, 0],
+    );
+  return {
+    hook: multiply(hook, conjugate(local)),
+    press: multiply(flat, conjugate(local)),
+  };
+}
+// Where the root knuckles of a hand hooked over a ledge are from its
+// corner, in character space with the wall ahead: the palm's thickness
+// off it, up, out and to the side.
+export function hookOffset(rig: Rig, side: number): Vec {
+  const out = rotate(ledgeTurns(rig, side).hook, handShape(rig, side).palm);
+  return out.map((v) => -v * ledgeGrip.palmThick * rig.scale) as Vec;
+}
+// The hand on a ledge: how far the fingers lean in over the corner hooked
+// on it, in degrees, and how far the palm turns in towards the other hand,
+// keeping the thumb off the face; how far up from the top a pressing hand's
+// fingers lean, in degrees, and how far it turns in; how far in from the
+// corner its heel is and the palm's thickness from the bone, in metres on
+// the reference figure.
+export const ledgeGrip = {
+  hookTilt: 30,
+  hookRoll: 38,
+  pressTilt: 45,
+  pressTurn: 0.6,
+  pressIn: 0.012,
+  palmThick: 0.03,
+  curl: 0.45,
+};
+// How far the fingers close round a hold: a ledge's corner, which they curl
+// over, or a bar, rope or line, which they close round.
+export const handCurl = (p: Player) =>
+  p.tr.grip?.kind === "wall" ? ledgeGrip.curl : 0.85;
+// An orthonormal frame with its Y axis along `along` and its X axis as near
+// `palm` as it can be.
+function frame(along: Vec, palm: Vec): Quat {
+  const y = unit(along),
+    d = palm[0] * y[0] + palm[1] * y[1] + palm[2] * y[2],
+    x = unit([palm[0] - d * y[0], palm[1] - d * y[1], palm[2] - d * y[2]]),
+    z: Vec = [
+      x[1] * y[2] - x[2] * y[1],
+      x[2] * y[0] - x[0] * y[2],
+      x[0] * y[1] - x[1] * y[0],
+    ];
+  return fromAxes(x, y, z);
+}
+const unit = (a: Vec): Vec => {
+  const l = Math.hypot(...a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+// Where a foot stands on a ledge: the ankle at its own height above the top,
+// as it stands on the ground, back from the face on a strip so the foot,
+// turned out along it, rests on the strip, not inside the wall; on a top,
+// in over it.
+export const footBack = 0.1,
+  footIn = 0.16;
+export const ankleHeight = (rig: Rig) =>
+  [index.Hips, index.LeftUpperLeg, index.LeftLowerLeg, index.LeftFoot].reduce(
+    (y, i) => y + rig.offsets[i][1],
+    0,
+  );
+// How far the planted foot is from the middle of the body, to the side of
+// the stepping leg, as it is set down: out under the hand on that side.
+export const footWide = 0.16;
 // The stepping foot on a climbing move stands on a ledge while it is
 // planted: stepping up, on the ledge the hands start on, from leap.plant[0]
 // until it pushes off; going down, on the lower ledge, from
-// descent.plant[0] until it slips off. It makes its way there from the
-// move's lift, eases off at the end, and lets go early should the hip get
-// out of the leg's reach. The knee bends out to the side, clear of the
-// wall. A short reach between holds close together leaves the feet to the
-// clip.
+// descent.plant[0] until it slips off; over the top, on the top beside the
+// hands from mantling.plant[0] until the body stands over it. It makes its
+// way there from the move's lift, set flat and turned out, eases off at
+// the end, and lets go early should the hip get out of the leg's reach.
+// Once down it stays where it was set while the body sways and rises over
+// it. The knee bends out to the side, clear of the wall. A short reach
+// between holds close together leaves the feet to the clip.
 function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
   const g = p.tr.grip!,
     k = m.tick / m.ticks,
-    [on, off] = (m.kind === "up" ? leap : descent).plant,
+    phases = m.kind === "up" ? leap : m.kind === "down" ? descent : mantling,
+    [on, off] = phases.plant,
     fade = 0.06,
     side = m.leg < 0 ? -1 : 1,
     foot = side < 0 ? index.LeftFoot : index.RightFoot,
     hip = side < 0 ? index.LeftUpperLeg : index.RightUpperLeg,
-    out = wall - footBack,
-    h = m.kind === "up" ? m.release : m.grab;
-  const target = toLocal(p, p.x + g.x * out, h + footAbove, p.z + g.z * out);
-  target[0] = side * 0.14 * rig.scale;
-  // On its way to the ledge from lift, then on it until off.
-  const lift = (m.kind === "up" ? leap : descent).lift,
-    u = Math.min(1, Math.max(0, (k - lift) / (on - lift))),
-    timed = Math.min(u * u * (3 - 2 * u), (off - k) / fade);
+    // On a top the foot stands in from the edge; on a strip, out on it.
+    over = m.kind === "mantle",
+    out = over ? wall + footIn : wall - footBack,
+    h = m.kind === "down" ? m.grab : m.release;
+  const ankle = ankleHeight(rig),
+    spot = toLocal(p, p.x + g.x * out, h + ankle, p.z + g.z * out);
+  // To the side, pinned where it was set while the body sways.
+  spot[0] =
+    side * footWide * rig.scale -
+    ((p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x);
+  // On its way to the ledge from lift, then on it until off. Going up the
+  // foot rises clear of the corner, out from it, before it comes in over
+  // it, so it never cuts through the ledge.
+  const u = Math.min(1, Math.max(0, (k - phases.lift) / (on - phases.lift)));
+  let target = spot,
+    coming = smoothstep(u);
+  if (m.kind !== "down" && u < 1) {
+    const back = over ? wall - footClear : wall - stripDepth - footClear,
+      clear = toLocal(
+        p,
+        p.x + g.x * back,
+        h + ankle + footClear,
+        p.z + g.z * back,
+      );
+    clear[0] = spot[0];
+    const into = smoothstep(Math.max(0, (u - 0.6) / 0.4));
+    target = clear.map((v, i) => v + (spot[i] - v) * into) as Vec;
+    coming = smoothstep(Math.min(1, u / 0.6));
+  }
+  const timed = Math.min(coming, (off - k) / fade);
   if (timed <= 0) return;
   const at = solve(rig, pose).at[hip],
     // Thigh and shin: 0.84 m on the reference figure.
@@ -455,9 +666,25 @@ function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
   // Going down the hip stays above the foot: below it the foot slips off.
   const above = m.kind === "down" ? (at[1] - target[1] - 0.12) / 0.1 : 1;
   const fits = k < on ? 1 : Math.min((leg - 0.02 - distance) / 0.06, above);
-  const w = Math.min(timed, fits) * footing(gapOf(m));
-  if (w > 0) reach(rig, pose, foot, target, [side * 0.8, 0.3, 0.5], w);
+  const w = Math.min(timed, fits) * (over ? 1 : footing(gapOf(m)));
+  if (w <= 0) return;
+  // The knee out to the side, clear of the wall; over a top it rides up
+  // above the edge.
+  const pole: Vec = over ? [side * 0.5, 0.8, 0.4] : [side * 0.8, 0.3, 0.5];
+  reach(rig, pose, foot, target, pole, w);
+  // Flat on the ledge, the toes turned out: along a strip, part way on a
+  // top.
+  const s = solve(rig, pose),
+    flat = euler(0, side * (over ? footTurn[1] : footTurn[0])),
+    turn = nlerp(s.turn[foot], flat, Math.min(1, w));
+  pose.q[foot] = multiply(conjugate(s.turn[foot - 1]), turn);
 }
+// How far out from the corner and above the ledge a foot coming up to it
+// passes before it comes in over it.
+export const footClear = 0.12;
+// How far a planted foot turns out from straight ahead, in degrees: on a
+// strip, nearly along it, and on a top.
+export const footTurn = [70, 30];
 // How high a hand lifts off the ledge at the middle of a shimmy reach.
 export const handLift = 0.06;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);

@@ -44,6 +44,7 @@ import {
   Grounding,
   PlayerDriver,
   gripHands,
+  handCurl,
   swingMount,
 } from "./characterMotion";
 import {
@@ -57,6 +58,7 @@ import {
   type Vec,
 } from "./skeleton";
 import { backMount } from "./sling";
+import { sheathHands } from "./holster";
 // A placement in character space, carried into the world with the figure.
 function worldMount(
   m: { at: Vec; turn: Quat },
@@ -839,6 +841,13 @@ export async function create(
       hero.root.setEnabled(
         Math.hypot(v.x - p.x, v.z - p.z) >= 0.62 && figure.wide > 0.02,
       );
+      // A blade going into its sheath or out of it: the hands on the hilt
+      // and the scabbard.
+      const blade =
+        combat.sling.weapon === "bow" ? undefined : combat.sling.weapon;
+      const free = !gripping && !p.tr.action && !p.tr.grip;
+      const sheathing =
+        blade && sheathHands(rig, pose, blade, free ? combat.sling.pos : 0);
       hero.apply(pose);
       // Fingers close round a held weapon and a handhold, and rest loosely
       // otherwise.
@@ -850,10 +859,9 @@ export async function create(
         !p.tr.dive &&
         !p.tr.swim &&
         !p.tr.carry;
-      const holding = gripping || p.tr.grip ? 0.85 : 0;
-      // A bow slung on the back leaves the bow hand open.
-      const fist =
-        armed && !(combat.weapon.mode === "arrow" && combat.sling.onBack);
+      const holding = gripping || p.tr.grip ? handCurl(p) : 0;
+      // A bow slung or a blade sheathed leaves the hand open.
+      const fist = armed && !(combat.sling.weapon && combat.sling.onBack);
       hero.grip(Math.max(holding, 0.15), fist ? 1 : Math.max(holding, 0.15));
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
@@ -873,6 +881,11 @@ export async function create(
         nock: bowForm.back,
         // Where a bow slung for the run rides on the back.
         back: worldMount(backMount(rig, solved), facing, origin, figure),
+        // The blade and its sheath, for the sword and the dagger.
+        sheath: sheathing && {
+          blade: worldMount(sheathing.blade, facing, origin, figure),
+          seat: worldMount(sheathing.sheath, facing, origin, figure),
+        },
       };
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);

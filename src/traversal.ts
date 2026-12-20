@@ -41,11 +41,12 @@ type Grip = Face & {
   // A direction pressed during a move, taken when it ends.
   queue?: number;
 };
-// Ticks for each move: 1.05 s stepping up a storey, 1 s down one, 0.8 s
-// over the top. A caught hold is held still for a sixth of a second first.
-export const climbTicks = 63,
+// Ticks for each move: 1.6 s stepping up a storey, a slow, hard push on
+// one leg, 1 s down one, 1.7 s over the top, as hard a push. A caught hold
+// is held still for a sixth of a second first.
+export const climbTicks = 96,
   descendTicks = 60,
-  mantleTicks = 48,
+  mantleTicks = 102,
   settleTicks = 10;
 // A shimmy step: half a metre sideways in half a second, hand over hand.
 export const shimmyTicks = 30,
@@ -70,21 +71,24 @@ export function shimmyPhase(k: number) {
   };
 }
 // Stepping up to the next ledge, as fractions of the move (see upPath for
-// the body's height). The arms pull the body up and one knee lifts high
-// and out from `lift`, that foot set on the ledge the hands hold by
-// `plant[0]`. The
-// leg then straightens, driving the body up past the hands, which press
-// down and let go in turn over `letGo`. The foot pushes off the ledge at
-// `plant[1]`, the body flies the last stretch, and the hand opposite the
-// stepping leg catches the next ledge at `lead`, the other at `trail`. The
-// body drops back from a small overshoot by `settle` into the hang.
+// the body's height). The arms pull the body up, the chest rising to the
+// ledge, and the hips swing out to the side away from the stepping leg so
+// that knee can come up high and out from `lift`; that foot is set flat on
+// the ledge the hands hold by `plant[0]`, the hips swinging back over it.
+// The leg then drives the body up, slowly at first, the hardest part of it
+// in the middle, the torso leaning over the knee and the hands pressing on
+// the ledge until they let go in turn over `letGo`. The foot pushes off
+// the ledge at `plant[1]`, the body flies the last stretch, and the hand
+// opposite the stepping leg catches the next ledge at `lead`, the other at
+// `trail`. The body drops back from a small overshoot by `settle` into the
+// hang.
 export const leap = {
-  lift: 0.08,
-  plant: [0.26, 0.58],
-  letGo: [0.34, 0.37],
-  lead: 0.66,
-  trail: 0.74,
-  settle: 0.88,
+  lift: 0.07,
+  plant: [0.3, 0.69],
+  letGo: [0.5, 0.54],
+  lead: 0.78,
+  trail: 0.88,
+  settle: 0.93,
 };
 // Climbing down a ledge. The body crouches on the wall, both knees pulled
 // up, until `crouch`; the hands let go over `letGo` as the stepping leg
@@ -105,6 +109,8 @@ export const descent = {
 // How far the body stands out from its hang, away from the wall, while a
 // foot is up on a ledge, so the bent knee clears the face, in metres.
 export const stepOut = 0.1;
+// How far the hips swing out to the side to bring the stepping knee up.
+export const swing = 0.13;
 // A monotone cubic through points [k, value]: smooth, with no overshoot
 // between points, starting and ending at rest.
 export function curve(points: [number, number][], k: number) {
@@ -141,22 +147,28 @@ export function curve(points: [number, number][], k: number) {
 // Below a 2 m gap the leg's part of a move shrinks to fit.
 const legPart = (gap: number) => Math.min(1, Math.max(0, (gap - 0.3) / 1.7));
 // How far above the hang the body is at progress k of a step up a gap of
-// `gap` metres, and how far out from the wall. The pull and the push are
-// set by the body, from the ledge the foot is on: the arms pull the body
-// up 0.66 m, enough for the foot to reach the ledge with the hands still
-// on it, and the straight leg pushes it to 1.68 m, as high as it can. The rest is the flight to
-// the next ledge, a little past it, and the drop back to the hang.
+// `gap` metres, how far out from the wall, and how far to the side, towards
+// the stepping leg. The pull and the push are set by the body, from the
+// ledge the foot is on: the arms pull the body up 0.62 m, enough for the
+// foot to reach the ledge with the hands still on it, the weight comes
+// onto the foot with little gain, then the straight leg pushes it to
+// 1.68 m, as high as it can, slowest in the middle of the push. The rest is
+// the flight to the next ledge, a little past it, and the drop back to the
+// hang. The hips swing away from the stepping leg as its knee comes up,
+// then back over the foot and a little past it as it takes the weight.
 export function upPath(k: number, gap: number) {
   const c = legPart(gap);
   const up = curve(
     [
       [0, 0],
-      [0.12, 0.12 * c],
-      [leap.plant[0], 0.66 * c],
-      [0.32, 0.78 * c],
-      [0.52, 1.68 * c],
+      [0.14, 0.32 * c],
+      [leap.plant[0], 0.62 * c],
+      [0.37, 0.7 * c],
+      [0.47, 0.9 * c],
+      [0.56, 1.28 * c],
+      [leap.plant[1] - 0.06, 1.68 * c],
       [leap.lead + 0.02, gap - 0.04],
-      [0.74, gap + 0.08],
+      [0.86, gap + 0.08],
       [leap.settle, gap],
       [1, gap],
     ],
@@ -165,13 +177,23 @@ export function upPath(k: number, gap: number) {
   const out = curve(
     [
       [0.02, 0],
-      [0.18, stepOut],
-      [0.46, stepOut],
-      [0.66, 0],
+      [0.2, stepOut],
+      [0.52, stepOut],
+      [0.74, 0],
     ],
     k,
   );
-  return { up, out };
+  const side = curve(
+    [
+      [0.04, 0],
+      [0.2, -swing * c],
+      [0.34, -0.2 * swing * c],
+      [0.44, 0.3 * swing * c],
+      [0.64, 0],
+    ],
+    k,
+  );
+  return { up, out, side };
 }
 // How far below the hang the body is at progress k of a step down a gap of
 // `gap` metres, and how far out from the wall: a small sink as the knees
@@ -203,15 +225,55 @@ export function downPath(k: number, gap: number) {
     ],
     k,
   );
-  return { up: down, out };
+  return { up: down, out, side: 0 };
 }
+// Pulling up over the top, as fractions of the move (see rise and across
+// for the body). The arms pull the chest up to the edge and the hips swing
+// out away from the stepping leg as its knee comes up and out, that foot set
+// flat on the top beside the hands by `plant[0]`. The leg then pushes the
+// body up, slowly, hardest in the middle, the torso leaning over the knee
+// and the hands pressing on the edge until `letGo`; with the hips over the
+// top the body walks in, the other leg stepping up, and the foot comes off
+// its spot at `plant[1]` to stand.
+export const mantling = {
+  lift: 0.07,
+  plant: [0.3, 0.88],
+  letGo: 0.55,
+};
 // How far through its rise the body is at progress k of a pull up over
-// the top.
+// the top: the pull on the arms, the weight onto the foot with little
+// gain, then the slow push, slowest in the middle, until the feet are
+// level with the top.
 export function rise(k: number) {
-  return smooth(k / 0.5);
+  return curve(
+    [
+      [0, 0],
+      [0.15, 0.2],
+      [mantling.plant[0], 0.4],
+      [0.38, 0.47],
+      [0.5, 0.64],
+      [0.62, 0.86],
+      [0.7, 1],
+      [1, 1],
+    ],
+    k,
+  );
 }
 // The mantle crosses onto the top once the feet are over it.
-export const across = (k: number) => smooth((k - 0.5) / 0.35);
+export const across = (k: number) => smooth((k - 0.69) / 0.24);
+// How far to the side, towards the stepping leg, the body is at progress k
+// of the pull up over the top.
+export const mantleSide = (k: number) =>
+  curve(
+    [
+      [0.04, 0],
+      [0.2, -swing],
+      [0.34, -0.2 * swing],
+      [0.46, 0.3 * swing],
+      [0.66, 0],
+    ],
+    k,
+  );
 // The height between the hold a move leaves and the one it takes.
 export const gapOf = (m: Move) => Math.abs(m.grab - m.release);
 // A move between holds less than 2 m apart is quicker, down to half the
@@ -230,23 +292,26 @@ export const footing = (gap: number) =>
 export function along(m: Move, k: number, plain = false): Point {
   if (m.kind === "up" || m.kind === "down") {
     const gap = gapOf(m),
-      { up, out } = (m.kind === "up" ? upPath : downPath)(k, gap),
+      { up, out, side } = (m.kind === "up" ? upPath : downPath)(k, gap),
       r = gap > 1e-6 ? Math.abs(up) / gap : k,
       h = Math.min(1, r),
-      o = plain ? 0 : out;
+      o = plain ? 0 : out,
+      // To the side, towards the stepping leg: right is (z, -x).
+      s = plain ? 0 : side * m.leg;
     return {
-      x: m.from.x + (m.to.x - m.from.x) * h - m.x * o,
+      x: m.from.x + (m.to.x - m.from.x) * h - m.x * o + m.z * s,
       y: m.from.y + (m.to.y - m.from.y) * r,
-      z: m.from.z + (m.to.z - m.from.z) * h - m.z * o,
+      z: m.from.z + (m.to.z - m.from.z) * h - m.z * o - m.x * s,
     };
   }
   if (m.kind === "mantle") {
     const v = rise(k),
-      h = across(k);
+      h = across(k),
+      s = plain ? 0 : mantleSide(k) * m.leg;
     return {
-      x: m.from.x + (m.to.x - m.from.x) * h,
+      x: m.from.x + (m.to.x - m.from.x) * h + m.z * s,
       y: m.from.y + (m.to.y - m.from.y) * v,
-      z: m.from.z + (m.to.z - m.from.z) * h,
+      z: m.from.z + (m.to.z - m.from.z) * h - m.x * s,
     };
   }
   const r = shimmyPhase(k).body;
@@ -654,7 +719,8 @@ export function tick(
       // A step up or down with no room to stand out from the wall keeps in
       // line with it from then on.
       let moved = advance(along(m, m.tick / m.ticks, m.plain));
-      const stepping = m.kind === "up" || m.kind === "down";
+      const stepping =
+        m.kind === "up" || m.kind === "down" || m.kind === "mantle";
       if (moved < 0 && stepping && !m.plain) {
         m.plain = true;
         moved = advance(along(m, m.tick / m.ticks, true));

@@ -230,7 +230,7 @@ function intersect(a: Point, d: Point, b: Box) {
   return near;
 }
 import { Builder } from "./building";
-import { Sling } from "./sling";
+import { Sling, carried as putAway, slingTuning } from "./sling";
 import { onMover } from "./rides";
 export class Combat {
   patrol?: Patrol;
@@ -315,9 +315,20 @@ export class Combat {
   loose = "bowQuickShot";
   recoilTicks = 8;
   nockTicks = 0;
-  // The bow slung on the back while running (src/sling.ts). It must be
-  // back in hand before the string can be drawn.
+  // The bow slung across the body and the blades sheathed while running
+  // (src/sling.ts). The weapon must be back in hand before the string can
+  // be drawn or the blade swung.
   sling = new Sling();
+  // A blow pressed with the blade sheathed, waiting for it to be drawn,
+  // and ticks it waits; a guard pressed the same way, and the ticks a
+  // guard so waited for stays up once the blade is out.
+  private pending?: { heavy: boolean; ttl: number };
+  private guardWait = 0;
+  private guardHold = 0;
+  // Ground speed last tick, for a blade taken up on the run, and whether
+  // a foe was close by then; unset until the first tick.
+  private pace = 0;
+  private fighting?: boolean;
   // The parry: a lockout after a guard that missed, the turn-aside after a
   // deflection, the window for a riposte, and whether this swing is one.
   parryLock = 0;
@@ -367,14 +378,57 @@ export class Combat {
   }
   equip(slot: number) {
     if (!this.bag[slot]?.owned) return false;
-    if (slot !== this.slot) this.cue("equip");
+    const blade = putAway(weapons[slot]);
+    if (slot !== this.slot) {
+      // A blade taken up comes out of its sheath, ringing, unless the run
+      // keeps it there.
+      // In a fight it comes straight to hand, still ringing; before the
+      // first tick (a new game or a load) it is simply there.
+      if (blade && blade !== "bow" && this.fighting !== undefined) {
+        const running = this.pace >= slingTuning.on && !this.fighting;
+        if (this.fighting) this.sling.reset(blade);
+        else this.sling.sheathed(blade, running);
+        if (!running) this.cue(blade + ".draw");
+      } else this.cue("equip");
+    }
     this.slot = slot;
+    this.pending = undefined;
+    this.guardWait = this.guardHold = 0;
     this.reload = this.guard = this.combo = this.swing = this.window = 0;
     this.draw = this.bash = this.riposte = this.deflected = 0;
     this.pulling = false;
     this.queued = 0;
     this.blows = [];
     return true;
+  }
+  // Whether an attack pressed now would be a kick carried by the run or
+  // the jump rather than a stroke of the weapon (see perform).
+  private kicks(p: Player, heavy: boolean, crouched: boolean) {
+    const set = movesets[this.weapon.name];
+    if (!set || heavy) return false;
+    const aerial =
+        !p.grounded && !crouched && Math.hypot(p.vx, p.vz) >= aerialSpeed
+          ? set.aerial
+          : undefined,
+      air = aerial ?? (!p.grounded ? set.air : undefined),
+      run = !air && ["Sprint", "Slide"].includes(p.state) ? set.run : undefined;
+    const m = air ?? run;
+    return !!(Array.isArray(m) ? m[0] : m)?.carry;
+  }
+  // A training bot standing or a patrol agent engaged within 15 m: a blade
+  // stays out in a fight however fast the run, so a sprint into a flying
+  // kick is not held up drawing it.
+  foeNear(p: Player, reach = 15) {
+    const near = (x: number, z: number) => Math.hypot(x - p.x, z - p.z) < reach;
+    return (
+      this.targets.some(
+        (t) => t.kind === "bot" && t.hp > 0 && near(t.body.x, t.body.z),
+      ) ||
+      !!this.patrol?.agents.some(
+        (a) =>
+          a.target.hp > 0 && a.group === "Engaged" && near(a.pos.x, a.pos.z),
+      )
+    );
   }
   discard(p: Player, id: number, all = false) {
     // Nothing is left behind in mid-air when the platform moves on.
@@ -1167,18 +1221,46 @@ export class Combat {
       }
       const w = this.weapon,
         a = this.ammo;
-      // Running with the bow slings it on the back; aiming, drawing, a shot
-      // or a nock under way, or slowing down brings it back to hand.
-      this.sling.step({
-        bow: w.mode === "arrow",
-        speed: Math.hypot(p.vx, p.vz),
+      const kind = putAway(w),
+        blade = kind === "bow" ? undefined : kind;
+      const speed = Math.hypot(p.vx, p.vz);
+      this.pace = speed;
+      this.fighting = this.foeNear(p);
+      // A blow or a guard pressed with the blade in its sheath is kept
+      // until the blade is out, and goes then. A kick off the run or out of
+      // a jump goes at once, the blade left where it is.
+      const striking = tap("Fire") || tap("KeyH"),
+        heavyPress = tap("KeyH") && !tap("Fire");
+      const kick =
+        !!blade && striking && this.kicks(p, heavyPress, keys.has("KeyC"));
+      if (blade && !this.sling.ready) {
+        if (striking && !kick) this.pending = { heavy: heavyPress, ttl: 45 };
+        if (tap("Aim")) this.guardWait = 45;
+      }
+      // Running with the bow slings it across the body; aiming, drawing, a
+      // shot or a nock under way, or slowing down brings it back to hand.
+      // Running with a blade sheathes it; a blow, a guard, or slowing down
+      // draws it, a guard at the quicker pace.
+      const turned = this.sling.step({
+        weapon: kind,
+        speed,
         grounded: p.grounded,
-        wants:
-          this.aiming ||
-          this.pulling ||
-          !!(this.queued || this.draw || this.reload || this.recoil) ||
-          !!this.bash,
+        wants: blade
+          ? this.fighting ||
+            (striking && !kick) ||
+            keys.has("Aim") ||
+            !!(this.pending || this.guardWait || this.guard) ||
+            (!!this.swing && !this.move?.carry)
+          : this.aiming ||
+            this.pulling ||
+            !!(this.queued || this.draw || this.reload || this.recoil) ||
+            !!this.bash,
+        hurry: !!blade && (keys.has("Aim") || this.guardWait > 0),
       });
+      // The steel rings coming out of the sheath, and slides home going in.
+      if (blade && turned === "draw" && this.sling.pos >= 0.5)
+        this.cue(blade + ".draw", p);
+      if (blade && turned === "stow") this.cue(blade + ".sheathe", p, 0.8);
       const ready = this.sling.ready;
       // The bow nocks its next arrow by itself whenever it is empty, once
       // it is in hand.
@@ -1249,8 +1331,19 @@ export class Combat {
       // A guard opens with the parry window, unless the last one missed
       // moments ago: then it is a plain block from the start.
       const was = this.guard;
+      // A guard pressed while the blade was coming out goes up as it
+      // arrives, for as long as a parry lasts if the button is let go.
+      if (this.guardWait && ready) {
+        this.guardWait = 0;
+        if (!keys.has("Aim")) this.guardHold = parryWindow;
+      } else if (this.guardWait) this.guardWait--;
+      if (this.guardHold) this.guardHold--;
       this.guard =
-        melee && keys.has("Aim") && !this.swing && p.stamina > 0
+        melee &&
+        ready &&
+        (keys.has("Aim") || this.guardHold > 0) &&
+        !this.swing &&
+        p.stamina > 0
           ? this.guard
             ? this.guard + 1
             : this.parryLock
@@ -1276,14 +1369,18 @@ export class Combat {
         p.facing = yaw;
       const heavy = melee && tap("KeyH");
       this.crouched = keys.has("KeyC");
+      const press = tap("Fire") || heavy;
       if (
         !bow &&
+        (ready || (kick && press)) &&
         !this.cooldown &&
         !this.reload &&
         !this.guard &&
-        (tap("Fire") || heavy)
-      )
-        this.attack(p, yaw, pitch, eye, heavy);
+        (press || this.pending)
+      ) {
+        this.attack(p, yaw, pitch, eye, press ? heavy : this.pending!.heavy);
+        this.pending = undefined;
+      } else if (this.pending && !--this.pending.ttl) this.pending = undefined;
     }
     this.previous = new Set(keys);
     for (const t of this.targets) {

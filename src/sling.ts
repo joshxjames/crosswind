@@ -10,59 +10,89 @@ import {
   type Vec,
 } from "./skeleton";
 
-// Slinging the bow on the back to run, and drawing it from the back again.
-// Kept pure (no rendering, no gameplay object) so it can be stepped by the
-// 60 Hz combat tick for the player and by the frame for enemy archers, and
-// tested on its own.
+// Slinging the bow across the body to run, and sheathing the sword and the
+// dagger, and drawing each of them again. Kept pure (no rendering, no
+// gameplay object) so it can be stepped by the 60 Hz combat tick for the
+// player and by the frame for enemy archers, and tested on its own.
 //
-// One number carries it all: `pos`, 0 with the bow in hand and 1 with it on
-// the back. Stowing walks it up and drawing walks it down, so turning round
-// half way through is just walking the other way, with no jump. The sling
-// clip is scrubbed by `pos`; the bow leaves the hand for the back at
-// `handover`.
+// One number carries it all: `pos`, 0 with the weapon in hand and 1 with it
+// put away. Putting it away walks it up and drawing walks it down, so
+// turning round half way through is just walking the other way, with no
+// jump. The weapon's clip is scrubbed by `pos`; the weapon leaves the hand
+// for the body at its hand-over.
+export type Carried = "bow" | "sword" | "dagger";
+// Which weapons are put away to run: the bow and the blades. Fists are not.
+export function carried(w: {
+  name: string;
+  mode: string;
+}): Carried | undefined {
+  if (w.mode === "arrow") return "bow";
+  if (w.name === "Sword") return "sword";
+  if (w.name === "Dagger") return "dagger";
+}
 export const slingTuning = {
-  // Ground speed in m/s at which a run counts as running with the bow, and
-  // below which it no longer does. The gap between them is the hysteresis.
-  // Walking (3 m/s, and aiming walks) stays under both; running is 6.
+  // Ground speed in m/s at which a run counts as running with the weapon,
+  // and below which it no longer does. The gap between them is the
+  // hysteresis. Walking (3 m/s, and aiming walks) stays under both;
+  // running is 6.
   on: 4.5,
   off: 3.5,
-  // Ticks the speed must stay past a threshold before the bow moves, so a
-  // stutter step or a tick of deceleration does not set it off.
+  // Ticks the speed must stay past a threshold before the weapon moves, so
+  // a stutter step or a tick of deceleration does not set it off.
   settle: 12,
   linger: 8,
-  // Ticks to put the bow on the back and to bring it back to hand.
+  // Ticks to put the weapon away and to bring it back to hand, and to
+  // bring it back in a hurry, for a guard.
   stow: 18,
   draw: 16,
-  // How far through the motion the bow leaves the hand for the back.
+  hurry: 9,
+  // How far through the motion the bow leaves the hand for the body.
   handover: 0.6,
 };
 export type SlingInput = {
-  // The bow is the weapon in hand.
-  bow: boolean;
+  // The weapon in hand, if it is one that is put away to run.
+  weapon?: Carried;
   // Ground speed, m/s.
   speed: number;
-  // On the ground. In the air the bow stays where it is.
+  // On the ground. In the air the weapon stays where it is.
   grounded: boolean;
-  // Something wants the bow in hand now: aiming, the string drawn or being
-  // asked for, a shot under way, nocking, a bash.
+  // Something wants the weapon in hand now: aiming, the string drawn or
+  // being asked for, a shot under way, nocking, a bash; a swing, a guard,
+  // or a press waiting for the blade.
   wants: boolean;
+  // Bring it back at the quicker pace: a guard is wanted.
+  hurry?: boolean;
 };
 export class Sling {
-  // 0 in hand, 1 on the back.
+  // 0 in hand, 1 put away.
   pos = 0;
-  // Where pos is heading: true for the back.
+  // Where pos is heading: true for put away.
   stowed = false;
+  // The weapon it is carrying.
+  weapon?: Carried;
   private fast = 0;
   private slow = 0;
-  reset() {
+  reset(weapon?: Carried) {
     this.pos = 0;
     this.stowed = false;
+    this.weapon = weapon;
     this.fast = this.slow = 0;
   }
-  // Advance by `ticks` 60 Hz ticks (fractional for a frame step).
-  step(i: SlingInput, ticks = 1) {
+  // A blade taken up from the hotbar starts in its sheath: drawn at once
+  // standing, left there on the run.
+  sheathed(weapon: Carried, running: boolean) {
+    this.reset(weapon);
+    this.pos = 1;
+    this.stowed = running;
+    if (running) this.fast = slingTuning.settle;
+  }
+  // Advance by `ticks` 60 Hz ticks (fractional for a frame step). Says
+  // when it turns to put the weapon away or to draw it.
+  step(i: SlingInput, ticks = 1): "stow" | "draw" | undefined {
     const t = slingTuning;
-    if (!i.bow) return this.reset();
+    if (!i.weapon) return void this.reset();
+    if (i.weapon !== this.weapon) this.reset(i.weapon);
+    const was = this.stowed;
     if (i.wants) {
       this.stowed = false;
       this.fast = 0;
@@ -79,26 +109,45 @@ export class Sling {
     }
     this.pos = this.stowed
       ? Math.min(1, this.pos + ticks / t.stow)
-      : Math.max(0, this.pos - ticks / t.draw);
+      : Math.max(0, this.pos - ticks / (i.hurry ? t.hurry : t.draw));
+    if (this.stowed !== was) return this.stowed ? "stow" : "draw";
   }
-  // The bow is in hand and ready to draw.
+  // The weapon is in hand and ready.
   get ready() {
     return this.pos === 0;
   }
-  // The bow rides on the back rather than in the hand.
+  // The weapon rides on the body rather than in the hand.
   get onBack() {
-    return this.pos >= slingTuning.handover;
+    return this.pos >= handoverOf(this.weapon);
   }
 }
-// The upper-body clip for the sling: none on the back, so the arms swing
-// with the run; the sling clip, scrubbed by `pos`, while it moves; and
-// nothing to say when the bow is in hand.
+const handoverOf = (w?: Carried) =>
+  w === "bow" || !w ? slingTuning.handover : sheathTuning.seated;
+// How the blades go into their sheaths, as fractions of the motion: the
+// hand carries the blade to the mouth of the sheath by `mouth`, slides it
+// home by `seated`, and lets go of the hilt by `release`. `pull` is how far
+// out of the sheath, metres, the blade comes along it before the hand
+// swings it free: as far as the arm can carry it.
+export const sheathTuning = {
+  mouth: 0.42,
+  seated: 0.74,
+  release: 0.88,
+  pull: { sword: 0.24, dagger: 0.2 },
+};
+// The upper-body clip for the sling: none with the weapon put away, so the
+// arms swing with the run; the weapon's own clip, scrubbed by `pos`, while
+// it moves; and nothing to say when it is in hand.
+const clipOf = {
+  bow: "bowSling",
+  sword: "swordSheathe",
+  dagger: "daggerSheathe",
+};
 export function slingUpper(
   s: Sling,
 ): { upper?: string; scrub?: number } | undefined {
-  if (s.pos <= 0) return;
+  if (s.pos <= 0 || !s.weapon) return;
   if (s.pos >= 1) return {};
-  return { upper: "bowSling", scrub: s.pos };
+  return { upper: clipOf[s.weapon], scrub: s.pos };
 }
 // How far the bow has turned from its held angle to its slung one while it
 // is still in the hand (0 to 1), and how far it has been pulled from the
@@ -116,37 +165,58 @@ export function slingBlend(pos: number) {
 }
 
 // Where the slung bow rides, in the chest's frame for the 1.81 m reference
-// figure: the string flat across the back, outside the hood, cloak and hair
-// of every figure (the deepest of them, the procedural cloak and the long
-// hair, come 0.23 m behind the chest joint), the top limb over the left
-// shoulder and the bottom one out past the right hip, clear of the head and
-// the swinging arms. `tilt` is degrees from upright.
+// figure: worn across the body, the head and the left arm through it. The
+// string runs diagonally down the front of the chest from over the right
+// shoulder to the left hip and the stave lies diagonally across the back,
+// the top limb arching over the right shoulder and the bottom one round the
+// left side under the arm. A strung bow is not deep enough to go round a
+// chest, so worn like this it bends a little further (`flex`, on the depth
+// from the grip to the string) and the chest pushes the string out into a
+// shallow V (`bulge`, its apex `apex` along the string from the middle),
+// which then lies on the chest instead of through it. Set against the
+// skinned meshes of every figure (tests/unit/sling.test.ts).
 export const slungBow = {
-  // String behind the chest joint, metres.
-  depth: 0.24,
-  // String centre above the chest joint and to the right of the spine.
-  lift: 0.08,
-  across: 0.02,
-  tilt: 32,
+  // The string's apex: across from the chest joint (+ right), up from it,
+  // and out in front of it, metres.
+  across: -0.03,
+  lift: -0.13,
+  front: 0.155,
+  // Degrees the bow leans from upright, its top limb to the right.
+  tilt: 36.5,
+  flex: 1.34,
+  bulge: 0.12,
+  apex: -0.05,
   // The bow model: grip ahead of the string, limb tips above and below it.
   brace: 0.215,
   tip: 0.635,
 };
 // Bow frame (grip at the origin, limbs along +Y, the string behind along
-// -Z) to chest frame: turned to face away from the back, then leaned over.
-const slungTurn = multiply(euler(0, 0, slungBow.tilt), euler(0, 180, 0));
+// -Z) to chest frame: turned so the string faces forward and the grip lies
+// behind it, then leaned over to the right.
+const slungTurn = () => multiply(euler(0, 0, -slungBow.tilt), euler(0, 180, 0));
+// The string's apex in the bow frame, bent and flexed, before scaling.
+export const slungApex = (): Vec => [
+  0,
+  slungBow.apex,
+  -(slungBow.brace * slungBow.flex + slungBow.bulge),
+];
 // The slung bow's grip and turn in character space, for a figure posed as
 // `solved`. `size` is the bow model's scale.
 export function backMount(rig: Rig, solved: Solved, size = 1) {
   const s = rig.scale,
     b = slungBow,
     chest = solved.turn[index.Chest];
-  const local: Vec = [b.across * s, b.lift * s, -b.depth * s - b.brace * size];
+  const apex = rotate(slungTurn(), slungApex());
+  const local: Vec = [
+    b.across * s - apex[0] * size,
+    b.lift * s - apex[1] * size,
+    b.front * s - apex[2] * size,
+  ];
   const off = rotate(chest, local),
     base = solved.at[index.Chest];
   return {
     at: [base[0] + off[0], base[1] + off[1], base[2] + off[2]] as Vec,
-    turn: multiply(chest, slungTurn),
+    turn: multiply(chest, slungTurn()),
   };
 }
 // The bow's place between the hand and the back for a sling at `pos`:

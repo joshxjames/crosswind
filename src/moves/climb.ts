@@ -1,13 +1,16 @@
 import type { Key, Source } from "../clips";
 import { mirror } from "./mirror";
 
-// The hang on a ledge, as in clips.ts: arms up to the hands on the ledge,
-// the body drawn a quarter metre lower than gameplay holds it, feet resting
-// on the wall. Copied here because clips.ts cannot be imported at load.
-const root: [number, number, number] = [0, -0.25, 0.06];
+// The hang on a ledge, as in clips.ts: arms up to the hands hooked over
+// the corner of the ledge, the body drawn 0.4 m lower than gameplay holds
+// it, feet resting on the wall. Copied here because clips.ts cannot be
+// imported at load. A move pulls up from it on bent arms, the body a
+// quarter metre lower than gameplay holds it.
+const hangRoot: [number, number, number] = [0, -0.4, 0.06],
+  root: [number, number, number] = [0, -0.25, 0.06];
 const hang: Key = {
   t: 0,
-  root,
+  root: hangRoot,
   armL: [-172, 0, -6],
   armR: [-172, 0, 6],
   foreL: [-6],
@@ -22,10 +25,13 @@ const hang: Key = {
 };
 // Stepping up from one ledge to the next with the left leg, played by the
 // progress of the move (see leap and upPath in traversal.ts, which carry the
-// body; the root here stays at the hang). The arms pull the body up as the
-// left knee lifts high and out, and the left foot is set on the ledge the
-// hands hold. The leg drives straight, the body rising past the hands as
-// they press down and let go, the right arm reaching first. The foot
+// body, swaying it to the side). The arms pull the body up, the chest
+// rising to the ledge, as the hips swing out to the right to make room and
+// the left knee comes up high and wide, the foot set on the ledge the hands
+// hold beside the left hand. The weight comes over onto it, the torso
+// leaning out over the knee, and the leg drives, slowly, straining in the
+// middle of the push with the hands pressing down on the ledge, then
+// straightens and the hands let go, the right arm reaching first. The foot
 // pushes off the ledge, the body flies the last stretch with both arms
 // overhead, the right hand catches the next ledge and the left after it,
 // and the legs swing out under the ledge and back in to the hang.
@@ -33,82 +39,117 @@ const hang: Key = {
 // so this is what shows while they are free.
 const stepUp: Key[] = [
   { ...hang, t: 0 },
-  // The pull begins, the left knee coming up.
+  // Pulled up on bent arms, the chest at the ledge, the knee starting up.
   {
-    t: 0.12,
+    t: 0.14,
     root,
-    armL: [-160, 0, -10],
-    foreL: [-50],
-    armR: [-160, 0, 10],
-    foreR: [-50],
+    armL: [-150, 0, -12],
+    foreL: [-80],
+    armR: [-150, 0, 12],
+    foreR: [-80],
     spine: [4],
-    chest: [8],
-    head: [-26],
-    legL: [-70, 0, -22],
-    shinL: [100],
-    footL: [0],
-    legR: [2, 0, 4],
-    shinR: [16],
+    chest: [10],
+    head: [-28],
+    legL: [-40, 0, -14],
+    shinL: [60],
+    footL: [10],
+    legR: [4, 0, 4],
+    shinR: [18],
     footR: [24],
   },
-  // Pulled up on bent arms, the left foot set on the ledge, knee high and
-  // out to the side.
+  // The hips out to the right, the left knee high and wide.
   {
-    t: 0.24,
-    root,
+    t: 0.22,
+    root: [0, -0.2, 0.06],
     armL: [-140, 0, -16],
     foreL: [-100],
     armR: [-140, 0, 16],
     foreR: [-100],
-    spine: [10],
-    chest: [16],
+    spine: [6, 0, 6],
+    chest: [12, 0, 6],
     head: [-30],
-    legL: [-118, 0, -30],
-    shinL: [128],
-    footL: [-24],
-    legR: [8, 0, 5],
-    shinR: [22],
+    legL: [-104, 0, -46],
+    shinL: [120],
+    footL: [-10],
+    legR: [10, 0, 2],
+    shinR: [24],
     footR: [26],
   },
-  // The drive: the leg starts to straighten, the hands press down.
+  // The left foot set on the ledge, knee high and out to the side.
   {
-    t: 0.34,
-    root,
-    armL: [-156, 0, -16],
-    foreL: [-40],
-    armR: [-160, 0, 14],
-    foreR: [-32],
-    spine: [12],
-    chest: [14],
-    head: [-34],
-    legL: [-100, 0, -26],
-    shinL: [110],
+    t: 0.3,
+    root: [0, -0.2, 0.06],
+    armL: [-138, 0, -16],
+    foreL: [-100],
+    armR: [-138, 0, 16],
+    foreR: [-100],
+    spine: [10, 0, 3],
+    chest: [16, 0, 3],
+    head: [-30],
+    legL: [-118, 0, -32],
+    shinL: [130],
+    footL: [-20],
+    legR: [8, 0, 5],
+    shinR: [24],
+    footR: [26],
+  },
+  // The weight onto the foot, leaning out over the knee: the hard part.
+  {
+    t: 0.4,
+    root: [0, -0.22, 0.08],
+    armL: [-150, 0, -16],
+    foreL: [-60],
+    armR: [-150, 0, 16],
+    foreR: [-60],
+    spine: [16, 0, -2],
+    chest: [20, 0, -2],
+    head: [-26],
+    legL: [-112, 0, -26],
+    shinL: [128],
     footL: [-18],
-    legR: [12, 0, 5],
-    shinR: [30],
-    footR: [28],
+    legR: [14, 0, 4],
+    shinR: [36],
+    footR: [30],
+  },
+  // The slow middle of the push, the hands pressing down on the ledge.
+  {
+    t: 0.5,
+    root: [0, -0.22, 0.1],
+    armL: [-120, 0, -20],
+    foreL: [-40],
+    armR: [-120, 0, 20],
+    foreR: [-40],
+    spine: [18],
+    chest: [20],
+    head: [-24],
+    legL: [-86, 0, -20],
+    shinL: [100],
+    footL: [-8],
+    legR: [16, 0, 4],
+    shinR: [44],
+    footR: [30],
   },
   // Risen past the hands, which have let go: the right arm reaches up.
   {
-    t: 0.44,
+    t: 0.58,
     root,
     armL: [-150, 0, -10],
     foreL: [-40],
     armR: [-176, 0, 6],
     foreR: [-10],
-    spine: [2],
-    chest: [0],
-    head: [-36],
-    legL: [-56, 0, -16],
-    shinL: [64],
-    footL: [0],
-    legR: [16, 0, 4],
-    shinR: [40],
+    spine: [6],
+    chest: [2],
+    head: [-34],
+    legL: [-50, 0, -12],
+    shinL: [56],
+    footL: [6],
+    legR: [14, 0, 4],
+    shinR: [44],
     footR: [30],
   },
   // The left leg straight, pushing off the ledge from the toes.
   {
-    t: 0.54,
+    t: 0.66,
     root,
     armL: [-172, 0, -6],
     foreL: [-14],
@@ -117,8 +158,8 @@ const stepUp: Key[] = [
     spine: [-4],
     chest: [-6],
     head: [-32],
-    legL: [-24, 0, -8],
-    shinL: [70],
+    legL: [-22, 0, -8],
+    shinL: [56],
     footL: [40],
     legR: [4, 0, 4],
     shinR: [44],
@@ -126,7 +167,7 @@ const stepUp: Key[] = [
   },
   // At the top of the flight the right hand catches.
   {
-    t: 0.66,
+    t: 0.78,
     root,
     armL: [-180, 0, -3],
     foreL: [-4],
@@ -143,7 +184,7 @@ const stepUp: Key[] = [
   },
   // Both hands on, the legs swing out under the ledge...
   {
-    t: 0.76,
+    t: 0.86,
     root,
     armL: [-172, 0, -6],
     foreL: [-6],
@@ -160,8 +201,8 @@ const stepUp: Key[] = [
   },
   // ...and back in, the feet finding the wall again.
   {
-    t: 0.88,
-    root,
+    t: 0.93,
+    root: [0, -0.33, 0.06],
     armL: [-172, 0, -6],
     foreL: [-8],
     armR: [-172, 0, 6],
@@ -332,8 +373,8 @@ const mirrored = (keys: Key[]) =>
 // Hand events as each hand catches: leap.lead and leap.trail, and
 // descent.lead and descent.trail, in traversal.ts.
 const up: [number, string][] = [
-  [0.66, "hand"],
-  [0.74, "hand"],
+  [0.78, "hand"],
+  [0.88, "hand"],
 ];
 const down: [number, string][] = [
   [0.74, "hand"],
@@ -341,8 +382,8 @@ const down: [number, string][] = [
 ];
 export const climb: { [name: string]: Source } = {
   // One storey up, stepping with the left leg, and its mirror.
-  leapLeft: { seconds: 1.05, events: up, keys: stepUp },
-  leapRight: { seconds: 1.05, events: up, keys: mirrored(stepUp) },
+  leapLeft: { seconds: 1.6, events: up, keys: stepUp },
+  leapRight: { seconds: 1.6, events: up, keys: mirrored(stepUp) },
   // One storey down, stepping with the left leg, and its mirror.
   climbDownLeft: { seconds: 1, events: down, keys: stepDown },
   climbDownRight: { seconds: 1, events: down, keys: mirrored(stepDown) },

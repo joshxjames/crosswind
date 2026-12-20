@@ -34,13 +34,24 @@ import {
 import { Animator, sample } from "../../src/animator";
 import { clips } from "../../src/clips";
 import {
-  footAbove,
+  ankleHeight,
   footBack,
   gripHands,
+  handClear,
+  hookOffset,
   PlayerDriver,
+  stripDepth,
 } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
-import { index, makeRig, restPose, solve } from "../../src/skeleton";
+import {
+  handShape,
+  index,
+  makeRig,
+  restPose,
+  rotate,
+  solve,
+  type Rig,
+} from "../../src/skeleton";
 
 const keys = (...k: string[]) => new Set(k);
 // Facing west at the yard's west tower: 6 m tall, a storey ledge at 3 m.
@@ -126,8 +137,8 @@ it("catches the first ledge with both hands, then steps up ledge to ledge", () =
     expect(p.state).toBe("LedgeHang");
   }
   // Then W starts one timed step up to the roof edge at 6 m: a foot up on
-  // the ledge, the leg pushes the body up and the hands catch the next
-  // ledge, in about a second.
+  // the ledge, the leg pushes the body up, slowly and hard, and the hands
+  // catch the next ledge, in a little over a second and a half.
   const stamina = p.stamina,
     hangZ = p.z;
   move(p, keys("KeyE", "KeyW"), 0, false);
@@ -135,8 +146,8 @@ it("catches the first ledge with both hands, then steps up ledge to ledge", () =
   const m = p.tr.grip!.move!;
   expect(m).toMatchObject({ kind: "up", release: 3, grab: 6 });
   expect(m.ticks).toBe(climbTicks);
-  expect(climbTicks / 60).toBeGreaterThanOrEqual(0.8);
-  expect(climbTicks / 60).toBeLessThanOrEqual(1.1);
+  expect(climbTicks / 60).toBeGreaterThanOrEqual(1.4);
+  expect(climbTicks / 60).toBeLessThanOrEqual(1.8);
   expect(p.stamina).toBeLessThan(stamina - 5 + 0.01);
   const ys = [p.y],
     zs = [p.z];
@@ -181,11 +192,14 @@ it("catches the first ledge with both hands, then steps up ledge to ledge", () =
   expect(p.z).toBeCloseTo(hangZ);
   move(p, keys("KeyE"), 0, false);
   expect(p.state).toBe("LedgeHang");
-  // At the top, W pulls up onto the roof over one timed move.
+  // At the top, W pulls up onto the roof over one timed move, as slow and
+  // hard a push.
   move(p, keys("KeyE", "KeyW"), 0, false);
   expect(p.state).toBe("Mantle");
   expect(p.tr.grip?.move?.ticks).toBe(mantleTicks);
-  for (let i = 0; i < 80 && !p.grounded; i++)
+  expect(mantleTicks / 60).toBeGreaterThanOrEqual(1.4);
+  expect(mantleTicks / 60).toBeLessThanOrEqual(1.9);
+  for (let i = 0; i < mantleTicks + 30 && !p.grounded; i++)
     move(p, keys("KeyE", "KeyW"), 0, false);
   expect(p.grounded).toBe(true);
   expect(p.y).toBeCloseTo(6);
@@ -347,18 +361,44 @@ function figure(rig = makeRig()) {
     const clip = solve(rig, pose).at;
     gripHands(rig, pose, p);
     const s = solve(rig, pose).at;
-    // Whether the grip holds a hand, rather than leaving it to the clip.
+    // Whether the grip holds a hand, rather than leaving it to the clip. A
+    // free hand only kept out of the wall in front is not held.
+    const g = p.tr.grip,
+      face = g ? g.b.z - g.b.d / 2 - p.z : Infinity;
     const held = (bone: number) =>
-      Math.hypot(...[0, 1, 2].map((i) => s[bone][i] - clip[bone][i])) > 1e-6;
+      Math.hypot(...[0, 1, 2].map((i) => s[bone][i] - clip[bone][i])) > 1e-6 &&
+      Math.abs(s[bone][2] - (face - handClear)) > 1e-6;
     // Facing +z: character space is world space moved to the feet.
     const at = (bone: number) => ({
       x: p.x + s[bone][0],
       y: p.y + s[bone][1],
       z: p.z + s[bone][2],
     });
-    return { motion, at, held, label: animator.label };
+    // Where the root knuckles of a hand are: what hooks over the corner
+    // of a ledge.
+    const grip = (hand: number) => {
+      const k = knuckle(rig, solved, hand);
+      return { x: p.x + k[0], y: p.y + k[1], z: p.z + k[2] };
+    };
+    const solved = solve(rig, pose);
+    return { motion, at, grip, held, label: animator.label };
   };
 }
+// The root knuckles of a hand, in character space.
+function knuckle(rig: Rig, s: ReturnType<typeof solve>, hand: number) {
+  const k = rotate(
+    s.turn[hand],
+    handShape(rig, hand === index.LeftHand ? -1 : 1).knuckle,
+  );
+  return s.at[hand].map((v, i) => v + k[i]);
+}
+// A hand hooked over the corner of a ledge has its root knuckles this far
+// above the top and out from the edge, the palm's thickness off it.
+const hooked = hookOffset(makeRig(), -1),
+  hookUp = hooked[1],
+  hookOut = -hooked[2],
+  // Each hand's knuckles are this far further out to its side.
+  hookSide = -hooked[0];
 it("hangs from the first ledge with both hands on the ledge strip", () => {
   const draw = figure(),
     p = tower();
@@ -367,17 +407,21 @@ it("hangs from the first ledge with both hands on the ledge strip", () => {
     move(p, keys("KeyE"), 0, false);
     draw(p);
   }
-  const { at, label } = draw(p);
+  const { at, grip, label } = draw(p);
   expect(label).toBe("ledge");
   for (const hand of [index.LeftHand, index.RightHand]) {
-    // At the ledge height, on the strip that stands out from the face.
-    expect(at(hand).y).toBeCloseTo(3.02, 2);
-    expect(at(hand).z).toBeGreaterThan(2 - 0.12);
-    expect(at(hand).z).toBeLessThan(2);
+    // Hooked over the corner of the strip that stands out from the face:
+    // the knuckles on the corner, the wrist below it.
+    expect(grip(hand).y).toBeCloseTo(3 + hookUp, 2);
+    expect(grip(hand).z).toBeCloseTo(2 - stripDepth - hookOut, 2);
+    expect(at(hand).y).toBeLessThan(3);
   }
   // The body hangs below the ledge with the arms nearly straight.
   expect(at(index.Head).y).toBeLessThan(3);
-  expect(at(index.RightHand).x - at(index.LeftHand).x).toBeCloseTo(0.4, 2);
+  expect(grip(index.RightHand).x - grip(index.LeftHand).x).toBeCloseTo(
+    0.4 + 2 * hookSide,
+    2,
+  );
 });
 it("puts the imported ranger's hands on the ledge strip too", () => {
   // The ranger's own limb lengths drive the IK, so its hands land on the
@@ -396,13 +440,12 @@ it("puts the imported ranger's hands on the ledge strip too", () => {
     move(p, keys("KeyE"), 0, false);
     draw(p);
   }
-  const { at, label, held } = draw(p);
+  const { at, grip, label, held } = draw(p);
   expect(label).toBe("ledge");
   for (const hand of [index.LeftHand, index.RightHand]) {
     expect(held(hand)).toBe(true);
-    expect(at(hand).y).toBeCloseTo(3.02, 2);
-    expect(at(hand).z).toBeGreaterThan(2 - 0.12);
-    expect(at(hand).z).toBeLessThan(2);
+    expect(grip(hand).y).toBeCloseTo(3 + hookUp, 2);
+    expect(grip(hand).z).toBeCloseTo(2 - stripDepth - hookOut, 2);
   }
   expect(at(index.Head).y).toBeLessThan(3);
 });
@@ -440,7 +483,7 @@ it("steps up: a foot on the ledge the hands hold, the leg drives the body up, th
         lead = m.leg < 0 ? index.RightHand : index.LeftHand,
         trail = m.leg < 0 ? index.LeftHand : index.RightHand;
       const on = (b: { y: number; z: number }) =>
-        Math.abs(b.y - (m.release + footAbove)) < 0.005 &&
+        Math.abs(b.y - (m.release + ankleHeight(makeRig()))) < 0.005 &&
         Math.abs(b.z - (face - footBack)) < 0.005;
       let planted = 0,
         flew = 0,
@@ -449,7 +492,7 @@ it("steps up: a foot on the ledge the hands hold, the leg drives the body up, th
       const stretch: number[] = [],
         above: number[] = [];
       for (let i = 0; i < m.ticks; i++) {
-        const { motion, at, held, label } = draw(p);
+        const { motion, at, grip, held, label } = draw(p);
         expect(motion.state).toBe("Leap" + side);
         expect(motion.step).toBeCloseTo(m.tick / m.ticks, 9);
         if (m.tick > 8) expect(label).toBe("leap" + side);
@@ -459,7 +502,9 @@ it("steps up: a foot on the ledge the hands hold, the leg drives the body up, th
         if (k < leap.letGo[0] - 0.08)
           for (const hand of hands) {
             expect(held(hand)).toBe(true);
-            expect(at(hand).y).toBeCloseTo(m.release + 0.02, 2);
+            expect(grip(hand).y).toBeGreaterThan(m.release);
+            // Pressing, the knuckles rise off the top, the heel on it.
+            expect(grip(hand).y).toBeLessThan(m.release + 0.12);
           }
         // The foot stands on that same ledge, on its edge just out from
         // the face, while the leg straightens under the rising body.
@@ -489,9 +534,9 @@ it("steps up: a foot on the ledge the hands hold, the leg drives the body up, th
         if (k > leap.lead && k < leap.trail) {
           expect(held(lead)).toBe(true);
           expect(held(trail)).toBe(false);
-          if (k > leap.lead + 0.06) {
+          if (k > leap.lead + 0.08) {
             first++;
-            expect(at(lead).y).toBeCloseTo(m.grab + 0.02, 1);
+            expect(grip(lead).y).toBeCloseTo(m.grab + hookUp, 1);
           }
         }
         move(p, keys("KeyE"), 0, false);
@@ -512,10 +557,10 @@ it("steps up: a foot on the ledge the hands hold, the leg drives the body up, th
       for (let i = tight + 1; i < stretch.length; i++)
         expect(stretch[i]).toBeGreaterThan(stretch[i - 1]);
       // At the end both hands hold the next ledge and the body hangs.
-      const { at, held } = draw(p);
+      const { grip, held } = draw(p);
       for (const hand of hands) {
         expect(held(hand)).toBe(true);
-        expect(at(hand).y).toBeCloseTo(m.grab + 0.02, 2);
+        expect(grip(hand).y).toBeCloseTo(m.grab + hookUp, 2);
       }
       expect(p.y).toBeCloseTo(m.grab - hangDrop, 9);
       legs.push(m.leg);
@@ -563,7 +608,7 @@ it("climbs down: crouches, reaches one leg down onto the ledge below, then the h
       let crouched = false,
         planted = 0;
       for (let i = 0; i < m.ticks; i++) {
-        const { motion, at, held, label } = draw(p);
+        const { motion, at, grip, held, label } = draw(p);
         expect(motion.state).toBe("ClimbDown" + side);
         expect(motion.step).toBeCloseTo(m.tick / m.ticks, 9);
         if (m.tick > 8) expect(label).toBe("climbDown" + side);
@@ -573,7 +618,7 @@ it("climbs down: crouches, reaches one leg down onto the ledge below, then the h
         if (k < descent.letGo[0] - 0.08)
           for (const hand of hands) {
             expect(held(hand)).toBe(true);
-            expect(at(hand).y).toBeCloseTo(m.release + 0.02, 2);
+            expect(grip(hand).y).toBeCloseTo(m.release + hookUp, 2);
           }
         if (m.tick === Math.round(m.ticks * descent.crouch)) {
           crouched = true;
@@ -585,7 +630,7 @@ it("climbs down: crouches, reaches one leg down onto the ledge below, then the h
         // hands still above, off the wall, following down.
         if (k >= descent.plant[0] + 0.01 && k <= descent.plant[1] - 0.06) {
           planted++;
-          expect(at(foot).y).toBeCloseTo(m.grab + footAbove, 2);
+          expect(at(foot).y).toBeCloseTo(m.grab + ankleHeight(makeRig()), 2);
           expect(at(foot).z).toBeCloseTo(face - footBack, 2);
           for (const hand of hands) {
             expect(held(hand)).toBe(false);
@@ -599,15 +644,15 @@ it("climbs down: crouches, reaches one leg down onto the ledge below, then the h
           expect(held(trail)).toBe(false);
         }
         if (k > descent.lead + 0.08)
-          expect(at(lead).y).toBeCloseTo(m.grab + 0.02, 1);
+          expect(grip(lead).y).toBeCloseTo(m.grab + hookUp, 1);
         move(p, keys("KeyE"), 0, false);
       }
       expect(crouched).toBe(true);
       expect(planted).toBeGreaterThanOrEqual(8);
-      const { at, held } = draw(p);
+      const { grip, held } = draw(p);
       for (const hand of hands) {
         expect(held(hand)).toBe(true);
-        expect(at(hand).y).toBeCloseTo(m.grab + 0.02, 2);
+        expect(grip(hand).y).toBeCloseTo(m.grab + hookUp, 2);
       }
       expect(p.y).toBeCloseTo(m.grab - hangDrop, 9);
       legs.push(m.leg);
@@ -677,7 +722,7 @@ it("shimmies hand over hand in timed steps, and chains them while D is held", ()
       move(p, keys(), 0, false);
       draw(p);
     }
-    const ledge = 3.02,
+    const ledge = 3 + hookUp,
       x0 = p.x,
       y0 = p.y;
     // D starts one step to the right, led by the right hand.
@@ -690,12 +735,12 @@ it("shimmies hand over hand in timed steps, and chains them while D is held", ()
     let leadOff = 0,
       trailOff = 0;
     for (let i = 0; i < shimmyTicks; i++) {
-      const { motion, at, label } = draw(p);
+      const { motion, grip, label } = draw(p);
       expect(motion.state).toBe("ShimmyRight");
       expect(label).toBe("shimmyRight");
       expect(motion.step).toBeCloseTo(m.tick / m.ticks, 9);
-      const right = at(index.RightHand),
-        left = at(index.LeftHand);
+      const right = grip(index.RightHand),
+        left = grip(index.LeftHand);
       const up = (h: { y: number }) => h.y - ledge > 0.02;
       // Never both hands off the ledge at once.
       expect(up(right) && up(left)).toBe(false);
@@ -735,8 +780,11 @@ it("shimmies hand over hand in timed steps, and chains them while D is held", ()
     // With no key held the step ends in a hang, both hands on the ledge.
     expect(p.tr.grip?.move).toBeUndefined();
     expect(p.state).toBe("LedgeHang");
-    const { at } = draw(p);
-    expect(at(index.RightHand).x - at(index.LeftHand).x).toBeCloseTo(0.4, 1);
+    const { grip } = draw(p);
+    expect(grip(index.RightHand).x - grip(index.LeftHand).x).toBeCloseTo(
+      0.4,
+      1,
+    );
     // Holding D chains steps without a pause between them.
     const start = p.x;
     let hung = 0,
@@ -808,8 +856,8 @@ it("starts and ends the ledge clips in the ledge hang, one the mirror of the oth
   }
   // Stepping up with the left leg, its knee comes up first and the right
   // hand reaches higher as the body rises; leapRight is the mirror.
-  const left = pose("leapLeft", 0.44),
-    right = pose("leapRight", 0.44),
+  const left = pose("leapLeft", 0.58),
+    right = pose("leapRight", 0.58),
     lifted = pose("leapLeft", 0.24);
   expect(left[index.RightHand][1]).toBeGreaterThan(left[index.LeftHand][1]);
   expect(lifted[index.LeftLowerLeg][1]).toBeGreaterThan(

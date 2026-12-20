@@ -11,9 +11,15 @@ import {
   type Rig,
   type Vec,
 } from "../../src/skeleton";
-import { clips } from "../../src/clips";
+import { clips, compile } from "../../src/clips";
 import { Animator, baseClip, jogBelow, sample } from "../../src/animator";
-import { angles, gaits, legLength, referenceLeg } from "../../src/locomotion";
+import {
+  angles,
+  gaitSource,
+  gaits,
+  legLength,
+  referenceLeg,
+} from "../../src/locomotion";
 import { modelRig, parseModel } from "../../src/characterRig";
 
 const reference = makeRig();
@@ -247,16 +253,16 @@ it("leans further and drives the knees higher the faster it goes", () => {
     );
   expect(drive("walk")).toBeLessThan(45);
   expect(drive("jog")).toBeLessThan(drive("run") - 5);
-  expect(drive("run")).toBeGreaterThan(52);
-  expect(drive("run")).toBeLessThan(63);
-  expect(drive("sprint")).toBeGreaterThan(drive("run") + 8);
-  expect(drive("sprint")).toBeLessThan(78);
+  expect(drive("run")).toBeGreaterThan(42);
+  expect(drive("run")).toBeLessThan(54);
+  expect(drive("sprint")).toBeGreaterThan(drive("run") + 12);
+  expect(drive("sprint")).toBeLessThan(74);
   // Heel recovery: the swing heel folds up behind towards the seat.
   const fold = (name: string) =>
     Math.max(
       ...cycle(name).map((f) => angles(f.pose.q[index.LeftLowerLeg])[0]),
     );
-  expect(fold("run")).toBeGreaterThan(115);
+  expect(fold("run")).toBeGreaterThan(105);
   expect(fold("sprint")).toBeGreaterThan(fold("run"));
   // The head stays level: its pitch in the world within a few degrees.
   for (const name of ["walk", "run", "sprint"])
@@ -268,9 +274,10 @@ it("leans further and drives the knees higher the faster it goes", () => {
 it("lifts the knees as a runner does, not as in a high-knee drill", () => {
   // Peak thigh angle forward of vertical and the highest the knee comes,
   // as a share of the standing hip height, played as the game plays them.
-  // Runners swing the thigh to about 45 degrees jogging, 50 to 65 running
-  // and 70 or so sprinting; the gaits once drove it to 68, 73 and 87, the
-  // knee near hip height at a sprint. The bands hold for figures with a
+  // Runners swing the thigh to about 35 to 40 degrees jogging, 45 to 50
+  // running and 65 to 70 sprinting (see the table above the gaits); the
+  // gaits once drove it to 68, 73 and 87, the knee near hip height at a
+  // sprint, and then to 49, 58 and 70. The bands hold for figures with a
   // shorter thigh than shin, too.
   const lift = (rig: Rig, state: string, speed: number) => {
     const hip = solve(rig, restPose()).at[index.LeftUpperLeg][1];
@@ -297,9 +304,9 @@ it("lifts the knees as a runner does, not as in a high-knee drill", () => {
     ),
   );
   const bands = [
-    ["Run", speeds.Jog, 42, 55, 0.66],
-    ["Run", speeds.Run, 52, 63, 0.73],
-    ["Sprint", speeds.Sprint, 64, 76, 0.82],
+    ["Run", speeds.Jog, 33, 45, 0.65],
+    ["Run", speeds.Run, 42, 54, 0.7],
+    ["Sprint", speeds.Sprint, 62, 74, 0.8],
   ] as const;
   for (const [name, rig] of [
     ["reference", reference],
@@ -318,6 +325,259 @@ it("lifts the knees as a runner does, not as in a high-knee drill", () => {
       (t, i) => i && expect(t, name).toBeGreaterThan(seen[i - 1] + 5),
     );
   }
+});
+// Sagittal leg angles through one stride from the left touchdown, for a
+// figure's own gait clips: thigh and shank forward of vertical in the world
+// (the thigh is the hip angle less the pelvis tilt), knee flexion, and
+// ankle dorsiflexion from standing (negative: pointed).
+function stride(name: keyof typeof gaits, rig: Rig, n = 96) {
+  const clip = compile(name, gaitSource(name, rig)),
+    d = 180 / Math.PI;
+  return Array.from({ length: n }, (_, i) => {
+    const p = restPose();
+    sample(clip, (0.25 + i / n) % 1, rig, p);
+    const s = solve(rig, p),
+      h = s.at[index.LeftUpperLeg],
+      k = s.at[index.LeftLowerLeg],
+      f = s.at[index.LeftFoot];
+    const thigh = Math.atan2(k[2] - h[2], h[1] - k[1]) * d,
+      shank = Math.atan2(f[2] - k[2], k[1] - f[1]) * d;
+    const toe = rotate(s.turn[index.LeftFoot], [0, 0, 1]);
+    return {
+      gc: i / n,
+      thigh,
+      shank,
+      knee: thigh - shank,
+      ankle: -shank - Math.atan2(-toe[1], toe[2]) * d,
+      ahead: (f[2] - h[2]) / legLength(rig),
+    };
+  });
+}
+// Reference curves, % of the stride from touchdown against degrees, drawn
+// through the event values in the table above the gaits in locomotion.ts.
+type Curve = [number, number][];
+const literature: Record<
+  "jog" | "run" | "sprint",
+  { thigh: Curve; knee: Curve }
+> = {
+  jog: {
+    thigh: [
+      [0, 25],
+      [0.3, -23],
+      [0.45, -6],
+      [0.6, 18],
+      [0.8, 39],
+      [0.9, 35],
+      [1, 25],
+    ],
+    knee: [
+      [0, 18],
+      [0.13, 42],
+      [0.31, 22],
+      [0.45, 70],
+      [0.62, 100],
+      [0.8, 62],
+      [0.93, 18],
+      [1, 18],
+    ],
+  },
+  run: {
+    thigh: [
+      [0, 28],
+      [0.25, -27],
+      [0.42, 2],
+      [0.6, 30],
+      [0.78, 49],
+      [0.9, 42],
+      [1, 28],
+    ],
+    knee: [
+      [0, 20],
+      [0.1, 42],
+      [0.26, 22],
+      [0.4, 78],
+      [0.56, 118],
+      [0.72, 85],
+      [0.92, 16],
+      [1, 20],
+    ],
+  },
+  sprint: {
+    thigh: [
+      [0, 33],
+      [0.22, -29],
+      [0.38, 5],
+      [0.55, 45],
+      [0.72, 67],
+      [0.86, 55],
+      [1, 33],
+    ],
+    knee: [
+      [0, 27],
+      [0.08, 40],
+      [0.23, 25],
+      [0.35, 85],
+      [0.5, 132],
+      [0.62, 112],
+      [0.76, 70],
+      [0.92, 24],
+      [1, 27],
+    ],
+  },
+};
+const along = (c: Curve, x: number) => {
+  const i = c.findIndex(([at], j) => j > 0 && x <= at);
+  const [a, va] = c[i - 1],
+    [b, vb] = c[i];
+  return va + ((vb - va) * (x - a)) / (b - a);
+};
+it("moves the legs through a stride as runners do", () => {
+  const female = modelRig(
+    parseModel(
+      new Uint8Array(
+        readFileSync(
+          resolve(__dirname, "../../assets/models/characters/rangerf.glb"),
+        ),
+      ),
+    ),
+  );
+  // Events against bands from the literature, widened by a few degrees for
+  // runners' spread: [low, high].
+  type Band = [number, number];
+  const events: Record<
+    "jog" | "run" | "sprint",
+    {
+      duty: Band;
+      touchdown: { thigh: Band; knee: Band; shank: Band; ahead: Band };
+      yield: Band;
+      dorsiflexion: Band;
+      toeoff: { thigh: Band; ankle: Band };
+      lift: Band;
+      liftAt: Band;
+      fold: Band;
+      foldAt: Band;
+      reach: Band;
+    }
+  > = {
+    jog: {
+      duty: [0.28, 0.36],
+      touchdown: {
+        thigh: [18, 32],
+        knee: [10, 25],
+        shank: [0, 14],
+        ahead: [0.15, 0.4],
+      },
+      yield: [34, 48],
+      dorsiflexion: [18, 34],
+      toeoff: { thigh: [-30, -15], ankle: [-38, -15] },
+      lift: [33, 45],
+      liftAt: [0.74, 0.9],
+      fold: [85, 110],
+      foldAt: [0.55, 0.7],
+      reach: [8, 25],
+    },
+    run: {
+      duty: [0.23, 0.3],
+      touchdown: {
+        thigh: [22, 36],
+        knee: [14, 30],
+        shank: [0, 15],
+        ahead: [0.2, 0.42],
+      },
+      yield: [38, 52],
+      dorsiflexion: [18, 38],
+      toeoff: { thigh: [-35, -18], ankle: [-38, -18] },
+      lift: [42, 54],
+      liftAt: [0.72, 0.88],
+      fold: [105, 125],
+      foldAt: [0.5, 0.64],
+      reach: [5, 25],
+    },
+    sprint: {
+      duty: [0.2, 0.26],
+      touchdown: {
+        thigh: [26, 38],
+        knee: [12, 34],
+        shank: [-2, 16],
+        ahead: [0.25, 0.45],
+      },
+      yield: [38, 52],
+      dorsiflexion: [18, 38],
+      toeoff: { thigh: [-35, -24], ankle: [-40, -20] },
+      lift: [62, 72],
+      liftAt: [0.62, 0.8],
+      fold: [122, 140],
+      foldAt: [0.46, 0.6],
+      reach: [10, 32],
+    },
+  };
+  const within = (v: number, [lo, hi]: Band, label: string) => {
+    expect(v, label).toBeGreaterThanOrEqual(lo);
+    expect(v, label).toBeLessThanOrEqual(hi);
+  };
+  for (const [figure, rig] of [
+    ["reference", reference],
+    ["ranger", ranger],
+    ["rangerf", female],
+  ] as const)
+    for (const name of ["jog", "run", "sprint"] as const) {
+      const e = events[name],
+        g = gaits[name],
+        s = stride(name, rig),
+        label = (what: string) => `${figure} ${name} ${what}`;
+      within(g.duty, e.duty, label("stance share"));
+      const td = s[0],
+        stance = s.filter((x) => x.gc < g.duty),
+        off = s.find((x) => x.gc >= g.duty - 0.01)!,
+        swing = s.filter((x) => x.gc >= g.duty);
+      within(td.thigh, e.touchdown.thigh, label("touchdown thigh"));
+      within(td.knee, e.touchdown.knee, label("touchdown knee"));
+      within(td.shank, e.touchdown.shank, label("touchdown shank"));
+      // The foot lands a little ahead of the hip, in leg lengths.
+      within(td.ahead, e.touchdown.ahead, label("touchdown foot ahead"));
+      // The stance knee yields and the shin tips over the foot, then the
+      // leg extends and the foot points at toe-off.
+      within(
+        Math.max(...stance.map((x) => x.knee)),
+        e.yield,
+        label("knee yield"),
+      );
+      within(
+        Math.max(...stance.map((x) => x.ankle)),
+        e.dorsiflexion,
+        label("dorsiflexion"),
+      );
+      within(
+        Math.min(...s.map((x) => x.thigh)),
+        e.toeoff.thigh,
+        label("thigh back"),
+      );
+      within(off.ankle, e.toeoff.ankle, label("toe-off ankle"));
+      // The swing: the heel folds first, the thigh peaks later in front.
+      const top = swing.reduce((a, b) => (b.thigh > a.thigh ? b : a)),
+        fold = swing.reduce((a, b) => (b.knee > a.knee ? b : a));
+      within(top.thigh, e.lift, label("thigh lift"));
+      within(top.gc, e.liftAt, label("thigh lift timing"));
+      within(fold.knee, e.fold, label("knee fold"));
+      within(fold.gc, e.foldAt, label("knee fold timing"));
+      // The knee opens out before the foot lands, but not locked straight.
+      within(
+        Math.min(...swing.filter((x) => x.gc > 0.85).map((x) => x.knee)),
+        e.reach,
+        label("knee reach"),
+      );
+      // The whole curve stays near the reference one.
+      const rms = (key: "thigh" | "knee") =>
+        Math.sqrt(
+          s.reduce(
+            (sum, x) =>
+              sum + (x[key] - along(literature[name][key], x.gc)) ** 2,
+            0,
+          ) / s.length,
+        );
+      expect(rms("thigh"), label("thigh curve")).toBeLessThan(7);
+      expect(rms("knee"), label("knee curve")).toBeLessThan(10);
+    }
 });
 it("bobs a few centimetres, lowest over the foot when running", () => {
   for (const name of ["run", "sprint"]) {

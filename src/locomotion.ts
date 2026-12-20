@@ -38,6 +38,9 @@ export type Gait = {
   // landing on the ball) and at toe-off, degrees.
   strike: number;
   push: number;
+  // Share of the stance at which the heel starts to rise, the foot rolling
+  // on to the ball; 0.45 unless given.
+  rise?: number;
   // Up and down travel of the hips over a step, metres. Walking rides
   // highest over the standing foot, running lowest.
   bob: number;
@@ -162,7 +165,7 @@ function footAt(g: Gait, u: number, sole: Sole): Foot {
   // the heel rises at an increasing rate until toe-off.
   const stancePitch = (k: number) => {
     const flat = 0.22,
-      rise = 0.45;
+      rise = g.rise ?? 0.45;
     if (k < flat) return g.strike * (1 - smooth(k / flat));
     if (k < rise) return 0;
     const r = (k - rise) / (1 - rise);
@@ -374,7 +377,10 @@ const fitted = new WeakMap<Gait, number>();
 // of a length. On a figure with a shorter thigh or a longer shin, the same
 // ankle path, only scaled, would fold the knee further and lift the thigh
 // higher. Move each swing point to where this figure's ankle is with the
-// thigh and knee at the angles the reference figure has there.
+// thigh and knee at the angles the reference figure has there. The foot
+// lands where it would with the reference figure's thigh and knee at
+// touchdown, too, or the longer-shinned figure reaches further and snaps the
+// knee straight before landing.
 function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
   let home = fitted.get(gait);
   if (home === undefined) {
@@ -413,8 +419,10 @@ function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
       Math.max(to[2], at[1] - t1 * Math.cos(thigh) - s1 * Math.cos(shin)),
     ];
   };
+  const land = footAt(gait, 0, frameOf(reference).sole);
   return {
     ...g,
+    plant: (g.plant + point([1, land.z, land.y], [1, 0, 0])[1]) / 2,
     recover: point(gait.recover, g.recover),
     pass: gait.pass && g.pass && point(gait.pass, g.pass),
     drive: point(gait.drive, g.drive),
@@ -426,8 +434,13 @@ function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
 export function locomotion(gait: Gait, rig = reference): Key[] {
   const frame = frameOf(rig),
     fit = scaled(gait, frame.leg / referenceLeg, frame.sole.depth),
-    base = standing(fit, frame),
-    g = rig === reference ? fit : refit(gait, fit, base, frame);
+    first = standing(fit, frame),
+    placed = rig === reference ? fit : refit(gait, fit, first, frame),
+    base = rig === reference ? first : standing(placed, frame),
+    g =
+      rig === reference
+        ? fit
+        : { ...refit(gait, placed, base, frame), plant: placed.plant };
   // When the left thigh is furthest forward and back, to time the arms by.
   const thigh = Array.from({ length: 96 }, (_, i) => {
     const t = i / 96,
@@ -448,7 +461,7 @@ export function locomotion(gait: Gait, rig = reference): Key[] {
   for (const at of [strike.left, strike.right]) {
     for (const edge of [at, at + g.duty])
       for (const d of [-0.012, 0.012]) times.add((edge + d + 1) % 1);
-    for (let k = 0; k <= 4; k++) times.add((at + (g.duty * k) / 4) % 1);
+    for (let k = 0; k <= 8; k++) times.add((at + (g.duty * k) / 8) % 1);
   }
   const sorted = [...times]
     .map((t) => Math.round(t * 1e4) / 1e4)
@@ -497,6 +510,46 @@ export const footfalls: [number, string][] = [
 ];
 // The cycles, slowest to fastest. Playback follows ground speed, so each
 // keeps its stride and changes cadence with speed.
+//
+// The running gaits are tuned to joint curves from the literature, for the
+// controller's speeds (jog 4.5, run 6, sprint 9 m/s). Thigh and shank are
+// measured forward of vertical in the world, so the thigh is hip flexion
+// less the pelvis's forward tilt; knee flexion from straight; ankle from
+// standing, dorsiflexion positive. Percentages are of the stride from
+// touchdown.
+//
+//                         jog 4.5    run 6      sprint 9
+//   stance share          .30-.34    .24-.28    .22-.25     [1][2][3][4]
+//   touchdown thigh       20-28      25-33      30-36       [3][4]
+//   touchdown knee        15-22      18-28      22-30       [3][5][6]
+//   touchdown shank       5-10       3-10       0-8         [3]
+//   stance knee yield     38-45      40-46      38-45       [5][6]
+//   peak dorsiflexion     20-30      20-30      18-28       [6]
+//   thigh at toe-off      -20..-27   -25..-32   -25..-31    [3][4]
+//   ankle at toe-off      -18..-30   -20..-30   -22..-32    [6]
+//   peak thigh lift       35-40      45-50      65-70       [3][4]
+//     when                ~80%       ~78%       ~72%        [4][7]
+//   peak swing knee       95-105     110-120    125-135     [3][6]
+//     when                ~62%       ~56%       ~50%        [6]
+//   knee before landing   15-20      12-18      20-25       [3][6]
+//
+//   [1] Mann & Hagy 1980, Am J Sports Med 8:345: stance 31% running, 22%
+//       sprinting.
+//   [2] Clark, Meng & Stearne 2020, "Whip from the hip", Biol Open 9:
+//       bio053546: contact time 0.23 - 0.013 v s, step rate 1.78 + 0.30 v
+//       Hz, and thigh angles to vertical against speed.
+//   [3] Miyashiro et al. 2019, Front Sports Act Living 1:37, 9.9 m/s:
+//       thigh 33 at touchdown, -29 at toe-off, lift 70; knee 28 at
+//       touchdown, 25 at toe-off, 148 folded; shank 5 at touchdown, -53 at
+//       toe-off; foot 0.5 leg lengths ahead of the hip.
+//   [4] Novacheck 1998, "The biomechanics of running", Gait Posture 7:77:
+//       toe-off at 39% running, 36% sprinting; hip and knee curves.
+//   [5] Heiderscheit et al. 2011, Med Sci Sports Exerc 43:296: knee 17-20
+//       at contact, 42-51 at its stance peak.
+//   [6] Schache et al. 2011, Med Sci Sports Exerc 43:1260, and Dorn,
+//       Schache & Pandy 2012, J Exp Biol 215:1944: 3.5 to 9 m/s, the swing
+//       knee folding further and earlier the faster.
+//   [7] The thigh peaks about as the other foot leaves the ground.
 const common = { track: 0.08, keys: 24 };
 export const gaits = {
   walk: {
@@ -530,16 +583,17 @@ export const gaits = {
     ...common,
     pace: 4,
     seconds: 0.68,
-    duty: 0.29,
-    plant: 0.27,
-    strike: -6,
-    push: 50,
+    duty: 0.31,
+    plant: 0.22,
+    strike: -10,
+    push: 72,
+    rise: 0.43,
     bob: 0.05,
-    knee: 18,
-    recover: [0.32, -0.22, 0.26],
-    pass: [0.5, 0.06, 0.16],
-    drive: [0.78, 0.26, 0.11],
-    flex: 12,
+    knee: 15,
+    recover: [0.34, -0.37, 0.36],
+    pass: [0.65, -0.02, 0.14],
+    drive: [0.81, 0.23, 0.11],
+    flex: 6,
     lean: 10,
     rock: 2,
     twist: 7,
@@ -556,17 +610,18 @@ export const gaits = {
     ...common,
     pace: 6,
     seconds: 0.6,
-    duty: 0.23,
-    plant: 0.26,
+    duty: 0.255,
+    plant: 0.265,
     track: 0.075,
-    strike: -3,
-    push: 58,
+    strike: -6,
+    push: 72,
+    rise: 0.56,
     bob: 0.06,
-    knee: 16,
-    recover: [0.27, -0.25, 0.45],
-    pass: [0.5, 0.02, 0.28],
-    drive: [0.78, 0.3, 0.15],
-    flex: 14,
+    knee: 19,
+    recover: [0.35, -0.32, 0.43],
+    pass: [0.6, -0.03, 0.18],
+    drive: [0.79, 0.25, 0.13],
+    flex: 6.5,
     lean: 15,
     rock: 2.5,
     twist: 8,
@@ -582,18 +637,19 @@ export const gaits = {
   sprint: {
     ...common,
     pace: 9,
-    seconds: 0.48,
-    duty: 0.19,
-    plant: 0.2,
+    seconds: 0.46,
+    duty: 0.23,
+    plant: 0.3,
     track: 0.07,
-    strike: 8,
-    push: 68,
+    strike: 5,
+    push: 76,
+    rise: 0.42,
     bob: 0.05,
-    knee: 18,
-    recover: [0.28, -0.15, 0.52],
-    pass: [0.48, 0.05, 0.36],
-    drive: [0.72, 0.38, 0.2],
-    flex: 16,
+    knee: 19,
+    recover: [0.28, -0.3, 0.5],
+    pass: [0.62, 0.21, 0.25],
+    drive: [0.89, 0.43, 0.18],
+    flex: 8.5,
     lean: 25,
     rock: 3,
     twist: 9,

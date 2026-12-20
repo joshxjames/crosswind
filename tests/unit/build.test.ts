@@ -92,9 +92,10 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   const wall = b.place({ ...draft(0), y: 6.24 }, p)!;
   expect(b.pieces.length).toBe(4);
   // Jump to the first hold, then climb hold to hold.
-  for (let i = 0; i < 220 && p.y < 6.22; i++)
+  for (let i = 0; i < 400 && p.y < 6.22; i++)
     move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
-  // The pull over the top is a timed move of 0.8 s.
+  // The pull over the top is a timed move of 1.7 s: up level with the top
+  // by 70% of it, then over.
   for (let i = 0; i < 40; i++) move(p, new Set(["KeyW"]), 0, false);
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);

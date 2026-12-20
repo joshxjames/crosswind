@@ -15,8 +15,16 @@ import { bombRadius, bots, crates, fuseTicks, type Combat } from "./combat";
 import { breakables, glass } from "./props";
 import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
-import { euler, multiply, rotate, type Quat, type Vec } from "./skeleton";
-import { bowPlacement } from "./sling";
+import {
+  conjugate,
+  euler,
+  multiply,
+  rotate,
+  type Quat,
+  type Vec,
+} from "./skeleton";
+import { bowPlacement, slingBlend, slungApex, slungBow } from "./sling";
+import { fist, sheaths, type Blade } from "./holster";
 import { assetInfo } from "./assets";
 import { bowString } from "./archery";
 import { signal as heraldry } from "./materials";
@@ -124,25 +132,90 @@ export function combatVisuals(
       return e.y > 0.55 && e.x < 0.02 && e.z < 0.02;
     });
   // `back`: how far behind the grip the archer's form has the nock.
-  function stringUp(c: Combat, back?: number) {
+  // `worn`: how far the bow has settled across the body, where the chest
+  // bends the string into a shallow V (src/sling.ts); the bow model is
+  // flexed deeper by then, by `flex`, so the apex is set in its own frame.
+  function stringUp(c: Combat, back?: number, worn = 0) {
     const { arrow, pull } = bowString(c);
-    const nock = back === undefined ? stringZ - pull * pullLength : -back;
+    let nock = back === undefined ? stringZ - pull * pullLength : -back,
+      apex = 0;
+    if (worn > 0) {
+      const v = slungApex();
+      nock += (v[2] / slungBow.flex - nock) * worn;
+      apex = v[1] * worn;
+    }
     nocked.setEnabled(arrow);
     nocked.position.set(0, 0, nock);
     nocked.rotation.y = Math.atan2(rest, -nock);
-    const bent = pull > 0.02;
+    const bent = stringZ - nock > 0.005;
     limbs.forEach((m, i) => {
       const y = (i ? 1 : -1) * tipY,
         dz = nock - stringZ;
       m.setEnabled(bent);
-      m.position.set(0, y / 2, stringZ + dz / 2);
-      m.scaling.y = Math.hypot(y, dz);
+      m.position.set(0, (y + apex) / 2, stringZ + dz / 2);
+      m.scaling.y = Math.hypot(y - apex, dz);
       // A Y-aligned bar turned about X lies along (0, cos, sin).
-      m.rotation.x = Math.atan2(-dz, y);
+      m.rotation.x = Math.atan2(-dz, y - apex);
     });
     straight ??= findString();
     straight?.setEnabled(!bent);
   }
+  // The sword's scabbard and the dagger's sheath, worn whenever the blade
+  // is in hand: dark leather over a wooden core, from the mouth to the
+  // point along +Z as the blade lies in it, with an iron locket round the
+  // mouth and a chape on the point. Three draws each.
+  const sheathMeshes = (blade: Blade) => {
+    const k = sheaths[blade],
+      root = new TransformNode(blade + "Sheath", scene);
+    const body = MeshBuilder.CreateCylinder(
+      blade + "Scabbard",
+      {
+        height: k.length,
+        diameterTop: k.width * 0.55,
+        diameterBottom: k.width,
+        tessellation: 8,
+      },
+      scene,
+    );
+    body.material = paint("#3b2a1d");
+    // Along +Z from the mouth, flattened across the blade.
+    body.rotation.x = Math.PI / 2;
+    body.scaling.z = k.thick / k.width;
+    body.position.z = k.guard + k.length / 2;
+    const locket = MeshBuilder.CreateCylinder(
+      blade + "Locket",
+      { height: 0.05, diameter: k.width * 1.12, tessellation: 8 },
+      scene,
+    );
+    locket.rotation.x = Math.PI / 2;
+    locket.scaling.z = (k.thick * 1.25) / (k.width * 1.12);
+    locket.position.z = k.guard + 0.025;
+    const chape = MeshBuilder.CreateCylinder(
+      blade + "Chape",
+      {
+        height: 0.08,
+        diameterTop: 0.004,
+        diameterBottom: k.width * 0.62,
+        tessellation: 8,
+      },
+      scene,
+    );
+    chape.rotation.x = Math.PI / 2;
+    chape.scaling.z = k.thick / (k.width * 0.62);
+    chape.position.z = k.guard + k.length + 0.035;
+    const iron = Meshes.MergeMeshes([locket, chape], true)!;
+    iron.material = paint("#57534c");
+    for (const m of [body, iron]) {
+      m.parent = root;
+      m.isPickable = false;
+    }
+    root.setEnabled(false);
+    return root;
+  };
+  const worn = { sword: sheathMeshes("sword"), dagger: sheathMeshes("dagger") };
+  // The bow's turn against the palm while it is held, to carry it with the
+  // hand as the hand takes it over the head.
+  let palmHold: Quat | undefined;
   // Where each weapon's arrows leave it, in the model's own frame.
   const muzzles = models.map(
     (id) =>
@@ -262,21 +335,26 @@ export function combatVisuals(
     m.position.set(head.x - x * 0.8, head.y - y * 0.8, head.z - z * 0.8);
     m.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0);
   }
-  // Blades sit angled in the fist. Firearms point where the player aims.
-  const fist = euler(38);
+  // Blades sit angled in the fist (src/holster.ts). The bow points where
+  // the player aims.
   return (
     p: Player,
     c: Combat,
     pitch: number,
     // `scale` shrinks the held weapon with the figure, as in a blink.
     // `back` is where a bow slung for the run rides, `nock` how far
-    // behind the grip the drawn string is.
+    // behind the grip the drawn string is, `sheath` where a blade and its
+    // sheath are.
     palm: {
       at: Point;
       turn: Quat;
       scale?: number;
       back?: { at: Point; turn: Quat };
       nock?: number;
+      sheath?: {
+        blade: { at: Point; turn: Quat };
+        seat: { at: Point; turn: Quat };
+      };
     },
   ) => {
     resources.forEach((parts, i) =>
@@ -314,42 +392,79 @@ export function combatVisuals(
       }
       render.item.rotation.y = performance.now() * 0.001;
     }
-    held.forEach((m, i) =>
-      m.setEnabled(
-        !c.build.active &&
-          i === c.slot &&
-          !p.tr.grip &&
-          !p.tr.action &&
-          !p.tr.dive &&
-          !p.tr.swim &&
-          !p.tr.carry,
-      ),
-    );
-    const hand = held[c.slot];
+    const hidden =
+      c.build.active ||
+      !!p.tr.grip ||
+      !!p.tr.action ||
+      !!p.tr.dive ||
+      !!p.tr.swim ||
+      !!p.tr.carry;
     const melee = c.weapon.mode === "melee";
-    stringUp(c, palm.nock);
+    // A blade has its sheath on whenever it is the weapon, and goes back in
+    // it whenever the hands are wanted for something else.
+    const blade =
+      melee && c.sling.weapon !== "bow" ? c.sling.weapon : undefined;
+    const sheath = blade && palm.sheath;
+    for (const [name, m] of Object.entries(worn)) {
+      const on = !!sheath && name === blade;
+      m.setEnabled(on);
+      if (on) {
+        const { at, turn } = sheath.seat;
+        m.position.set(at.x, at.y, at.z);
+        m.scaling.setAll(palm.scale ?? 1);
+        (m.rotationQuaternion ??= new Quaternion()).set(
+          turn[0],
+          turn[1],
+          turn[2],
+          turn[3],
+        );
+      }
+    }
+    held.forEach((m, i) => m.setEnabled(i === c.slot && (!hidden || !!sheath)));
+    const hand = held[c.slot];
+    const bow = c.weapon.mode === "arrow";
+    const k = bow && palm.back ? slingBlend(c.sling.pos).place : 0;
+    stringUp(c, palm.nock, k);
     const q = melee
       ? multiply(palm.turn, fist)
       : euler(
           ((c.reload ? 0.72 : pitch) * 180) / Math.PI,
           (p.facing * 180) / Math.PI,
         );
-    // The bow goes over the shoulder onto the back to run (src/sling.ts).
+    // Held, the bow keeps its turn against the palm, so the hand carries it
+    // with it over the head when it goes across the body.
+    if (bow && c.sling.pos <= 0) palmHold = multiply(conjugate(palm.turn), q);
+    // The bow goes over the head and across the body to run, and a blade
+    // into its sheath (src/sling.ts, src/holster.ts).
     const placed =
-      c.weapon.mode === "arrow" && palm.back && c.sling.pos > 0
+      bow && palm.back && c.sling.pos > 0
         ? bowPlacement(
             c.sling.pos,
-            { at: [palm.at.x, palm.at.y, palm.at.z], turn: q },
+            {
+              at: [palm.at.x, palm.at.y, palm.at.z],
+              turn: palmHold ? multiply(palm.turn, palmHold) : q,
+            },
             {
               at: [palm.back.at.x, palm.back.at.y, palm.back.at.z],
               turn: palm.back.turn,
             },
           )
-        : { at: [palm.at.x, palm.at.y, palm.at.z] as Vec, turn: q };
+        : sheath && (hidden || c.sling.pos > 0)
+          ? {
+              at: [
+                (hidden ? sheath.seat : sheath.blade).at.x,
+                (hidden ? sheath.seat : sheath.blade).at.y,
+                (hidden ? sheath.seat : sheath.blade).at.z,
+              ] as Vec,
+              turn: (hidden ? sheath.seat : sheath.blade).turn,
+            }
+          : { at: [palm.at.x, palm.at.y, palm.at.z] as Vec, turn: q };
     const [x, y, z] = placed.at,
       turn = placed.turn;
     hand.position.set(x, y, z);
     hand.scaling.setAll(palm.scale ?? 1);
+    // Worn across the body the bow bends a little deeper.
+    if (bow) hand.scaling.z *= 1 + (slungBow.flex - 1) * k;
     (hand.rotationQuaternion ??= new Quaternion()).set(
       turn[0],
       turn[1],

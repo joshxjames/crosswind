@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import {
   euler,
+  handShape,
   index,
   length,
   makeRig,
@@ -29,6 +30,8 @@ import {
   PlayerDriver,
   floorAt,
   gripHands,
+  hookOffset,
+  ledgeGrip,
   swingMount,
 } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
@@ -413,16 +416,26 @@ it("puts both hands on the ledge while hanging", () => {
     angle: 0,
     omega: 0,
   };
-  sample(clips.hang, 0, rig, pose);
+  sample(clips.ledge, 0, rig, pose);
   expect(gripHands(rig, pose, p)).toBe(true);
   const s = solve(rig, pose);
+  // The root knuckles hooked over the edge of the roof, 0.34 m in front,
+  // the palm's thickness off it.
+  const knuckle = (hand: number) => {
+    const k = rotate(
+      s.turn[hand],
+      handShape(rig, hand === index.LeftHand ? -1 : 1).knuckle,
+    );
+    return s.at[hand].map((v, i) => v + k[i]);
+  };
+  const hooked = hookOffset(rig, -1);
   for (const hand of [index.LeftHand, index.RightHand]) {
-    expect(p.y + s.at[hand][1]).toBeCloseTo(4.02, 2);
-    // Just over the edge of the roof, 0.34 m in front.
-    expect(s.at[hand][2]).toBeCloseTo(0.38, 2);
+    expect(p.y + knuckle(hand)[1]).toBeCloseTo(4 + hooked[1], 2);
+    expect(knuckle(hand)[2]).toBeCloseTo(0.34 + hooked[2], 2);
+    expect(p.y + s.at[hand][1]).toBeLessThan(4);
   }
-  expect(s.at[index.RightHand][0] - s.at[index.LeftHand][0]).toBeCloseTo(
-    0.4,
+  expect(knuckle(index.RightHand)[0] - knuckle(index.LeftHand)[0]).toBeCloseTo(
+    0.4 - 2 * hooked[0],
     2,
   );
 });
@@ -541,7 +554,10 @@ it("keeps the hands on the ledge while pulling up", () => {
   };
   const pose = restPose();
   expect(gripHands(rig, pose, p)).toBe(true);
-  expect(p.y + solve(rig, pose).at[index.LeftHand][1]).toBeCloseTo(4.02, 2);
+  // The shoulders above the ledge, the heel of the hand presses on it.
+  const wrist = p.y + solve(rig, pose).at[index.LeftHand][1];
+  expect(wrist).toBeGreaterThan(4);
+  expect(wrist).toBeLessThan(4 + ledgeGrip.palmThick + 0.005);
   // Once the body is above the ledge the clip takes over again.
   p.y = 3.6;
   expect(gripHands(rig, restPose(), p)).toBe(false);

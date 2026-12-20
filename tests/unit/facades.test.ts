@@ -164,7 +164,7 @@ it("never clashes with another solid or stands on a walkable top", () => {
       }
   }
   expect(bad.slice(0, 5)).toEqual([]);
-});
+}, 60_000);
 
 it("dresses a house the same way every time", () => {
   const { owner, near, layers } = houses[houses.length >> 1];

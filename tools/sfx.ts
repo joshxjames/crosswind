@@ -7,13 +7,16 @@ import { render, seeded, wav } from "./render";
 // its per-play variation and a short gap, as repeats would sound in play:
 //   node --experimental-transform-types --import
 //     ./tools/asset-pipeline/resolve.mjs tools/sfx.ts [prefix...]
-// With no prefix: the melee impacts, blocks, parries and swings. Output goes
-// to tests/scratch/sfx/ (git-ignored).
+// With no prefix: the melee impacts, blocks, parries and swings, and the
+// sword and dagger drawn and sheathed. Output goes to tests/scratch/sfx/
+// (git-ignored).
 const rate = 44100,
   dir = join("tests", "scratch", "sfx"),
   prefixes = process.argv.slice(2);
 const melee = (name: string) =>
   name.startsWith("melee.") ||
+  name.startsWith("sword.") ||
+  name.startsWith("dagger.") ||
   ["clang", "deflect", "block", "whoosh", "swingHeavy"].includes(name);
 mkdirSync(dir, { recursive: true });
 const rand = seeded(7);

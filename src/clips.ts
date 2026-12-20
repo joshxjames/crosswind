@@ -152,12 +152,14 @@ const drawn = {
   foreL: [-72] as Angles,
   handL: [20, -180, -117] as Angles,
 };
-// Hanging from a ledge: both arms up, the body drawn a quarter metre lower
-// than gameplay holds it so the arms are nearly straight to the hands on
-// the ledge, and in against the wall with the feet resting on it.
+// Hanging from a ledge: both arms up, the body drawn 0.4 m lower than
+// gameplay holds it so the arms are nearly straight to the hands hooked
+// over the corner of the ledge, and in against the wall with the feet
+// resting on it.
+export const hangRoot: Vec = [0, -0.4, 0.06];
 const hangPose: Key = {
   t: 0,
-  root: [0, -0.25, 0.06],
+  root: hangRoot,
   ...hangArms,
   foreL: [-6],
   foreR: [-6],
@@ -265,7 +267,7 @@ const shimmyStep: Key[] = [
   {
     ...hangPose,
     t: 0.3,
-    root: [0.05, -0.13, 0.06],
+    root: [0.05, -0.28, 0.06],
     chest: [0, 0, -4],
     legL: [-2, 0, 2],
     legR: [-8, 0, 16],
@@ -275,7 +277,7 @@ const shimmyStep: Key[] = [
   {
     ...hangPose,
     t: 0.55,
-    root: [0.01, -0.15, 0.06],
+    root: [0.01, -0.3, 0.06],
     chest: [0, 0, -2],
     legL: [-10, 0, 9],
     shinL: [26],
@@ -284,7 +286,7 @@ const shimmyStep: Key[] = [
   {
     ...hangPose,
     t: 0.8,
-    root: [-0.03, -0.14, 0.06],
+    root: [-0.03, -0.29, 0.06],
     chest: [0, 0, 2],
     legL: [-6, 0, 1],
     shinL: [20],
@@ -292,55 +294,155 @@ const shimmyStep: Key[] = [
   },
   { ...hangPose, t: 1 },
 ];
+// The pull over the top, the left leg stepping, played by the progress of
+// the move (see mantling, rise and across in traversal.ts, which carry the
+// body). The arms pull the chest up to the edge as the hips swing out to
+// the right and the left knee comes up high and out, the foot set flat on
+// the top beside the left hand. The leg pushes, slowly, the torso leaning
+// out over the knee and the hands pressing down on the edge, the right leg
+// hanging; with the hips over the top the body rises over the foot, the
+// right leg steps up past it and the figure stands. gripHands fits the
+// hands to the edge and the planted foot to its spot.
 const mantleUp: Key[] = [
   { ...hangPose, t: 0 },
+  // Pulled up on bent arms, the chest at the edge, the knee starting up.
+  {
+    t: 0.15,
+    root: [0, -0.25, 0.02],
+    armL: [-150, 0, -12],
+    foreL: [-80],
+    armR: [-150, 0, 12],
+    foreR: [-80],
+    spine: [4],
+    chest: [10],
+    head: [-28],
+    legL: [-40, 0, -14],
+    shinL: [60],
+    footL: [10],
+    legR: [4, 0, 4],
+    shinR: [18],
+    footR: [24],
+  },
+  // The hips out to the right, the left knee high and wide.
+  {
+    t: 0.23,
+    root: [0, -0.22, 0.06],
+    armL: [-140, 0, -16],
+    foreL: [-100],
+    armR: [-140, 0, 16],
+    foreR: [-100],
+    spine: [6, 0, 6],
+    chest: [12, 0, 6],
+    head: [-30],
+    legL: [-100, 0, -48],
+    shinL: [118],
+    footL: [-10],
+    legR: [8, 0, 2],
+    shinR: [22],
+    footR: [26],
+  },
+  // The foot set on the top beside the hand.
   {
     t: 0.3,
-    root: [0, -0.18, 0.06],
-    armL: [-120, 0, -14],
-    foreL: [-110],
-    armR: [-120, 0, 14],
-    foreR: [-110],
-    chest: [18],
-    head: [-10],
-    legL: [-30, 0, -4],
-    shinL: [50],
-    footL: [10],
-    legR: [-10, 0, 3],
+    root: [0, -0.22, 0.08],
+    armL: [-130, 0, -16],
+    foreL: [-100],
+    armR: [-130, 0, 16],
+    foreR: [-100],
+    spine: [10, 0, 3],
+    chest: [16, 0, 3],
+    head: [-28],
+    legL: [-118, 0, -32],
+    shinL: [132],
+    footL: [-20],
+    legR: [8, 0, 5],
     shinR: [24],
-    footR: [20],
+    footR: [26],
   },
+  // The weight onto the foot, leaning over the knee: the hard part.
   {
-    t: 0.55,
-    root: [0, -0.12, 0.1],
-    armL: [-20, 0, -18],
-    foreL: [-30],
-    armR: [-20, 0, 18],
-    foreR: [-30],
-    spine: [10],
-    chest: [34],
-    head: [-10],
-    legL: [-105, 0, -8],
-    shinL: [125],
-    footL: [-15],
-    legR: [8, 0, 3],
-    shinR: [30],
-    footR: [20],
+    t: 0.45,
+    root: [0, -0.22, 0.12],
+    armL: [-90, 0, -20],
+    foreL: [-70],
+    armR: [-90, 0, 20],
+    foreR: [-70],
+    spine: [20, 0, -2],
+    chest: [24, 0, -2],
+    head: [-22],
+    legL: [-112, 0, -24],
+    shinL: [128],
+    footL: [-18],
+    legR: [12, 0, 4],
+    shinR: [34],
+    footR: [30],
   },
+  // The hips coming over the edge, the hands pressing at the hips.
   {
-    t: 0.8,
-    root: [0, -0.35, 0.04],
-    armL: [-30, 0, -12],
+    t: 0.58,
+    root: [0, -0.3, 0.16],
+    armL: [-40, 0, -18],
     foreL: [-40],
-    armR: [-30, 0, 12],
+    armR: [-40, 0, 18],
     foreR: [-40],
+    spine: [24],
+    chest: [28],
+    head: [-16],
+    legL: [-100, 0, -18],
+    shinL: [118],
+    footL: [-14],
+    legR: [10, 0, 4],
+    shinR: [40],
+    footR: [30],
+  },
+  // Over the foot, the right knee coming up to step.
+  {
+    t: 0.7,
+    root: [0, -0.36, 0.24],
+    armL: [-24, 0, -16],
+    foreL: [-36],
+    armR: [-24, 0, 16],
+    foreR: [-36],
+    spine: [20],
     chest: [24],
-    legL: [-80, 0, -4],
-    shinL: [110],
+    head: [-12],
+    legL: [-80, 0, -12],
+    shinL: [100],
+    footL: [-10],
+    legR: [-40, 0, 6],
+    shinR: [90],
+    footR: [-10],
+  },
+  // Rising, the right foot stepping up past the left.
+  {
+    t: 0.82,
+    root: [0, -0.2, 0.18],
+    armL: [-14, 0, -12],
+    foreL: [-24],
+    armR: [-14, 0, 12],
+    foreR: [-24],
+    spine: [10],
+    chest: [12],
+    head: [-6],
+    legL: [-48, 0, -6],
+    shinL: [88],
     footL: [-30],
     legR: [-60, 0, 4],
-    shinR: [100],
-    footR: [-30],
+    shinR: [80],
+    footR: [-10],
+  },
+  {
+    t: 0.93,
+    root: [0, -0.02, 0.02],
+    armL: [-6, 0, -8],
+    foreL: [-14],
+    armR: [-6, 0, 8],
+    foreR: [-14],
+    chest: [6],
+    legL: [-4, 0, -3],
+    shinL: [6],
+    legR: [-6, 0, 3],
+    shinR: [8],
   },
   {
     t: 1,
@@ -949,12 +1051,12 @@ const sources: { [name: string]: Source } = {
   // The pull over the top, left knee first, and its mirror. Both follow
   // the progress of the move.
   mantle: {
-    seconds: 0.8,
+    seconds: 1.7,
     events: [[0.55, "hand"]],
     keys: mantleUp,
   },
   mantleRight: {
-    seconds: 0.8,
+    seconds: 1.7,
     events: [[0.55, "hand"]],
     keys: mantleUp.map(mirror),
   },

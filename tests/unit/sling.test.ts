@@ -5,9 +5,12 @@ import {
   bowPlacement,
   slingTuning,
   slingUpper,
+  slungApex,
   slungBow,
   type SlingInput,
 } from "../../src/sling";
+import { bodies } from "./bodyVolume";
+import { segment, trunk as torso } from "./torsoDepth";
 import { Combat, restoreRange } from "../../src/combat";
 import { bowSlot, ids } from "../../src/inventory";
 import { spawn } from "../../src/controller";
@@ -16,17 +19,18 @@ import { Animator } from "../../src/animator";
 import { clips } from "../../src/clips";
 import { bowString } from "../../src/archery";
 import {
+  conjugate,
   euler,
   index,
-  makeRig,
   rotate,
   solve,
+  type Quat,
   type Vec,
 } from "../../src/skeleton";
 
 const t = slingTuning;
 const running: SlingInput = {
-  bow: true,
+  weapon: "bow",
   speed: 6,
   grounded: true,
   wants: false,
@@ -120,7 +124,7 @@ it("turns round part way without jumping", () => {
 it("puts the bow back in hand when it is put away", () => {
   const s = new Sling();
   steps(s, 60, running);
-  s.step({ ...running, bow: false });
+  s.step({ ...running, weapon: undefined });
   expect(s.pos).toBe(0);
   // A frame of an enemy's clock advances it by fractions of a tick.
   const f = new Sling();
@@ -149,69 +153,121 @@ it("hands the bow from the palm to the back without a jump", () => {
   }
 });
 
-// The slung bow against a running figure: the limbs and string stay behind
-// the back, clear of the head, and the swinging arms never pass through it.
-it("rides behind the back, clear of the head and the swinging arms", () => {
-  const rig = makeRig();
-  const animator = new Animator(rig);
-  // The limb as points from tip to tip through the grip, in bow space.
-  const limb: Vec[] = [];
-  for (let k = -10; k <= 10; k++) {
-    const y = (k / 10) * slungBow.tip;
-    limb.push([0, y, -slungBow.brace * (y / slungBow.tip) ** 2]);
+// The slung bow against each figure's skinned body as it runs: worn across
+// the body, the string lying on the chest and the stave outside the back,
+// the head and the left arm through the bow and the right arm not, nothing
+// passing through the head or a swinging arm.
+it("is worn across the body, string on the chest and head and arm through", () => {
+  const b = slungBow;
+  // The bow as it is worn, in its own frame: the flexed limbs from tip to
+  // tip through the grip, and the string from each tip to its apex.
+  const limb: Vec[] = [],
+    string: Vec[] = [];
+  const apex = slungApex();
+  for (let k = -12; k <= 12; k++) {
+    const y = (k / 12) * b.tip,
+      tip: Vec = [0, Math.sign(y) * b.tip, -b.brace * b.flex];
+    limb.push([0, y, -b.brace * b.flex * (y / b.tip) ** 2]);
+    const u = Math.abs(k / 12);
+    const from = k < 0 ? [0, -b.tip, tip[2]] : tip;
+    string.push(apex.map((v, i) => v + (from[i] - v) * u) as Vec);
   }
-  const distance = (p: Vec, a: Vec, b: Vec) => {
-    const ab = b.map((v, i) => v - a[i]),
-      ap = p.map((v, i) => v - a[i]);
-    const k = Math.max(
-      0,
-      Math.min(
-        1,
-        (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) /
-          (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2),
-      ),
-    );
-    return Math.hypot(...ap.map((v, i) => v - ab[i] * k));
+  // Whether a segment passes through the bow: crosses its plane inside the
+  // loop of stave and string.
+  const through = (m: { at: Vec; turn: Quat }, p: Vec, q: Vec) => {
+    const inv = conjugate(m.turn);
+    const l = (v: Vec) => rotate(inv, v.map((x, i) => x - m.at[i]) as Vec);
+    const a = l(p),
+      c = l(q);
+    if (Math.sign(a[0]) === Math.sign(c[0])) return false;
+    const k = a[0] / (a[0] - c[0]),
+      y = a[1] + (c[1] - a[1]) * k,
+      z = a[2] + (c[2] - a[2]) * k;
+    if (Math.abs(y) >= b.tip) return false;
+    const stave = -b.brace * b.flex * (y / b.tip) ** 2;
+    const u =
+      y > b.apex
+        ? (y - b.apex) / (b.tip - b.apex)
+        : (b.apex - y) / (b.tip + b.apex);
+    const str = apex[2] + (-b.brace * b.flex - apex[2]) * u;
+    return z < stave && z > str;
   };
-  let nearestArm = Infinity,
-    nearestHead = Infinity,
-    shallowest = Infinity;
-  for (let f = 0; f < 120; f++) {
-    const pose = animator.update(1 / 60, { state: "Run", speed: 6 });
-    const s = solve(rig, pose),
-      m = backMount(rig, s);
-    const points = limb.map((p) => {
-      const r = rotate(m.turn, p);
-      return [m.at[0] + r[0], m.at[1] + r[1], m.at[2] + r[2]] as Vec;
-    });
-    // How far behind the chest the string side lies, in the chest's frame.
-    const chest = s.turn[index.Chest],
-      back = rotate(chest, [0, 0, -1]);
-    for (const p of [points[0], points[10], points[20]]) {
-      const d = p.map((v, i) => v - s.at[index.Chest][i]);
-      shallowest = Math.min(
-        shallowest,
-        d[0] * back[0] + d[1] * back[1] + d[2] * back[2],
+  for (const body of bodies()) {
+    const animator = new Animator(body.rig),
+      imported = body.name !== "procedural";
+    let inside = -1,
+      off = 0,
+      stave = -1,
+      head = Infinity,
+      arm = Infinity;
+    for (let f = 0; f < 100; f++) {
+      // Standing for the first frames, the arms hanging, then running.
+      const standing = f < 10;
+      const pose = animator.update(
+        1 / 60,
+        standing ? { state: "Idle", speed: 0 } : { state: "Run", speed: 6 },
       );
+      if ((f > 2 && f < 50) || f % 3) continue;
+      const s = solve(body.rig, pose),
+        m = backMount(body.rig, s),
+        trunk = torso(body, s);
+      const world = (v: Vec) => {
+        const r = rotate(m.turn, v);
+        return [m.at[0] + r[0], m.at[1] + r[1], m.at[2] + r[2]] as Vec;
+      };
+      const limbs = limb.map(world),
+        strings = string.map(world);
+      for (const p of strings) inside = Math.max(inside, trunk.depth(p));
+      off = Math.min(off, trunk.depth(world(apex)));
+      for (const p of limbs) stave = Math.max(stave, trunk.depth(p));
+      const top: Vec = [...s.at[index.Head]];
+      top[1] += 0.14;
+      for (const p of [...limbs, ...strings]) {
+        head = Math.min(head, segment(p, s.at[index.Head], top));
+        for (const [a, c] of [
+          [index.LeftUpperArm, index.LeftLowerArm],
+          [index.LeftLowerArm, index.LeftHand],
+          [index.RightUpperArm, index.RightLowerArm],
+          [index.RightLowerArm, index.RightHand],
+        ])
+          arm = Math.min(arm, segment(p, s.at[a], s.at[c]));
+      }
+      // The body up through the neck and the left arm go through the bow
+      // (the arm hanging at the side: running, its hand swings up above the
+      // bow's lower limb); the right arm and the legs do not.
+      const goes = (...chain: Vec[]) =>
+        chain.slice(1).some((v, i) => through(m, chain[i], v));
+      const j = (...bones: number[]) => bones.map((k) => s.at[k]);
+      // The generated figure is checked for the head and the arms only:
+      // its outfit has a broad shoulder cape and collar that stand well out
+      // from its chest, and the string lies over them.
+      if (!imported) continue;
+      expect(
+        goes(...j(index.Spine, index.Chest, index.Neck, index.Head), top),
+      ).toBe(true);
+      if (standing)
+        expect(
+          goes(...j(index.LeftUpperArm, index.LeftLowerArm, index.LeftHand)),
+          body.name,
+        ).toBe(true);
+      expect(
+        goes(...j(index.RightUpperArm, index.RightLowerArm, index.RightHand)),
+        body.name,
+      ).toBe(false);
+      for (const leg of [index.LeftUpperLeg, index.RightUpperLeg])
+        expect(goes(...j(leg, leg + 1, leg + 2)), body.name).toBe(false);
     }
-    const head = s.at[index.Head];
-    const top: Vec = [head[0], head[1] + 0.12, head[2]];
-    for (const p of points)
-      nearestHead = Math.min(nearestHead, distance(p, head, top));
-    for (const [a, b] of [
-      [index.LeftUpperArm, index.LeftLowerArm],
-      [index.LeftLowerArm, index.LeftHand],
-      [index.RightUpperArm, index.RightLowerArm],
-      [index.RightLowerArm, index.RightHand],
-    ])
-      for (const p of points)
-        nearestArm = Math.min(nearestArm, distance(p, s.at[a], s.at[b]));
+    expect(head, body.name).toBeGreaterThan(0.12);
+    expect(arm, body.name).toBeGreaterThan(0.04);
+    if (!imported) continue;
+    // On the chest, not in it: the string's deepest point no more than a
+    // fold of cloth in, its apex resting on the chest within a few
+    // centimetres.
+    expect(inside, body.name).toBeLessThan(0.02);
+    expect(off, body.name).toBeGreaterThan(-0.06);
+    // The stave outside the back and the shoulder.
+    expect(stave, body.name).toBeLessThan(0.002);
   }
-  // The deepest of the figures' backs, hoods and cloaks is 0.23 m.
-  expect(shallowest).toBeGreaterThan(0.23);
-  // Room for the head and an arm's thickness.
-  expect(nearestHead).toBeGreaterThan(0.14);
-  expect(nearestArm).toBeGreaterThan(0.07);
 });
 
 // The sling in play, through the combat tick.

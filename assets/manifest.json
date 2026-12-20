@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1125208,
-      "sha256": "e327ec2bb6ad0c79cd410a30686eb92c832014b2ea6744757920ca75e0052d65",
+      "bytes": 1152004,
+      "sha256": "9af4594a93463b110c0c0f72142de95b7f251b13406624efcea4448cee191709",
       "collision": null,
       "materials": [
         "vertex"
@@ -782,6 +782,8 @@
         "bowNock",
         "bowBash",
         "bowSling",
+        "swordSheathe",
+        "daggerSheathe",
         "parrySword",
         "parryDagger",
         "parryFists",
@@ -817,7 +819,7 @@
       "scale": 1,
       "triangles": 31540,
       "bytes": 896792,
-      "sha256": "1e51477efaad2381948e72cbc98c89294a4300e50f0da5a0ddaa334826af91f9",
+      "sha256": "c9fd2f54c2f8ef91f7ca52e15cb8654e80f254c693bb8502ae0a50140e962ef1",
       "collision": null,
       "materials": [
         "#4a5a2c",
@@ -893,7 +895,7 @@
       "scale": 1,
       "triangles": 28862,
       "bytes": 888816,
-      "sha256": "13cb7b4d89bcb334b5f7ba227fe5cf133ca468e39fe5f619d41337ab47136967",
+      "sha256": "d6ca4abeb597a0f485db3c754151a9ab497eb6abe27505645d7288299d59f049",
       "collision": null,
       "materials": [
         "#4a5a2c",

@@ -431,6 +431,74 @@ export const recipes: { [name: string]: Recipe } = {
     ],
     reach: 40,
   },
+  // Drawing a sword: the blade scraping up out of the scabbard's throat,
+  // brighter as it slides faster, a thin whine of the steel rising with
+  // it, then a tick as the tip clears the mouth and the blade rings out
+  // free in a few inharmonic partials, two of them close enough to shimmer.
+  "sword.draw": {
+    layers: [
+      noise(2400, 7200, 0.07, 0.6, "bandpass", 3, { attack: 0.24, vary: 0.06 }),
+      noise(1100, 2400, 0.06, 0.22, "bandpass", 2, { attack: 0.22 }),
+      noise(5000, 9000, 0.05, 0.16, "highpass", 0.7, {
+        attack: 0.13,
+        delay: 0.1,
+      }),
+      tone("sine", 1900, 3100, 0.05, 0.05, { attack: 0.23 }),
+      noise(7500, 6000, 0.02, 0.45, "highpass", 0.8, { delay: 0.24 }),
+      tone("sine", 2960, 2950, 1.15, 0.26, { delay: 0.245, vary: 0.03 }),
+      tone("sine", 2978, 2968, 1, 0.15, { delay: 0.245, vary: 0.03 }),
+      tone("sine", 4470, 4460, 0.7, 0.12, { delay: 0.245, vary: 0.03 }),
+      tone("triangle", 1870, 1865, 0.7, 0.07, { delay: 0.245 }),
+      tone("sine", 6390, 6380, 0.35, 0.05, { delay: 0.245 }),
+    ],
+    gap: 0.3,
+    reach: 35,
+  },
+  // A dagger: a shorter, higher scrape and a small, quick ring.
+  "dagger.draw": {
+    layers: [
+      noise(3600, 9000, 0.05, 0.5, "bandpass", 3, { attack: 0.13, vary: 0.06 }),
+      noise(1800, 3200, 0.04, 0.16, "bandpass", 2, { attack: 0.12 }),
+      noise(8000, 6500, 0.015, 0.35, "highpass", 0.8, { delay: 0.13 }),
+      tone("sine", 4250, 4240, 0.42, 0.13, { delay: 0.134, vary: 0.03 }),
+      tone("sine", 4275, 4265, 0.36, 0.07, { delay: 0.134, vary: 0.03 }),
+      tone("sine", 6420, 6400, 0.25, 0.06, { delay: 0.134, vary: 0.03 }),
+      tone("triangle", 2680, 2670, 0.3, 0.04, { delay: 0.134 }),
+    ],
+    gap: 0.2,
+    reach: 25,
+  },
+  // Putting a sword away: a duller slide down into the scabbard, falling a
+  // little in pitch as the leather takes it, then the click and soft thunk
+  // of the hilt seating on the mouth.
+  "sword.sheathe": {
+    layers: [
+      noise(2600, 1500, 0.14, 0.28, "bandpass", 2, {
+        attack: 0.18,
+        vary: 0.06,
+      }),
+      noise(900, 600, 0.14, 0.2, "lowpass", 1, { attack: 0.17 }),
+      tone("sine", 2100, 1900, 0.12, 0.015, { attack: 0.17 }),
+      noise(3600, 3000, 0.012, 0.42, "bandpass", 3, { delay: 0.23 }),
+      tone("triangle", 1300, 1100, 0.04, 0.12, { delay: 0.23 }),
+      tone("sine", 190, 110, 0.08, 0.3, { delay: 0.232 }),
+      noise(700, 300, 0.06, 0.2, "lowpass", 1, { delay: 0.232 }),
+    ],
+    gap: 0.3,
+    reach: 20,
+  },
+  // A dagger put away: the same, shorter and lighter.
+  "dagger.sheathe": {
+    layers: [
+      noise(3200, 2000, 0.08, 0.24, "bandpass", 2, { attack: 0.1, vary: 0.06 }),
+      noise(1100, 700, 0.08, 0.12, "lowpass", 1, { attack: 0.1 }),
+      noise(4400, 3800, 0.01, 0.34, "bandpass", 3, { delay: 0.12 }),
+      tone("triangle", 1800, 1500, 0.03, 0.08, { delay: 0.12 }),
+      tone("sine", 260, 160, 0.05, 0.18, { delay: 0.122 }),
+    ],
+    gap: 0.2,
+    reach: 16,
+  },
   // The bow and its arrows ("bow", "draw", "bow.*", "arrow.*") are in
   // archeryRecipes below.
   dry: { layers: [tone("square", 1800, 1700, 0.02, 0.2)] },
