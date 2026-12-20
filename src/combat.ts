@@ -2,11 +2,21 @@ import { takedown, distract } from "./stealth";
 import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
-import { box, solids, type Box } from "./world";
+import { box, solids, waters, type Box } from "./world";
 import { barrels, breakables } from "./props";
 import { daggerMoves } from "./moves/dagger";
 import { fistMoves } from "./moves/fists";
 import { swordMoves } from "./moves/sword";
+import {
+  blowOf,
+  guardCue,
+  heavyBlow,
+  impactCue,
+  materialOf,
+  playerMaterial,
+  shieldFaces,
+  swingCue,
+} from "./impacts";
 import {
   bash,
   deflectTicks,
@@ -16,7 +26,12 @@ import {
   release,
   riposteBonus,
   riposteTicks,
+  drawn,
+  fullDraw,
+  snapTicks,
+  trembleAfter,
 } from "./archery";
+import { arrowCue, creak, twang, type ArrowStruck } from "./sound";
 
 import {
   weapons,
@@ -58,7 +73,15 @@ export const structureDamage: { [k in Source]: number } = {
   melee: 0.25,
   blast: 3,
 };
-type Damage = { target: Target; amount: number; source?: Source; at?: Point };
+// `quiet` leaves out the plain hit sound when the caller plays its own (a
+// melee blow sounds by what it struck); a kill still sounds.
+type Damage = {
+  target: Target;
+  amount: number;
+  source?: Source;
+  at?: Point;
+  quiet?: boolean;
+};
 // One authored melee move. A weapon with a move set plays these in place of
 // the shared light and heavy swings: its combo in order, a heavy, a heavy
 // linked straight off the combo's last blow, a flying kick from a sprint, a
@@ -98,7 +121,9 @@ export type Move = {
   body?: boolean;
   // The limb that lands the blow, for checks of the pose.
   limb: "handR" | "handL" | "footR" | "footL";
-  // Sounds for the swing and for a blow that connects.
+  // The sound of the swing, else one by weapon, limb and weight (impacts.ts
+  // swingCue). A blow that connects sounds by what it struck (impactCue);
+  // `impact` adds a sound of its own to that, at the player.
   cue?: string;
   impact?: string;
   label?: string;
@@ -134,6 +159,11 @@ type Shot = {
   damage: number;
   // Damage to built pieces: a full draw hits no harder than a snap shot.
   wall?: number;
+  // For its sounds: the distance flown, and whether it has already whizzed
+  // past the player's ears or gone into water.
+  flown?: number;
+  passed?: boolean;
+  wet?: boolean;
 };
 // A line drawn for a few ticks. An arrow trace is an archer's arrow in
 // flight, drawn as a short shaft moving from one end to the other.
@@ -278,6 +308,9 @@ export class Combat {
   // Ticks left in which a released draw still looses once the bow is ready.
   queued = 0;
   bash = 0;
+  // An arrow left the string this tick: the draw ended in a shot, not a
+  // let-down.
+  private loosed = false;
   loose = "bowQuickShot";
   recoilTicks = 8;
   nockTicks = 0;
@@ -302,9 +335,14 @@ export class Combat {
   // Set by the debug tools to record every ray cast.
   rays?: [Point, Point][];
   notes: string[] = [];
-  cue(name: string, at?: Point, gain?: number) {
+  cue(name: string, at?: Point, gain?: number, pitch?: number) {
     if (this.cues.length < 64)
-      this.cues.push({ name, at: at && { x: at.x, y: at.y, z: at.z }, gain });
+      this.cues.push({
+        name,
+        at: at && { x: at.x, y: at.y, z: at.z },
+        gain,
+        ...(pitch !== undefined && { pitch }),
+      });
   }
   apply(perks: Perks) {
     this.perks = perks;
@@ -370,7 +408,7 @@ export class Combat {
       ),
     };
   }
-  damage({ target: t, amount, source, at }: Damage) {
+  damage({ target: t, amount, source, at, quiet }: Damage) {
     if (!t.hp) return;
     if (t.kind === "structure" && source)
       amount = Math.max(1, Math.round(amount * structureDamage[source]));
@@ -383,18 +421,19 @@ export class Combat {
     }
     t.flash = 8;
     this.hit = 8;
-    this.cue(
-      t.hp
-        ? "hit"
-        : t.note === "Glass shattered"
-          ? "glass"
-          : t.kind === "bot" || t.kind === "npc"
-            ? "down"
-            : t.kind === "structure"
-              ? "crumble"
-              : "break",
-      t.body,
-    );
+    if (!quiet || !t.hp)
+      this.cue(
+        t.hp
+          ? "hit"
+          : t.note === "Glass shattered"
+            ? "glass"
+            : t.kind === "bot" || t.kind === "npc"
+              ? "down"
+              : t.kind === "structure"
+                ? "crumble"
+                : "break",
+        t.body,
+      );
     let fallen = 0;
     if (!t.hp) {
       this.events.push({ type: "defeat", kind: t.kind, role: t.role });
@@ -430,7 +469,11 @@ export class Combat {
       set = melee ? movesets[w.name] : undefined;
     // A light attack straight after a parry is a riposte.
     this.riposting = this.riposteHit = melee && !heavy && this.riposte > 0;
-    if (this.riposting) this.riposte = 0;
+    if (this.riposting) {
+      this.riposte = 0;
+      // A blade drawn off the parried one rings as it goes.
+      if (w.name !== "Fists") this.cue("melee.schwing", p, 0.8);
+    }
     if (set) return this.perform(p, yaw, set, heavy);
     this.move = undefined;
     // The bow waits for the next arrow to be nocked. Its bash at an enemy
@@ -456,7 +499,8 @@ export class Combat {
     this.cooldown = Math.round(w.interval * (heavy ? 1.65 : 1));
     this.heavy = heavy;
     this.swing = heavy ? 24 : 12;
-    this.cue(melee ? (heavy ? "swingHeavy" : "whoosh") : "bow", p);
+    // The bow's release sounds below, by the strength of the draw.
+    if (melee) this.cue(heavy ? "swingHeavy" : "whoosh", p);
     p.facing = yaw;
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     if (melee) {
@@ -473,6 +517,9 @@ export class Combat {
     // A snap shot from the hip, or stronger, faster and further the longer
     // the string was drawn, up to a full draw.
     const r = release(this.draw);
+    const thrum = twang(r.k);
+    this.cue("bow", p, thrum.gain, thrum.pitch);
+    this.loosed = true;
     this.draw = 0;
     this.recoil = this.recoilTicks = r.recoil;
     this.loose = looseClip(p, r.k);
@@ -492,8 +539,10 @@ export class Combat {
     });
     if (r.k >= 0.5) this.notify("Full draw");
     // The next arrow is nocked straight away when there is one.
-    if (this.ammo.reserve)
+    if (this.ammo.reserve) {
       this.reload = this.nockTicks = Math.round(w.reload * this.perks.reload);
+      this.cue("bow.quiver", p, 0.8);
+    }
   }
   // The nearest enemy within a swipe of the bow, in front.
   private bowBash(p: Player, yaw: number) {
@@ -540,7 +589,13 @@ export class Combat {
   }
   // A melee blow parried: no damage, sparks and a clang where the weapons
   // met, and a moment in which the next light attack is a riposte.
-  deflect(p: Player, from: Point, who: string) {
+  // `arms` is what struck: the patrol's swords, or a dummy's straw arm.
+  deflect(
+    p: Player,
+    from: Point,
+    who: string,
+    arms: "steel" | "straw" = "steel",
+  ) {
     this.parried = true;
     this.deflected = deflectTicks;
     this.riposte = riposteTicks;
@@ -550,7 +605,7 @@ export class Combat {
       z: p.z + (from.z - p.z) * 0.4,
     };
     if (this.sparks.length < 8) this.sparks.push(at);
-    this.cue(this.weapon.name === "Fists" ? "deflect" : "clang", at);
+    this.cue(guardCue(this.weapon.name, true, arms), at);
     this.notify(who ? "Parried " + who + "  /  riposte!" : "Parry");
   }
   // A move from the weapon's set: the combo in order, unless the player is
@@ -600,7 +655,7 @@ export class Combat {
     this.blows = [...move.hits];
     this.cooldown = move.recover ?? Math.round(w.interval * (heavy ? 1.65 : 1));
     this.window = this.cooldown + 30;
-    this.cue(move.cue ?? (heavy ? "swingHeavy" : "whoosh"), p);
+    this.cue(move.cue ?? swingCue(w.name, move.limb, heavy), p);
     this.leapt = this.flew = false;
     this.touchdown = -1;
     this.entry = Math.hypot(p.vx, p.vz);
@@ -712,7 +767,16 @@ export class Combat {
         continue;
       const hit = this.cast(start, dir, range);
       if (hit.target === target) {
-        this.damage({ target, amount, source: "melee", at: hit.point });
+        // Heard where it lands, by what struck what.
+        const sound = this.impact(p, target);
+        this.cue(sound.name, hit.point, sound.gain);
+        this.damage({
+          target,
+          amount,
+          source: "melee",
+          at: hit.point,
+          quiet: true,
+        });
         struck = true;
       }
     }
@@ -721,6 +785,32 @@ export class Combat {
       this.notify("Riposte  -" + amount);
     }
     return struck;
+  }
+  // The sound of the blow under way landing on `t`: the move's limb and the
+  // weapon, how hard the move hits, and what the target is made of.
+  impact(p: Point, t: Target) {
+    const m = this.move,
+      agent = this.patrol?.agents.find((a) => a.target === t),
+      piece =
+        t.kind === "structure"
+          ? this.build.pieces.find((x) => x.target === t)
+          : undefined;
+    const material = materialOf({
+      kind: t.kind,
+      role: t.role,
+      note: t.note,
+      mat: piece?.mat,
+      // A man-at-arms takes a blow from in front on his shield, unless he
+      // is swinging or reeling.
+      shielded:
+        agent?.role === "Melee" &&
+        shieldFaces(agent.yaw, agent.pos, p, !!(t.windup || t.stun)),
+    });
+    return impactCue(
+      blowOf(this.weapon.name, m?.limb),
+      material,
+      heavyBlow(m?.clip, this.heavy || this.riposteHit),
+    );
   }
   // Damage everything within the radius, falling off with distance. A blast
   // that breaks a barrel sets that one off too.
@@ -825,7 +915,134 @@ export class Combat {
       if (Math.hypot(v.x, v.z) < 0.05) v.x = v.z = 0;
     }
   }
-  projectiles() {
+  // The sound of an arrow flying along `dir` (a unit vector) at `speed`
+  // striking `body`, a target's or the world's, at `at`.
+  arrowStrike(at: Point, dir: Point, speed: number, body?: Box, t?: Target) {
+    const agent = t && this.patrol?.agents.find((a) => a.target === t),
+      piece =
+        t?.kind === "structure"
+          ? this.build.pieces.find((x) => x.target === t)
+          : undefined,
+      from = { x: at.x - dir.x * 5, z: at.z - dir.z * 5 };
+    const struck: ArrowStruck = {
+      at,
+      box: body,
+      target: t && {
+        kind: t.kind,
+        role: t.role,
+        note: t.note,
+        mat: piece?.mat,
+        // A man-at-arms' shield takes an arrow from in front, unless he is
+        // swinging or reeling.
+        shielded:
+          agent?.role === "Melee" &&
+          shieldFaces(agent.yaw, agent.pos, from, !!(t.windup || t.stun)),
+      },
+    };
+    // Plate turns aside an arrow that meets it at a slant: off the side of
+    // the body, or steeply from above.
+    let glancing = Math.abs(dir.y) > 0.55;
+    if (body) {
+      const flat = Math.hypot(dir.x, dir.z) || 1,
+        off = Math.abs((at.x - body.x) * dir.z - (at.z - body.z) * dir.x);
+      glancing ||= off / flat / (Math.max(body.w, body.d) / 2) > 0.6;
+    }
+    this.cue(arrowCue(struck, glancing), at, Math.min(1, 0.4 + speed / 60));
+  }
+  // An archer's arrow reaching the player from `from`: a whizz on its way
+  // in, heard from its side, then the thunk of it striking (or the guard
+  // turning it).
+  arrowAtPlayer(from: Point, p: Player, blocked: boolean) {
+    const at = { x: p.x, y: p.y + p.height * 0.68, z: p.z },
+      d = Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z) || 1,
+      near = Math.min(2, d * 0.5);
+    this.cue("arrow.flyby", {
+      x: at.x + ((from.x - at.x) / d) * near,
+      y: at.y + ((from.y - at.y) / d) * near,
+      z: at.z + ((from.z - at.z) / d) * near,
+    });
+    if (!blocked) this.cue("arrow.player", at);
+    // A blade turns it with a glancing ring; a bow stave or a bracer takes
+    // it with a knock of wood.
+    else
+      this.cue(
+        this.weapon.name === "Sword" || this.weapon.name === "Dagger"
+          ? "arrow.glance"
+          : "arrow.wood",
+        at,
+        0.8,
+      );
+  }
+  // The bow's voice through a draw, from the ticks drawn before this one
+  // (`held`) and now: a creak of the limbs and string rising with the draw,
+  // a faint strain held at full draw that wavers once the arms tremble,
+  // and the creak falling away when a draw is let down without a shot.
+  private drawNoise(p: Player, held: number) {
+    const d = this.draw,
+      full = creak(1);
+    if (!d) {
+      if (held > snapTicks && !this.loosed && !this.queued)
+        this.cue("bow.ease", p, 0.6);
+    } else if (d < fullDraw) {
+      if (d % 5 === 1) {
+        const c = creak(drawn(d));
+        this.cue("bow.creak", p, c.gain, c.pitch);
+      }
+    } else if (d <= trembleAfter) {
+      if ((d - fullDraw) % 14 === 0)
+        this.cue("bow.strain", p, 0.45, full.pitch);
+    } else if (d % 5 === 0)
+      this.cue(
+        "bow.tremble",
+        p,
+        0.5,
+        full.pitch * (1 + 0.06 * Math.sin(d * 0.9)),
+      );
+  }
+  // An arrow flying from its origin to `to` this tick: a whizz if it passes
+  // close by the player's head once it is well clear of the bow, and a
+  // plop where it goes into water.
+  private arrowNoise(a: Shot, to: Point, p?: Player) {
+    const o = a.origin,
+      d = { x: to.x - o.x, y: to.y - o.y, z: to.z - o.z },
+      step = Math.hypot(d.x, d.y, d.z);
+    a.flown = (a.flown ?? 0) + step;
+    if (p && !a.passed && a.flown > 5 && step > 0) {
+      const ear = { x: p.x, y: p.y + p.height * 0.92, z: p.z },
+        k = Math.min(
+          1,
+          Math.max(
+            0,
+            ((ear.x - o.x) * d.x + (ear.y - o.y) * d.y + (ear.z - o.z) * d.z) /
+              (step * step),
+          ),
+        ),
+        near = { x: o.x + d.x * k, y: o.y + d.y * k, z: o.z + d.z * k },
+        miss = Math.hypot(near.x - ear.x, near.y - ear.y, near.z - ear.z);
+      if (miss < 3) {
+        a.passed = true;
+        this.cue("arrow.flyby", near, 1 - miss / 4);
+      }
+    }
+    if (a.wet) return;
+    const w = waters.find(
+      (w) =>
+        o.y >= w.surface &&
+        to.y < w.surface &&
+        Math.abs(to.x - w.x) < w.w / 2 &&
+        Math.abs(to.z - w.z) < w.d / 2,
+    );
+    if (w) {
+      a.wet = true;
+      const k = (o.y - w.surface) / Math.max(1e-6, o.y - to.y);
+      this.cue("arrow.water", {
+        x: o.x + d.x * k,
+        y: w.surface,
+        z: o.z + d.z * k,
+      });
+    }
+  }
+  projectiles(p?: Player) {
     this.traces = this.traces.filter((e) => --e.life > 0);
     this.bombs = this.bombs.filter((b) => {
       this.roll(b);
@@ -836,9 +1053,14 @@ export class Combat {
       return false;
     });
     this.arrows = this.arrows.filter((a) => {
-      const v = a.velocity;
-      const length = Math.min(Math.hypot(v.x, v.y, v.z) / 60, a.remaining);
-      const hit = this.cast(a.origin, unit({ x: 0, y: 0, z: 0 }, v), length);
+      const v = a.velocity,
+        speed = Math.hypot(v.x, v.y, v.z);
+      const length = Math.min(speed / 60, a.remaining);
+      const dir = unit({ x: 0, y: 0, z: 0 }, v);
+      const hit = this.cast(a.origin, dir, length);
+      this.arrowNoise(a, hit.point, p);
+      if (hit.body && !a.wet)
+        this.arrowStrike(hit.point, dir, speed, hit.body, hit.target);
       if (hit.target)
         this.damage({
           target: hit.target,
@@ -846,6 +1068,8 @@ export class Combat {
             hit.target.kind === "structure" ? (a.wall ?? a.damage) : a.damage,
           source: "shot",
           at: hit.point,
+          // The arrow sounds by what it struck, above.
+          quiet: true,
         });
       a.origin = hit.point;
       v.y -= 9.81 / 60;
@@ -871,7 +1095,9 @@ export class Combat {
     ] as const)
       if (this[k]) this[k]--;
     if (!this.swing) this.riposting = this.riposteHit = false;
-    this.projectiles();
+    this.projectiles(p);
+    this.loosed = false;
+    const held = this.draw;
     // Blasts hurt the player on the tick they go off.
     this.blasts = this.blasts.filter((b) => {
       if (b.life === 14) {
@@ -911,6 +1137,7 @@ export class Combat {
       this.pulling = false;
       this.queued = 0;
       this.blows = [];
+      this.drawNoise(p, held);
     } else {
       this.land(p, yaw);
       if (tap("KeyG")) {
@@ -937,12 +1164,15 @@ export class Combat {
       const w = this.weapon,
         a = this.ammo;
       // The bow nocks its next arrow by itself whenever it is empty.
-      if (w.mode === "arrow" && !a.loaded && a.reserve && !this.reload)
+      if (w.mode === "arrow" && !a.loaded && a.reserve && !this.reload) {
         this.reload = this.nockTicks = Math.round(w.reload * this.perks.reload);
+        this.cue("bow.quiver", p, 0.8);
+      }
       if (this.reload && !--this.reload) {
         const add = Math.min(w.capacity - a.loaded, a.reserve);
         a.loaded += add;
         a.reserve -= add;
+        if (add && w.mode === "arrow") this.cue("bow.nock", p, 0.7);
       }
       const melee = w.mode === "melee",
         bow = w.mode === "arrow";
@@ -981,6 +1211,7 @@ export class Combat {
           if (!this.cooldown) this.attack(p, yaw, pitch, eye, false);
         } else this.pulling = true;
       }
+      if (bow || held) this.drawNoise(p, held);
       // A guard opens with the parry window, unless the last one missed
       // moments ago: then it is a plain block from the start.
       const was = this.guard;
@@ -1060,7 +1291,7 @@ export class Combat {
       const guard = this.guard && facing;
       if (guard && this.parrying) {
         t.stun = 125;
-        this.deflect(p, t.body, "");
+        this.deflect(p, t.body, "", "straw");
         continue;
       }
       if (guard) {
@@ -1069,7 +1300,13 @@ export class Combat {
       }
       const damage = guard ? 4 : 20;
       p.health = Math.max(0, p.health - damage);
-      this.cue(guard ? "block" : "hurt", p);
+      // A dummy's straw arm meeting the guard, or a cuff on the jerkin.
+      if (guard) this.cue(guardCue(this.weapon.name, false, "straw"), p);
+      else {
+        const sound = impactCue("fist", playerMaterial);
+        this.cue(sound.name, p, sound.gain);
+        this.cue("hurt", p);
+      }
       this.notify(guard ? "Block  -4 HP" : "Hit  -20 HP");
     }
     this.patrol?.step(p, yaw);

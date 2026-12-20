@@ -1,3 +1,22 @@
+# Bow and arrow sounds
+
+- Drawing: a glove rub and first creak on draw, then creak grains every 5 ticks whose pitch and level rise with draw progress, a faint strain at full draw, a wavering creak while trembling, and a falling creak when a draw is let down without a shot.
+- Release: a string snap, limb thump and beating string thrum with a fletching whoosh, heavier and lower for a full draw. The quiver rattle follows as the next arrow comes out, then a nock click.
+- Arrows: a flyby whoosh with a falling pitch when an arrow passes within 3 m of the player, and impacts by material (src/sound.ts `arrowMaterial`, reusing the melee `materialOf`): flesh, cloth, leather, mail, plate (a ricochet glance when off-centre or steep), wood and shields (thock plus a shaft "boing"), straw, stone (the shaft snaps), earth, metal, water (a plop) and glass. An enemy arrow at the player gets a flyby from the archer's side and a close thunk, or a glance or wood knock when blocked.
+
+Not heard by anyone: all melee and bow sounds were checked by offline renders (WAVs in tests/scratch/sfx and tests/scratch/sfx-bow, git-ignored) and unit tests, not in the browser. The draw creak is deliberately quiet and may need raising. Enemy arrows hit instantly, so their flyby is synthesised just before the hit; archers never miss.
+
+# Melee impact sounds
+
+- A melee blow that lands is heard at the point it struck, chosen by what struck it (fist, kick, sword or dagger, from the move's limb and the weapon) and what it struck (src/impacts.ts `materialOf`): Guard mail, Elite plate, Archer leather, man-at-arms gambeson, townsfolk cloth, the hero leather, training dummies and archery butts straw, barrels wood, the glass pane glass, built pieces wood, stone or metal. A man-at-arms takes a blow from within 60 degrees in front on his shield unless he is winding up or reeling. Enemies do not block in the game, so the shield only changes the sound, not the damage.
+- Sounds (all generated, 30 recipes in impacts.ts): punches a glove slap over a thud (drier on leather, a crunch for hooks, uppercuts, haymakers and hammer fists); kicks a deeper boot thump, heavier for spinning, flying, axe and side kicks; fists and boots on mail or plate a dull, quieter knock; a kick on a shield or a barrel a wooden boom. Blades: a thwack and wet tear on cloth and flesh, a snap on leather, a rattle of rings on mail, a bright clang with a decaying inharmonic ring on plate, a thock and splinter crack on a shield, a soft thump and rustle on straw, and wood, stone and metal versions. Each layer of each sound moves its pitch by its own random amount every play (the per-layer `vary`), on top of the usual detune.
+- The plain "hit" no longer plays under a melee blow (`quiet` on `damage`); kills still sound. The moves' old `impact: "punch"` and `"stab"`, which played at the player, are gone; the plunge keeps its slam.
+- Guard: a parry with the sword is a brighter, longer clang with a scrape; a block is a duller, shorter steel-on-steel; the dagger has lighter versions of both; fists keep the forearm slap and block. Against a dummy's straw arm a blade sounds straw. A riposte starts with a rising schwing. A patrol sword that gets through adds a cut on the hero's jerkin to the hurt sound.
+- Swings: the dagger's light moves whip, fists puff, kicks rush lower; the sword's swishes are unchanged.
+- Tests: tests/unit/impacts.test.ts (the material table, the choice of sound for every blow on every material, guards, swings, and every recipe rendered offline by tools/render.ts: audible, bounded, dying away, a parry rings longer and brighter than a block, plate longer than mail, a kick deeper than a punch). To listen: `node --experimental-transform-types --import ./tools/asset-pipeline/resolve.mjs tools/sfx.ts` writes WAVs (each sound three times) to tests/scratch/sfx/, or open /tools/sounds.html on the dev server.
+
+Not checked by ear: the levels against the rest of the mix in play, the shield sound in a real fight.
+
 # Blink burst, foot-placed gaits, roof feet, smooth flying kick and air kick
 
 - Blink: at the arrival point, streaks and mist rush inward for 0.12 s around a growing core, then a flash, an expanding ring and outward wisps; the figure grows back from a thin streak with a slight overshoot (src/blinkLook.ts, effects.ts). The vanish point gets a small inward burst only when the camera is over 3 m from it, because the camera jumps to the destination. The blink sound is an inward rush then a burst. Gameplay is unchanged.

@@ -55,7 +55,6 @@ export function kick(
     ...kickTiming[name],
     body: true,
     limb: foot[name],
-    impact: "punch",
     // The flying kicks hold the speed they are carried at until the feet
     // are down again; off a sprint the take-off follows a planted stride.
     ...(name === "flyingKick"

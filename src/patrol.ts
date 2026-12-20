@@ -3,6 +3,7 @@ import type { Player, Point } from "./controller";
 import { box } from "./world";
 import { Navigation, type Node } from "./navigation";
 import { staggerTicks } from "./archery";
+import { guardCue, impactCue, playerMaterial } from "./impacts";
 
 type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite";
 type State =
@@ -335,12 +336,25 @@ export class Patrol {
           arrow: true,
         });
         c.cue("bow", a.pos);
+        // The arrow sounds by the cover it strikes.
+        c.arrowStrike(
+          hit.point,
+          pt(
+            (aim.x - from.x) / length,
+            (aim.z - from.z) / length,
+            (aim.y - from.y) / length,
+          ),
+          40,
+          hit.body,
+          hit.target,
+        );
         c.damage({
           target: hit.target,
           // A war arrow, a little lighter than the player's.
           amount: 35,
           source: "shot",
           at: hit.point,
+          quiet: true,
         });
         return;
       }
@@ -374,7 +388,20 @@ export class Patrol {
     }
     const damage = blocked ? 3 : a.profile.damage;
     p.health = Math.max(0, p.health - damage);
-    c.cue(blocked ? "block" : "hurt", p);
+    // A sword met by the guard rings by what met it; one that gets through
+    // cuts the jerkin as well as hurting.
+    const sword = a.role !== "Archer";
+    if (sword && blocked) c.cue(guardCue(c.weapon.name, false), p);
+    else {
+      if (sword) {
+        const cut = impactCue("blade", playerMaterial);
+        c.cue(cut.name, p, cut.gain);
+      } else {
+        // An arrow whizzes in and thunks home, or is turned by the guard.
+        c.arrowAtPlayer(pt(a.pos.x, a.pos.z, a.pos.y + 1.4), p, !!blocked);
+      }
+      c.cue(blocked ? "block" : "hurt", p);
+    }
     c.notify(a.role + "  -" + damage + " HP");
   }
   private walk(a: Agent, p: Player) {

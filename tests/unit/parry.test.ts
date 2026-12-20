@@ -131,7 +131,7 @@ it("blocks a late guard for reduced damage and stamina", () => {
   expect(p.health).toBe(97);
   expect(p.stamina).toBe(88);
   expect(agent.staggered).toBe(0);
-  expect(names).toContain("block");
+  expect(names).toContain("melee.block.steel");
   expect(c.riposte).toBe(0);
 });
 it("takes the full blow with no guard", () => {

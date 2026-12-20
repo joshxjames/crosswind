@@ -54,8 +54,9 @@ export function voice(
     const t0 = at + (l.delay ?? 0),
       attack = l.attack ?? 0.004,
       t1 = t0 + attack + l.decay,
-      from = l.from * detune,
-      to = (l.to ?? l.from) * detune;
+      shift = detune * (l.vary ? 1 + (Math.random() * 2 - 1) * l.vary : 1),
+      from = l.from * shift,
+      to = (l.to ?? l.from) * shift;
     const fade = ctx.createGain();
     fade.gain.setValueAtTime(0.0001, t0);
     fade.gain.linearRampToValueAtTime(l.gain * level, t0 + attack);
@@ -320,8 +321,14 @@ export function createAudio(initial: Volumes) {
         out,
         ctx.currentTime,
         cue.gain ?? 1,
-        // Footsteps and impacts vary a little so repeats do not drone.
-        cue.at ? 0.94 + Math.random() * 0.12 : 1,
+        // Footsteps and impacts vary a little so repeats do not drone. A
+        // cue that sets its own pitch (a bow creaking up with the draw)
+        // wavers less, so the rise still reads.
+        cue.pitch !== undefined
+          ? cue.pitch * (0.98 + Math.random() * 0.04)
+          : cue.at
+            ? 0.94 + Math.random() * 0.12
+            : 1,
       );
       if (last && panner) last.onended = () => panner.disconnect();
     },

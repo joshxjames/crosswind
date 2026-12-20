@@ -44,7 +44,6 @@ export const jab: Move = {
   damage: 0.8,
   recover: 12,
   limb: "handL",
-  impact: "punch",
 };
 export const cross: Move = {
   clip: "fistCross",
@@ -53,7 +52,6 @@ export const cross: Move = {
   damage: 1,
   recover: 15,
   limb: "handR",
-  impact: "punch",
 };
 export const hook: Move = {
   clip: "fistHook",
@@ -62,7 +60,6 @@ export const hook: Move = {
   damage: 1.15,
   recover: 17,
   limb: "handL",
-  impact: "punch",
 };
 export const uppercut: Move = {
   clip: "fistUppercut",
@@ -71,7 +68,6 @@ export const uppercut: Move = {
   damage: 1.7,
   recover: 22,
   limb: "handR",
-  impact: "punch",
   label: "Uppercut",
 };
 export const roundhouse: Move = {
@@ -84,7 +80,6 @@ export const roundhouse: Move = {
   body: true,
   limb: "footR",
   cue: "swingHeavy",
-  impact: "punch",
   label: "Roundhouse kick",
 };
 export const haymaker: Move = {
@@ -95,7 +90,6 @@ export const haymaker: Move = {
   recover: 28,
   body: true,
   limb: "handR",
-  impact: "punch",
   label: "Haymaker",
 };
 export const backfist: Move = {
@@ -107,7 +101,6 @@ export const backfist: Move = {
   recover: 28,
   body: true,
   limb: "handR",
-  impact: "punch",
   label: "Spinning back fist",
 };
 export const frontKick: Move = {
@@ -119,7 +112,6 @@ export const frontKick: Move = {
   recover: 27,
   body: true,
   limb: "footR",
-  impact: "punch",
   label: "Front kick",
 };
 export const hammer: Move = {
@@ -132,7 +124,6 @@ export const hammer: Move = {
   slam: 5,
   body: true,
   limb: "handR",
-  impact: "punch",
   label: "Hammer fist",
 };
 // Kicks from the shared set. In the combo a low kick to the thigh takes

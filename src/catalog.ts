@@ -80,6 +80,8 @@ export type SoundCue = {
   name: string;
   at?: { x: number; y: number; z: number };
   gain?: number;
+  // Plays the whole sound higher or lower: 1 as written.
+  pitch?: number;
 };
 export const pickups = [
   { slot: 2, x: -21, z: -16.4 },

@@ -49,8 +49,7 @@ export const stab: Move = {
   damage: 0.8,
   recover: 10,
   limb: "handR",
-  cue: "whoosh",
-  impact: "stab",
+  cue: "melee.whip",
 };
 export const slash: Move = {
   clip: "daggerSlash",
@@ -59,7 +58,6 @@ export const slash: Move = {
   damage: 1,
   recover: 12,
   limb: "handR",
-  impact: "stab",
 };
 export const backhand: Move = {
   clip: "daggerBackhand",
@@ -68,7 +66,6 @@ export const backhand: Move = {
   damage: 1.1,
   recover: 12,
   limb: "handR",
-  impact: "stab",
 };
 export const gut: Move = {
   clip: "daggerGut",
@@ -77,7 +74,6 @@ export const gut: Move = {
   damage: 1.7,
   recover: 17,
   limb: "handR",
-  impact: "stab",
   label: "Gut stab",
 };
 export const double: Move = {
@@ -89,7 +85,6 @@ export const double: Move = {
   lunge: 4.5,
   body: true,
   limb: "handR",
-  impact: "stab",
   label: "Lunging double stab",
 };
 export const spin: Move = {
@@ -101,7 +96,6 @@ export const spin: Move = {
   recover: 21,
   body: true,
   limb: "handR",
-  impact: "stab",
   label: "Spinning slash",
 };
 export const drop: Move = {
@@ -114,7 +108,6 @@ export const drop: Move = {
   slam: 7,
   body: true,
   limb: "handR",
-  impact: "stab",
   label: "Drop stab",
 };
 // Kicks from the shared set, held to the dagger's guard.
