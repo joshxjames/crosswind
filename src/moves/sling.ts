@@ -18,8 +18,9 @@ export const sling: { [name: string]: Source } = {
   // The bow goes on over the head. The bow hand lifts it high in front and
   // carries it up over the head, string forward, while the left arm rises
   // so the bow drops over the head and that arm together; by the hand-over
-  // (0.6) the hand behind the right shoulder lets it settle across the
-  // body, and both arms come down.
+  // (0.6) the hand, high behind the right shoulder and in by the head on
+  // the upper limb, lets it settle steeply across the body, and both arms
+  // come down.
   bowSling: {
     seconds: 0.3,
     keys: [
@@ -53,7 +54,7 @@ export const sling: { [name: string]: Source } = {
         chest: [6, -8],
         spine: [2, -3],
         head: [12, -6],
-        armR: [-150, -12, 26],
+        armR: [-150, -12, 20],
         foreR: [-130],
         armL: [-104, 0, -22],
         foreL: [-34],
@@ -113,9 +114,10 @@ export const sling: { [name: string]: Source } = {
       at(1, free),
     ],
   },
-  // The dagger into its sheath behind the right hip: the hand reaches back
-  // and down, the chest turning a little to it, slides the blade home and
-  // comes away. Drawn, the hand goes back for it and brings it round.
+  // The dagger into its sheath on the right hip: the hand goes down the
+  // side to the hilt, the elbow out and a little back, the chest leaning a
+  // touch to it, slides the blade home and comes away. Drawn, the hand goes
+  // down for it and brings it up and round.
   daggerSheathe: {
     seconds: 0.26,
     keys: [
@@ -127,25 +129,25 @@ export const sling: { [name: string]: Source } = {
         foreL: [-30],
       }),
       at(0.42, {
-        chest: [4, 12],
-        spine: [2, 4],
-        armR: [30, 10, 24],
-        foreR: [-76],
-        armL: [-14, 0, -8],
-        foreL: [-34],
+        chest: [2, 6, 4],
+        spine: [1, 2, 2],
+        armR: [12, 4, 26],
+        foreR: [-56],
+        armL: [-10, 0, -8],
+        foreL: [-32],
       }),
       at(0.74, {
-        chest: [3, 10],
-        spine: [1, 3],
-        armR: [34, 8, 22],
-        foreR: [-62],
-        armL: [-10, 0, -8],
+        chest: [2, 5, 4],
+        spine: [1, 2, 2],
+        armR: [14, 4, 24],
+        foreR: [-46],
+        armL: [-8, 0, -8],
         foreL: [-30],
       }),
       at(0.88, {
-        chest: [1, 4],
-        armR: [16, 0, 14],
-        foreR: [-40],
+        chest: [1, 3],
+        armR: [10, 0, 14],
+        foreR: [-36],
         armL: [-4, 0, -6],
         foreL: [-26],
       }),

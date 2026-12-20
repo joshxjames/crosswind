@@ -34,7 +34,7 @@ import {
   characterDetail,
   createCharacter,
 } from "./character";
-import { outfits } from "./figure";
+import { figureGeometry, outfits } from "./figure";
 import { createModelCharacter, loadCharacterModel } from "./characterModel";
 import { modelRig } from "./characterRig";
 import { Animator } from "./animator";
@@ -58,7 +58,9 @@ import {
   type Vec,
 } from "./skeleton";
 import { backMount } from "./sling";
-import { sheathHands } from "./holster";
+import { fitSheaths, sheathHands } from "./holster";
+import { baldric } from "./baldric";
+import { figureSurface, modelSurface } from "./surface";
 // A placement in character space, carried into the world with the figure.
 function worldMount(
   m: { at: Vec; turn: Quat },
@@ -78,7 +80,7 @@ function worldMount(
 }
 import { buildVisuals } from "./buildVisuals";
 import { patrolVisuals } from "./patrolVisuals";
-import { combatVisuals } from "./combatVisuals";
+import { combatVisuals, strapMesh } from "./combatVisuals";
 import { bots, crates } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
@@ -486,6 +488,26 @@ export async function create(
   // hand on the nock.
   const bowForm = new BowForm();
   atmosphere.cast(hero.mesh);
+  // The sheaths fitted to the hero's own body, and the sword's baldric laid
+  // on it (src/holster.ts, src/baldric.ts).
+  const worn = ranger
+    ? modelSurface(ranger.model, rig, ["hood"])
+    : figureSurface(rig, figureGeometry(rig, outfits.hero));
+  const fits = fitSheaths(worn, rig);
+  // The generated hero wears it under the cloak.
+  const strapOn = ranger
+    ? worn
+    : figureSurface(
+        rig,
+        figureGeometry(rig, { ...outfits.hero, cloak: undefined }),
+      );
+  const strap = strapMesh(
+    scene,
+    hero.mesh,
+    baldric(strapOn, fits.plane, fits.sword.band),
+    paint,
+  );
+  atmosphere.cast(strap);
   const mount = { x: 0, y: 0, z: 0, tilt: 0, weight: 0 };
   // Graphics quality: shadows, grass, resolution, sky lighting and the
   // post-processing chain (ambient occlusion, shafts, bloom, grading).
@@ -847,7 +869,8 @@ export async function create(
         combat.sling.weapon === "bow" ? undefined : combat.sling.weapon;
       const free = !gripping && !p.tr.action && !p.tr.grip;
       const sheathing =
-        blade && sheathHands(rig, pose, blade, free ? combat.sling.pos : 0);
+        blade &&
+        sheathHands(rig, pose, blade, free ? combat.sling.pos : 0, fits);
       hero.apply(pose);
       // Fingers close round a held weapon and a handhold, and rest loosely
       // otherwise.
@@ -885,7 +908,9 @@ export async function create(
         sheath: sheathing && {
           blade: worldMount(sheathing.blade, facing, origin, figure),
           seat: worldMount(sheathing.sheath, facing, origin, figure),
+          band: fits.sword.band,
         },
+        strap,
       };
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);

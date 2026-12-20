@@ -46,7 +46,13 @@ const file = (name: string, dir = models) =>
 // An imported model, skinned into the rest pose: its inverse bind
 // matrices take the T-pose to the unrotated rest, so every bone of a
 // vertex agrees on where it is at rest.
-export function modelBody(name: string, dir?: string): Body {
+// `wear` names the optional pieces skinned in with the body (the hood by
+// default).
+export function modelBody(
+  name: string,
+  dir?: string,
+  wear: string[] = ["hood"],
+): Body {
   const model = parseModel(file(name + ".glb", dir));
   const rig = modelRig(model);
   const rest: Vec[] = [],
@@ -56,7 +62,7 @@ export function modelBody(name: string, dir?: string): Body {
     locals: Vec[] = [],
     fingers: number[] = [];
   for (const p of model.primitives) {
-    if (p.group !== "body" && p.group !== "hood") continue;
+    if (p.group !== "body" && !wear.includes(p.group)) continue;
     const first = rest.length;
     for (const k of p.indices) triangles.push(first + k);
     for (let i = 0; i < p.positions.length / 3; i++) {

@@ -12,10 +12,11 @@ import {
 import { move, spawn, type Player } from "../../src/controller";
 import { box, solids, type Box } from "../../src/world";
 import { strips } from "../../src/holds";
-import { leap, mantling, swing } from "../../src/traversal";
+import { leap, leapFeet, mantleFeet, mantling } from "../../src/traversal";
 import { Animator } from "../../src/animator";
 import {
   ankleHeight,
+  footToe,
   gripHands,
   handCurl,
   ledgeGrip,
@@ -231,53 +232,107 @@ it("hooks every figure's fingers over the corner of the ledge, hanging and pulli
       expect(checked).toBeGreaterThan(20);
     }
 }, 60000);
-it("pins the stepping foot flat on the ledge through the push", () => {
+it("walks the feet up the wall, toes on the face, then stands them on the ledge", () => {
   for (const { name, rig } of figures)
     for (const tall of [12, 3]) {
-      const [on, off] = (tall === 3 ? mantling : leap).plant,
-        spots: Vec[] = [];
+      const plan = tall === 3 ? mantleFeet : leapFeet,
+        ankle = ankleHeight(rig),
+        spots: Vec[][] = plan.map(() => []);
+      let both = 0;
       climb(rig, tall, (p, pose, k) => {
-        if (k < on + 0.02 || k > off - 0.08) return;
         const s = solve(rig, pose),
-          foot = p.tr.grip!.move!.leg < 0 ? index.LeftFoot : index.RightFoot;
-        spots.push(world(p, s.at[foot]));
-        // Flat: the foot's own up is the world's up.
-        expect(rotate(s.turn[foot], [0, 1, 0])[1], name).toBeGreaterThan(0.995);
+          m = p.tr.grip!.move!;
+        const feet = plan.map((q) => {
+          const side = m.leg * q.leg < 0 ? -1 : 1;
+          return side < 0 ? index.LeftFoot : index.RightFoot;
+        });
+        plan.forEach((q, i) => {
+          if (k < q.on + 0.02 || k > (q.off > 1 ? 1 : q.off - 0.06)) return;
+          const foot = feet[i],
+            at = world(p, s.at[foot]),
+            up = rotate(s.turn[foot], [0, 1, 0]),
+            toe = world(
+              p,
+              s.at[foot].map(
+                (v, j) =>
+                  v + rotate(s.turn[foot], [0, -ankle, footToe * rig.scale])[j],
+              ) as Vec,
+            );
+          spots[i].push(at);
+          const what = `${name} ${tall} m plant ${i} at ${k.toFixed(2)}`;
+          if (!q.ledge) {
+            // Tipped up, the sole to the face and the toes on it, the
+            // ankle where the plan sets it below the hold.
+            expect(up[2], what).toBeLessThan(-0.9);
+            expect(toe[2], what).toBeGreaterThan(95.98);
+            expect(toe[2], what).toBeLessThanOrEqual(96);
+            expect(at[1], what).toBeCloseTo(3 - q.drop! * rig.scale, 2);
+          } else {
+            // Flat on the ledge at the ankle's own height.
+            expect(up[1], what).toBeGreaterThan(0.995);
+            expect(at[1], what).toBeCloseTo(3 + ankle, 2);
+            if (tall === 3) expect(at[2], what).toBeGreaterThan(96.05);
+            else {
+              // On the strip, the toes to the face and the heel out over
+              // its edge.
+              expect(toe[2], what).toBeGreaterThan(95.97);
+              expect(toe[2], what).toBeLessThanOrEqual(96);
+              expect(at[2], what).toBeLessThan(96 - stripDepth);
+            }
+          }
+        });
+        // Both feet on the ledge before the spring for the next.
+        if (tall === 12 && k > leap.stand && k < leap.plant[1] - 0.02) {
+          both++;
+          for (const foot of [index.LeftFoot, index.RightFoot])
+            expect(world(p, s.at[foot])[1], name).toBeCloseTo(3 + ankle, 2);
+        }
       });
-      expect(spots.length, name).toBeGreaterThan(20);
-      // Stood on the top of the ledge, at the ankle's own height.
-      for (const v of spots) {
-        expect(v[1], name).toBeCloseTo(3 + ankleHeight(rig), 2);
-        for (let a = 0; a < 3; a++)
-          expect(Math.abs(v[a] - spots[0][a]), name).toBeLessThan(0.005);
-      }
-      // On the strip, out from the face; on a top, in over the edge.
-      if (tall === 3) expect(spots[0][2]).toBeGreaterThan(96.05);
-      else {
-        expect(spots[0][2]).toBeGreaterThan(96 - stripDepth);
-        expect(spots[0][2]).toBeLessThan(96);
-      }
+      if (tall === 12) expect(both, name).toBeGreaterThan(20);
+      // Each foot stays where it was set while it bears the body.
+      spots.forEach((list, i) => {
+        expect(list.length, `${name} ${tall} plant ${i}`).toBeGreaterThan(2);
+        for (const v of list)
+          for (let a = 0; a < 3; a++)
+            expect(Math.abs(v[a] - list[0][a]), name).toBeLessThan(0.005);
+      });
     }
 }, 60000);
-it("swings the hips aside for the knee, then pushes slowly through the middle", () => {
-  const xs: number[] = [],
-    ys: number[] = [],
-    ks: number[] = [];
-  const m = climb(makeRig(), 12, (p, _, k) => {
-    xs.push(p.x);
-    ys.push(p.y);
-    ks.push(k);
-  });
-  const at = (k: number) => ks.findIndex((v) => v >= k);
-  // Away from the stepping leg as its knee comes up, back over the foot
-  // by the push.
-  expect((xs[at(0.2)] - 100) * m.leg).toBeCloseTo(-swing, 2);
-  expect(Math.abs(xs[at(leap.plant[1])] - 100)).toBeLessThan(0.01);
-  // The push is slowest early on, as the weight comes onto the foot,
-  // and quickest just before it straightens.
-  const rate = (a: number, b: number) =>
-    (ys[at(b)] - ys[at(a)]) / (at(b) - at(a));
-  expect(rate(leap.plant[0], 0.4)).toBeLessThan(0.5 * rate(0.5, 0.6));
+it("pushes the hips out from the wall as the feet walk up it, then pushes slowly", () => {
+  for (const tall of [12, 3]) {
+    const zs: number[] = [],
+      hips: number[] = [],
+      ys: number[] = [],
+      ks: number[] = [];
+    let hang = 0;
+    const rig = makeRig();
+    climb(
+      rig,
+      tall,
+      (p, pose, k) => {
+        zs.push(p.z);
+        ys.push(p.y);
+        ks.push(k);
+        hips.push(p.z + solve(rig, pose).at[index.Hips][2]);
+      },
+      (p, pose) => (hang = p.z + solve(rig, pose).at[index.Hips][2]),
+    );
+    const at = (k: number) => ks.findIndex((v) => v >= k);
+    const feet = tall === 3 ? mantleFeet : leapFeet;
+    // Both feet on the wall: the body out from its hang on the arms,
+    // the hips 10 to 30 cm further from the face, never into it.
+    for (let i = at(feet[1].on); i < at(feet[1].off - 0.02); i++) {
+      expect(zs[i]).toBeLessThan(95.64 - 0.06);
+      expect(hang - hips[i]).toBeGreaterThan(0.1);
+      expect(hang - hips[i]).toBeLessThan(0.3);
+    }
+    for (const z of zs.slice(0, at(0.6))) expect(z).toBeLessThan(95.64 + 1e-9);
+    // The push is slowest early on, as the weight comes onto the foot.
+    const on = (tall === 3 ? mantling : leap).plant[0],
+      rate = (a: number, b: number) =>
+        (ys[at(b)] - ys[at(a)]) / (at(b) - at(a));
+    expect(rate(on, on + 0.06)).toBeLessThan(0.75 * rate(on + 0.14, on + 0.22));
+  }
 });
 it("keeps every part of the body out of the ledge through the climb", () => {
   // The joints and points along every bone, for the reference figure and
@@ -299,6 +354,20 @@ it("keeps every part of the body out of the ledge through the climb", () => {
               where = `${b} at ${k.toFixed(2)}`;
             }
           }
+        // And the toes, from each ankle.
+        for (const foot of [index.LeftFoot, index.RightFoot]) {
+          const t = rotate(solve(rig, pose).turn[foot], [
+              0,
+              -0.5 * ankleHeight(rig),
+              footToe * rig.scale,
+            ]),
+            v = world(p, s[foot].map((x, i) => x + t[i]) as Vec);
+          const deep = Math.max(...boxes.map((x) => inside(x, v)));
+          if (deep > worst) {
+            worst = deep;
+            where = `toes ${foot} at ${k.toFixed(2)}`;
+          }
+        }
       });
       expect(worst, `${name} ${tall} m: ${where}`).toBeLessThan(0.02);
     }

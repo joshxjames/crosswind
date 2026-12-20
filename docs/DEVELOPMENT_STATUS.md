@@ -1,3 +1,12 @@
+# Wall-walk mantle, stand before the storey jump, fitted sheaths and baldric, steeper bow
+
+- Mantle (src/traversal.ts, src/clips.ts `mantleUp`, 132 ticks, was 102): from the hang the feet walk up the wall face (step 1 low at 0.12, step 2 higher at 0.25, soles to the wall, pinned while loaded), the hips move 10–30 cm out from the wall on near-straight arms, the third step puts a foot on the top at 0.44, then the slow push, the other foot follows. The side hip swing is gone.
+- Step up a storey (src/moves/climb.ts `stepUp`, 168 ticks, was 96): two wall steps, a foot onto the strip, the push, both feet on the strip from 0.62 (ball of the foot on a 12 cm strip, heel over the edge), a crouch, then both feet spring off and the hands catch the next hold. Holds under 2 m apart (`storeyGap`) use a quick reach instead. Reach and stamina are unchanged. A seam hold (a box flush under another) is treated as a strip, so the feet stand 12 cm out in the air there.
+- Sheaths (src/surface.ts, src/holster.ts `fitSheaths`, src/baldric.ts): each figure's skinned surface is built at load, the sword scabbard is laid along the back at the flattest lean (27–33°) and pinned to the skin, and a 3.4 cm baldric runs from the scabbard over the right shoulder, across the chest to the left waist and back, skinned with the body's weights. The dagger hangs upright on the right hip (tilted 12°, tip back) from a belt hanger. While a blade is sheathed the arms swing a little wider to pass it. Median gaps 1–3.5 cm; the worst is 7 cm over the lumbar hollow of the female models, where a straight scabbard cannot follow. The forearms brush the dagger hilt on 1–2 frames of the run cycle.
+- Worn bow (src/sling.ts `slungBow`): 27° from vertical (was 36.5°), the upper limb 4–5 cm beside the hood on the rangers.
+
+Not checked in play by a person.
+
 # Literature run curves, slow foot-mantle climb, hands on the ledge, weapons worn while running, pauldron weights
 
 - Run (src/locomotion.ts): jog, run and sprint now follow published joint curves through the whole stride (Mann & Hagy 1980; Novacheck 1998; Heiderscheit 2011; Schache 2011; Dorn 2012; Miyashiro 2019; Clark 2020; table above `gaits`): stance share, touchdown thigh/knee/shank, stance knee yield, toe-off extension, thigh-lift and knee-fold peaks and timing. Thigh RMS against the reference fell from 14–16° to 3–7°, knee from 8–14° to 4–8°; foot slip fell about 30%. Stance dorsiflexion (34–37°) is still above the 20–30° band.

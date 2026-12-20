@@ -165,24 +165,28 @@ export function slingBlend(pos: number) {
 }
 
 // Where the slung bow rides, in the chest's frame for the 1.81 m reference
-// figure: worn across the body, the head and the left arm through it. The
-// string runs diagonally down the front of the chest from over the right
-// shoulder to the left hip and the stave lies diagonally across the back,
-// the top limb arching over the right shoulder and the bottom one round the
-// left side under the arm. A strung bow is not deep enough to go round a
-// chest, so worn like this it bends a little further (`flex`, on the depth
-// from the grip to the string) and the chest pushes the string out into a
-// shallow V (`bulge`, its apex `apex` along the string from the middle),
-// which then lies on the chest instead of through it. Set against the
+// figure: worn across the body, the head and the left arm through it, in
+// the steep carry: the top limb standing up close beside the head, a few
+// centimetres clear of the hood or the hair, and the bottom one down to the
+// left hip. The string runs down the front of the chest from beside the
+// neck to the left hip and the stave down the back from behind the right
+// ear, round the left side under the arm. A strung bow is not deep enough
+// to go round a chest, so worn like this it bends a little further (`flex`,
+// on the depth from the grip to the string) and the chest pushes the
+// string out into a shallow V (`bulge`, its apex `apex` along the string
+// from the middle), which then lies on the chest instead of through it.
+// Set against the
 // skinned meshes of every figure (tests/unit/sling.test.ts).
 export const slungBow = {
   // The string's apex: across from the chest joint (+ right), up from it,
   // and out in front of it, metres.
-  across: -0.03,
+  across: -0.06,
   lift: -0.13,
   front: 0.155,
-  // Degrees the bow leans from upright, its top limb to the right.
-  tilt: 36.5,
+  // Degrees the bow leans from upright, its top limb to the right: steep
+  // enough that the top limb rides by the head rather than out past the
+  // shoulder.
+  tilt: 27,
   flex: 1.34,
   bulge: 0.12,
   apex: -0.05,

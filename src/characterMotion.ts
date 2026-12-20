@@ -27,9 +27,14 @@ import {
   footing,
   gapOf,
   leap,
+  leapFeet,
+  mantleFeet,
   mantling,
+  reach as shortReach,
   shimmyPhase,
+  storeyGap,
   type Move,
+  type Plant,
 } from "./traversal";
 
 // Translate gameplay state into animation requests. Read-only on gameplay.
@@ -59,9 +64,9 @@ export class PlayerDriver {
       pitch,
     };
     // A climbing move plays its own clip, led by the side the move names,
-    // at the progress of the move: the leap up by its leading hand, the
-    // rest by the stepping leg. Reaching for a caught hold looks like
-    // hanging.
+    // at the progress of the move, by the stepping leg: a step up a storey,
+    // or a short reach to a hold close above. Reaching for a caught hold
+    // looks like hanging.
     const move = p.tr.grip?.move;
     if (move) {
       const right = move.leg > 0;
@@ -71,7 +76,9 @@ export class PlayerDriver {
             ? "MantleRight"
             : "Mantle"
           : (move.kind === "up"
-              ? "Leap"
+              ? gapOf(move) < storeyGap
+                ? "Climb"
+                : "Leap"
               : move.kind === "shimmy"
                 ? "Shimmy"
                 : "ClimbDown") + (right ? "Right" : "Left");
@@ -404,7 +411,12 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
       shift = m.leg * length * smoothstep(u) - body;
       lift = handLift * Math.sin(Math.PI * u);
     } else if (m) {
-      const phases = m.kind === "up" ? leap : descent,
+      const phases =
+          m.kind === "down"
+            ? descent
+            : gapOf(m) < storeyGap
+              ? shortReach
+              : leap,
         lead = m.kind === "down" ? side === m.leg : side === -m.leg;
       const [off, on] =
         m.kind === "mantle"
@@ -416,8 +428,9 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
         h = m.release;
         w = Math.min(1, (off - k) / fade);
       } else if (k >= on) {
+        // A leap up catches hard and quick.
         h = m.grab;
-        w = Math.min(1, (k - on) / fade);
+        w = Math.min(1, (k - on) / (m.kind === "up" ? fade / 2 : fade));
       } else w = 0;
       // The hands stay where they hold while the body sways under them.
       if (m.kind !== "down")
@@ -455,7 +468,8 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
     placed = true;
   }
   if (m && m.kind !== "shimmy") {
-    stepFoot(rig, pose, p, m, wall);
+    if (m.kind === "down") stepFoot(rig, pose, p, m, wall);
+    else climbFeet(rig, pose, p, m, wall);
     // A free hand reaching up past the face keeps out of the wall.
     const below = top - p.y;
     for (const hand of [index.LeftHand, index.RightHand]) {
@@ -609,76 +623,182 @@ export const ankleHeight = (rig: Rig) =>
 // How far the planted foot is from the middle of the body, to the side of
 // the stepping leg, as it is set down: out under the hand on that side.
 export const footWide = 0.16;
-// The stepping foot on a climbing move stands on a ledge while it is
-// planted: stepping up, on the ledge the hands start on, from leap.plant[0]
-// until it pushes off; going down, on the lower ledge, from
-// descent.plant[0] until it slips off; over the top, on the top beside the
-// hands from mantling.plant[0] until the body stands over it. It makes its
-// way there from the move's lift, set flat and turned out, eases off at
-// the end, and lets go early should the hip get out of the leg's reach.
-// Once down it stays where it was set while the body sways and rises over
-// it. The knee bends out to the side, clear of the wall. A short reach
-// between holds close together leaves the feet to the clip.
+// Climbing down, the stepping foot stands on the lower ledge from
+// descent.plant[0] until it slips off at descent.plant[1], on the strip
+// just out from the face, set flat and turned out along it. It makes its
+// way there from descent.lift, eases off at the end, and lets go early
+// should the hip get out of the leg's reach or below the foot. Once down
+// it stays where it was set while the body sways and sinks over it. The
+// knee bends out to the side, clear of the wall.
 function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
   const g = p.tr.grip!,
     k = m.tick / m.ticks,
-    phases = m.kind === "up" ? leap : m.kind === "down" ? descent : mantling,
-    [on, off] = phases.plant,
+    [on, off] = descent.plant,
     fade = 0.06,
     side = m.leg < 0 ? -1 : 1,
     foot = side < 0 ? index.LeftFoot : index.RightFoot,
     hip = side < 0 ? index.LeftUpperLeg : index.RightUpperLeg,
-    // On a top the foot stands in from the edge; on a strip, out on it.
-    over = m.kind === "mantle",
-    out = over ? wall + footIn : wall - footBack,
-    h = m.kind === "down" ? m.grab : m.release;
+    out = wall - footBack;
   const ankle = ankleHeight(rig),
-    spot = toLocal(p, p.x + g.x * out, h + ankle, p.z + g.z * out);
+    target = toLocal(p, p.x + g.x * out, m.grab + ankle, p.z + g.z * out);
   // To the side, pinned where it was set while the body sways.
-  spot[0] =
+  target[0] =
     side * footWide * rig.scale -
     ((p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x);
-  // On its way to the ledge from lift, then on it until off. Going up the
-  // foot rises clear of the corner, out from it, before it comes in over
-  // it, so it never cuts through the ledge.
-  const u = Math.min(1, Math.max(0, (k - phases.lift) / (on - phases.lift)));
-  let target = spot,
-    coming = smoothstep(u);
-  if (m.kind !== "down" && u < 1) {
-    const back = over ? wall - footClear : wall - stripDepth - footClear,
-      clear = toLocal(
-        p,
-        p.x + g.x * back,
-        h + ankle + footClear,
-        p.z + g.z * back,
-      );
-    clear[0] = spot[0];
-    const into = smoothstep(Math.max(0, (u - 0.6) / 0.4));
-    target = clear.map((v, i) => v + (spot[i] - v) * into) as Vec;
-    coming = smoothstep(Math.min(1, u / 0.6));
-  }
-  const timed = Math.min(coming, (off - k) / fade);
+  const u = Math.min(1, Math.max(0, (k - descent.lift) / (on - descent.lift)));
+  const timed = Math.min(smoothstep(u), (off - k) / fade);
   if (timed <= 0) return;
   const at = solve(rig, pose).at[hip],
     // Thigh and shin: 0.84 m on the reference figure.
     leg = length(rig.offsets[foot - 1]) + length(rig.offsets[foot]),
     distance = Math.hypot(...target.map((v, i) => v - at[i]));
-  // Going down the hip stays above the foot: below it the foot slips off.
-  const above = m.kind === "down" ? (at[1] - target[1] - 0.12) / 0.1 : 1;
+  // The hip stays above the foot: below it the foot slips off.
+  const above = (at[1] - target[1] - 0.12) / 0.1;
   const fits = k < on ? 1 : Math.min((leg - 0.02 - distance) / 0.06, above);
-  const w = Math.min(timed, fits) * (over ? 1 : footing(gapOf(m)));
+  const w = Math.min(timed, fits) * footing(gapOf(m));
   if (w <= 0) return;
-  // The knee out to the side, clear of the wall; over a top it rides up
-  // above the edge.
-  const pole: Vec = over ? [side * 0.5, 0.8, 0.4] : [side * 0.8, 0.3, 0.5];
-  reach(rig, pose, foot, target, pole, w);
-  // Flat on the ledge, the toes turned out: along a strip, part way on a
-  // top.
+  reach(rig, pose, foot, target, [side * 0.8, 0.3, 0.5], w);
+  // Flat on the ledge, the toes turned out along the strip.
   const s = solve(rig, pose),
-    flat = euler(0, side * (over ? footTurn[1] : footTurn[0])),
+    flat = euler(0, side * footTurn[0]),
     turn = nlerp(s.turn[foot], flat, Math.min(1, w));
   pose.q[foot] = multiply(conjugate(s.turn[foot - 1]), turn);
 }
+// The feet on a step up a storey or a pull over the top, as leapFeet and
+// mantleFeet in traversal.ts plan them. On the wall the foot is tipped up,
+// toes up and the sole against the face, the toes pressing on it; on a
+// strip it stands flat, the toes to the wall and the heel out over the
+// edge; on a top, flat and in over the edge. Each stays where it was set,
+// whatever the body does over it, until it is taken off; between two spots
+// it swings out from the wall and up clear of the corner, and before its
+// first and after its last it eases from and back to the clip. It lets go
+// should the hip get out of the leg's reach. A short reach between holds
+// close together leaves the feet to the clip.
+function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
+  if (m.kind === "up" && gapOf(m) < storeyGap) return;
+  const g = p.tr.grip!,
+    k = m.tick / m.ticks,
+    over = m.kind === "mantle",
+    plan = over ? mantleFeet : leapFeet,
+    scale = rig.scale,
+    ankle = ankleHeight(rig),
+    fade = 0.05,
+    // How far the body has gone along the wall since the move began.
+    drift = (p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x;
+  // A spot in wall terms: to the side, its height, and how far out from
+  // the face (negative over a top), with the foot's turn.
+  const place = (q: Plant, side: number) => {
+    let y: number, d: number, turn: Quat;
+    if (!q.ledge) {
+      turn = euler(-wallTilt, side * 8);
+      const toe = rotate(turn, [0, -ankle, footToe * scale]);
+      y = m.release - (q.drop ?? 1) * scale;
+      d = toe[2] + 0.005;
+    } else if (over) {
+      turn = euler(0, side * footTurn[1]);
+      y = m.release + ankle;
+      d = -(q.in ?? footIn);
+    } else {
+      turn = euler(0, side * toeOut);
+      y = m.release + ankle;
+      d = 0.015 + footToe * scale * Math.cos((toeOut * Math.PI) / 180);
+    }
+    return { x: side * (q.ledge ? 0.12 : 0.13) * scale, y, d, turn };
+  };
+  const local = (at: { x: number; y: number; d: number }) => {
+    const out = wall - at.d,
+      v = toLocal(p, p.x + g.x * out, at.y, p.z + g.z * out);
+    v[0] = at.x - drift;
+    return v;
+  };
+  for (const leg of [1, -1]) {
+    const side = (m.leg < 0 ? -1 : 1) * leg,
+      foot = side < 0 ? index.LeftFoot : index.RightFoot,
+      hip = side < 0 ? index.LeftUpperLeg : index.RightUpperLeg,
+      plants = plan.filter((q) => q.leg === leg);
+    const i = plants.findIndex((q) => k < q.off),
+      q = plants[i < 0 ? plants.length - 1 : i],
+      prev = i > 0 ? plants[i - 1] : undefined,
+      at = place(q, side),
+      s0 = solve(rig, pose);
+    let target = local(at),
+      turn = at.turn,
+      w = 1;
+    const planted = i >= 0 && k >= q.on;
+    if (i < 0) w = 1 - smoothstep(Math.min(1, (k - q.off) / fade));
+    else if (prev && k < q.lift)
+      // Taken off the last spot, back to the clip until it lifts again.
+      [target, turn, w] = [
+        local(place(prev, side)),
+        place(prev, side).turn,
+        1 - smoothstep(Math.min(1, (k - prev.off) / fade)),
+      ];
+    else if (k < q.lift) w = 0;
+    else if (!planted) {
+      // On its way, from the last spot or from where the clip has it: out
+      // from the wall and in square to it, or up over the corner of the
+      // ledge and down onto it.
+      const u = smoothstep((k - q.lift) / (q.on - q.lift)),
+        from =
+          prev && q.lift <= prev.off + 1e-6
+            ? place(prev, side)
+            : {
+                x: s0.at[foot][0] + drift,
+                y: p.y + s0.at[foot][1],
+                d: wall - s0.at[foot][2],
+                turn: s0.turn[foot],
+              },
+        lift = swingClear * scale,
+        c1 = q.ledge
+          ? {
+              y: Math.max(from.y, at.y - lift),
+              d: Math.max(from.d, at.d) + 0.8 * lift,
+            }
+          : { y: from.y, d: from.d + lift * 0.5 },
+        c2 = q.ledge
+          ? { y: at.y + lift, d: Math.max(at.d, over ? 0.12 : 0) + 0.06 }
+          : { y: at.y, d: at.d + lift * 0.5 },
+        bez = (a: number, b: number, c: number, e: number) =>
+          (1 - u) ** 3 * a +
+          3 * u * (1 - u) ** 2 * b +
+          3 * u * u * (1 - u) * c +
+          u ** 3 * e;
+      target = local({
+        x: from.x + (at.x - from.x) * u,
+        y: bez(from.y, c1.y, c2.y, at.y),
+        d: bez(from.d, c1.d, c2.d, at.d),
+      });
+      turn = nlerp(from.turn, at.turn, smoothstep(Math.min(1, u * 1.3)));
+    }
+    if (w <= 0) continue;
+    const leg0 = length(rig.offsets[foot - 1]) + length(rig.offsets[foot]),
+      distance = Math.hypot(...target.map((v, j) => v - s0.at[hip][j]));
+    if (planted) w = Math.min(w, (leg0 - 0.004 - distance) / 0.03);
+    if (w <= 0) continue;
+    // The knee out to the side on the wall, clear of it; up over a foot
+    // above the hip, and forward and out once the hip is over it.
+    const high = Math.min(1, Math.max(0, (s0.at[hip][1] - target[1]) / 0.5)),
+      pole: Vec = !q.ledge
+        ? [side * 0.8, 0.5, 0.15]
+        : [
+            side * (0.4 + 0.4 * high),
+            1 - 0.8 * high,
+            (over ? 0.4 : 0.25) + 0.2 * high,
+          ];
+    reach(rig, pose, foot, target, pole, Math.min(1, w));
+    const s = solve(rig, pose),
+      set = nlerp(s.turn[foot], turn, Math.min(1, w));
+    pose.q[foot] = multiply(conjugate(s.turn[foot - 1]), set);
+  }
+}
+// How far a foot on the wall is tipped up from flat, in degrees; how far
+// from the ankle its toes reach, in metres on the reference figure; how far
+// a foot standing on a strip turns out from the wall; and how far out from
+// the wall and above the higher spot a swinging foot's path bows.
+export const wallTilt = 75,
+  footToe = 0.22,
+  toeOut = 12,
+  swingClear = 0.32;
 // How far out from the corner and above the ledge a foot coming up to it
 // passes before it comes in over it.
 export const footClear = 0.12;

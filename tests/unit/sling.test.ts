@@ -9,7 +9,7 @@ import {
   slungBow,
   type SlingInput,
 } from "../../src/sling";
-import { bodies } from "./bodyVolume";
+import { figureBody, modelBody, skin } from "./bodyVolume";
 import { segment, trunk as torso } from "./torsoDepth";
 import { Combat, restoreRange } from "../../src/combat";
 import { bowSlot, ids } from "../../src/inventory";
@@ -154,10 +154,12 @@ it("hands the bow from the palm to the back without a jump", () => {
 });
 
 // The slung bow against each figure's skinned body as it runs: worn across
-// the body, the string lying on the chest and the stave outside the back,
-// the head and the left arm through the bow and the right arm not, nothing
-// passing through the head or a swinging arm.
-it("is worn across the body, string on the chest and head and arm through", () => {
+// the body in the steep carry, the string lying on the chest and the stave
+// outside the back, the head and the left arm through the bow and the right
+// arm not, the top limb up close beside the head without touching it or a
+// swinging arm. Each figure in what it wears on its head: the hood, or the
+// hair, beard and buns of the townsfolk.
+it("is worn steeply across the body, string on the chest and head and arm through", () => {
   const b = slungBow;
   // The bow as it is worn, in its own frame: the flexed limbs from tip to
   // tip through the grip, and the string from each tip to its apex.
@@ -192,13 +194,29 @@ it("is worn across the body, string on the chest and head and arm through", () =
     const str = apex[2] + (-b.brace * b.flex - apex[2]) * u;
     return z < stave && z > str;
   };
-  for (const body of bodies()) {
+  for (const body of [
+    modelBody("ranger"),
+    modelBody("rangerf"),
+    modelBody("peasant", undefined, ["hair", "beard"]),
+    modelBody("peasantf", undefined, ["hair"]),
+    modelBody("peasantf", undefined, ["buns"]),
+    figureBody(),
+  ]) {
     const animator = new Animator(body.rig),
-      imported = body.name !== "procedural";
+      imported = body.name !== "procedural",
+      hooded = body.name.startsWith("ranger");
+    // The head and what is worn on it: the vertices the head bone carries.
+    const crown = body.rest.flatMap((_, i) => {
+      let best = 0;
+      for (let k = 1; k < 4; k++)
+        if (body.weights[i * 4 + k] > body.weights[i * 4 + best]) best = k;
+      return body.joints[i * 4 + best] === index.Head ? [i] : [];
+    });
     let inside = -1,
       off = 0,
       stave = -1,
       head = Infinity,
+      near = Infinity,
       arm = Infinity;
     for (let f = 0; f < 100; f++) {
       // Standing for the first frames, the arms hanging, then running.
@@ -220,8 +238,22 @@ it("is worn across the body, string on the chest and head and arm through", () =
       for (const p of strings) inside = Math.max(inside, trunk.depth(p));
       off = Math.min(off, trunk.depth(world(apex)));
       for (const p of limbs) stave = Math.max(stave, trunk.depth(p));
+      // Steep: the bow leans 22 to 32 degrees from upright seen from
+      // behind, standing and running.
+      const axis = rotate(m.turn, [0, 1, 0]);
+      const lean = (Math.atan2(Math.abs(axis[0]), axis[1]) * 180) / Math.PI;
+      expect(lean, body.name).toBeGreaterThan(22);
+      expect(lean, body.name).toBeLessThan(32);
+      expect(axis[0], body.name).toBeGreaterThan(0);
       const top: Vec = [...s.at[index.Head]];
       top[1] += 0.14;
+      const hair = crown.map((i) => skin(body, s, i));
+      for (const p of [...limbs, ...strings])
+        for (const h of hair)
+          near = Math.min(
+            near,
+            Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]),
+          );
       for (const p of [...limbs, ...strings]) {
         head = Math.min(head, segment(p, s.at[index.Head], top));
         for (const [a, c] of [
@@ -233,8 +265,10 @@ it("is worn across the body, string on the chest and head and arm through", () =
           arm = Math.min(arm, segment(p, s.at[a], s.at[c]));
       }
       // The body up through the neck and the left arm go through the bow
-      // (the arm hanging at the side: running, its hand swings up above the
-      // bow's lower limb); the right arm and the legs do not.
+      // (the arm hanging at the side, down to the fingers: the bow's lower
+      // limb now rides steeply by the hip, so it is the hand that is in the
+      // loop; running, the hand swings up above the lower limb); the right
+      // arm and the legs do not.
       const goes = (...chain: Vec[]) =>
         chain.slice(1).some((v, i) => through(m, chain[i], v));
       const j = (...bones: number[]) => bones.map((k) => s.at[k]);
@@ -245,11 +279,16 @@ it("is worn across the body, string on the chest and head and arm through", () =
       expect(
         goes(...j(index.Spine, index.Chest, index.Neck, index.Head), top),
       ).toBe(true);
-      if (standing)
+      if (standing) {
+        const [elbow, wrist] = j(index.LeftLowerArm, index.LeftHand);
+        const along = wrist.map((v, i) => v - elbow[i]),
+          reach = (0.15 * body.rig.scale) / Math.hypot(...along);
+        const fingers = wrist.map((v, i) => v + along[i] * reach) as Vec;
         expect(
-          goes(...j(index.LeftUpperArm, index.LeftLowerArm, index.LeftHand)),
+          goes(...j(index.LeftUpperArm, index.LeftLowerArm), wrist, fingers),
           body.name,
         ).toBe(true);
+      }
       expect(
         goes(...j(index.RightUpperArm, index.RightLowerArm, index.RightHand)),
         body.name,
@@ -259,16 +298,20 @@ it("is worn across the body, string on the chest and head and arm through", () =
     }
     expect(head, body.name).toBeGreaterThan(0.12);
     expect(arm, body.name).toBeGreaterThan(0.04);
+    // Close by the head but clear of it: the nearest of the bow within a
+    // few centimetres of the hood (or the hair), and never on it.
+    expect(near, body.name).toBeGreaterThan(hooded ? 0.03 : 0.02);
+    expect(near, body.name).toBeLessThan(hooded ? 0.08 : 0.1);
     if (!imported) continue;
     // On the chest, not in it: the string's deepest point no more than a
     // fold of cloth in, its apex resting on the chest within a few
     // centimetres.
-    expect(inside, body.name).toBeLessThan(0.02);
-    expect(off, body.name).toBeGreaterThan(-0.06);
+    expect(inside, body.name).toBeLessThan(0.017);
+    expect(off, body.name).toBeGreaterThan(-0.07);
     // The stave outside the back and the shoulder.
     expect(stave, body.name).toBeLessThan(0.002);
   }
-});
+}, 30_000);
 
 // The sling in play, through the combat tick.
 beforeEach(restoreRange);

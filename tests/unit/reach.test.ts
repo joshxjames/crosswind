@@ -120,4 +120,5 @@ it("gives every building in the world ledges within reach", () => {
     solids.push(...all);
   }
   expect(failed).toEqual([]);
-});
+  // Every building is climbed to the top, a storey at a time.
+}, 20000);

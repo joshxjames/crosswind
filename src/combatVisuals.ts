@@ -6,6 +6,7 @@ import {
   PhysicsShapeType,
   Quaternion,
   TransformNode,
+  VertexData,
   type Material,
   type Scene,
   type Mesh,
@@ -25,9 +26,142 @@ import {
 } from "./skeleton";
 import { bowPlacement, slingBlend, slungApex, slungBow } from "./sling";
 import { fist, sheaths, type Blade } from "./holster";
+import type { baldric } from "./baldric";
 import { assetInfo } from "./assets";
 import { bowString } from "./archery";
 import { signal as heraldry } from "./materials";
+
+// The sword's scabbard and the dagger's sheath, worn whenever the blade
+// is in hand: dark leather over a wooden core, from the mouth to the
+// point along +Z as the blade lies in it (src/holster.ts), with an iron
+// locket round the mouth and a chape on the point. The scabbard has a
+// leather band where the baldric holds it low down (`band`, set as it is
+// worn); the dagger's sheath hangs from the belt by a short leather strap
+// up the hip from a band round its locket. Three draws each.
+export function sheathMesh(
+  scene: Scene,
+  blade: Blade,
+  paint: (colour: string) => Material,
+) {
+  const k = sheaths[blade],
+    root = new TransformNode(blade + "Sheath", scene);
+  const oval = (
+    name: string,
+    length: number,
+    wide: number,
+    deep: number,
+    z: number,
+    narrow = wide,
+  ) => {
+    const m = MeshBuilder.CreateCylinder(
+      name,
+      {
+        height: length,
+        diameterTop: narrow,
+        diameterBottom: wide,
+        tessellation: 10,
+      },
+      scene,
+    );
+    // Along +Z, flattened across the blade: its depth along the sheath's Y.
+    m.rotation.x = Math.PI / 2;
+    m.scaling.z = deep / wide;
+    m.position.z = z;
+    return m;
+  };
+  const body = oval(
+    blade + "Scabbard",
+    k.length,
+    k.width,
+    k.thick,
+    k.guard + k.length / 2,
+    k.width * 0.55,
+  );
+  body.material = paint("#3b2a1d");
+  const locket = oval(
+    blade + "Locket",
+    0.05,
+    k.width * 1.12,
+    k.thick * 1.25,
+    k.guard + 0.025,
+  );
+  const chape = oval(
+    blade + "Chape",
+    0.08,
+    k.width * 0.62,
+    k.thick,
+    k.guard + k.length + 0.035,
+    0.004,
+  );
+  const iron = Meshes.MergeMeshes([locket, chape], true)!;
+  iron.material = paint("#57534c");
+  // Leather: a band below the locket, and the low band or the hanger.
+  const bands = [
+    oval(blade + "Band", 0.028, k.width * 1.1, k.thick * 1.35, k.guard + 0.07),
+  ];
+  let low: Mesh | undefined;
+  if (blade === "sword") {
+    low = oval(blade + "LowBand", 0.034, k.width * 0.98, k.thick * 1.4, 0);
+    low.material = paint("#4a3324");
+  } else {
+    // Up the side of the hip between the sheath and the body, to the belt.
+    const hanger = MeshBuilder.CreateBox(
+      blade + "Hanger",
+      { width: 0.026, height: 0.004, depth: 0.1 },
+      scene,
+    );
+    hanger.position.set(0, -k.thick / 2 - 0.003, k.guard + 0.03);
+    bands.push(hanger);
+  }
+  const leather = Meshes.MergeMeshes(bands, true)!;
+  leather.material = paint("#4a3324");
+  for (const m of [body, iron, leather, low])
+    if (m) {
+      m.parent = root;
+      m.isPickable = false;
+    }
+  root.setEnabled(false);
+  return Object.assign(root, {
+    // Where the baldric holds the scabbard, metres down from the mouth.
+    band(at: number) {
+      if (low) low.position.z = k.guard + at;
+    },
+  });
+}
+// The baldric's strap (src/baldric.ts), skinned to the figure's skeleton so
+// it moves with the body as the clothing does.
+export function strapMesh(
+  scene: Scene,
+  figure: Mesh,
+  geometry: ReturnType<typeof baldric>,
+  paint: (colour: string) => Material,
+) {
+  const m = new Meshes("baldric", scene);
+  const data = new VertexData();
+  data.positions = geometry.positions;
+  data.indices = geometry.indices;
+  data.matricesIndices = geometry.joints;
+  data.matricesWeights = geometry.weights;
+  const normals: number[] = [];
+  VertexData.ComputeNormals(geometry.positions, geometry.indices, normals);
+  data.normals = normals;
+  data.applyToMesh(m);
+  // Seen from both sides, as it turns over the shoulder.
+  const leather = paint("#4a3324").clone("baldric");
+  if (leather) {
+    leather.backFaceCulling = false;
+    if ("twoSidedLighting" in leather) leather.twoSidedLighting = true;
+  }
+  m.material = leather;
+  m.skeleton = figure.skeleton;
+  m.numBoneInfluencers = 4;
+  m.parent = figure.parent;
+  m.isPickable = false;
+  // The bind-pose bounds do not follow the figure.
+  m.alwaysSelectAsActiveMesh = true;
+  m.setEnabled(false);
+  return m;
+}
 
 const gold = "#ffac37",
   aqua = "#24dcc2";
@@ -160,59 +294,10 @@ export function combatVisuals(
     straight ??= findString();
     straight?.setEnabled(!bent);
   }
-  // The sword's scabbard and the dagger's sheath, worn whenever the blade
-  // is in hand: dark leather over a wooden core, from the mouth to the
-  // point along +Z as the blade lies in it, with an iron locket round the
-  // mouth and a chape on the point. Three draws each.
-  const sheathMeshes = (blade: Blade) => {
-    const k = sheaths[blade],
-      root = new TransformNode(blade + "Sheath", scene);
-    const body = MeshBuilder.CreateCylinder(
-      blade + "Scabbard",
-      {
-        height: k.length,
-        diameterTop: k.width * 0.55,
-        diameterBottom: k.width,
-        tessellation: 8,
-      },
-      scene,
-    );
-    body.material = paint("#3b2a1d");
-    // Along +Z from the mouth, flattened across the blade.
-    body.rotation.x = Math.PI / 2;
-    body.scaling.z = k.thick / k.width;
-    body.position.z = k.guard + k.length / 2;
-    const locket = MeshBuilder.CreateCylinder(
-      blade + "Locket",
-      { height: 0.05, diameter: k.width * 1.12, tessellation: 8 },
-      scene,
-    );
-    locket.rotation.x = Math.PI / 2;
-    locket.scaling.z = (k.thick * 1.25) / (k.width * 1.12);
-    locket.position.z = k.guard + 0.025;
-    const chape = MeshBuilder.CreateCylinder(
-      blade + "Chape",
-      {
-        height: 0.08,
-        diameterTop: 0.004,
-        diameterBottom: k.width * 0.62,
-        tessellation: 8,
-      },
-      scene,
-    );
-    chape.rotation.x = Math.PI / 2;
-    chape.scaling.z = k.thick / (k.width * 0.62);
-    chape.position.z = k.guard + k.length + 0.035;
-    const iron = Meshes.MergeMeshes([locket, chape], true)!;
-    iron.material = paint("#57534c");
-    for (const m of [body, iron]) {
-      m.parent = root;
-      m.isPickable = false;
-    }
-    root.setEnabled(false);
-    return root;
+  const worn = {
+    sword: sheathMesh(scene, "sword", paint),
+    dagger: sheathMesh(scene, "dagger", paint),
   };
-  const worn = { sword: sheathMeshes("sword"), dagger: sheathMeshes("dagger") };
   // The bow's turn against the palm while it is held, to carry it with the
   // hand as the hand takes it over the head.
   let palmHold: Quat | undefined;
@@ -354,7 +439,11 @@ export function combatVisuals(
       sheath?: {
         blade: { at: Point; turn: Quat };
         seat: { at: Point; turn: Quat };
+        // Where the baldric holds the scabbard down from its mouth.
+        band?: number;
       };
+      // The baldric, worn with the sword's scabbard.
+      strap?: TransformNode;
     },
   ) => {
     resources.forEach((parts, i) =>
@@ -408,7 +497,9 @@ export function combatVisuals(
     for (const [name, m] of Object.entries(worn)) {
       const on = !!sheath && name === blade;
       m.setEnabled(on);
+      if (name === "sword") palm.strap?.setEnabled(on);
       if (on) {
+        m.band(sheath.band ?? 0.4);
         const { at, turn } = sheath.seat;
         m.position.set(at.x, at.y, at.z);
         m.scaling.setAll(palm.scale ?? 1);
