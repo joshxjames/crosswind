@@ -1,4 +1,5 @@
 import { plantCover, coverStatus, opportunity } from "./stealth";
+import { promptText } from "./takedown";
 import { Survey, districtSpawn, landmarks } from "./district";
 import { fixture as nearFixture, surface } from "./traversal";
 import { installProps, resetProps, stepProps } from "./props";
@@ -38,7 +39,7 @@ import { capture, restore, type Run } from "./checkpoint";
 import { Vault, browserStore, notices } from "./save";
 import { board, standing, trackerText } from "./missionHud";
 import { cityMap } from "./cityMap";
-import { Patrol } from "./patrol";
+import { Patrol, trainingStart } from "./patrol";
 import { bowSlot, ids, installSites, sites } from "./inventory";
 import { packScreen } from "./packScreen";
 import { materials, plans } from "./building";
@@ -358,7 +359,8 @@ async function launch() {
       combat.patrol = new Patrol(combat, true);
     }
     if (stealthStart) {
-      p.z = -7.25;
+      p.x = trainingStart.x;
+      p.z = trainingStart.z;
       yaw = Math.PI;
       pitch = 0.18;
       combat.bag[2].owned = true;
@@ -1412,13 +1414,11 @@ async function launch() {
     guide.hidden =
       !active || !patrol || build.active || !pack.root.hidden || expanded;
     if (patrol && !guide.hidden) {
-      const opening = opportunity(patrol, p, yaw);
       const spotted = patrol.agents.some(
         (a) => a.target.hp && a.role !== "Civilian" && a.visible,
       );
       guide.textContent = [
         spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
-        opening ? keymap.label("takedown") + " " + opening.label : "",
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : keymap.label("distract") + " Distract",
@@ -1462,7 +1462,17 @@ async function launch() {
         : combat.kills === 3
           ? "Range clear - " + keymap.label("reset") + " to restart"
           : "";
-    const ask = keymap.relabel(fixture || drop || "");
+    // An open takedown takes the prompt over anything else at hand, under
+    // the key it is bound to, as combat takes it: not in build mode or
+    // while carrying.
+    const opening =
+      patrol && active && !build.active && !p.tr.carry && pack.root.hidden
+        ? opportunity(patrol, p, yaw)
+        : undefined;
+    const ask = opening
+      ? promptText(keymap.label("takedown"), opening.label)
+      : keymap.relabel(fixture || drop || "");
+    prompt.classList.toggle("takedown", !!opening);
     prompt.hidden = !active || !ask || !pack.root.hidden;
     if (ask && prompt.textContent !== ask) prompt.textContent = ask;
     const carried = resources(combat),

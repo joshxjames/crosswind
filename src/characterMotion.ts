@@ -22,6 +22,7 @@ import {
 } from "./skeleton";
 import { solids, type Box } from "./world";
 import { holds as holdsOf } from "./holds";
+import { drawnProud } from "./drawnRelief";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
 import { slingUpper } from "./sling";
 import { victimMotion } from "./takedown";
@@ -494,7 +495,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   }
   if (m && m.kind !== "shimmy") {
     if (m.kind === "down") stepFoot(rig, pose, p, m, wall);
-    else climbFeet(rig, pose, p, m, wall);
+    else climbFeet(rig, pose, p, m, wall, slabs);
   }
   // A hand not wholly on the hold, reaching for it or free, keeps out of
   // the wall and the ledge strips standing out from it, and so do the feet
@@ -521,7 +522,13 @@ export const limbClear = {
   shin: 0.07,
   forearm: 0.05,
 };
-type Spot = { at: Vec; r: number };
+// A spot on the sole of a foot sits its round above the sole, however
+// far below the ankle the figure's sole is; over a top it stands on it
+// rather than being pushed out of it. One `tipped` counts only while the
+// foot is tipped up, on the wall or swinging past an edge.
+type Spot = { at: Vec; r: number; sole?: boolean; tipped?: boolean };
+// The round of the front of the knee, in the shin's frame.
+const kneeCap: Spot = { at: [0, 0.03, 0.05], r: 0.07 };
 const handSpots: Spot[] = [
   { at: [0, 0, 0], r: 0.035 },
   { at: [0, -0.05, 0], r: 0.03 },
@@ -532,24 +539,49 @@ const footSpots: Spot[] = [
   { at: [0, 0, 0], r: 0.03 },
   { at: [0, -0.015, 0.19], r: 0.015 },
   { at: [0, -0.01, -0.05], r: 0.025 },
+  // The sole, under the ball of the foot and the toes.
+  { at: [0, 0, 0.08], r: 0.02, sole: true },
+  { at: [0, 0, 0.19], r: 0.02, sole: true },
+  { at: [-0.035, 0, 0.18], r: 0.025, sole: true, tipped: true },
+  { at: [0.035, 0, 0.18], r: 0.025, sole: true, tipped: true },
 ];
 // The face a gripped wall shows the body, in character space: the face of
 // every box flush with the gripped one and level with the body, from the
 // bottom to the top of each, with the storey strips standing out from it.
-type Slab = { face: number; lo: number; hi: number };
+// On a box's face the dressing drawn on it (src/drawnRelief.ts) stands
+// `proud` of it: how far, at most, across the face from x - half to
+// x + half in character space and from y0 to y1 up it, in the world.
+type Slab = {
+  face: number;
+  lo: number;
+  hi: number;
+  proud?: (x: number, y0: number, y1: number, half: number) => number;
+};
 function wallSlabs(p: Player, wall: number): Slab[] {
   const g = p.tr.grip!,
     plane = (a: Box) =>
       a.x * g.x + a.z * g.z - Math.abs(g.x * a.w + g.z * a.d) / 2,
     at = plane(g.b),
+    c = Math.cos(p.facing),
+    n = Math.sin(p.facing),
+    onX = Math.abs(g.x) > Math.abs(g.z),
     out: Slab[] = [];
   for (const a of solids) {
     if (a.angle || a.feature || Math.abs(plane(a) - at) > 0.05) continue;
     const side = Math.abs((p.x - a.x) * g.z - (p.z - a.z) * g.x);
     if (side > Math.abs(g.z * a.w + g.x * a.d) / 2 + 0.6) continue;
     const face = wall + plane(a) - at,
-      top = a.y + a.h / 2;
-    out.push({ face, lo: a.y - a.h / 2, hi: top });
+      top = a.y + a.h / 2,
+      // Across the face in the world, at x in character space on it.
+      u = (x: number) =>
+        onX ? p.z - x * n + face * c : p.x + x * c + face * n;
+    out.push({
+      face,
+      lo: a.y - a.h / 2,
+      hi: top,
+      proud: (x, y0, y1, half) =>
+        drawnProud(a, -g.x, -g.z, u(x - half), u(x + half), y0, y1),
+    });
     for (const h of holdsOf(a))
       if (h < top - 0.01)
         out.push({ face: face - stripDepth, lo: h - 0.14, hi: h });
@@ -560,14 +592,34 @@ function wallSlabs(p: Player, wall: number): Slab[] {
 // height y (in the world) and z can be. Over the top of a box, or under
 // it, past its face, it is clear of that box: it is on it or beneath it,
 // unless `over` is set, for the trunk, which must not lie on the edge
-// either.
-function zLimit(slabs: Slab[], y: number, z: number, r: number, over = false) {
+// either. Given x, across the wall in character space, it keeps out of
+// the dressing drawn on the face too, as far as it stands proud within
+// `wide` to either side. With `stand` set, for the sole of a foot, one
+// over a top within its round of it stands on it, unless it is at the
+// edge and has come down below it.
+function zLimit(
+  slabs: Slab[],
+  y: number,
+  z: number,
+  r: number,
+  over = false,
+  x?: number,
+  wide = r,
+  stand = false,
+) {
   let limit = Infinity;
   for (const s of slabs) {
-    if (y >= s.lo && y <= s.hi) limit = Math.min(limit, s.face - r);
-    else if (z <= s.face || over) {
+    const face =
+      s.face -
+      (x !== undefined && s.proud
+        ? s.proud(x, y - r, y + r, Math.max(r, wide))
+        : 0);
+    if (stand && z > face && y > s.hi - r && (z - face > r || y > s.hi - 0.005))
+      continue;
+    if (y >= s.lo && y <= s.hi) limit = Math.min(limit, face - r);
+    else if (z <= face || over) {
       const dy = y > s.hi ? y - s.hi : s.lo - y;
-      if (dy < r) limit = Math.min(limit, s.face - Math.sqrt(r * r - dy * dy));
+      if (dy < r) limit = Math.min(limit, face - Math.sqrt(r * r - dy * dy));
     }
   }
   return limit;
@@ -593,8 +645,8 @@ function bodyOut(rig: Rig, pose: Pose, p: Player, slabs: Slab[]) {
   if (push > 0) pose.root[2] -= push;
 }
 // Push a hand or foot straight out from the wall far enough for each of
-// its spots to clear it, and the shin above a foot. The limb keeps its own
-// bend.
+// its spots to clear it, and the shin above a foot; a foot and shin clear
+// the dressing drawn on the face as well. The limb keeps its own bend.
 function endOut(
   rig: Rig,
   pose: Pose,
@@ -605,15 +657,37 @@ function endOut(
   weight = 1,
 ) {
   const s = solve(rig, pose),
-    hand = end === index.LeftHand || end === index.RightHand;
+    hand = end === index.LeftHand || end === index.RightHand,
+    // Half the breadth of a foot, either side of its spots.
+    wide = 0.05 * rig.scale;
   let push = 0,
     lift = 0;
-  for (const { at, r } of spots) {
-    const o = rotate(s.turn[end], at.map((v) => v * rig.scale) as Vec),
+  // A foot set flat, on a ledge or a top, stands on its sole.
+  const flat = rotate(s.turn[end], [0, -1, 0])[1] < -0.99;
+  for (const { at, r, sole, tipped } of spots) {
+    if (tipped && flat) continue;
+    const o = rotate(s.turn[end], [
+        at[0] * rig.scale,
+        sole ? r * rig.scale - ankleHeight(rig) : at[1] * rig.scale,
+        at[2] * rig.scale,
+      ]),
       v = s.at[end].map((x, j) => x + o[j]),
       y = p.y + v[1],
       round = r * rig.scale;
-    push = Math.max(push, v[2] - zLimit(slabs, y, v[2], round));
+    push = Math.max(
+      push,
+      v[2] -
+        zLimit(
+          slabs,
+          y,
+          v[2],
+          round,
+          false,
+          hand ? undefined : v[0],
+          wide,
+          sole,
+        ),
+    );
     // A hand over a top, come down into it, rises back onto it.
     if (hand)
       for (const b of slabs)
@@ -625,7 +699,19 @@ function endOut(
     const k = s.at[end - 1],
       v = k.map((x, j) => x + (s.at[end][j] - x) * f),
       r = (hand ? limbClear.forearm : limbClear.shin) * rig.scale;
-    push = Math.max(push, v[2] - zLimit(slabs, p.y + v[1], v[2], r));
+    push = Math.max(
+      push,
+      v[2] -
+        zLimit(
+          slabs,
+          p.y + v[1],
+          v[2],
+          r,
+          false,
+          hand ? undefined : v[0],
+          wide,
+        ),
+    );
   }
   push *= weight;
   lift *= weight;
@@ -649,7 +735,30 @@ function midOut(
     k = s.at[parents[end]],
     e = s.at[end],
     radius = r * rig.scale,
-    limit = zLimit(slabs, p.y + k[1], k[2], radius);
+    foot = end === index.LeftFoot || end === index.RightFoot;
+  let limit = zLimit(
+    slabs,
+    p.y + k[1],
+    k[2],
+    radius,
+    false,
+    foot ? k[0] : undefined,
+  );
+  // The front of a knee stands out ahead of the joint, the more so on a
+  // figure with knee guards: it keeps out too, the joint held back by as
+  // much as the cap is ahead of it.
+  if (foot) {
+    const o = rotate(
+        s.turn[parents[end]],
+        kneeCap.at.map((v) => v * rig.scale) as Vec,
+      ),
+      cap = k.map((x, j) => x + o[j]),
+      round = kneeCap.r * rig.scale;
+    limit = Math.min(
+      limit,
+      zLimit(slabs, p.y + cap[1], cap[2], round, false, cap[0]) - o[2],
+    );
+  }
   if (k[2] <= limit) return;
   const u = unit([e[0] - a[0], e[1] - a[1], e[2] - a[2]]),
     t = (k[0] - a[0]) * u[0] + (k[1] - a[1]) * u[1] + (k[2] - a[2]) * u[2],
@@ -956,8 +1065,18 @@ function stepFoot(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
 // it swings out from the wall and up clear of the corner, and before its
 // first and after its last it eases from and back to the clip. It lets go
 // should the hip get out of the leg's reach. A short reach between holds
-// close together leaves the feet to the clip.
-function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
+// close together leaves the feet to the clip. On a face dressed with
+// timber, trim or a house front, a foot on the wall stands out from it as
+// far as the dressing under its sole stands proud, so it presses on the
+// drawn surface rather than going into it.
+function climbFeet(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  m: Move,
+  wall: number,
+  slabs: Slab[],
+) {
   const g = p.tr.grip!,
     k = m.tick / m.ticks,
     over = m.kind === "mantle",
@@ -967,25 +1086,50 @@ function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
     fade = 0.05,
     // How far the body has gone along the wall since the move began.
     drift = (p.x - m.from.x) * g.z - (p.z - m.from.z) * g.x;
+  // How far the drawn dressing stands proud of the face, at most, within
+  // half a foot's breadth of x in character space and from y0 to y1.
+  const half = 0.06 * scale;
+  const proud = (x: number, y0: number, y1: number) => {
+    let most = 0;
+    for (const s of slabs)
+      if (s.proud && y1 >= s.lo && y0 <= s.hi)
+        most = Math.max(most, s.proud(x, y0, y1, half));
+    return most;
+  };
   // A spot in wall terms: to the side, its height, and how far out from
   // the face (negative over a top), with the foot's turn.
   const place = (q: Plant, side: number) => {
     let y: number, d: number, turn: Quat;
+    const x = side * (q.ledge ? 0.12 : 0.13) * scale;
     if (!q.ledge) {
       turn = euler(-wallTilt, side * 8);
-      const toe = rotate(turn, [0, -ankle, footToe * scale]);
       y = (q.grab ? m.grab : m.release) - (q.drop ?? 1) * scale;
-      d = toe[2] + 0.005;
+      // Along the sole from the toes to the heel, each point of it as far
+      // out as the drawn face under it: on a bare face the toes touch.
+      d = -Infinity;
+      for (const f of [footToe, footToe * 0.55, 0.1 * footToe, -0.06]) {
+        const o = rotate(turn, [0, -ankle, f * scale]),
+          at = y + o[1];
+        d = Math.max(
+          d,
+          o[2] + proud(x - drift + o[0], at - 0.02 * scale, at + 0.02 * scale),
+        );
+      }
+      d += 0.005;
     } else if (over) {
       turn = euler(0, side * footTurn[1]);
       y = m.release + ankle;
       d = -(q.in ?? footIn);
     } else {
+      // The toes as far out as anything drawn on the face over the strip.
       turn = euler(0, side * toeOut);
       y = m.release + ankle;
-      d = 0.015 + footToe * scale * Math.cos((toeOut * Math.PI) / 180);
+      d =
+        0.015 +
+        footToe * scale * Math.cos((toeOut * Math.PI) / 180) +
+        proud(x - drift, m.release, m.release + 0.12 * scale);
     }
-    return { x: side * (q.ledge ? 0.12 : 0.13) * scale, y, d, turn };
+    return { x, y, d, turn };
   };
   const local = (at: { x: number; y: number; d: number }) => {
     const out = wall - at.d,
@@ -1048,14 +1192,18 @@ function climbFeet(rig: Rig, pose: Pose, p: Player, m: Move, wall: number) {
               turn: s0.turn[foot],
             },
         lift = swingClear * scale,
+        // Coming up over a ledge, out past the dressing under its corner.
+        edge = q.ledge
+          ? proud(at.x - drift, m.release - 0.2 * scale, m.release + 0.06)
+          : 0,
         c1 = q.ledge
           ? {
               y: Math.max(from.y, at.y - lift),
-              d: Math.max(from.d, at.d) + 0.8 * lift,
+              d: Math.max(from.d, at.d) + 0.8 * lift + edge,
             }
           : { y: from.y, d: from.d + lift * 0.5 },
         c2 = q.ledge
-          ? { y: at.y + lift, d: Math.max(at.d, over ? 0.12 : 0) + 0.06 }
+          ? { y: at.y + lift, d: Math.max(at.d, over ? 0.12 : 0) + 0.06 + edge }
           : { y: at.y, d: at.d + lift * 0.5 },
         bez = (a: number, b: number, c: number, e: number) =>
           (1 - u) ** 3 * a +

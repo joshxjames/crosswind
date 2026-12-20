@@ -187,6 +187,8 @@ it("writes the hint bar from the current keys", () => {
   const map = new Keymap();
   expect(map.hints(false)).toContain("G COLLECT");
   expect(map.hints(false)).toContain("LEFT MOUSE ATTACK");
+  expect(map.hints(false)).toContain("K BOMB | J TAKEDOWN");
+  expect(new Keymap(roadmapLayout()).hints(false)).toContain("F TAKEDOWN");
   expect(map.hints(true)).toMatch(/^LEFT MOUSE PLACE \| Q ROTATE/);
   expect(map.hints(true)).toContain("U DOOR | Z EXIT");
   const moved = new Keymap({ ...defaults(), collect: "KeyX", build: "Tab" });

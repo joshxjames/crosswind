@@ -179,6 +179,15 @@ export async function loadVillage(
         }
       };
     },
+    // The front of a house drawn here, walls and detail, as flat runs of
+    // triangles in world space (see src/drawnRelief.ts).
+    front(b: Box) {
+      const f = fine.find((q) => q.b === b);
+      if (!f) return;
+      return [...facades.house(b, f.near).sets.values()].map((g) =>
+        g.i.flatMap((v) => [g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]]),
+      );
+    },
     // Lamplight in the windows after dark, and the detail of the houses
     // near the eye: at most two houses are built a frame.
     update(night: number, eye: { x: number; z: number }) {

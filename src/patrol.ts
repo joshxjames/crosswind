@@ -100,6 +100,13 @@ export class Agent {
 import { coverStatus } from "./stealth";
 import { patrolRoutes } from "./district";
 import { Takedowns } from "./takedown";
+// Stealth training: where the player starts, in the foliage behind the first
+// guard, and the ticks the guards hold still when it opens.
+export const trainingStart = pt(0, -7.25);
+// The cosine of half the angle an agent sees across.
+export const sightCone = 0.48;
+const firstGuardPause = 420,
+  openingHold = 600;
 export class Patrol {
   agents = [
     new Agent("Guard", [pt(0, -9), pt(0, -15), pt(4, -15), pt(4, -9)]),
@@ -127,8 +134,18 @@ export class Patrol {
           ),
       );
     if (training) {
-      this.agents[0].age = -420;
       this.agents[4] = new Agent("Elite", [pt(11, 6, 4), pt(11, 9, 4)]);
+      // The exercise opens quietly. The first guard pauses with its back to
+      // the starting foliage for about seven seconds, a window to take it
+      // down; everyone else holds their post for ten, and one who would face
+      // the foliage there looks away from it instead, so the player has time
+      // to read the prompt and crouch before anyone could look its way. They
+      // see in front of them all the while.
+      for (const [i, a] of this.agents.entries()) {
+        a.age = i ? -openingHold : -firstGuardPause;
+        if (Math.cos(facing(a.pos, trainingStart) - a.yaw) >= sightCone)
+          a.yaw = facing(trainingStart, a.pos);
+      }
     }
     combat.targets.push(...this.agents.map((a) => a.target));
   }
@@ -148,7 +165,7 @@ export class Patrol {
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
-        (distance > 1.4 && Math.cos(facing(a.pos, p) - a.yaw) < 0.48))
+        (distance > 1.4 && Math.cos(facing(a.pos, p) - a.yaw) < sightCone))
     )
       return false;
     const origin = pt(a.pos.x, a.pos.z, a.pos.y + 1.52);

@@ -3,8 +3,10 @@ import { Combat, weapons } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { move, spawn, type Player } from "../../src/controller";
 import { opportunity } from "../../src/stealth";
+import { Keymap, defaults, roadmapLayout } from "../../src/bindings";
 import {
   lying,
+  promptText,
   specs,
   styleFor,
   victimMotion,
@@ -59,6 +61,37 @@ const arm = (c: Combat, name: string) => {
   c.equip(slot);
   c.cooldown = 0;
 };
+
+describe("the takedown key", () => {
+  // Gameplay sees the takedown token whatever key the player bound to it.
+  for (const [name, bindings, code, shown] of [
+    ["default", defaults(), "KeyJ", "J"],
+    ["Roadmap", roadmapLayout(), "KeyF", "F"],
+    ["rebound", { ...defaults(), takedown: "KeyT" }, "KeyT", "T"],
+  ] as const)
+    it("is pressed and named on the prompt in the " + name + " layout", () => {
+      const { patrol, p, tick } = setup();
+      const map = new Keymap({ ...bindings });
+      const offer = opportunity(patrol, p, Math.PI)!;
+      expect(promptText(map.label("takedown"), offer.label)).toBe(
+        "[" + shown + "] Assassinate",
+      );
+      const pressed = map.tokens(code, false).map((h) => h.token);
+      tick(pressed);
+      expect(patrol.takedowns.busy).toBe(true);
+    });
+  it("is not taken by a key bound to something else", () => {
+    const { patrol, tick } = setup();
+    const map = new Keymap({ ...defaults(), takedown: "KeyT" });
+    tick(map.tokens("KeyJ", false).map((h) => h.token));
+    expect(patrol.takedowns.busy).toBe(false);
+  });
+  it("names the variants and a witness on the prompt", () => {
+    expect(promptText("J", "Knock out (watched)")).toBe(
+      "[J] Knock out (watched)",
+    );
+  });
+});
 
 describe("eligibility", () => {
   it("offers an assassination behind an unaware target in reach", () => {

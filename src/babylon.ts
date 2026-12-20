@@ -104,6 +104,7 @@ import { presets, type Quality } from "./quality";
 import { storeyed, strips } from "./holds";
 import { architecture, ribbon, style } from "./architecture";
 import { loadVillage } from "./village";
+import { boxTriangles, setDrawnRelief } from "./drawnRelief";
 import { architectureVisuals } from "./architectureVisuals";
 import {
   colours as debugColours,
@@ -348,6 +349,13 @@ export async function create(
     ),
   );
   village?.draw(still.filter(fronted), solids);
+  // Climbers' feet keep to the drawn fronts and dressing, which stand
+  // proud of the solids they climb.
+  setDrawnRelief((b) =>
+    fronted(b)
+      ? village!.front(b)
+      : [architecture([b], solids).flatMap(boxTriangles)],
+  );
   installCity();
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
   // town (src/dressing.ts).

@@ -77,7 +77,7 @@ export const actions: Action[] = [
     act("Combat", "play", "weapon" + n, "Weapon " + n, "Digit" + n),
   ),
   act("Combat", "play", "bomb", "Throw bomb", "KeyK", "Bomb"),
-  act("Combat", "play", "takedown", "Takedown", "KeyJ"),
+  act("Combat", "play", "takedown", "Takedown", "KeyJ", "Takedown"),
   act("Combat", "play", "distract", "Distract", "KeyN"),
   act(
     "Gear and world",

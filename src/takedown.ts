@@ -168,6 +168,11 @@ export function label(kind: Kind, civilian: boolean) {
   if (civilian) return kind === "Aerial" ? "Aerial knockout" : "Knock out";
   return kind === "Rear" ? "Assassinate" : kind + " assassination";
 }
+// The on-screen prompt while a takedown is open: the bound key's name in
+// brackets, then what it does, "[J] Assassinate" or "[F] Knock out
+// (watched)". Written from the key's label, never relabelled.
+export const promptText = (key: string, offer: string) =>
+  "[" + key + "] " + offer;
 // Ground speed while closing in, and the shortest and longest close.
 // Awareness a witness gains each check (every third tick) from seeing a
 // takedown, `rate` at their feet and nothing at `reach` of their sight: an

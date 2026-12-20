@@ -525,7 +525,8 @@ async function run() {
     await page.waitForFunction(
       () =>
         document.querySelector("#guide").textContent.includes("Concealed") &&
-        document.querySelector("#guide").textContent.includes("Assassinate"),
+        document.querySelector("#prompt").textContent === "[J] Assassinate" &&
+        !document.querySelector("#prompt").hidden,
     );
     await page.keyboard.press("j");
     await hud("Hostiles 3/4");

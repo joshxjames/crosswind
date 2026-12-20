@@ -260,11 +260,8 @@ it("can finish the stealth mission unseen by sneaking to the fence", () => {
     );
   };
   for (let i = 0; i < 20; i++) step(["KeyC"]);
-  // The man-at-arms on his rounds would see it: wait in the foliage until
-  // the prompt no longer says the takedown is watched.
-  expect(opportunity(patrol, p, yaw)?.watched).toBe(true);
-  for (let i = 0; i < 400 && opportunity(patrol, p, yaw)?.watched; i++)
-    step(["KeyC"]);
+  // The exercise opens with everyone else looking away from the foliage, so
+  // the first guard can be taken at once, unwatched.
   expect(opportunity(patrol, p, yaw)).toMatchObject({
     kind: "Rear",
     watched: false,

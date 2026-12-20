@@ -260,6 +260,15 @@
         pointer-events: none;
         white-space: nowrap;
       }
+      /* An open takedown: larger, in red, so it reads at a glance. */
+      #prompt.takedown {
+        bottom: 30%;
+        padding: 10px 18px;
+        border-bottom-color: #ff5a4a;
+        color: #ffe9e4;
+        font-size: 16px;
+        letter-spacing: 0.04em;
+      }
       .bar {
         display: grid;
         grid-template-columns: 62px 1fr 30px;
@@ -1013,9 +1022,9 @@
         ><button id="all">Drop stack</button>
         <h3>Workbench</h3>
         <p id="bombHelp">
-          Bombs are made, never found. Gather saltpetre and sulfur from the
-          pale and yellow piles, burn wood into charcoal and twist a fuse, mix
-          black powder, then pack it into an iron shell.
+          Bombs are made, never found. Gather saltpetre and sulfur from the pale
+          and yellow piles, burn wood into charcoal and twist a fuse, mix black
+          powder, then pack it into an iron shell.
         </p>
         <div id="craft"></div>
       </div>
