@@ -69,20 +69,20 @@ it("swims, stays inside the tank and tires when sprinting", () => {
   const p = at(-29, float, 3);
   move(p, new Set(), north, false);
   const start = p.z;
-  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW"]), north, false);
+  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW", "Run"]), north, false);
   expect(p.state).toBe("Swim");
   expect(p.z - start).toBeGreaterThan(2);
   expect(p.z - start).toBeLessThan(3.3);
   expect(p.facing).toBeCloseTo(0, 1);
   const paced = p.z;
   for (let i = 0; i < 60; i++)
-    move(p, new Set(["KeyW", "ShiftLeft"]), north, false);
+    move(p, new Set(["KeyW", "Run", "ShiftLeft"]), north, false);
   expect(p.z - paced).toBeGreaterThan(3.6);
   expect(p.stamina).toBeLessThan(95);
   // The walls hold the swimmer in.
-  for (let i = 0; i < 600; i++) move(p, new Set(["KeyW"]), north, false);
+  for (let i = 0; i < 600; i++) move(p, new Set(["KeyW", "Run"]), north, false);
   expect(p.z).toBeCloseTo(14 - 0.32, 1);
-  for (let i = 0; i < 600; i++) move(p, new Set(["KeyA"]), north, false);
+  for (let i = 0; i < 600; i++) move(p, new Set(["KeyA", "Run"]), north, false);
   expect(p.x).toBeCloseTo(-30 + 0.32, 1);
   expect(p.tr.swim).toBe(true);
 });
@@ -119,14 +119,15 @@ it("leaves the water by the steps and cannot attack while swimming", () => {
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   c.slot = bowSlot;
+  c.unsheathe();
   c.step(p, new Set(["Fire"]), north, 0, p);
   expect(c.ammo.loaded).toBe(1);
   // The steps rise southwards from the north-east corner.
   expect(
-    hold(p, ["KeyW"], south, () => !p.tr.swim && p.grounded, 400),
+    hold(p, ["KeyW", "Run"], south, () => !p.tr.swim && p.grounded, 400),
   ).toBeGreaterThan(5);
   expect(p.y).toBeGreaterThan(1.5);
-  hold(p, ["KeyW"], south, () => p.y > 2.7, 200);
+  hold(p, ["KeyW", "Run"], south, () => p.y > 2.7, 200);
   expect(p.y).toBeGreaterThan(2.7);
   expect(p.tr.swim).toBe(false);
   expect(p.state).not.toBe("Swim");
@@ -145,12 +146,12 @@ it("grabs the rope from a running jump and swings as a pendulum", () => {
   expect(candidate(at(-26, 0.5, 6.5), north)).toBeUndefined();
   expect(candidate(at(-26, 7.5, 6.5), north)).toBeUndefined();
   const p = at(-26, 3.6, 0.5);
-  hold(p, ["KeyW"], north, () => p.z > 1.45);
-  move(p, new Set(["KeyW"]), north, true);
+  hold(p, ["KeyW", "Run"], north, () => p.z > 1.45);
+  move(p, new Set(["KeyW", "Run"]), north, true);
   expect(
-    hold(p, ["KeyW"], north, () => !!candidate(p, north), 80),
+    hold(p, ["KeyW", "Run"], north, () => !!candidate(p, north), 80),
   ).toBeGreaterThan(5);
-  move(p, new Set(["KeyW", "KeyE"]), north, false);
+  move(p, new Set(["KeyW", "Run", "KeyE"]), north, false);
   expect(p.state).toBe("Rope");
   const ride = p.tr.ride!;
   expect(ride.omega).toBeGreaterThan(0.5);
@@ -175,14 +176,19 @@ it("grabs the rope from a running jump and swings as a pendulum", () => {
   expect(back).toBeLessThan(rope.z - 1);
   // Pumping forward on the downswing builds the arc.
   for (let i = 0; i < 600 && p.tr.ride; i++)
-    move(p, new Set(ride.omega > 0 ? ["KeyW"] : ["KeyS"]), north, false);
+    move(
+      p,
+      new Set(ride.omega > 0 ? ["KeyW", "Run"] : ["KeyS", "Run"]),
+      north,
+      false,
+    );
   expect(p.tr.ride ? Math.abs(ride.angle) + 1 : 2).toBeGreaterThan(apex + 0.2);
   // Let go on the way up and carry the speed out over the water.
   const q = at(-26, 3.6, 0.5);
-  hold(q, ["KeyW"], north, () => q.z > 1.45);
-  move(q, new Set(["KeyW"]), north, true);
-  hold(q, ["KeyW"], north, () => !!candidate(q, north), 80);
-  move(q, new Set(["KeyW", "KeyE"]), north, false);
+  hold(q, ["KeyW", "Run"], north, () => q.z > 1.45);
+  move(q, new Set(["KeyW", "Run"]), north, true);
+  hold(q, ["KeyW", "Run"], north, () => !!candidate(q, north), 80);
+  move(q, new Set(["KeyW", "Run", "KeyE"]), north, false);
   hold(q, [], north, () => q.tr.ride!.angle > 0.25, 200);
   move(q, new Set(), north, true);
   expect(q.tr.ride).toBeNull();
@@ -213,8 +219,8 @@ it("lifts, carries and sets down the cell", () => {
     loaded = at(3, 0, -20);
   loaded.tr.carry = true;
   for (let i = 0; i < 60; i++) {
-    move(free, new Set(["KeyW", "ShiftLeft"]), north, false);
-    move(loaded, new Set(["KeyW", "ShiftLeft"]), north, false);
+    move(free, new Set(["KeyW", "Run", "ShiftLeft"]), north, false);
+    move(loaded, new Set(["KeyW", "Run", "ShiftLeft"]), north, false);
   }
   expect(free.vz).toBe(9);
   expect(loaded.vz).toBeCloseTo(4.5);
@@ -294,11 +300,11 @@ it("can finish the salvage mission from the stairs to the pedestal", () => {
     () =>
       Math.hypot(p.x - x, p.z - z) < r;
   // Up the outside stairs to the deck, then over the wall into the water.
-  run(["KeyW"], north, () => p.z > 9 && p.y > 2.7);
-  run(["KeyW"], -east, () => p.tr.swim);
+  run(["KeyW", "Run"], north, () => p.z > 9 && p.y > 2.7);
+  run(["KeyW", "Run"], -east, () => p.tr.swim);
   // Swim over the cell, sink, lift it.
   run(
-    ["KeyW"],
+    ["KeyW", "Run"],
     to(cell.box.x + 0.5, cell.box.z),
     near(cell.box.x + 0.5, cell.box.z, 0.5),
   );
@@ -309,13 +315,13 @@ it("can finish the salvage mission from the stairs to the pedestal", () => {
   // Surface, swim to the steps and walk out with it.
   run(["Space"], north, () => p.state !== "Underwater");
   expect(p.breath).toBeGreaterThan(40);
-  run(["KeyW"], to(-22.6, 13.6), near(-22.6, 13.6, 0.6));
-  run(["KeyW"], south, () => !p.tr.swim && p.y > 2.7);
+  run(["KeyW", "Run"], to(-22.6, 13.6), near(-22.6, 13.6, 0.6));
+  run(["KeyW", "Run"], south, () => !p.tr.swim && p.y > 2.7);
   expect(cell.held).toBe(true);
   // Across the deck, down the stairs, round to the pedestal.
-  run(["KeyW"], to(-20.8, 8.5), near(-20.8, 8.5, 0.5));
-  run(["KeyW"], south, () => p.z < 1.2 && p.grounded);
-  run(["KeyW"], to(-19, 3.6), near(-19, 3.6, 0.5));
+  run(["KeyW", "Run"], to(-20.8, 8.5), near(-20.8, 8.5, 0.5));
+  run(["KeyW", "Run"], south, () => p.z < 1.2 && p.grounded);
+  run(["KeyW", "Run"], to(-19, 3.6), near(-19, 3.6, 0.5));
   run([], north, () => true);
   run(["KeyL"], north, () => t.status === "complete", 3);
   expect(p.health).toBe(100);
@@ -350,6 +356,7 @@ it("animates swimming, the rope and carrying", () => {
   swimmer.tr.swim = true;
   const c = new Combat();
   c.equip(4);
+  c.unsheathe();
   expect(
     new PlayerDriver().motion(1 / 60, swimmer, c, 0).upper,
   ).toBeUndefined();

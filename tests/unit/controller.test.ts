@@ -2,7 +2,8 @@ import { it, expect } from "vitest";
 import { spawn, move, camera } from "../../src/controller";
 import { lookPitch } from "../../src/camera";
 function walk(n: number, keys = ["KeyW"], p = spawn(), jump = false) {
-  for (let i = 0; i < n; i++) move(p, new Set(keys), 0, jump && i === 0);
+  for (let i = 0; i < n; i++)
+    move(p, new Set([...keys, "Run"]), 0, jump && i === 0);
   return p;
 }
 it("normalises diagonal speed", () => {

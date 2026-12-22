@@ -41,11 +41,14 @@ const heights: { [role: string]: number } = {
 };
 export const rigOf = (a: Agent) =>
   rigs.get(a) ?? makeRig(heights[a.role] ?? 1.81);
+// The player's rig, as last posed by pairHands; a stand-in until then.
+let hero = makeRig();
 
 type Hand = "L" | "R";
 // A place on the target, in its character space, from its solved pose:
-// joint `at`, offset by `by` in that joint's frame.
-type Spot = { at: number; by: Vec };
+// joint `at`, offset by `by` in that joint's frame (or in the frame of
+// joint `frame`, for a place that should not swing with the limb).
+type Spot = { at: number; by: Vec; frame?: number };
 export type Grip = {
   hand: Hand;
   // Where the wrist goes; left out, the arm keeps its reach and only the
@@ -55,6 +58,9 @@ export type Grip = {
   weight: [number, number][];
   // Which way the elbow points, in the player's space.
   pole: Vec;
+  // Or the spot on the target the elbow points to from the shoulder (the
+  // elbow under the chin in a choke, whatever the two builds).
+  bend?: Spot;
   // For the weapon hand: the blade turned to point at this spot, or the
   // pommel at it when `away`.
   aim?: Spot & { away?: boolean };
@@ -66,14 +72,24 @@ const head = index.Head,
   chest = index.Chest;
 // The wrist where the palm covers the mouth from the left, round the head.
 export const spots = {
-  mouth: { at: head, by: [-0.07, 0.03, 0.12] },
+  mouth: { at: head, by: [-0.11, 0.03, 0.18] },
   // Beside the neck on the right, the blade turned in to it.
-  neckRight: { at: neck, by: [0.2, 0.03, -0.12] },
-  // The choking forearm across the throat ends at the left of the neck.
-  neckLeft: { at: neck, by: [-0.14, 0.01, 0.03] },
-  behindHead: { at: head, by: [0.03, 0.07, -0.15] },
-  shoulder: { at: index.LeftUpperArm, by: [0.02, 0.08, -0.07] },
-  backOfHead: { at: head, by: [0.06, 0.05, -0.2] },
+  neckRight: { at: neck, by: [0.25, 0.16, -0.14] },
+  // The choking forearm across the throat ends at the left of the neck,
+  // its elbow pointed at the front of the throat, the other hand on the
+  // back of the head; for a townsperson (the sleeper) a little further
+  // round.
+  neckLeft: { at: neck, by: [-0.06, 0.02, 0.06] },
+  throat: { at: neck, by: [0.13, 0.09, 0.26] },
+  behindHead: { at: head, by: [0.11, 0.02, -0.2] },
+  sleeperNeck: { at: neck, by: [-0.11, 0.07, 0.03] },
+  sleeperThroat: { at: neck, by: [-0.01, 0.12, 0.16] },
+  sleeperBehindHead: { at: head, by: [0.04, 0.05, -0.15] },
+  // The wrist just behind the top of the left shoulder, square to the
+  // chest so it stays put as the arm flails, the fingers over the top.
+  shoulder: { at: index.LeftUpperArm, frame: chest, by: [-0.04, 0.16, -0.12] },
+  overShoulder: { at: index.LeftUpperArm, frame: chest, by: [-0.03, 0.1, 0.1] },
+  backOfHead: { at: head, by: [0.06, 0.05, -0.23] },
   back: { at: chest, by: [-0.05, 0.02, -0.2] },
   // The sword hand behind the back, the blade run through to the front.
   thrust: { at: chest, by: [0.1, 0.02, -0.5] },
@@ -100,14 +116,18 @@ export const grips: { [s in Style]: Grip[] } = {
     {
       hand: "L",
       spot: spots.mouth,
+      // In from the arm swung wide round the head; let go once the blade is
+      // in, before the head drops and the arm would run through it.
       weight: [
-        [0, 0.5],
-        [0.1, 1],
-        [0.5, 1],
-        [0.66, 0],
+        [0, 0],
+        [0.12, 1],
+        [0.34, 1],
+        [0.42, 0],
       ],
-      pole: left,
-      point: { at: head, by: [0.14, 0.03, 0.1] },
+      // The elbow up behind the head, the forearm along the cheek rather
+      // than through the shoulder.
+      pole: [-0.5, 1, -0.2],
+      point: { at: head, by: [0.14, 0.03, 0.18] },
     },
     {
       hand: "R",
@@ -150,9 +170,10 @@ export const grips: { [s in Style]: Grip[] } = {
     {
       hand: "L",
       spot: spots.shoulder,
+      point: spots.overShoulder,
       weight: [
-        [0, 0.5],
-        [0.12, 1],
+        [0, 0.8],
+        [0.08, 1],
         [0.58, 1],
         [0.7, 0],
       ],
@@ -163,13 +184,14 @@ export const grips: { [s in Style]: Grip[] } = {
     {
       hand: "R",
       spot: spots.neckLeft,
+      bend: spots.throat,
       weight: [
         [0, 0.4],
         [0.1, 1],
         [0.6, 1],
-        [0.7, 0],
+        [0.67, 0],
       ],
-      pole: [0.3, -0.4, 1],
+      pole: [0.3, 0.4, 1],
     },
     {
       hand: "L",
@@ -178,7 +200,7 @@ export const grips: { [s in Style]: Grip[] } = {
         [0, 0.4],
         [0.1, 1],
         [0.6, 1],
-        [0.7, 0],
+        [0.67, 0],
       ],
       pole: left,
     },
@@ -186,23 +208,24 @@ export const grips: { [s in Style]: Grip[] } = {
   sleeper: [
     {
       hand: "R",
-      spot: spots.neckLeft,
+      spot: spots.sleeperNeck,
+      bend: spots.sleeperThroat,
       weight: [
         [0, 0.4],
         [0.08, 1],
-        [0.7, 1],
-        [0.8, 0],
+        [0.66, 1],
+        [0.76, 0],
       ],
-      pole: [0.3, -0.4, 1],
+      pole: [0.3, 0.4, 1],
     },
     {
       hand: "L",
-      spot: spots.behindHead,
+      spot: spots.sleeperBehindHead,
       weight: [
         [0, 0.4],
         [0.08, 1],
-        [0.7, 1],
-        [0.8, 0],
+        [0.66, 1],
+        [0.76, 0],
       ],
       pole: left,
     },
@@ -212,6 +235,7 @@ export const grips: { [s in Style]: Grip[] } = {
     {
       hand: "L",
       spot: spots.shoulder,
+      point: spots.overShoulder,
       weight: [
         [0, 0.5],
         [0.14, 1],
@@ -259,6 +283,150 @@ export const grips: { [s in Style]: Grip[] } = {
     },
   ],
 };
+// A knee brought down onto the target lying on the ground (the aerial): the
+// body raised or lowered so the knee rests on the small of the back of
+// whatever build it is, and the other foot set flat on the ground.
+type Kneel = {
+  knee: number;
+  // The top of the back, and how far above it the knee joint rests.
+  on: Spot;
+  rest: number;
+  // While the knee is down: [progress, weight] keys.
+  weight: [number, number][];
+  // The foot on the ground, which way its knee points, and while it is
+  // planted.
+  foot: number;
+  pole: Vec;
+  plant: [number, number][];
+};
+export const kneels: { [s in Style]?: Kneel } = {
+  aerial: {
+    knee: index.RightLowerLeg,
+    on: { at: index.Spine, by: [0, 0, -0.13] },
+    rest: 0.18,
+    weight: [
+      [0.12, 0],
+      [0.2, 1],
+      [0.46, 1],
+      [0.5, 0],
+    ],
+    foot: index.LeftFoot,
+    pole: [-0.6, 0, 1],
+    plant: [
+      [0.12, 0],
+      [0.2, 1],
+      [0.56, 1],
+      [0.66, 0],
+    ],
+  },
+};
+function kneelOn(
+  rig: Rig,
+  pose: Pose,
+  style: Style,
+  step: number,
+  victim: Solved,
+  place: (v: Vec) => Vec,
+) {
+  const k = kneels[style];
+  if (!k) return;
+  const w = weightAt(k.weight, step),
+    plant = weightAt(k.plant, step);
+  if (w <= 0 && plant <= 0) return;
+  const s = solve(rig, pose),
+    foot = s.at[k.foot];
+  const want = place(spotOn(victim, k.on))[1] + k.rest;
+  const dy = Math.max(-0.2, Math.min(0.1, want - s.at[k.knee][1])) * w;
+  pose.root = [pose.root[0], pose.root[1] + dy, pose.root[2]];
+  // The foot down flat, as high off the ground as it stands at rest.
+  const y = foot[1] + (ankle(rig, k.foot) - foot[1]) * plant;
+  reachArm(rig, pose, k.foot, [foot[0], y, foot[2]], k.pole, 1);
+}
+const ankles = new WeakMap<Rig, Vec[]>();
+const ankle = (rig: Rig, foot: number) => {
+  let at = ankles.get(rig);
+  if (!at) ankles.set(rig, (at = solve(rig, restPose()).at));
+  return at[foot][1];
+};
+// For the chokes: the player stands taller or sinks lower, feet where they
+// are, so the choking shoulder is `below` under the target's joint `at`,
+// whatever the two heights: the arm then goes over the target's shoulder
+// and round its throat rather than through them.
+type Match = {
+  at: number;
+  below: number;
+  lo: number;
+  hi: number;
+  weight: [number, number][];
+};
+export const matches: { [s in Style]?: Match } = {
+  snap: {
+    at: neck,
+    below: -0.16,
+    lo: -0.16,
+    hi: 0.08,
+    weight: [
+      [0, 0.5],
+      [0.1, 1],
+      [0.6, 1],
+      [0.72, 0],
+    ],
+  },
+  sleeper: {
+    at: neck,
+    below: -0.08,
+    lo: -0.16,
+    hi: 0.05,
+    weight: [
+      [0, 0.5],
+      [0.08, 1],
+      [0.7, 1],
+      [0.8, 0],
+    ],
+  },
+};
+function matchHeight(
+  rig: Rig,
+  pose: Pose,
+  style: Style,
+  step: number,
+  victim: Solved,
+  place: (v: Vec) => Vec,
+) {
+  const m = matches[style];
+  const w = m ? weightAt(m.weight, step) : 0;
+  if (!m || w <= 0) return;
+  const s = solve(rig, pose);
+  const want = place(victim.at[m.at])[1] - m.below;
+  const dy =
+    Math.max(m.lo, Math.min(m.hi, want - s.at[index.RightUpperArm][1])) * w;
+  pose.root = [pose.root[0], pose.root[1] + dy, pose.root[2]];
+  // Both feet stay flat on the ground where they are: knees bend as the
+  // body sinks, and a body raised past the reach of the legs comes down.
+  const ground = solve(rig, restPose()).at;
+  const plant = () => {
+    for (const foot of [index.LeftFoot, index.RightFoot]) {
+      const at = s.at[foot];
+      reachArm(rig, pose, foot, [at[0], ground[foot][1], at[2]], [0, 0, 1], w);
+      const t = solve(rig, pose).turn[parents[foot]];
+      pose.q[foot] = nlerp(
+        pose.q[foot],
+        multiply(conjugate(t), s.turn[foot]),
+        w,
+      );
+    }
+  };
+  plant();
+  const f = solve(rig, pose).at;
+  const over = Math.max(
+    f[index.LeftFoot][1] - ground[index.LeftFoot][1],
+    f[index.RightFoot][1] - ground[index.RightFoot][1],
+  );
+  if (over > 0.002) {
+    pose.root = [pose.root[0], pose.root[1] - over * w, pose.root[2]];
+    plant();
+  }
+}
 const ease = (t: number) => t * t * (3 - 2 * t);
 export function weightAt(keys: [number, number][], t: number) {
   if (t <= keys[0][0]) return keys[0][1];
@@ -277,7 +445,7 @@ export function victimSolved(clip: string, step: number, rig: Rig): Solved {
 // A spot on the target in its own character space.
 export function spotOn(s: Solved, spot: Spot): Vec {
   const j = s.at[spot.at],
-    o = rotate(s.turn[spot.at], spot.by);
+    o = rotate(s.turn[spot.frame ?? spot.at], spot.by);
   return [j[0] + o[0], j[1] + o[1], j[2] + o[2]];
 }
 // The target's character space to world space.
@@ -344,12 +512,18 @@ export function layHands(
   victim: Solved,
   place: (v: Vec) => Vec,
 ) {
+  kneelOn(rig, pose, style, step, victim, place);
+  matchHeight(rig, pose, style, step, victim, place);
   for (const g of grips[style]) {
     const w = weightAt(g.weight, step);
     if (w <= 0) continue;
     const hand = g.hand === "L" ? index.LeftHand : index.RightHand;
-    if (g.spot)
-      reachArm(rig, pose, hand, place(spotOn(victim, g.spot)), g.pole, w);
+    if (g.spot) {
+      const pole = g.bend
+        ? sub(place(spotOn(victim, g.bend)), solve(rig, pose).at[hand - 2])
+        : g.pole;
+      reachArm(rig, pose, hand, place(spotOn(victim, g.spot)), pole, w);
+    }
     if (g.point) {
       // Turn the wrist so the fingers (the hand's -Y) point at the spot.
       const sv = solve(rig, pose),
@@ -371,6 +545,8 @@ export function layHands(
 }
 // Lay the hands on the target for the takedown under way, if any.
 export function pairHands(rig: Rig, pose: Pose, p: Player, patrol?: Patrol) {
+  // The player's own build, for laying the target's hands on their arm.
+  hero = rig;
   const t: Act | undefined = patrol?.takedowns.active;
   if (!t) return;
   const k = t.tick - t.close;
@@ -392,6 +568,9 @@ type Hold = {
   along: number;
   weight: [number, number][];
   pole: Vec;
+  // Where the wrist sits off that line, in the target's space: on the
+  // surface of the arm, not at its bone.
+  by?: Vec;
 };
 const clawAt = (
   from: number,
@@ -402,24 +581,48 @@ const clawAt = (
   { hand: "R", from, to, along: 0.45, weight, pole: [1, -0.5, -0.3] },
 ];
 export const holds: { [s in Style]?: Hold[] } = {
+  // Both hands up at the forearm across the mouth, from below, the elbows
+  // down in front rather than back into the player.
   dagger: clawAt(index.LeftLowerArm, index.LeftHand, [
     [0.03, 0],
     [0.1, 1],
-    [0.38, 1],
-    [0.5, 0],
-  ]),
+    [0.34, 1],
+    [0.44, 0],
+  ]).map((h) => ({
+    ...h,
+    along: h.hand === "L" ? 0.65 : 0.3,
+    by: [0, -0.18, 0] as Vec,
+    // The far hand only half way across, clawing at the near hand's wrist.
+    weight: h.weight.map(([t, w]): [number, number] => [
+      t,
+      h.hand === "R" ? w * 0.6 : w,
+    ]),
+    pole: [h.hand === "L" ? -1 : 1, -0.6, 0.6] as Vec,
+  })),
+  // Both hands on the forearm across the throat, on its upper side, the
+  // elbows in front of the chest rather than out into the player's arm.
   snap: clawAt(index.RightLowerArm, index.RightHand, [
     [0.03, 0],
     [0.1, 0.9],
     [0.54, 0.9],
     [0.6, 0],
-  ]),
+  ]).map((h) => ({
+    ...h,
+    along: h.hand === "L" ? 0.78 : 1.06,
+    by: [0, -0.02, 0.01] as Vec,
+    pole: [h.hand === "L" ? 1.12 : -1.12, -0.54, 0.11] as Vec,
+  })),
   sleeper: clawAt(index.RightLowerArm, index.RightHand, [
     [0.03, 0],
     [0.08, 0.9],
     [0.5, 0.9],
     [0.66, 0],
-  ]),
+  ]).map((h) => ({
+    ...h,
+    along: h.hand === "L" ? 0.81 : 0.48,
+    by: [0, -0.01, -0.02] as Vec,
+    pole: [h.hand === "L" ? 0.33 : -0.33, -1, 0.65] as Vec,
+  })),
 };
 // The player's pose for the clip at `step`, hands laid on the target.
 export function playerSolved(
@@ -454,6 +657,7 @@ export function clutch(
       a[1] + (b[1] - a[1]) * h.along,
       a[2] + (b[2] - a[2]) * h.along,
     ]);
+    if (h.by) for (let c = 0; c < 3; c++) on[c] += h.by[c];
     reachArm(
       rig,
       pose,
@@ -464,7 +668,6 @@ export function clutch(
     );
   }
 }
-const hero = makeRig();
 // For the NPC renderer: the target's hands on the player during the act.
 export function victimHands(rig: Rig, pose: Pose, a: Agent, patrol?: Patrol) {
   const t = patrol?.takedowns.active;

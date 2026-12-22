@@ -509,8 +509,9 @@ export class Tracker {
     for (const e of events) {
       if (e.type !== o.on) continue;
       if (e.type === "defeat" && o.on === "defeat")
+        // The city watch are not the hostiles a mission sends you after.
         total += +(o.target === "hostile"
-          ? e.kind === "npc" && e.role !== "Civilian"
+          ? e.kind === "npc" && e.role !== "Civilian" && e.role !== "Watchman"
           : e.kind === o.target);
       else if (e.type === "takedown" && o.on === "takedown")
         total += +(!o.method || o.method === e.method);

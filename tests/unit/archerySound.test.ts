@@ -138,6 +138,7 @@ function range(z = -17) {
   c.bag[bowSlot].loaded = 1;
   c.pack.give(ids.arrows, 10);
   c.equip(bowSlot);
+  c.unsheathe();
   c.cues.length = 0;
   const heard: { name: string; gain?: number; pitch?: number; at?: object }[] =
     [];
@@ -223,6 +224,7 @@ it("whizzes an archer's arrow past the player before it thunks home", () => {
   expect(thunk.name).toBe("arrow.player");
   // A blade turns it aside with a glancing ring.
   c.equip(1);
+  c.unsheathe();
   c.arrowAtPlayer({ x: 10, y: 1.4, z: 0 }, p, true);
   expect(c.cues.map((q) => q.name)).toContain(
     c.weapon.name === "Sword" || c.weapon.name === "Dagger"

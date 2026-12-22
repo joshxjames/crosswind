@@ -8,6 +8,8 @@ function step(p: Player, buttons: string, jump = false, yaw = 0) {
       .filter(Boolean)
       .map((s) => (s.length === 1 ? "Key" + s : s)),
   );
+  // The route is run (src/gait.ts).
+  keys.add("Run");
   move(p, keys, yaw, jump);
 }
 function until(p: Player, buttons: string, done: () => boolean, limit = 200) {

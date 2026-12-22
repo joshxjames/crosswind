@@ -55,7 +55,7 @@ it("shimmies straight across the seams of a built wall row", () => {
     let lowest = hang;
     // Hand over hand at half a metre every half second.
     for (let i = 0; i < 600; i++) {
-      move(p, new Set(["KeyD"]), 0, false);
+      move(p, new Set(["KeyD", "Run"]), 0, false);
       lowest = Math.min(lowest, p.y);
     }
     // Past two seams at the same height, still holding on.
@@ -116,14 +116,24 @@ it("holds the rope at the top of its arc instead of throwing the player", () => 
   resetPool();
   const p = { ...spawn(), x: -26, y: 3.6, z: 0.5 };
   for (let i = 0; i < 200 && p.z < 1.45; i++)
-    move(p, new Set(["KeyW"]), 0, false);
-  move(p, new Set(["KeyW"]), 0, true);
+    move(p, new Set(["KeyW", "Run"]), 0, false);
+  move(p, new Set(["KeyW", "Run"]), 0, true);
   for (let i = 0; i < 80 && p.state !== "Rope"; i++)
-    move(p, new Set(candidate(p, 0) ? ["KeyW", "KeyE"] : ["KeyW"]), 0, false);
+    move(
+      p,
+      new Set(candidate(p, 0) ? ["KeyW", "Run", "KeyE"] : ["KeyW", "Run"]),
+      0,
+      false,
+    );
   const ride = p.tr.ride;
   expect(ride?.kind).toBe("rope");
   for (let i = 0; i < 1500 && p.tr.ride; i++)
-    move(p, new Set(ride!.omega > 0 ? ["KeyW"] : ["KeyS"]), 0, false);
+    move(
+      p,
+      new Set(ride!.omega > 0 ? ["KeyW", "Run"] : ["KeyS", "Run"]),
+      0,
+      false,
+    );
   // Still on the rope after pumping for 25 seconds.
   expect(p.tr.ride).toBeTruthy();
   expect(Math.abs(ride!.angle)).toBeLessThanOrEqual(1.35);
@@ -182,6 +192,7 @@ it("lets nocking an arrow wait through a roll and tries an empty bow slowly", ()
   c.bag[bowSlot].owned = true;
   c.pack.give(ids.arrows, 3);
   c.equip(bowSlot);
+  c.unsheathe();
   c.step(p, new Set(), 0, 0, eye);
   expect(c.reload).toBeGreaterThan(0);
   const left = c.reload;

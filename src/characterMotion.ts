@@ -51,8 +51,8 @@ export class PlayerDriver {
   private hurt = 0;
   motion(dt: number, p: Player, c: Combat, pitch: number): Motion {
     if (this.slot !== c.slot) {
-      // A blade taken up is drawn from its sheath instead.
-      const sheathed = c.weapon.mode === "melee" && c.sling.pos > 0;
+      // A weapon taken up stays holstered, with no switch to play.
+      const sheathed = !!c.sling.weapon && c.sling.pos > 0;
       if (this.slot >= 0 && !sheathed) this.swap = 0.28;
       this.slot = c.slot;
     }
@@ -483,6 +483,7 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   // they can.
   const raise = Math.max(0, ...holds.map((d) => d.short * Math.min(1, d.w)));
   pose.root[1] += raise;
+  if (m) for (const d of holds) tuckElbow(rig, pose, p, m, d, slabs);
   let placed = false;
   if (held) holds.forEach((d, i) => (held[i] = Math.min(1, d.w)));
   for (const d of holds) {
@@ -496,6 +497,15 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
   if (m && m.kind !== "shimmy") {
     if (m.kind === "down") stepFoot(rig, pose, p, m, wall);
     else climbFeet(rig, pose, p, m, wall, slabs);
+    if (m.kind === "mantle" || m.kind === "up")
+      limbsApart(
+        rig,
+        pose,
+        p,
+        m,
+        slabs,
+        holds.map((d) => Math.min(1, d.w)),
+      );
   }
   // A hand not wholly on the hold, reaching for it or free, keeps out of
   // the wall and the ledge strips standing out from it, and so do the feet
@@ -1100,7 +1110,7 @@ function climbFeet(
   // the face (negative over a top), with the foot's turn.
   const place = (q: Plant, side: number) => {
     let y: number, d: number, turn: Quat;
-    const x = side * (q.ledge ? 0.12 : 0.13) * scale;
+    const x = side * (q.ledge ? (q.x ?? 0.12) : 0.13) * scale;
     if (!q.ledge) {
       turn = euler(-wallTilt, side * 8);
       y = (q.grab ? m.grab : m.release) - (q.drop ?? 1) * scale;
@@ -1117,7 +1127,7 @@ function climbFeet(
       }
       d += 0.005;
     } else if (over) {
-      turn = euler(0, side * footTurn[1]);
+      turn = euler(0, side * (q.x !== undefined ? wideTurn : footTurn[1]));
       y = m.release + ankle;
       d = -(q.in ?? footIn);
     } else {
@@ -1153,11 +1163,16 @@ function climbFeet(
       const high = Math.min(1, Math.max(0, (s0.at[hip][1] - target[1]) / 0.5));
       return !q.ledge
         ? [side * 0.8, 0.5, 0.15]
-        : [
-            side * (0.4 + 0.4 * high),
-            1 - 0.8 * high,
-            (over ? 0.4 : 0.25) + 0.2 * high,
-          ];
+        : q.x !== undefined
+          ? // Set down wide, outside the hand, the knee out to the side.
+            ((o: Vec) => [side * o[0], o[1] * (1 - high), o[2]] as Vec)(
+              over ? kneeOut : kneeOutUp,
+            )
+          : [
+              side * (0.4 + 0.4 * high),
+              1 - 0.8 * high,
+              (over ? 0.4 : 0.25) + 0.2 * high,
+            ];
     };
     let target = local(at),
       turn = at.turn,
@@ -1211,7 +1226,16 @@ function climbFeet(
           3 * u * u * (1 - u) * c +
           u ** 3 * e;
       target = local({
-        x: from.x + (at.x - from.x) * u,
+        // Out to a wide spot early, before it rises past the arm.
+        x:
+          from.x +
+          (at.x - from.x) *
+            (q.x !== undefined
+              ? smoothstep(Math.min(1, u * (over ? 3 : 2)))
+              : u) +
+          (q.x !== undefined
+            ? side * (over ? swingWide : 0) * scale * Math.sin(Math.PI * u)
+            : 0),
         y: bez(from.y, c1.y, c2.y, at.y),
         d: bez(from.d, c1.d, c2.d, at.d),
       });
@@ -1231,6 +1255,467 @@ function climbFeet(
     pose.q[foot] = multiply(conjugate(s.turn[foot - 1]), set);
   }
 }
+// As the stepping foot swings up onto the ledge outside the hand on its
+// side, and as the leg pushes up from it, that elbow bends under the arm by
+// the body rather than out: down while the hand is ahead of the shoulder,
+// back once the shoulder is over it, as in a press, so the foot and knee come
+// up outside the arm and not through it. Reaching up to the hand, or folded
+// up with the hand by the shoulder about to let go, the elbow stays out as
+// the hold has it; nor does the forearm go into the wall under the hold, the
+// elbow coming only as far under as keeps it out.
+function tuckElbow(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  m: Move,
+  hold: { hand: number; side: number; wrist: Vec; pole: Vec; open: number },
+  slabs: Slab[],
+) {
+  const { hand, side } = hold,
+    step = side === Math.sign(m.leg) ? steppingPlant(m) : undefined;
+  if (!step) return;
+  const k = m.tick / m.ticks,
+    sh = solve(rig, pose).at[hand - 2],
+    d = unit(sub3(hold.wrist, sh)),
+    t =
+      smoothstep(Math.min(1, Math.max(0, (k - step.lift + 0.08) / 0.12))) *
+      smoothstep(
+        Math.min(1, Math.max(0, ((m.kind === "up" ? 0.4 : 0.6) - d[1]) / 0.3)),
+      ) *
+      smoothstep(Math.min(1, Math.max(0, (hold.open - 0.25) / 0.15)));
+  if (t <= 0) return;
+  // A quarter turn down from the arm.
+  const under: Vec = [side * elbowUnder, -Math.max(0, d[2]), Math.min(0, d[1])],
+    poleAt = (u: number) =>
+      hold.pole.map((v, j) => v + (under[j] - v) * u) as Vec,
+    lengths = [length(rig.offsets[hand - 1]), length(rig.offsets[hand])],
+    into = (pole: Vec) => {
+      const el = elbowAt(sh, hold.wrist, lengths, pole);
+      let most = 0;
+      for (const f of [0, 0.25, 0.5]) {
+        const v = add3(el, times3(sub3(hold.wrist, el), f));
+        most = Math.max(
+          most,
+          v[2] - zLimit(slabs, p.y + v[1], v[2], forearmRound * rig.scale),
+        );
+      }
+      return most;
+    },
+    allowed = Math.max(into(hold.pole) - 0.001, 0.002 * rig.scale);
+  let u = t;
+  for (let n = 0; n < 8 && u > 1e-6 && into(poleAt(u)) > allowed; n++)
+    u -= t / 8;
+  hold.pole = poleAt(Math.max(0, u));
+}
+// The round of a forearm against the wall, in metres on the reference
+// figure.
+const forearmRound = 0.035;
+// The stepping foot's spot on the ledge in a pull up over the top or a
+// step up a storey, the one it pushes up from.
+function steppingPlant(m: Move): Plant | undefined {
+  if (m.kind === "mantle") return mantleFeet[2];
+  if (m.kind === "up" && gapOf(m) >= storeyGap) return leapFeet[2];
+  return undefined;
+}
+// How far out the elbow on the stepping leg's side bends as the foot swings
+// up past it and pushes, against the way under the arm.
+export const elbowUnder = 0.3;
+// Which way the knee of a foot set down wide on the ledge bends, on the
+// right side: out, and up while the hip is below the foot.
+export const kneeOut: Vec = [0.9, 0.4, 0.3],
+  kneeOutUp: Vec = [0.5, 0.8, 0.3];
+// The rounds of the arms and legs, in metres on the reference figure, that
+// keep them from passing through one another: each a capsule along its
+// bone, the hand's out to the fingertips, the foot's to the toes.
+export const limbRounds = {
+  upperArm: 0.075,
+  forearm: 0.06,
+  hand: 0.045,
+  thigh: 0.11,
+  shin: 0.085,
+  foot: 0.06,
+  trunk: 0.13,
+  gap: 0.01,
+};
+// Pulling up over the top or stepping up a storey, the knee comes up close
+// by the arm on its side, the arm pressing down on the ledge or hanging
+// free as the body rises over the foot. Neither goes through the other:
+// on each side the elbow turns about the line from the shoulder to the
+// wrist, the hand staying where it holds, and the knee about the line from
+// the hip to the ankle, the foot staying where it stands, as little as
+// takes them apart, and an arm off the hold swings out from the shoulder
+// as well, as far as it is free. `held` is how far each hand, left then
+// right, is on the hold.
+function limbsApart(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  m: Move,
+  slabs: Slab[],
+  held: number[],
+) {
+  const k = m.tick / m.ticks,
+    was = limbsTurned.get(m),
+    turned = [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ];
+  limbsApartSides(rig, pose, p, m, k, was, turned, slabs, held);
+  limbsTurned.set(m, { k, x: turned });
+}
+// How far limbsApart last turned each side's limbs through a move, and when.
+const limbsTurned = new WeakMap<Move, { k: number; x: number[][] }>();
+// How fast, in radians a tick, limbsApart turns a limb on from where it last
+// had it.
+export const limbTurnRate = 0.4;
+// The most limbsApart turns an elbow about the line from the shoulder to the
+// wrist, in radians: further, it would wind the arm round.
+export const elbowTurnMost = 1;
+function limbsApartSides(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  m: Move,
+  k: number,
+  was: { k: number; x: number[][] } | undefined,
+  turned: number[][],
+  slabs: Slab[],
+  held: number[],
+) {
+  const s = solve(rig, pose),
+    r = limbRounds,
+    sc = rig.scale,
+    gap = r.gap * sc;
+  for (const side of [-1, 1]) {
+    const hand = side < 0 ? index.LeftHand : index.RightHand,
+      foot = side < 0 ? index.LeftFoot : index.RightFoot,
+      sh = s.at[hand - 2],
+      el = s.at[hand - 1],
+      wr = s.at[hand],
+      tip = add3(
+        wr,
+        rotate(s.turn[hand], [0, -0.6 * length(rig.offsets[hand - 1]), 0]),
+      ),
+      hip = s.at[foot - 2],
+      kn = s.at[foot - 1],
+      an = s.at[foot],
+      toe = add3(
+        an,
+        rotate(s.turn[foot], [0, -ankleHeight(rig), footToe * sc]),
+      ),
+      heel = add3(
+        an,
+        rotate(s.turn[foot], [0, -0.7 * ankleHeight(rig), -0.04 * sc]),
+      ),
+      free = Math.max(0, 1 - held[side < 0 ? 0 : 1]),
+      // An arm off the hold swings only once well clear of it.
+      loose = smoothstep(Math.min(1, Math.max(0, (free - 0.3) / 0.7)));
+    const armAxis = unit(sub3(wr, sh)),
+      legAxis = unit(sub3(an, hip));
+    // The limbs with the elbow turned by e, the knee by k, and the arm
+    // swung out from the shoulder by a and back by f, as far as it is free.
+    const place = (e: number, k: number, a: number, f: number) => {
+      const swing = (v: Vec) =>
+        add3(
+          sh,
+          spin(
+            [1, 0, 0],
+            loose > 0 ? f : 0,
+            spin([0, 0, 1], loose > 0 ? side * a : 0, sub3(v, sh)),
+          ),
+        );
+      const e1 = add3(sh, spin(armAxis, e, sub3(el, sh)));
+      return {
+        arm: [sh, swing(e1), swing(wr), swing(tip)],
+        leg: [hip, add3(hip, spin(legAxis, k, sub3(kn, hip))), an, toe, heel],
+      };
+    };
+    const armR = [r.upperArm, r.forearm, r.hand].map((v) => v * sc),
+      // The thigh, the shin, and the foot from the ankle to the toes and
+      // along the sole from the heel.
+      legBones = [
+        [0, 1, r.thigh],
+        [1, 2, r.shin],
+        [2, 3, r.foot],
+        [4, 3, r.foot],
+      ],
+      chest = s.at[index.Chest],
+      neck = s.at[index.Neck],
+      trunkR = r.trunk * sc;
+    // The knee turns only out, away from the body, and the arm swings only
+    // out from the shoulder: the way the knee goes out at the least turn.
+    const outward = Math.sign(
+      side * (place(0, 0.01, 0, 0).leg[1][0] - kn[0]) || 1,
+    );
+    // How far the elbow and forearm go into the chest, past where the clip
+    // has them already.
+    const inChest = (arm: Vec[]) =>
+      Math.min(
+        segmentGap(arm[1], arm[2], chest, neck) - armR[1],
+        segmentGap(arm[1], arm[1], chest, neck) - armR[0],
+      ) - trunkR;
+    const chest0 = Math.min(0, inChest(place(0, 0, 0, 0).arm));
+    // How far the knee, the shin, the elbow and the forearm go into the
+    // wall and its ledges, as the wall passes measure them.
+    const inWall = (arm: Vec[], leg: Vec[]) => {
+      const each: number[] = [];
+      const check = (v: Vec, round: number, foot: boolean) =>
+        each.push(
+          Math.max(
+            v[2] -
+              zLimit(
+                slabs,
+                p.y + v[1],
+                v[2],
+                round * sc,
+                false,
+                foot ? v[0] : undefined,
+              ),
+            // Over a top or a ledge, down into it from above.
+            ...slabs.map((b) =>
+              foot && v[2] > b.face && p.y + v[1] > b.hi - 0.2
+                ? b.hi + round * sc - p.y - v[1]
+                : -Infinity,
+            ),
+          ),
+        );
+      check(leg[1], limbClear.knee, true);
+      // The front of the knee, out ahead of the joint the way it bends.
+      const off = sub3(leg[1], hip),
+        bend = unit(sub3(off, times3(legAxis, dot3(off, legAxis))));
+      check(add3(leg[1], times3(bend, kneeCap.at[2] * sc)), kneeCap.r, true);
+      for (const f of [0.35, 0.7])
+        check(
+          add3(leg[1], times3(sub3(leg[2], leg[1]), f)),
+          limbClear.shin,
+          true,
+        );
+      check(arm[1], limbClear.elbow, false);
+      for (const f of [0.25, 0.5])
+        check(add3(arm[1], times3(sub3(arm[2], arm[1]), f)), 0.035, false);
+      return each;
+    };
+    const wall0 = (() => {
+      const { arm, leg } = place(0, 0, 0, 0);
+      return inWall(arm, leg);
+    })();
+    // How far into one another the limbs go, squared and summed over each
+    // bone of the arm against each of the leg, short of the gap, and what
+    // turning them costs: the elbow least, the knee more, the arm's swing
+    // most, the more so the firmer the hand holds.
+    const cost = (x: number[]) => {
+      const k = outward * Math.max(0, x[1]),
+        { arm, leg } = place(x[0], k, Math.max(0, x[2]), x[3]);
+      let into = 0;
+      inWall(arm, leg).forEach((d, i) => {
+        const w = d - Math.max(0, wall0[i]);
+        if (w > 0) into += w * w * 1e7;
+      });
+      for (let i = 0; i < 3; i++)
+        for (const [a, b, round] of legBones) {
+          const d =
+            segmentGap(arm[i], arm[i + 1], leg[a], leg[b]) -
+            armR[i] -
+            round * sc -
+            gap;
+          if (d < 0) into += d * d;
+        }
+      const c = inChest(arm) - chest0;
+      if (c < 0) into += c * c;
+      return (
+        into * 400 +
+        0.002 * x[0] * x[0] +
+        0.01 * x[1] * x[1] +
+        (0.01 * (100 * x[2] * x[2] + x[3] * x[3])) / (loose * loose + 1e-3)
+      );
+    };
+    // Where the limbs were turned to last time, so they turn on from there
+    // no faster than `limbTurnRate` a tick rather than snapping round.
+    const last = was?.x[side < 0 ? 0 : 1] ?? [0, 0, 0, 0],
+      rate =
+        limbTurnRate * Math.max(1, was ? Math.abs(k - was.k) * m.ticks : 1),
+      eased = (x: number[]) =>
+        x.map((v, i) => Math.min(last[i] + rate, Math.max(last[i] - rate, v)));
+    // Down the slope from where they were and from the limbs as the clip and
+    // the holds have them, and failing that from the knee out and the arm
+    // swung out, forward or back as far as it is free, keeping the least
+    // costly.
+    const descend = (x: number[]) => {
+      let c = cost(x),
+        step = 0.08;
+      for (let n = 0; n < 60 && step > 1e-3 && c > 1e-5; n++) {
+        const g = x.map((_, i) => {
+          const h = 1e-3,
+            up = x.slice(),
+            dn = x.slice();
+          up[i] += h;
+          dn[i] -= h;
+          return (cost(up) - cost(dn)) / (2 * h);
+        });
+        const norm = Math.hypot(...g);
+        if (norm < 1e-9) break;
+        const next = x.map((v, i) => v - (step * g[i]) / norm),
+          cn = cost(next);
+        if (cn < c) {
+          x = next;
+          c = cn;
+          step *= 1.2;
+        } else step *= 0.5;
+      }
+      return { x, c };
+    };
+    let best = { x: [0, 0, 0, 0], c: cost([0, 0, 0, 0]) };
+    if (best.c > 0 || last.some((v) => v)) {
+      best = descend([0, 0, 0, 0]);
+      // Kept the way it went last time, the arm swung the same side of the
+      // leg, unless the other way is clearly better.
+      if (last.some((v) => v)) {
+        const on = descend(last.slice());
+        if (on.c < best.c + 0.01) best = on;
+      }
+      for (const seed of [
+        [0, 0.5, 0, 0],
+        [0, 0, 0.4, -0.5],
+        [0, 0, 0.4, 0.5],
+        [0, 0.5, 0.5, 0],
+      ]) {
+        if (best.c < 0.05) break;
+        const o = descend(seed.slice());
+        if (o.c < best.c - 1e-3) best = o;
+      }
+    }
+    const goal = [
+        Math.max(-elbowTurnMost, Math.min(elbowTurnMost, best.x[0])),
+        Math.max(0, best.x[1]),
+        loose > 0 ? Math.max(0, best.x[2]) : 0,
+        loose > 0 ? best.x[3] : 0,
+      ],
+      slow = eased(goal),
+      // Easing on from last time, never further into the wall than the
+      // clip and the holds have the limbs: as near the eased turn as that
+      // allows.
+      wallOver = (x: number[]) => {
+        const { arm, leg } = place(x[0], outward * x[1], x[2], x[3]);
+        return inWall(arm, leg).reduce(
+          (t, d, i) => t + Math.max(0, d - Math.max(0, wall0[i]) - 5e-4),
+          0,
+        );
+      };
+    let x = goal;
+    for (const f of [0, 0.25, 0.5, 0.75]) {
+      const at = slow.map((v, i) => v + (goal[i] - v) * f);
+      if (wallOver(at) <= 0) {
+        x = at;
+        break;
+      }
+    }
+    turned[side < 0 ? 0 : 1] = x.slice();
+    if (x.every((v) => Math.abs(v) < 1e-6)) continue;
+    x[1] *= outward;
+    const { arm, leg } = place(x[0], x[1], x[2], x[3]);
+    if (Math.abs(x[1]) > 1e-4) {
+      const bend = sub3(leg[1], hip),
+        t = dot3(bend, legAxis);
+      limb(rig, pose, foot, an, unit(sub3(bend, times3(legAxis, t))), 1);
+    }
+    if (Math.abs(x[0]) + Math.abs(x[2]) + Math.abs(x[3]) > 1e-4) {
+      const now = solve(rig, pose),
+        axis = unit(sub3(arm[2], arm[0])),
+        bend = sub3(arm[1], arm[0]),
+        t = dot3(bend, axis),
+        turn = now.turn[hand];
+      limb(rig, pose, hand, arm[2], unit(sub3(bend, times3(axis, t))), 1);
+      // The hand swings with the arm.
+      const swung = multiply(
+          multiply(axisTurn([1, 0, 0], x[3]), axisTurn([0, 0, 1], side * x[2])),
+          turn,
+        ),
+        after = solve(rig, pose);
+      pose.q[hand] = multiply(conjugate(after.turn[hand - 1]), swung);
+    }
+  }
+}
+const add3 = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub3 = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const times3 = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
+const dot3 = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const axisTurn = (axis: Vec, angle: number): Quat => {
+  const h = Math.sin(angle / 2);
+  return [axis[0] * h, axis[1] * h, axis[2] * h, Math.cos(angle / 2)];
+};
+// v turned by `angle` about the unit `axis`.
+const spin = (axis: Vec, angle: number, v: Vec): Vec =>
+  angle ? rotate(axisTurn(axis, angle), v) : v;
+// Where reach puts the middle joint of a limb from `a` to `end`, its two
+// bones `lengths` long, bending towards `pole`.
+function elbowAt(a: Vec, end: Vec, lengths: number[], pole: Vec): Vec {
+  const [l1, l2] = lengths,
+    line = sub3(end, a),
+    d = Math.min(
+      l1 + l2 - 1e-4,
+      Math.max(Math.abs(l1 - l2) + 1e-4, Math.hypot(...line)),
+    ),
+    dir = unit(line),
+    t = dot3(pole, dir),
+    to = unit(sub3(pole, times3(dir, t))),
+    cos = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))),
+    sin = Math.sqrt(1 - cos * cos);
+  return add3(a, times3(add3(times3(dir, cos), times3(to, sin)), l1));
+}
+// The least distance between the segments from a to b and from c to d.
+function segmentGap(a: Vec, b: Vec, c: Vec, d: Vec) {
+  const u = sub3(b, a),
+    v = sub3(d, c),
+    w = sub3(a, c),
+    uu = dot3(u, u),
+    uv = dot3(u, v),
+    vv = dot3(v, v),
+    uw = dot3(u, w),
+    vw = dot3(v, w),
+    den = uu * vv - uv * uv;
+  let sN: number,
+    sD = den,
+    tN: number,
+    tD = den;
+  if (den < 1e-9) {
+    sN = 0;
+    sD = 1;
+    tN = vw;
+    tD = vv;
+  } else {
+    sN = uv * vw - vv * uw;
+    tN = uu * vw - uv * uw;
+    if (sN < 0) {
+      sN = 0;
+      tN = vw;
+      tD = vv;
+    } else if (sN > sD) {
+      sN = sD;
+      tN = vw + uv;
+      tD = vv;
+    }
+  }
+  if (tN < 0) {
+    tN = 0;
+    if (-uw < 0) sN = 0;
+    else if (-uw > uu) sN = sD;
+    else {
+      sN = -uw;
+      sD = uu;
+    }
+  } else if (tN > tD) {
+    tN = tD;
+    if (-uw + uv < 0) sN = 0;
+    else if (-uw + uv > uu) sN = sD;
+    else {
+      sN = -uw + uv;
+      sD = uu;
+    }
+  }
+  const sc = Math.abs(sN) < 1e-9 ? 0 : sN / sD,
+    tc = Math.abs(tN) < 1e-9 ? 0 : tN / tD;
+  return Math.hypot(...sub3(add3(w, times3(u, sc)), times3(v, tc)));
+}
 // How far a foot on the wall is tipped up from flat, in degrees; how far
 // from the ankle its toes reach, in metres on the reference figure; how far
 // a foot standing on a strip turns out from the wall; and how far out from
@@ -1245,6 +1730,12 @@ export const footClear = 0.12;
 // How far a planted foot turns out from straight ahead, in degrees: on a
 // strip, nearly along it, and on a top.
 export const footTurn = [70, 30];
+// How far a foot set down wide, outside the hand, turns out: little, its
+// heel kept off the hand.
+export const wideTurn = 8;
+// How much further out than its spot a foot going to a wide spot swings,
+// passing the shoulder, in metres on the reference figure.
+export const swingWide = 0.06;
 // How high a hand lifts off the ledge at the middle of a shimmy reach.
 export const handLift = 0.06;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);

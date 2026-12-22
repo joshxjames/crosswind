@@ -5,6 +5,7 @@ import { move, spawn, type Player } from "../../src/controller";
 import { opportunity } from "../../src/stealth";
 import { Keymap, defaults, roadmapLayout } from "../../src/bindings";
 import {
+  along,
   lying,
   promptText,
   specs,
@@ -247,6 +248,9 @@ describe("the takedown", () => {
   it("slings the bow to free the hands", () => {
     const { c, patrol, tick, finish } = setup();
     arm(c, "Bow");
+    // Drawn before it, it comes back to hand after (a holstered bow stays
+    // slung).
+    c.unsheathe();
     for (let i = 0; i < 30; i++) tick();
     tick(["KeyJ"]);
     expect(patrol.takedowns.active?.style).toBe("snap");
@@ -402,7 +406,8 @@ describe("hands on the target", () => {
     const spec = specs[style],
       v = victimSolved(spec.victim, step, makeRig(vh)),
       pose = sample(clips[spec.player], step, rig, restPose()),
-      gap = spec.gap;
+      // Where the player stands behind the target at this point.
+      gap = spec.gap + along(spec.path, step);
     const place = (w: Vec): Vec => [w[0], w[1], w[2] + gap];
     layHands(rig, pose, style, step, v, place);
     return { v, s: solve(rig, pose), pose, place, gap };
@@ -429,14 +434,21 @@ describe("hands on the target", () => {
     }
   });
   it("locks the arm round the throat for the choke", () => {
-    for (const style of ["snap", "sleeper"] as const) {
+    for (const [style, neck, head] of [
+      ["snap", spots.neckLeft, spots.behindHead],
+      ["sleeper", spots.sleeperNeck, spots.sleeperBehindHead],
+    ] as const) {
       const { v, s, place } = at(style, 0.3, 1.68);
-      expect(
-        dist(s.at[index.RightHand], place(spotOn(v, spots.neckLeft))),
-      ).toBeLessThan(0.03);
-      expect(
-        dist(s.at[index.LeftHand], place(spotOn(v, spots.behindHead))),
-      ).toBeLessThan(0.03);
+      expect(dist(s.at[index.RightHand], place(spotOn(v, neck)))).toBeLessThan(
+        0.03,
+      );
+      expect(dist(s.at[index.LeftHand], place(spotOn(v, head)))).toBeLessThan(
+        0.03,
+      );
+      // The elbow is in front of the throat: the forearm goes round it.
+      expect(s.at[index.RightLowerArm][2]).toBeGreaterThan(
+        place(v.at[index.Neck])[2],
+      );
     }
   });
   it("runs the sword through the body and keeps it out of it otherwise", () => {
@@ -469,6 +481,7 @@ describe("hands on the target", () => {
     expect(
       to[0] * b.along[0] + to[1] * b.along[1] + to[2] * b.along[2],
     ).toBeLessThan(0);
-    expect(Math.hypot(...to)).toBeLessThan(0.3);
+    // The hand stays a hilt's length off, behind a hat's brim.
+    expect(Math.hypot(...to)).toBeLessThan(0.32);
   });
 });

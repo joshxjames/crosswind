@@ -57,6 +57,7 @@ function round(z = -13.6) {
   const p = { ...spawn(), x: -19, z };
   const c = new Combat();
   c.equip(sword);
+  c.unsheathe();
   const run = (n: number, ...buttons: string[]) => {
     for (let i = 0; i < n; i++)
       c.step(p, new Set(buttons), 0, 0, { x: -19, y: 1.2, z: z - 3 });

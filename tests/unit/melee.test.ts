@@ -58,6 +58,7 @@ function round(slot: number, z = -17) {
   const c = new Combat();
   c.bag[slot].owned = true;
   c.equip(slot);
+  c.unsheathe();
   const run = (n: number, ...buttons: string[]) => {
     for (let i = 0; i < n; i++)
       c.step(p, new Set(buttons), 0, 0, { x: -19, y: 1.2, z: z - 3 });
@@ -324,6 +325,7 @@ function sprint(slot: number) {
     c = new Combat();
   c.bag[slot].owned = true;
   c.equip(slot);
+  c.unsheathe();
   const keys = new Set(["KeyW", "ShiftLeft"]);
   const tick = (held: Set<string>) => {
     move(p, held, 0, false);

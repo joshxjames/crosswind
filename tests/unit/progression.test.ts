@@ -125,6 +125,7 @@ it("applies perks inside combat, inventory, stealth and construction", () => {
   c.bag[bowSlot].loaded = 1;
   c.pack.give(ids.arrows, 4);
   c.slot = bowSlot;
+  c.unsheathe();
   const bot = c.targets[1];
   // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: 1.2, z: p.z });

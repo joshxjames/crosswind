@@ -41,6 +41,8 @@ const roleMaterial: { [role: string]: Material } = {
   Elite: "plate",
   Archer: "leather",
   Civilian: "cloth",
+  // The city watch wear the watch's mail under their tabards.
+  Watchman: "mail",
 };
 // Built pieces by their material index in catalog.ts.
 const builtMaterial: Material[] = ["wood", "stone", "metal"];

@@ -27,6 +27,7 @@ function range(z = -17) {
   c.bag[bowSlot].loaded = 1;
   c.pack.give(ids.arrows, 10);
   c.equip(bowSlot);
+  c.unsheathe();
   const names: string[] = [];
   function run(n: number, ...keys: string[]) {
     for (let i = 0; i < n; i++) {

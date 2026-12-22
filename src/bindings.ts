@@ -39,8 +39,23 @@ export const actions: Action[] = [
     "Jump, vault, let go. Press again in the air to blink forward",
     "Space",
   ),
-  act("Movement", "play", "sprint", "Sprint", "ShiftLeft"),
-  act("Movement", "play", "walk", "Walk. Shorter, more precise jumps", "KeyX"),
+  // Moving is a walk. A tap of this key runs, another walks again, and
+  // holding it sprints (src/gait.ts).
+  act(
+    "Movement",
+    "play",
+    "sprint",
+    "Tap to run or walk again. Hold to sprint",
+    "ShiftLeft",
+    "Run / hold sprint",
+  ),
+  act(
+    "Movement",
+    "play",
+    "walk",
+    "Hold to walk slowly. Shorter, more precise jumps",
+    "KeyX",
+  ),
   act(
     "Movement",
     "play",
@@ -58,7 +73,8 @@ export const actions: Action[] = [
       undefined,
       "ControlLeft",
     ),
-    spare: ["KeyC", "KeyT", "KeyO"],
+    // Not T: that is the Sheathe key.
+    spare: ["KeyC", "KeyO"],
   },
   act(
     "Movement",
@@ -79,6 +95,20 @@ export const actions: Action[] = [
   act("Combat", "play", "bomb", "Throw bomb", "KeyK", "Bomb"),
   act("Combat", "play", "takedown", "Takedown", "KeyJ", "Takedown"),
   act("Combat", "play", "distract", "Distract", "KeyN"),
+  {
+    // Puts a drawn weapon away at once (src/combat.ts). T is free in every
+    // layout; an older save with something on T takes the first spare.
+    ...act(
+      "Combat",
+      "play",
+      "sheathe",
+      "Sheathe or sling the weapon",
+      "Sheathe",
+      undefined,
+      "KeyT",
+    ),
+    spare: ["KeyO", "Backquote", "Mouse3"],
+  },
   act(
     "Gear and world",
     "play",

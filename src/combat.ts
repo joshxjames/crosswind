@@ -30,7 +30,13 @@ import {
   fullDraw,
   snapTicks,
   trembleAfter,
+  drawGivesOut,
+  drawSway,
+  holdStrain,
+  strained,
+  stuckArrows,
 } from "./archery";
+import { StuckArrows } from "./stuckArrows";
 import { arrowCue, creak, twang, type ArrowStruck } from "./sound";
 
 import {
@@ -178,6 +184,11 @@ type Shot = {
   flown?: number;
   passed?: boolean;
   wet?: boolean;
+  // Past its range an arrow is spent: it falls on, harmless, until it
+  // lands and stays there. Ticks in flight, to give up on one that never
+  // lands.
+  spent?: boolean;
+  ticks?: number;
 };
 // A line drawn for a few ticks. An arrow trace is an archer's arrow in
 // flight, drawn as a short shaft moving from one end to the other.
@@ -246,6 +257,16 @@ function intersect(a: Point, d: Point, b: Box) {
 import { Builder } from "./building";
 import { Sling, carried as putAway, slingTuning } from "./sling";
 import { onMover } from "./rides";
+// Putting a drawn weapon away by itself: after `idle` ticks unused with
+// nobody engaging the player, or `sprint` ticks into a sprint. Engaging
+// means a training bot within `bot` metres (or winding up) or a patrol
+// agent pursuing within `agent` metres.
+export const holsterTuning = {
+  idle: 480,
+  sprint: slingTuning.settle,
+  bot: 3,
+  agent: 25,
+};
 export class Combat {
   patrol?: Patrol;
   pack = new Inventory();
@@ -285,6 +306,8 @@ export class Combat {
   // The hour of the day is carried for the renderer.
   conditions = { sight: 1, hearing: 1, rain: 0, hour: 12 };
   arrows: Shot[] = [];
+  // Arrows left where they struck (src/stuckArrows.ts).
+  stuck = new StuckArrows();
   traces: Effect[] = [];
   cooldown = 0;
   reload = 0;
@@ -326,6 +349,11 @@ export class Combat {
   pulling = false;
   // Ticks left in which a released draw still looses once the bow is ready.
   queued = 0;
+  // How far a full draw held too long has the aim wavering, in radians
+  // (src/archery.ts holdStrain), and whether a draw has just given out by
+  // itself: no new one starts until attack and aim are both let go.
+  sway = { yaw: 0, pitch: 0 };
+  private slack = false;
   bash = 0;
   // An arrow left the string this tick: the draw ended in a shot, not a
   // let-down.
@@ -343,10 +371,14 @@ export class Combat {
   private pending?: { heavy: boolean; ttl: number };
   private guardWait = 0;
   private guardHold = 0;
-  // Ground speed last tick, for a blade taken up on the run, and whether
-  // a foe was close by then; unset until the first tick.
-  private pace = 0;
-  private fighting?: boolean;
+  // Every weapon stays holstered (sword on the back, dagger at the hip,
+  // bow slung) until attack, heavy or aim draws it. `drawn` is the
+  // player's choice to have it out; `idle` counts the ticks it has gone
+  // unused with nobody engaging the player, and `sprinting` the ticks of
+  // a sprint, either of which puts it away again (holsterTuning).
+  private drawn = false;
+  private idle = 0;
+  private sprinting = 0;
   // The parry: a lockout after a guard that missed, the turn-aside after a
   // deflection, the window for a riposte, and whether this swing is one.
   parryLock = 0;
@@ -396,18 +428,16 @@ export class Combat {
   }
   equip(slot: number) {
     if (!this.bag[slot]?.owned) return false;
-    const blade = putAway(weapons[slot]);
     if (slot !== this.slot) {
-      // A blade taken up comes out of its sheath, ringing, unless the run
-      // keeps it there.
-      // In a fight it comes straight to hand, still ringing; before the
-      // first tick (a new game or a load) it is simply there.
-      if (blade && blade !== "bow" && this.fighting !== undefined) {
-        const running = this.pace >= slingTuning.on && !this.fighting;
-        if (this.fighting) this.sling.reset(blade);
-        else this.sling.sheathed(blade, running);
-        if (!running) this.cue(blade + ".draw");
-      } else this.cue("equip");
+      // The weapon put down goes away, and the one taken up stays
+      // holstered until attack or aim draws it.
+      const old = putAway(this.weapon);
+      this.cue(
+        old && old !== "bow" && this.sling.pos < 1 ? old + ".sheathe" : "equip",
+      );
+      this.sling.stow(putAway(weapons[slot]));
+      this.drawn = false;
+      this.idle = 0;
     }
     this.slot = slot;
     this.pending = undefined;
@@ -433,20 +463,40 @@ export class Combat {
     const m = air ?? run;
     return !!(Array.isArray(m) ? m[0] : m)?.carry;
   }
-  // A training bot standing or a patrol agent engaged within 15 m: a blade
-  // stays out in a fight however fast the run, so a sprint into a flying
-  // kick is not held up drawing it.
-  foeNear(p: Player, reach = 15) {
-    const near = (x: number, z: number) => Math.hypot(x - p.x, z - p.z) < reach;
+  // A hostile engaging the player: a training bot close enough to swing,
+  // or winding up, or a patrol agent pursuing or attacking within reach.
+  // A drawn weapon is not put away for want of use while one is.
+  engaging(p: Player) {
+    const near = (x: number, z: number, r: number) =>
+      Math.hypot(x - p.x, z - p.z) < r;
+    const h = holsterTuning;
     return (
       this.targets.some(
-        (t) => t.kind === "bot" && t.hp > 0 && near(t.body.x, t.body.z),
+        (t) =>
+          t.kind === "bot" &&
+          t.hp > 0 &&
+          (t.windup > 0 || near(t.body.x, t.body.z, h.bot)),
       ) ||
       !!this.patrol?.agents.some(
         (a) =>
-          a.target.hp > 0 && a.group === "Engaged" && near(a.pos.x, a.pos.z),
+          a.target.hp > 0 &&
+          a.group === "Engaged" &&
+          near(a.pos.x, a.pos.z, h.agent),
       )
     );
+  }
+  // Bring the weapon straight to hand and keep it there, with no draw: a
+  // takedown with a blade, or a test that starts with it out.
+  unsheathe() {
+    const kind = putAway(this.weapon);
+    this.sling.reset(kind);
+    this.drawn = !!kind;
+    this.idle = 0;
+  }
+  // A weapon drawn and in hand, for others to react to (city guards).
+  // Fists are not armed, nor a weapon still holstered or coming out.
+  get armed(): boolean {
+    return this.weapon.name !== "Fists" && this.sling.ready;
   }
   discard(p: Player, id: number, all = false) {
     // Nothing is left behind in mid-air when the platform moves on.
@@ -539,7 +589,15 @@ export class Combat {
                 : "Bot defeated",
     );
   }
-  attack(p: Player, yaw: number, pitch: number, eye: Point, heavy: boolean) {
+  attack(
+    p: Player,
+    yaw: number,
+    pitch: number,
+    eye: Point,
+    heavy: boolean,
+    // The bow: the draw gave out and the arrow went by itself.
+    forced = false,
+  ) {
     const w = this.weapon,
       melee = w.mode === "melee",
       set = melee ? movesets[w.name] : undefined;
@@ -604,16 +662,28 @@ export class Combat {
     if (m && Math.hypot(m.x, m.y - p.height * 0.66, m.z) < 1.4)
       Object.assign(start, { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
     const range = w.range * r.range;
-    const aim = this.sight(eye, start, yaw, pitch, range + 9);
+    // A tired draw goes where the wavering aim is; one that gave out goes
+    // wider still and dips as the fingers slip, and hits softer.
+    const off = forced ? 2 : 1,
+      aim = this.sight(
+        eye,
+        start,
+        yaw + this.sway.yaw * off,
+        pitch + this.sway.pitch * off + (forced ? holdStrain.spread : 0),
+        range + 9,
+      );
     const dir = unit(start, aim.point);
     this.arrows.push({
       origin: start,
       velocity: plus({ x: 0, y: 0, z: 0 }, dir, r.speed),
       remaining: range,
-      damage: Math.round(this.power * r.damage),
+      damage: Math.round(
+        this.power * r.damage * (forced ? holdStrain.damage : 1),
+      ),
       wall: Math.round(this.power),
     });
-    if (r.k >= 0.5) this.notify("Full draw");
+    if (forced) this.notify("Arms gave out");
+    else if (r.k >= 0.5) this.notify("Full draw");
     // The next arrow is nocked straight away when there is one.
     if (this.ammo.reserve) {
       this.reload = this.nockTicks = Math.round(w.reload * this.perks.reload);
@@ -1080,6 +1150,22 @@ export class Combat {
       glancing ||= off / flat / (Math.max(body.w, body.d) / 2) > 0.6;
     }
     this.cue(arrowCue(struck, glancing), at, Math.min(1, 0.4 + speed / 60));
+    if (body) this.stick(at, dir, body, t, struck.target?.shielded);
+  }
+  // Leave an arrow flying along `dir` where it struck `body` at `at`, its
+  // point a little way in: furthest into a body, less into timber, least
+  // into stone and earth. In a target it goes with it (src/stuckArrows.ts).
+  stick(at: Point, dir: Point, body: Box, t?: Target, shield?: boolean) {
+    const { depth } = stuckArrows,
+      agent = t && this.patrol?.agents.find((a) => a.target === t);
+    const into = shield
+      ? depth.wood
+      : t?.kind === "npc" || t?.kind === "bot"
+        ? depth.body
+        : t
+          ? depth.wood
+          : depth.hard;
+    this.stuck.add(at, dir, into, body, t, agent, shield);
   }
   // An archer's arrow reaching the player from `from`: a whizz on its way
   // in, heard from its side, then the thunk of it striking (or the guard
@@ -1187,13 +1273,15 @@ export class Combat {
     this.arrows = this.arrows.filter((a) => {
       const v = a.velocity,
         speed = Math.hypot(v.x, v.y, v.z);
-      const length = Math.min(speed / 60, a.remaining);
+      const length = a.spent ? speed / 60 : Math.min(speed / 60, a.remaining);
       const dir = unit({ x: 0, y: 0, z: 0 }, v);
       const hit = this.cast(a.origin, dir, length);
       this.arrowNoise(a, hit.point, p);
+      // It stays where it struck (in arrowStrike), under water too.
       if (hit.body && !a.wet)
         this.arrowStrike(hit.point, dir, speed, hit.body, hit.target);
-      if (hit.target)
+      else if (hit.body) this.stick(hit.point, dir, hit.body, hit.target);
+      if (hit.target && !a.spent)
         this.damage({
           target: hit.target,
           amount:
@@ -1206,8 +1294,11 @@ export class Combat {
       a.origin = hit.point;
       v.y -= 9.81 / 60;
       a.remaining -= length;
-      return !hit.body && a.remaining > 0;
+      if (a.remaining <= 0) a.spent = true;
+      a.ticks = (a.ticks ?? 0) + 1;
+      return !hit.body && a.ticks < 600 && a.origin.y > -40;
     });
+    this.stuck.step();
   }
   step(p: Player, keys: Set<string>, yaw: number, pitch: number, eye: Point) {
     const tap = (k: string) => keys.has(k) && !this.previous.has(k);
@@ -1260,13 +1351,22 @@ export class Combat {
       !p.tr.action &&
       !p.tr.swim &&
       !p.tr.carry;
-    if (this.patrol && !this.build.active && !p.tr.carry && tap("KeyJ"))
+    if (this.patrol && !this.build.active && !p.tr.carry && tap("KeyJ")) {
       takedown(this.patrol, p, yaw);
-    else if (this.patrol && free && tap("KeyN")) distract(this.patrol, p, yaw);
+      // A takedown with a blade has it in hand from the start, ringing out
+      // of its sheath; the bow goes over the shoulder (src/takedown.ts).
+      const kind = putAway(this.weapon);
+      if (this.patrol.takedowns.busy && kind && kind !== "bow") {
+        if (!this.sling.ready) this.cue(kind + ".draw", p);
+        this.unsheathe();
+      }
+    } else if (this.patrol && free && tap("KeyN"))
+      distract(this.patrol, p, yaw);
     this.aiming = free && keys.has("Aim");
     if (!free) {
       // Nocking an arrow waits through a roll or a climb and carries on after.
       this.swing = this.guard = this.draw = 0;
+      this.sway = drawSway(0, 0);
       this.pulling = false;
       this.queued = 0;
       this.blows = [];
@@ -1279,7 +1379,15 @@ export class Combat {
         for (const g of result.gained ?? [])
           this.events.push({ type: "collect", ...g });
         if (result.gained || result.slot !== undefined) this.cue("collect", p);
-        this.notify(result.message);
+        // With nothing else to take, an arrow is pulled from where it
+        // struck, back into the quiver.
+        else if (this.stuck.pull(p)) {
+          this.pack.give(ids.arrows, 1);
+          this.cue("collect", p);
+          this.notify("+1 Arrow");
+          result.message = "";
+        }
+        if (result.message) this.notify(result.message);
       } else if (tap("KeyK")) {
         this.throwBomb(p, yaw, pitch, eye);
       } else if (tap("KeyY")) {
@@ -1299,8 +1407,16 @@ export class Combat {
       const kind = putAway(w),
         blade = kind === "bow" ? undefined : kind;
       const speed = Math.hypot(p.vx, p.vz);
-      this.pace = speed;
-      this.fighting = this.foeNear(p);
+      // The Sheathe key puts the weapon away at once, dropping a blow, a
+      // guard or a draw of the string still waiting for it.
+      const sheathe = !!kind && tap("Sheathe");
+      if (sheathe) {
+        this.drawn = false;
+        this.pending = undefined;
+        this.guardWait = this.guardHold = 0;
+        this.pulling = false;
+        this.queued = 0;
+      }
       // A blow or a guard pressed with the blade in its sheath is kept
       // until the blade is out, and goes then. A kick off the run or out of
       // a jump goes at once, the blade left where it is.
@@ -1312,24 +1428,43 @@ export class Combat {
         if (striking && !kick) this.pending = { heavy: heavyPress, ttl: 45 };
         if (tap("Aim")) this.guardWait = 45;
       }
-      // Running with the bow slings it across the body; aiming, drawing, a
-      // shot or a nock under way, or slowing down brings it back to hand.
-      // Running with a blade sheathes it; a blow, a guard, or slowing down
-      // draws it, a guard at the quicker pace.
+      // Asked for: a blow or a guard pressed, aiming or drawing the string.
+      // That draws the weapon and it stays drawn after. In use: that, or a
+      // blow, a guard, a shot or a bash still under way, which keeps it in
+      // hand (even after the Sheathe key, until it is over).
+      const asks = blade
+        ? (striking && !kick) || keys.has("Aim")
+        : !!kind && (this.aiming || this.pulling || tap("Fire"));
+      const using =
+        asks ||
+        (blade
+          ? !!(this.pending || this.guardWait || this.guard) ||
+            (!!this.swing && !this.move?.carry)
+          : !!kind && !!(this.queued || this.draw || this.recoil || this.bash));
+      // Carried from the start, the weapon is holstered.
+      if (this.sling.weapon !== kind) {
+        this.sling.stow(kind);
+        this.drawn = false;
+      }
+      if (!kind) this.drawn = false;
+      else if (using) {
+        if (asks) this.drawn = true;
+        this.idle = 0;
+      } else if (this.drawn) {
+        // Left unused with no one engaging the player, it goes away.
+        this.idle = this.engaging(p) ? 0 : this.idle + 1;
+        if (this.idle >= holsterTuning.idle) this.drawn = false;
+      }
+      // Sprinting puts it away, as the run used to.
+      this.sprinting =
+        p.state === "Sprint" && p.grounded ? this.sprinting + 1 : 0;
+      if (this.sprinting >= holsterTuning.sprint && !using) this.drawn = false;
       const turned = this.sling.step({
         weapon: kind,
         speed,
         grounded: p.grounded,
-        wants: blade
-          ? this.fighting ||
-            (striking && !kick) ||
-            keys.has("Aim") ||
-            !!(this.pending || this.guardWait || this.guard) ||
-            (!!this.swing && !this.move?.carry)
-          : this.aiming ||
-            this.pulling ||
-            !!(this.queued || this.draw || this.reload || this.recoil) ||
-            !!this.bash,
+        wants: using,
+        hold: this.drawn,
         hurry: !!blade && (keys.has("Aim") || this.guardWait > 0),
       });
       // The steel rings coming out of the sheath, and slides home going in.
@@ -1378,14 +1513,34 @@ export class Combat {
         }
       }
       // Holding right mouse or attack with an arrow on the string draws it.
+      // After a draw gave out, not until both are let go.
+      if (this.slack && !keys.has("Fire") && !keys.has("Aim"))
+        this.slack = false;
       const drawing =
         bow &&
         (this.aiming || this.pulling) &&
         a.loaded > 0 &&
         !this.reload &&
-        ready;
+        ready &&
+        !this.slack;
       if (drawing && !this.draw) this.cue("draw", p, 0.7);
       this.draw = drawing ? Math.min(this.draw + 1, 3600) : 0;
+      // Held on past a comfortable full draw the arms tire: stamina drains
+      // and does not come back while it does, the aim wavers as it runs
+      // low, and at none the fingers give and the arrow goes by itself.
+      if (strained(this.draw)) {
+        p.stamina = Math.max(0, p.stamina - holdStrain.drain);
+        p.recovery = Math.max(p.recovery, 0.5);
+      }
+      this.sway = drawSway(this.draw, p.stamina);
+      if (this.draw && drawGivesOut(this.draw, p.stamina)) {
+        this.attack(p, yaw, pitch, eye, false, true);
+        this.pulling = false;
+        this.queued = 0;
+        this.slack = true;
+        this.sway = drawSway(0, 0);
+        p.recovery = holdStrain.wait;
+      }
       // Pressing attack: a bash at an enemy close in front when not aiming;
       // while aiming, the arrow goes at once; otherwise the draw begins,
       // waiting on the nock if the next arrow is still coming.

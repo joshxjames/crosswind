@@ -123,6 +123,9 @@ export type Plant = {
   // On the wall, `drop` below the hold the hands take rather than the one
   // they leave.
   grab?: boolean;
+  // How far to the side of the middle of the body a foot on the ledge
+  // stands, in metres on the reference figure, if not 0.12.
+  x?: number;
 };
 // Up a storey: the stepping foot on the wall low, the other higher, the
 // stepping foot onto the ledge, the other beside it, both springing off
@@ -130,7 +133,14 @@ export type Plant = {
 export const leapFeet: Plant[] = [
   { leg: 1, lift: 0.01, on: 0.075, off: 0.19, ledge: false, drop: 1.45 },
   { leg: -1, lift: 0.08, on: 0.155, off: 0.3, ledge: false, drop: 0.95 },
-  { leg: 1, lift: 0.19, on: leap.plant[0], off: leap.plant[1], ledge: true },
+  {
+    leg: 1,
+    lift: 0.19,
+    on: leap.plant[0],
+    off: leap.plant[1],
+    ledge: true,
+    x: 0.34,
+  },
   { leg: -1, lift: 0.42, on: 0.53, off: leap.plant[1], ledge: true },
 ];
 // A short reach between holds close together: the stepping foot onto the
@@ -334,6 +344,7 @@ export const mantleFeet: Plant[] = [
     off: mantling.plant[1],
     ledge: true,
     in: 0.16,
+    x: 0.34,
   },
   { leg: -1, lift: 0.6, on: 0.76, off: 2, ledge: true, in: 0.35 },
   { leg: 1, lift: mantling.plant[1], on: 0.94, off: 2, ledge: true, in: 0.35 },

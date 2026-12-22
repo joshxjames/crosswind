@@ -17,8 +17,9 @@ afterEach(() => {
 });
 
 // "Prone" is the token the dive prone key (Ctrl by default) presses.
+// "Run" held: the dives start from a run (src/gait.ts).
 const step = (p: Player, keys: string, jump = false) =>
-  move(p, new Set(keys.split(" ").filter(Boolean)), 0, jump);
+  move(p, new Set([...keys.split(" ").filter(Boolean), "Run"]), 0, jump);
 const speed = (p: Player) => Math.hypot(p.vx, p.vz);
 // Run (or sprint) north up to speed from z.
 function run(z = -30, keys = "KeyW") {

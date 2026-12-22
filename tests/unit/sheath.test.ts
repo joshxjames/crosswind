@@ -482,57 +482,62 @@ function yard(blade: Blade) {
   names.push(...c.cues.splice(0).map((q) => q.name));
   return { p, c, run, names, slot };
 }
-it("draws a blade taken up from the hotbar with its ring, not the switch", () => {
+it("holsters a blade taken up from the hotbar, and draws it with its ring, not the switch", () => {
   for (const blade of blades) {
     const { p, c, run, names } = yard(blade);
-    expect(names).toContain(blade + ".draw");
-    expect(names).not.toContain("equip");
+    expect(names).not.toContain(blade + ".draw");
     expect(c.sling.pos).toBe(1);
     const d = new PlayerDriver();
     d.motion(1 / 60, p, c, 0);
+    run(30);
+    expect(c.sling.pos).toBe(1);
+    // Standing holstered, the arms are the idle's.
+    expect(d.motion(1 / 60, p, c, 0).upper).toBeUndefined();
+    run(1, "Fire");
     // The draw plays, and no switch after it.
     for (let i = 0; i < t.draw + 8; i++) {
       run(1);
       const upper = d.motion(1 / 60, p, c, 0).upper;
       expect(upper).not.toBe("switch");
-      if (i > 2 && !c.sling.ready) expect(upper).toBe(blade + "Sheathe");
+      if (i > 2 && !c.sling.ready && !c.swing)
+        expect(upper).toBe(blade + "Sheathe");
     }
     expect(c.sling.ready).toBe(true);
+    expect(names.filter((n) => n === blade + ".draw").length).toBe(1);
     // Fists come out with no sheath.
     c.equip(0);
     run(1);
     expect(c.sling.weapon).toBeUndefined();
     expect(c.sling.pos).toBe(0);
   }
-  // Taken up on the run, it stays in its sheath, silent.
-  const { p, c, run } = yard("sword");
-  run(t.draw + 1);
-  c.equip(0);
-  p.vz = 6;
-  run(2);
-  const names: string[] = [];
-  c.equip(1);
-  names.push(...c.cues.splice(0).map((q) => q.name));
-  run(20);
-  expect(c.sling.pos).toBe(1);
-  expect(names).not.toContain("sword.draw");
 });
-it("sheathes on the run, rings drawing on the stop, and slides home", () => {
+it("sheathes a drawn blade on the sprint, keeps it there on the stop, and slides home", () => {
   for (const blade of blades) {
     const { p, c, run, names } = yard(blade);
+    run(1, "Aim");
     run(t.draw + 2);
+    expect(c.sling.ready).toBe(true);
     names.length = 0;
+    // Running, it stays out.
     p.state = "Run";
     p.vz = 6;
+    run(60);
+    expect(c.sling.ready).toBe(true);
+    p.state = "Sprint";
+    p.vz = 8;
     run(60);
     expect(c.sling.pos).toBe(1);
     expect(names).toContain(blade + ".sheathe");
     expect(names).not.toContain(blade + ".draw");
-    // Running, the arms are the gait's.
+    // Sprinting, the arms are the gait's.
     expect(new PlayerDriver().motion(1 / 60, p, c, 0).upper).toBeUndefined();
     p.vz = 0;
     p.state = "Idle";
     run(t.linger + t.draw);
+    expect(c.sling.pos).toBe(1);
+    // A press brings it back, ringing.
+    run(1, "Aim");
+    run(t.draw);
     expect(c.sling.ready).toBe(true);
     expect(names.filter((n) => n === blade + ".draw").length).toBe(1);
     expect(recipes[blade + ".draw"]).toBeDefined();
@@ -580,6 +585,7 @@ it("draws fast for a guard, and keeps a tapped parry", () => {
   expect(c.guard).toBe(0);
   // Tapped and let go while sheathed: the parry still comes up for its
   // window once the blade is out.
+  run(1, "Sheathe");
   run(60);
   expect(c.sling.pos).toBe(1);
   run(1, "Aim");
@@ -597,11 +603,14 @@ it("draws fast for a guard, and keeps a tapped parry", () => {
   }
   expect(up).toBeGreaterThanOrEqual(parryWindow - 2);
 });
-it("keeps the blade out on the run in a fight, and takes it up at once", () => {
+it("keeps a drawn blade out on the run in a fight, and holsters the next", () => {
   const { p, c, run, names } = yard("sword");
-  run(t.draw + 2);
+  run(1, "Fire");
+  run(t.draw + 30);
+  expect(c.sling.ready).toBe(true);
   // By the training bots.
   Object.assign(p, { x: -19, z: -24 });
+  p.state = "Run";
   p.vz = 6;
   for (let i = 0; i < 60; i++) {
     run(1);
@@ -612,10 +621,13 @@ it("keeps the blade out on the run in a fight, and takes it up at once", () => {
   c.bag[2].owned = true;
   c.equip(2);
   names.push(...c.cues.splice(0).map((q) => q.name));
-  expect(c.sling.ready).toBe(true);
-  expect(names).toContain("dagger.draw");
+  expect(c.sling.pos).toBe(1);
+  expect(names).toContain("sword.sheathe");
   run(1, "Fire");
+  expect(c.swing).toBe(0);
+  run(t.draw + 1);
   expect(c.swing).toBeGreaterThan(0);
+  expect(names).toContain("dagger.draw");
 });
 it("kicks off a sprint at once with the blade left in its sheath", () => {
   const p = { ...spawn(), z: -40 },

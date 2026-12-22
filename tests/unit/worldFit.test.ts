@@ -180,6 +180,8 @@ function play(
   const c = new Combat();
   for (const g of c.bag) if (g) g.owned = true;
   if (scene.slot !== undefined) c.equip(scene.slot);
+  // The weapon in hand from the start.
+  c.unsheathe();
   const p = Object.assign(spawn(), scene.start);
   const driver = new PlayerDriver();
   const pipes = figures().map((b) => ({
@@ -193,7 +195,8 @@ function play(
   let tick = 0;
   for (const st of scene.steps)
     for (let i = 0; i < st.ticks; i++, tick++) {
-      const keys = new Set(st.keys ?? []),
+      // "Run" held: moving is the run these scenes were made with.
+      const keys = new Set([...(st.keys ?? []), "Run"]),
         yaw = st.yaw ?? p.facing;
       move(p, keys, yaw, !!st.jump && i === 0);
       c.step(p, keys, yaw, 0, { x: p.x, y: p.y + 1.6, z: p.z });
@@ -376,9 +379,11 @@ it("leaves the drawing hand to the sheath and ties the bow hands together", () =
   const c = new Combat();
   for (const g of c.bag) if (g) g.owned = true;
   c.equip(3);
+  c.unsheathe();
   expect(fitOptions(c, "aim").linked).toBe(true);
   expect(fitOptions(c, "aim").free).toEqual([false, false]);
   c.equip(1);
+  c.unsheathe();
   c.sling.sheathed("sword", false);
   c.sling.pos = 0.5;
   const o = fitOptions(c, "swordSheathe");

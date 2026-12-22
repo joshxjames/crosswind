@@ -180,9 +180,14 @@ export class Navigation {
       }
     return out;
   }
+  // For a step of a metre or less: the fixed boxes near `a` cover it.
   clear(a: Node, b: Node) {
     if (this.runtime.some((o) => overlaps(a, b, o))) return false;
     if (a.link || b.link) return true;
-    return !this.fixed.some((o) => overlaps(a, b, o));
+    const near =
+      Math.abs(a.x - b.x) <= 1 && Math.abs(a.z - b.z) <= 1
+        ? this.local(a)
+        : this.fixed;
+    return !near.some((o) => overlaps(a, b, o));
   }
 }

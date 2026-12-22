@@ -705,7 +705,9 @@ export async function create(
       )
         engine.resize();
       camera.position.set(v.x, v.y, v.z);
-      camera.rotation.set(t, y, 0);
+      // A full draw held too long wavers, and the view with it, so the
+      // middle of the screen stays where the arrow would go.
+      camera.rotation.set(t + combat.sway.pitch, y + combat.sway.yaw, 0);
       for (const { b, m } of platforms) m.position.set(b.x, b.y, b.z);
       const wet = combat.conditions.rain;
       rain(wet, v, seconds);

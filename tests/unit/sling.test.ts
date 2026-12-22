@@ -384,23 +384,29 @@ it("brings the bow round when aiming, and only then looses", () => {
   run(1, "Aim");
   expect(c.arrows.length).toBe(1);
 });
-it("keeps the bow in hand on the run once a shot is under way", () => {
+it("keeps the bow in hand on the run once drawn, and slings it on a sprint", () => {
   const { p, c, run } = range();
+  c.unsheathe();
   p.state = "Run";
   p.vz = 6;
   run(1, "Fire");
   run(1);
   expect(c.arrows.length).toBe(1);
-  // Recoil and the nock keep it in hand; only after them does it go on
-  // the back.
+  // Recoil and the nock keep it in hand, and so does the run after them.
   run(c.reload);
   expect(c.sling.pos).toBe(0);
   run(60);
+  expect(c.sling.pos).toBe(0);
+  // A sprint puts it on the back.
+  p.state = "Sprint";
+  p.vz = 8;
+  run(60);
   expect(c.sling.pos).toBe(1);
-  // Slowing to a stop brings it back.
+  // Slowing to a stop leaves it there.
+  p.state = "Idle";
   p.vz = 0;
   run(t.linger + t.draw);
-  expect(c.sling.ready).toBe(true);
+  expect(c.sling.pos).toBe(1);
 });
 it("nocks an arrow picked up on the run once the bow is round", () => {
   const { p, c, run } = range();

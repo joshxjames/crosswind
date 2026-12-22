@@ -31,7 +31,7 @@ it("walks through market and hall without claiming the crossing below deck", () 
   const s = new Survey(),
     p = Object.assign(spawn(), districtSpawn);
   for (let i = 0; i < 650 && p.z < -7; i++) {
-    move(p, new Set(["KeyW"]), 0, false);
+    move(p, new Set(["KeyW", "Run"]), 0, false);
     s.update(p);
   }
   expect(p.z).toBeGreaterThan(-8);
@@ -42,10 +42,10 @@ it("walks through market and hall without claiming the crossing below deck", () 
 it("walks the west stair to the bridge deck", () => {
   const p = Object.assign(spawn(), { x: 52, z: -47 });
   for (let i = 0; i < 300 && p.z < -30; i++)
-    move(p, new Set(["KeyW"]), 0, false);
+    move(p, new Set(["KeyW", "Run"]), 0, false);
   expect(p.y).toBeCloseTo(6);
   for (let i = 0; i < 200 && p.x < 64; i++)
-    move(p, new Set(["KeyD"]), 0, false);
+    move(p, new Set(["KeyD", "Run"]), 0, false);
   expect(p.x).toBeGreaterThan(63);
   expect(p.y).toBeCloseTo(6);
 });

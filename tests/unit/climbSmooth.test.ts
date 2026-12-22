@@ -27,7 +27,8 @@ import {
 // stepping up a storey, a short reach and the pull over the top, drawn as
 // the game draws it, for every figure: no joint whips round from one tick
 // to the next, and no hand, foot, knee or elbow goes into the wall.
-const keys = (...k: string[]) => new Set(k);
+// "Run" held: the approach is a run (src/gait.ts).
+const keys = (...k: string[]) => new Set([...k, "Run"]);
 const figures: { name: string; rig: Rig }[] = [
   { name: "procedural", rig: makeRig() },
   ...["ranger", "rangerf", "peasant", "peasantf"].map((name) => ({

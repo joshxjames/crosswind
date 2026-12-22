@@ -62,6 +62,12 @@ export type SlingInput = {
   wants: boolean;
   // Bring it back at the quicker pace: a guard is wanted.
   hurry?: boolean;
+  // The player's own choice, which the speed then does not touch: true
+  // keeps the weapon in hand, false keeps it put away (src/combat.ts
+  // decides, from the attack, aim and Sheathe keys, the sprint and how long
+  // it has gone unused). Left out, the run puts it away and slowing down
+  // brings it back, as for enemy archers.
+  hold?: boolean;
 };
 export class Sling {
   // 0 in hand, 1 put away.
@@ -78,6 +84,14 @@ export class Sling {
     this.weapon = weapon;
     this.fast = this.slow = 0;
   }
+  // Put away already, and staying there: a weapon taken up from the
+  // hotbar, or the one carried at the start.
+  stow(weapon?: Carried) {
+    this.reset(weapon);
+    if (!weapon) return;
+    this.pos = 1;
+    this.stowed = true;
+  }
   // A blade taken up from the hotbar starts in its sheath: drawn at once
   // standing, left there on the run.
   sheathed(weapon: Carried, running: boolean) {
@@ -93,7 +107,10 @@ export class Sling {
     if (!i.weapon) return void this.reset();
     if (i.weapon !== this.weapon) this.reset(i.weapon);
     const was = this.stowed;
-    if (i.wants) {
+    if (i.hold !== undefined) {
+      this.stowed = !(i.wants || i.hold);
+      this.fast = this.slow = 0;
+    } else if (i.wants) {
       this.stowed = false;
       this.fast = 0;
     } else if (i.grounded) {

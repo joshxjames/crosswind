@@ -41,10 +41,12 @@ export const specs: { [s in Style]: Spec } = {
   dagger: {
     ticks: 100,
     strike: 34,
-    gap: 0.42,
+    gap: 0.34,
+    // A step back as the body goes down, to kneel clear of its legs.
     path: [
-      [0.5, 0],
-      [0.85, 0.12],
+      [0.34, 0],
+      [0.58, 0.5],
+      [0.85, 0.55],
     ],
     player: "tdDagger",
     victim: "tdDaggerVictim",
@@ -81,10 +83,14 @@ export const specs: { [s in Style]: Spec } = {
   snap: {
     ticks: 120,
     strike: 70,
-    gap: 0.3,
+    gap: 0.47,
+    // In close as the hold goes on, then a long step back as the body
+    // drops, clear of its folding legs.
     path: [
-      [0.62, 0],
-      [0.85, 0.1],
+      [0, 0],
+      [0.16, -0.15],
+      [0.63, -0.15],
+      [0.72, 0.32],
     ],
     player: "tdSnap",
     victim: "tdSnapVictim",
@@ -101,10 +107,12 @@ export const specs: { [s in Style]: Spec } = {
   sleeper: {
     ticks: 150,
     strike: 104,
-    gap: 0.3,
+    gap: 0.48,
     path: [
-      [0.72, 0],
-      [0.9, 0.1],
+      [0, 0],
+      [0.14, -0.14],
+      [0.7, -0.14],
+      [0.84, 0.16],
     ],
     player: "tdSleeper",
     victim: "tdSleeperVictim",
@@ -121,10 +129,11 @@ export const specs: { [s in Style]: Spec } = {
   pommel: {
     ticks: 84,
     strike: 30,
-    gap: 0.5,
+    gap: 0.56,
+    // A step back as the knees go, clear of the shins folding back.
     path: [
-      [0.5, 0],
-      [0.8, 0.08],
+      [0.42, 0],
+      [0.64, 0.52],
     ],
     player: "tdPommel",
     victim: "tdPommelVictim",
@@ -140,13 +149,15 @@ export const specs: { [s in Style]: Spec } = {
   aerial: {
     ticks: 90,
     strike: 16,
-    gap: 0.28,
-    // Forward onto the back as it goes down, then back off past the feet.
+    gap: 0.6,
+    // Landed a step behind, forward over its legs onto the back as it goes
+    // down, then aside and back past the feet.
     path: [
       [0, 0],
-      [0.2, -0.5],
-      [0.5, -0.5],
-      [0.86, 0.62],
+      [0.05, 0],
+      [0.22, -0.85],
+      [0.55, -0.85],
+      [0.88, 0.3],
     ],
     player: "tdAerial",
     victim: "tdAerialVictim",

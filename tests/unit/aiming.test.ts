@@ -69,6 +69,7 @@ it("shoots arrows from the bow where the renderer reports it", () => {
   c.bag[bowSlot].loaded = 1;
   c.pack.give(ids.arrows, 10);
   c.equip(bowSlot);
+  c.unsheathe();
   c.muzzle = { x: 0.35, y: 1.3, z: 0.6 };
   // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), 0, 0, { x: 30, y: 2.5, z: 25 });

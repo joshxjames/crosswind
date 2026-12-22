@@ -85,12 +85,14 @@ it("takes the off hand for the heavy blows and the guard, not the cuts", () => {
   // The sword holds its guard two-handed; the other blades keep theirs.
   const c = new Combat();
   c.equip(sword);
+  c.unsheathe();
   c.guard = 30;
   expect(parryUpper(c)?.upper).toBe("blockSword");
   const d = new Combat(),
     dagger = weapons.findIndex((w) => w.name === "Dagger");
   d.bag[dagger].owned = true;
   d.equip(dagger);
+  d.unsheathe();
   d.guard = 30;
   expect(parryUpper(d)?.upper).toBe("block");
 });
@@ -200,6 +202,7 @@ function round(z = -13.6, x = -19) {
   const p = { ...spawn(), x, z };
   const c = new Combat();
   c.equip(sword);
+  c.unsheathe();
   const run = (n: number, ...buttons: string[]) => {
     for (let i = 0; i < n; i++)
       c.step(p, new Set(buttons), 0, 0, { x, y: 1.2, z: z - 3 });
@@ -272,10 +275,11 @@ it("cleaves as the heavy in the middle of the combo", () => {
 });
 
 // A run straight ahead, then the heavy.
-function running(keys = ["KeyW"]) {
+function running(keys = ["KeyW", "Run"]) {
   const p = { ...spawn(), x: -19, z: -40 },
     c = new Combat();
   c.equip(sword);
+  c.unsheathe();
   const held = new Set(keys);
   for (let i = 0; i < 50; i++) {
     move(p, held, 0, false);

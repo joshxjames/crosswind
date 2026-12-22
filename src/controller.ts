@@ -501,7 +501,11 @@ export function move(
     blocked(p, p.y, 1.81);
   p.height = lying || skidding ? P.height : crouch ? 1.12 : 1.81;
   const aiming = keys.has("Aim");
-  const walking = keys.has("KeyX") || aiming;
+  // The walk key or aiming forces the slow walk with its short, precise
+  // jumps. Otherwise the gait (src/gait.ts) says run with "Run" and sprint
+  // with the sprint key, and moving without either is a walk.
+  const precise = keys.has("KeyX") || aiming;
+  const walking = precise || !(keys.has("Run") || keys.has("ShiftLeft"));
   if (p.stamina >= 25) p.exhausted = false;
   const sprint =
     moving &&
@@ -590,8 +594,8 @@ export function move(
     p.stamina -= 10;
   }
   if (canJump) {
-    p.vy = walking ? 6.8 : 8;
-    if (walking && moving) {
+    p.vy = precise ? 6.8 : 8;
+    if (precise && moving) {
       p.vx = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw));
       p.vz = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw));
     }
@@ -786,7 +790,7 @@ export function move(
   else if (t.blink) p.state = "Blink";
   else if (p.flip > 0 && !p.grounded) p.state = "Flip";
   else if (beam && p.grounded) p.state = "Balance";
-  else if (!p.grounded && p.vy > 0 && walking) p.state = "PrecisionJump";
+  else if (!p.grounded && p.vy > 0 && precise) p.state = "PrecisionJump";
   if (!p.health || p.y < -15)
     Object.assign(p, spawn(), { respawns: p.respawns + 1 });
 }

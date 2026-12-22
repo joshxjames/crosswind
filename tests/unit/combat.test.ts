@@ -8,6 +8,8 @@ afterEach(restoreRange);
 function round(z = -17, x = -19) {
   const p = { ...spawn(), x, z };
   const c = new Combat();
+  // The sword carried from the start, drawn.
+  c.unsheathe();
   function run(n: number, ...buttons: string[]) {
     for (let i = 0; i < n; i++)
       c.step(p, new Set(buttons), 0, 0, { x, y: 1.2, z: z - 3 });
@@ -21,6 +23,7 @@ it("requires pickups and keeps the nocked arrow across switches", () => {
   expect(c.feedback).toBe("Find Bow in the yard");
   run(1, "KeyG");
   expect(c.slot).toBe(bowSlot);
+  c.unsheathe();
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([1, 12]);
   // The bow looses as attack is let go.
   run(1, "Fire");
@@ -46,7 +49,9 @@ it("runs dry when the quiver is empty", () => {
   const { c, run } = round();
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
-  run(1, "Digit4", "Fire");
+  run(1, "Digit4");
+  c.unsheathe();
+  run(1, "Fire");
   run(1);
   expect(c.arrows.length).toBe(1);
   run(60);
@@ -60,7 +65,9 @@ it("runs dry when the quiver is empty", () => {
 });
 it("moves arrows over time, applies damage and nocks the next one", () => {
   const { c, run, bot } = round();
-  run(1, "KeyG", "Fire");
+  run(1, "KeyG");
+  c.unsheathe();
+  run(1, "Fire");
   run(1);
   expect(c.arrows.length).toBe(1);
   expect(bot.hp).toBe(100);
@@ -113,7 +120,9 @@ it("breaks cover with arrows and restores collision on reset", () => {
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   c.pack.give(ids.arrows, 5);
-  run(1, "Digit4", "Fire");
+  run(1, "Digit4");
+  c.unsheathe();
+  run(1, "Fire");
   run(15);
   expect(c.targets[3].hp).toBe(5);
   run(60);

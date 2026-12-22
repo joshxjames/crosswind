@@ -99,6 +99,8 @@ async function run() {
       "locked",
       await page.evaluate(() => !!document.pointerLockElement),
     );
+    // Moving is a walk until a tap of Shift turns running on.
+    await page.keyboard.press("Shift");
     await page.keyboard.down("w");
     // The animation controller follows the movement state.
     await page.waitForFunction(() =>
@@ -217,6 +219,8 @@ async function run() {
             const seen = new Set();
             const start = performance.now();
             let stage = 0;
+            // The route is run: a tap of Shift turns running on.
+            tap("ShiftLeft");
             emit("KeyW", true);
             emit("KeyE", true);
             function check() {
@@ -286,13 +290,14 @@ async function run() {
         text,
         { timeout: 4000 },
       );
-    // The range starts with the bow drawn: one arrow nocked, twelve spare.
+    // The range starts with the bow slung: one arrow nocked, twelve spare.
     await hud("1 / 12");
     await page.waitForFunction(() =>
-      document.querySelector("pre").textContent.includes("ANIM  idle + aim"),
+      /ANIM  idle(?! \+ aim)/.test(document.querySelector("pre").textContent),
     );
     await page.waitForTimeout(250);
-    // A click is a snap shot: the bow looses as the button is let go.
+    // A click is a snap shot: the bow comes round from the back and looses
+    // as soon as it is in hand, then stays drawn.
     for (const value of ["45 HP", "Bots 1/3"]) {
       await page.mouse.down();
       await page.mouse.up();
@@ -505,6 +510,7 @@ async function run() {
     await page.locator("#atlas").waitFor({ state: "visible" });
     await page.keyboard.press("m");
     await page.locator("#atlas").waitFor({ state: "hidden" });
+    await page.keyboard.press("Shift");
     await page.keyboard.down("w");
     await page.waitForFunction(
       () => document.querySelector("#survey").textContent.includes("2/3"),

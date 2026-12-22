@@ -26,7 +26,9 @@ it("equips, fires, drops and recovers the bow without a second quiver", () => {
   const c = new Combat(),
     p = { ...spawn(), x: -19, z: -17 };
   // The bow looses as attack is let go.
-  c.step(p, new Set(["KeyG", "Fire"]), 0, 0, p);
+  c.step(p, new Set(["KeyG"]), 0, 0, p);
+  c.unsheathe();
+  c.step(p, new Set(["Fire"]), 0, 0, p);
   c.step(p, new Set(), 0, 0, p);
   expect(c.slot).toBe(bowSlot);
   expect([c.ammo.loaded, c.ammo.reserve]).toEqual([0, 12]);
@@ -36,6 +38,7 @@ it("equips, fires, drops and recovers the bow without a second quiver", () => {
     expect(c.discard(p, bowSlot)).toBe(false);
     expect(c.pack.collect(p).slot).toBe(bowSlot);
     c.equip(bowSlot);
+    c.unsheathe();
     expect(c.ammo.loaded).toBe(0);
     expect(c.ammo.reserve).toBe(12);
   }
@@ -46,6 +49,7 @@ it("drops the arrows mid-nock and nocks nothing", () => {
   c.bag[bowSlot].owned = true;
   c.pack.give(ids.arrows, 8);
   c.equip(bowSlot);
+  c.unsheathe();
   c.step(p, new Set(), 0, 0, p);
   expect(c.reload).toBeGreaterThan(0);
   expect(c.discard(p, ids.arrows, true)).toBe(true);

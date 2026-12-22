@@ -66,7 +66,7 @@ it("names the material underfoot from the box and the place", () => {
   );
 });
 it("reports footsteps by distance, faster and louder at a sprint", () => {
-  const walk = drive(spawn(), ["KeyW"], 180);
+  const walk = drive(spawn(), ["KeyW", "Run"], 180);
   const sprint = drive(spawn(), ["KeyW", "ShiftLeft"], 180);
   const steps = (heard: string[]) =>
     heard.filter((n) => n.startsWith("step.")).length;
@@ -80,13 +80,19 @@ it("reports footsteps by distance, faster and louder at a sprint", () => {
   const cues = new Cues(),
     p = { ...spawn(), x: 40, z: -60 };
   const gains = new Map<string, number>();
-  for (const keys of [["KeyW", "KeyC"], ["KeyW"], ["KeyW", "ShiftLeft"]])
+  for (const keys of [
+    ["KeyW", "KeyC"],
+    ["KeyW"],
+    ["KeyW", "Run"],
+    ["KeyW", "ShiftLeft"],
+  ])
     for (let i = 0; i < 240; i++) {
       move(p, new Set(keys), 0, false);
       for (const c of cues.watch(p, "concrete"))
         if (c.name.startsWith("step.")) gains.set(p.state, c.gain!);
     }
-  expect(gains.get("Sneak")!).toBeLessThan(gains.get("Run")!);
+  expect(gains.get("Sneak")!).toBeLessThan(gains.get("Walk")!);
+  expect(gains.get("Walk")!).toBeLessThan(gains.get("Run")!);
   expect(gains.get("Run")!).toBeLessThan(gains.get("Sprint")!);
 });
 it("reports a jump and a landing, and a hard landing from a height", () => {
@@ -150,12 +156,15 @@ it("has combat, building and pickups report their sounds", () => {
     heard.push(...names(c.cues.splice(0)));
   };
   // A sword swing, then the bow shot until the quiver is empty.
+  c.unsheathe();
   tick("Fire");
   expect(heard).toContain("whoosh");
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   c.equip(bowSlot);
-  expect(names(c.cues.splice(0))).toEqual(["equip"]);
+  // The drawn sword goes home as the bow is taken up.
+  expect(names(c.cues.splice(0))).toEqual(["sword.sheathe"]);
+  c.unsheathe();
   c.cooldown = 0;
   tick("Fire");
   expect(heard).toContain("bow");

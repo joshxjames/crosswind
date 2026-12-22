@@ -35,6 +35,7 @@ function arrowsToBreak(mat: number) {
     s = c.build.place(wall(mat), p)!;
   c.bag[bowSlot].owned = true;
   c.equip(bowSlot);
+  c.unsheathe();
   let shots = 0;
   while (s.target.hp && shots < 500) {
     c.bag[bowSlot].loaded = 1;

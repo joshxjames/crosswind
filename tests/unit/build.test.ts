@@ -53,7 +53,7 @@ it.each([0, 1, 2, 3])("walks up a rotated ramp %i", (turn) => {
   p.z = -14 - 4 * Math.cos(yaw);
   const b = c.build;
   b.place(draft(2, turn), p);
-  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW"]), yaw, false);
+  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW", "Run"]), yaw, false);
   expect(p.y).toBeGreaterThan(2.45);
   expect(p.grounded).toBe(true);
 });
@@ -93,10 +93,10 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   expect(b.pieces.length).toBe(4);
   // Jump to the first hold, then climb hold to hold.
   for (let i = 0; i < 400 && p.y < 6.22; i++)
-    move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
+    move(p, new Set(["KeyW", "Run", "KeyE"]), 0, i === 0);
   // The pull over the top is a timed move of 2.2 s: up level with the top
   // by 70% of it, then over.
-  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW"]), 0, false);
+  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW", "Run"]), 0, false);
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);
   expect(p.z).toBeGreaterThan(-15.8);
@@ -104,6 +104,7 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   p.vx = p.vz = 0;
   c.bag[bowSlot].owned = true;
   c.equip(bowSlot);
+  c.unsheathe();
   // Built walls are sturdy: a wood wall takes 16 arrows.
   for (let i = 0; i < 16; i++) {
     expect(wall.target.hp, "arrow " + i).toBeGreaterThan(0);
@@ -123,10 +124,11 @@ it("drops a grip after the wall breaks", () => {
   const p = make(),
     b = c.build,
     s = b.place(draft(0), p)!;
-  for (let i = 0; i < 48; i++) move(p, new Set(["KeyW", "KeyE"]), 0, i === 0);
+  for (let i = 0; i < 48; i++)
+    move(p, new Set(["KeyW", "Run", "KeyE"]), 0, i === 0);
   expect(p.tr.grip).toBeTruthy();
   c.damage({ target: s.target, amount: s.max });
-  move(p, new Set(["KeyW", "KeyE"]), 0, false);
+  move(p, new Set(["KeyW", "Run", "KeyE"]), 0, false);
   expect(p.tr.grip).toBeNull();
   expect(p.grounded).toBe(false);
 });

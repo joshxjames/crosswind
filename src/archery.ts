@@ -99,7 +99,13 @@ export function bowUpper(c: Combat): Upper | undefined {
   if (c.draw)
     return c.draw < fullDraw
       ? { upper: "bowDraw", scrub: drawn(c.draw) }
-      : { upper: c.draw > trembleAfter ? "bowTremble" : "bowHold" };
+      : {
+          // The arms tremble on a long hold, or sooner as stamina fails.
+          upper:
+            c.draw > trembleAfter || c.sway.yaw || c.sway.pitch
+              ? "bowTremble"
+              : "bowHold",
+        };
 }
 // Which release clip suits the moment: in the air, on the move, from the
 // hip or from a full draw.
@@ -121,3 +127,49 @@ export function bowString(c: Combat) {
     c.sling.pos < 0.3;
   return { arrow, pull: arrow ? drawn(c.draw) : 0 };
 }
+// Holding a full draw: the first `comfort` ticks cost nothing, then the
+// arms tire and stamina drains by `drain` a tick. Below `shakeBelow` the
+// aim wavers, up to `sway` radians as stamina runs out; at none, or after
+// `most` ticks at full draw whatever is left, the fingers give and the
+// arrow goes by itself, weaker (`damage`) and off the line (`spread`
+// radians at most), and stamina waits `wait` seconds before it returns.
+export const holdStrain = {
+  comfort: 90,
+  drain: 0.3,
+  most: 600,
+  shakeBelow: 40,
+  sway: 0.035,
+  damage: 0.75,
+  spread: 0.03,
+  wait: 1.4,
+};
+// Ticks of the draw spent past the comfortable hold, 0 until then.
+export const strained = (ticks: number) =>
+  Math.max(0, ticks - fullDraw - holdStrain.comfort);
+// How far the aim has wandered off the line after `ticks` of draw with
+// `stamina` left, in radians of yaw and pitch: nothing until the hold
+// strains and stamina is low, then a tremor growing as it empties.
+export function drawSway(ticks: number, stamina: number) {
+  if (!strained(ticks) || stamina >= holdStrain.shakeBelow)
+    return { yaw: 0, pitch: 0 };
+  const low = Math.min(1, Math.max(0, 1 - stamina / holdStrain.shakeBelow)),
+    a = holdStrain.sway * low,
+    d = ticks;
+  return {
+    yaw: a * (0.7 * Math.sin(d * 0.37) + 0.3 * Math.sin(d * 1.13 + 2)),
+    pitch: a * (0.6 * Math.cos(d * 0.29) + 0.4 * Math.sin(d * 0.91 + 1)),
+  };
+}
+// Whether a draw held `ticks` with `stamina` left gives out this tick.
+export const drawGivesOut = (ticks: number, stamina: number) =>
+  strained(ticks) > 0 && (stamina <= 0 || ticks - fullDraw >= holdStrain.most);
+// Arrows left where they struck: the newest `keep` stay. The arrow is
+// `length` from nock to point, and its point goes `depth` into what it
+// hit: a body, timber, or the ground and stone. `reach` is how near the
+// player must be to pull one out with the collect key.
+export const stuckArrows = {
+  keep: 64,
+  length: 0.81,
+  depth: { body: 0.14, wood: 0.09, hard: 0.05 },
+  reach: 1.6,
+};

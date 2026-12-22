@@ -20,6 +20,7 @@ afterEach(() => {
 // The player squares up to one patrol agent, the rest out of the fight.
 function duel(index = 0, gap = 1.2) {
   const c = (combat = new Combat());
+  c.unsheathe();
   const patrol = (c.patrol = new Patrol(c));
   const agent = patrol.agents[index];
   for (const a of patrol.agents) if (a !== agent) a.target.hp = 0;
@@ -175,6 +176,7 @@ it("parries a range bot's blow with fists, with a slap not a clang", () => {
   restoreRange();
   const c = (combat = new Combat());
   c.equip(0);
+  c.unsheathe();
   const p = { ...spawn(), x: -19, z: -13 };
   const names: string[] = [];
   const run = (n: number, ...keys: string[]) => {

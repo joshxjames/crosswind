@@ -217,6 +217,7 @@ it("shatters glass with one shot and opens the window as a way in", () => {
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   c.slot = bowSlot;
+  c.unsheathe();
   // A tap of attack: the bow looses as it is let go.
   c.step(p, new Set(["Fire"]), 0, 0, { x: p.x, y: 1.9, z: p.z });
   c.step(p, idle, 0, 0, { x: p.x, y: 1.9, z: p.z });

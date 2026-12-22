@@ -10,7 +10,7 @@ import { createCharacter } from "./character";
 import { outfits, townsfolk } from "./figure";
 import { Animator } from "./animator";
 import { AgentDriver } from "./characterMotion";
-import { makeRig } from "./skeleton";
+import { makeRig, type BoneName } from "./skeleton";
 import type { Library } from "./assets";
 import {
   createModelCharacter,
@@ -22,6 +22,7 @@ import { dyes } from "./clothTint";
 import { wearHelm, type Helm } from "./armour";
 import { lying } from "./takedown";
 import { rigs, victimHands } from "./takedownPose";
+import { figureJoints } from "./figureJoints";
 
 // Every role shares the player's clips. Only the proportions differ.
 const builds = {
@@ -30,6 +31,7 @@ const builds = {
   Melee: { height: 1.86, shoulders: 1.08 },
   Archer: { height: 1.76, shoulders: 0.96 },
   Elite: { height: 1.96, shoulders: 1.16 },
+  Watchman: { height: 1.82, shoulders: 1.04 },
 };
 // Clothing by role comes from the imported outfits (src/characterModel.ts):
 // the watch, the man-at-arms and the elite wear the ranger's outfit without
@@ -37,6 +39,16 @@ const builds = {
 // the ranger's in green; townsfolk the peasants'. If a model is missing the
 // procedural figure (src/figure.ts) stands in. The weapons and the shield
 // are the pipeline's models, the hero's own arms scaled to each role's hand.
+// The city watch (src/watch.ts) wear the watch's mail and kettle helm under
+// a murrey tabard, the city's livery, so they read apart from the patrol.
+const murrey = { hue: 0.83, saturation: 0.62, value: 0.85 };
+const watchOutfit = {
+  ...outfits.Guard,
+  tabard: {
+    ...outfits.Guard.tabard,
+    tone: ["#5e2848", "wool"] as const,
+  },
+};
 export type FigureModels = {
   [name in "ranger" | "rangerf" | "peasant" | "peasantf"]?: LoadedModel;
 };
@@ -58,6 +70,11 @@ const dress: { [role: string]: Dress } = {
     helm: "sallet",
   },
   Archer: { model: "rangerf", look: { wear: ["hood"] } },
+  Watchman: {
+    model: "ranger",
+    look: { wear: ["hair"], dye: murrey },
+    helm: "kettle",
+  },
 };
 // Townsfolk take turns: hair, beards and hair colours vary.
 const townsfolkDress: Dress[] = [
@@ -110,7 +127,9 @@ export function patrolVisuals(
       a.role === "Civilian"
         ? // The first townsperson wears the straw hat.
           townsfolk[(n + townsfolk.length - 1) % townsfolk.length]
-        : outfits[a.role],
+        : a.role === "Watchman"
+          ? watchOutfit
+          : outfits[a.role],
     );
     return { rig, figure, helm: undefined };
   }
@@ -123,6 +142,9 @@ export function patrolVisuals(
     const animator = new Animator(rig),
       driver = new AgentDriver();
     const root = figure.root;
+    // For arrows that strike the body to stay in it.
+    const joints = { root, socket: (b: BoneName) => figure.socket(b) };
+    figureJoints.set(a, joints);
     const extras: (Mesh | TransformNode)[] = [];
     if (helm) {
       extras.push(helm);
@@ -149,8 +171,18 @@ export function patrolVisuals(
     // A yew longbow held upright across the forearm, its string behind.
     if (a.role === "Archer") gear("weapon.bow", hand, 0.85, 0.06);
     // The watch carry arming swords; the melee fighter a round shield too.
-    const blade = { Guard: 0.78, Melee: 0.81, Elite: 0.86 } as const;
-    if (a.role === "Guard" || a.role === "Melee" || a.role === "Elite") {
+    const blade = {
+      Guard: 0.78,
+      Melee: 0.81,
+      Elite: 0.86,
+      Watchman: 0.78,
+    } as const;
+    if (
+      a.role === "Guard" ||
+      a.role === "Melee" ||
+      a.role === "Elite" ||
+      a.role === "Watchman"
+    ) {
       hand.rotation.x = 0.7;
       gear("weapon.sword", hand, blade[a.role]);
     }
@@ -192,6 +224,7 @@ export function patrolVisuals(
         warning.setEnabled(alive && !!t.windup);
       },
       dispose() {
+        if (figureJoints.get(a) === joints) figureJoints.delete(a);
         for (const m of extras) m.dispose();
         figure.dispose();
       },

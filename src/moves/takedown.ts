@@ -144,96 +144,244 @@ const stand: Part = {
   foreR: [-30],
 };
 // The choke: the right arm round the throat, the left hand behind the
-// head, leaning back a little to take the weight off the target's feet.
+// head, stood tall close behind with the chest turned so the right
+// shoulder comes up over the target's and the head tipped back clear of
+// its head. The arm and the height are finished against the target as it
+// plays (src/takedownPose.ts), the feet kept on the ground.
 const choke: Part = {
-  ...braced,
-  root: [0, -0.1, -0.02],
-  hips: [0, 4],
-  spine: [-2],
-  chest: [6, 8],
-  neck: [0, -10],
-  head: [4, -20, 6],
+  root: [0.02, 0.09, -0.03],
+  hips: [0, -18],
+  spine: [1, -1, 1],
+  chest: [-7, -25, -1],
+  neck: [-16, 14, -1],
+  head: [-22, 5, -15],
+  legL: [-21, 0, -6],
+  shinL: [18],
+  footL: [-6],
+  legR: [16, 0, 8],
+  shinR: [13],
+  footR: [-14],
   armR: [-84, 30, 26],
   foreR: [-112],
   handR: [0, 0, -20],
   armL: [-110, -10, -30],
   foreL: [-100],
 };
-// The target's hands up at the arm round its neck, up on its toes.
+// The target's hands up at the arm round its neck, pulled down at the
+// knees, the chin up off the forearm.
 const clawing: Part = {
-  root: [0, -0.02, -0.03],
-  hips: [-4],
-  spine: [-4],
-  chest: [-6],
-  neck: [-6],
-  head: [-10],
+  root: [0, -0.14, 0.01],
+  hips: [4],
+  spine: [-6],
+  neck: [-2],
   armL: [-112, 10, 16],
   foreL: [-110],
   armR: [-112, -10, -16],
   foreR: [-110],
-  legL: [-6, 0, -4],
-  shinL: [10],
-  footL: [24],
-  legR: [8, 0, 4],
-  shinR: [16],
-  footR: [24],
+  legL: [-40, 0, -4],
+  shinL: [78],
+  footL: [-10],
+  legR: [-26, 0, 4],
+  shinR: [84],
+  footR: [-10],
+  head: [-10],
 };
 const kicking: Part = {
   ...clawing,
-  root: [0, -0.06, -0.06],
+  root: [0, -0.16, 0.04],
   legL: [-40, 0, -6],
-  shinL: [50],
+  shinL: [51],
   footL: [10],
   armL: [-104, 16, 10],
   armR: [-118, -6, -20],
 };
+// The sleeper hold on a townsperson, a head shorter: the same choke, the
+// player more upright over them.
+const sleeperChoke: Part = {
+  root: [-0.04, 0.01, 0.05],
+  hips: [-6, -12],
+  spine: [7, -12, 1],
+  chest: [9, -21, 9],
+  neck: [12, 26, 16],
+  head: [-24, -10, 1],
+  legL: [-4, 0, -6],
+  shinL: [30],
+  footL: [-6],
+  legR: [25, 0, 8],
+  shinR: [13],
+  footR: [-14],
+  armR: [-84, 30, 26],
+  foreR: [-112],
+  handR: [0, 0, -20],
+  armL: [-110, -10, -30],
+  foreL: [-100],
+};
+const sleeperClawing: Part = {
+  root: [0, -0.07, -0.03],
+  spine: [-12],
+  chest: [1],
+  neck: [-11],
+  head: [-11],
+  armL: [-112, 10, 16],
+  foreL: [-110],
+  armR: [-112, -10, -16],
+  foreR: [-110],
+  legL: [-30, 0, -4],
+  shinL: [57],
+  legR: [-16, 0, 4],
+  shinR: [63],
+  hips: [-1],
+};
+const sleeperKicking: Part = {
+  ...sleeperClawing,
+  root: [0, -0.05, -0.07],
+  legL: [-40, 0, -6],
+  shinL: [49],
+  footL: [10],
+  armL: [-104, 16, 10],
+  armR: [-118, -6, -20],
+};
+// The dagger hold: close in behind the target's left shoulder, upright and
+// leaning back a little, the left shoulder turned forward to reach round
+// its head, the head tipped away to the right, the feet square and clear
+// of the target's heels.
+const daggerHold: Part = {
+  root: [-0.12, 0, 0],
+  hips: [0, 6],
+  spine: [-6, 8, -2],
+  chest: [-4, 18, -4],
+  neck: [0, -10, -8],
+  head: [-6, 14, 0],
+  legL: [-4, 0, -10],
+  shinL: [14],
+  footL: [-8],
+  legR: [14, 0, 8],
+  shinR: [20],
+  footR: [-14],
+};
+// The aerial: landed in a crouch a step behind the target, the blade up.
+const aerialLanding: Part = {
+  root: [0, -0.26, 0],
+  hips: [10],
+  spine: [2],
+  chest: [2],
+  head: [4],
+  legL: [-50, 0, -8],
+  shinL: [100],
+  footL: [-20],
+  legR: [-36, 0, 8],
+  shinR: [110],
+  footR: [-10],
+  armL: [-80, 0, -24],
+  foreL: [-30],
+  armR: [-150, 0, 20],
+  foreR: [-60],
+};
+// Pinned: the right knee on the small of the back, the shin over the
+// seat, the left foot on the ground beside the legs, leant over the body.
+const aerialPin: Part = {
+  root: [-0.15, -0.17, 0],
+  hips: [25],
+  spine: [20],
+  chest: [24],
+  head: [10],
+  legR: [-70, 0, 8],
+  shinR: [145],
+  footR: [20],
+  legL: [-48, 0, -18],
+  shinL: [92],
+  footL: [-10],
+  armL: [-50, 0, -20],
+  foreL: [-30],
+  armR: [-70, 0, 10],
+  foreR: [-10],
+};
+// Risen beside the body, clear of its legs.
+const aerialAside: Part = {
+  root: [-0.55, -0.1, 0],
+  hips: [8],
+  spine: [8],
+  chest: [6],
+  legL: [-20, 0, -4],
+  shinL: [30],
+  footL: [-10],
+  legR: [-4, 0, 2],
+  shinR: [24],
+  footR: [-14],
+  armL: [-20, 0, -14],
+  foreL: [-30],
+  armR: [-20, 0, 14],
+  foreR: [-40],
+};
+// The target at the stab: pulled back and down onto bent knees, the hands
+// up at the arm over its mouth.
+const daggerStabbed: Part = {
+  root: [0, -0.14, 0.05],
+  hips: [-2],
+  spine: [-5],
+  chest: [-5, 0, -2],
+  neck: [-4],
+  head: [-8, -10, -4],
+  armL: [-46, 0, 20],
+  foreL: [-96],
+  armR: [-40, 0, -18],
+  foreR: [-92],
+  legL: [-35, 0, -4],
+  shinL: [68],
+  footL: [-28],
+  legR: [-30, 0, 4],
+  shinR: [64],
+  footR: [-28],
+};
 export const takedown: { [name: string]: Source } = {
-  // The dagger: the left hand over the mouth, pulling the head back, the
-  // blade into the side of the neck, then lowered with the body.
+  // The dagger: the left hand over the mouth, pulling the head back and
+  // down, the blade into the side of the neck, then a step back and down on
+  // one knee beside the falling body.
   tdDagger: {
     seconds: 100 / 60,
     keys: [
-      k(0, braced, {
-        armL: [-80, -10, -14],
-        foreL: [-70],
+      // The left arm swung wide round the head as the hand comes to the
+      // mouth.
+      k(0, braced, daggerHold, {
+        armL: [-50, -50, -130],
+        foreL: [-10],
         armR: [-40, 10, 40],
         foreR: [-110],
       }),
-      k(0.12, braced, {
-        root: [0, -0.08, -0.03],
-        spine: [2],
-        chest: [0, 6],
-        head: [4, -14],
-        armL: [-110, -14, -26],
+      k(0.12, braced, daggerHold, {
+        armL: [-120, -14, -40],
         foreL: [-90],
         armR: [-62, 30, 48],
         foreR: [-120],
         handR: [0, 0, 180],
       }),
-      k(0.34, braced, {
-        root: [0, -0.1, 0.02],
-        hips: [0, -8],
-        spine: [8, -6],
-        chest: [10, -12],
-        head: [6, -10],
-        armL: [-108, -14, -26],
-        foreL: [-92],
+      k(0.34, braced, daggerHold, {
+        spine: [-6, 4, -2],
+        chest: [-4, 10, -4],
+        armL: [-90, 0, -90],
+        foreL: [-50],
         armR: [-96, 10, 26],
         foreR: [-70],
         handR: [0, 0, 180],
       }),
       k(0.5, braced, {
-        root: [0, -0.16, 0.02],
-        spine: [12],
-        chest: [12, -6],
+        root: [0, -0.16, 0],
+        legL: [-6, 0, -10],
+        shinL: [30],
+        legR: [4, 0, 8],
+        shinR: [30],
+        spine: [-4],
+        chest: [-2, -6],
         head: [10],
-        armL: [-96, -10, -20],
-        foreL: [-86],
+        armL: [-30, -20, -70],
+        foreL: [-40],
         armR: [-80, 10, 24],
         foreR: [-80],
         handR: [0, 0, 180],
       }),
+      // Down on one knee, the forward knee turned out past the body's feet.
       k(0.7, kneelBeside, {
+        legL: [-84, -28, -6],
         armL: [-60, 0, -14],
         foreL: [-50],
         armR: [-50, 0, 20],
@@ -246,45 +394,33 @@ export const takedown: { [name: string]: Source } = {
   tdDaggerVictim: {
     seconds: 100 / 60,
     keys: [
-      k(0, stood),
+      k(0, stood, { root: [0, 0, 0.04] }),
       k(0.1, {
-        root: [0, 0, -0.03],
-        hips: [-3],
-        spine: [-4],
-        chest: [-6],
-        neck: [-10],
-        head: [-20, -8],
-        armL: [-50, 0, 30],
-        foreL: [-140],
-        armR: [-44, 0, -26],
-        foreR: [-134],
-        legL: [-8, 0, -4],
-        shinL: [8],
-        footL: [10],
-        legR: [6, 0, 4],
-        shinR: [14],
-        footR: [16],
+        root: [0, -0.13, 0.05],
+        hips: [-2],
+        spine: [-5],
+        chest: [-5],
+        neck: [-4],
+        head: [-8, -8],
+        armL: [-40, 0, 24],
+        foreL: [-100],
+        armR: [-36, 0, -20],
+        foreR: [-96],
+        // Knees giving as the head is pulled back and down.
+        legL: [-34, 0, -4],
+        shinL: [64],
+        footL: [-26],
+        legR: [-28, 0, 4],
+        shinR: [60],
+        footR: [-26],
       }),
-      k(0.34, {
-        root: [0, -0.02, -0.03],
-        hips: [-4],
-        spine: [-4],
-        chest: [-6, 0, -10],
-        neck: [-8],
-        head: [-18, -10, -16],
-        armL: [-56, 0, 20],
-        foreL: [-130],
-        armR: [-50, 0, -20],
-        foreR: [-124],
-        legL: [-4, 0, -4],
-        shinL: [6],
-        footL: [20],
-        legR: [4, 0, 4],
-        shinR: [10],
-        footR: [20],
-      }),
+      k(0.34, daggerStabbed),
+      // Held still on the blade while the hand comes off the mouth.
+      k(0.38, daggerStabbed),
       k(0.48, limp, {
-        root: [0, -0.16, -0.02],
+        root: [0, -0.16, 0.03],
+        armL: [-14, 0, -8],
+        armR: [-14, 0, 8],
         head: [8, -10],
         legL: [-20, 0, -4],
         shinL: [40],
@@ -419,23 +555,37 @@ export const takedown: { [name: string]: Source } = {
   tdSnap: {
     seconds: 120 / 60,
     keys: [
+      // Upright as the arms go up and round, not leaning into the back.
       k(0, braced, {
+        spine: [0],
+        chest: [-2],
         armR: [-70, 20, 30],
         foreR: [-80],
         armL: [-70, 0, -20],
         foreL: [-70],
       }),
       k(0.1, choke),
-      k(0.3, choke, { root: [0, -0.12, -0.04], hips: [0, -6], chest: [4, -4] }),
-      k(0.48, choke, { root: [0, -0.1, -0.03], hips: [0, 8], chest: [6, 10] }),
-      k(0.56, choke, { chest: [6, 4] }),
-      k(0.6, choke, {
-        hips: [0, -14],
-        chest: [6, -26],
-        head: [4, 10, 6],
-        armR: [-80, 30, 20],
-        armL: [-120, -10, -20],
+      k(0.3, choke, {
+        root: [0.02, 0.09, -0.06],
+        hips: [0, -25],
+        chest: [-9, -32, -1],
       }),
+      k(0.48, choke, {
+        root: [0.02, 0.09, -0.04],
+        hips: [0, -14],
+        chest: [-7, -23, -1],
+      }),
+      k(0.56, choke, { hips: [0, -21], chest: [-7, -23, -1] }),
+      // The twist, in the arms and the target's head, held until the arms
+      // let go.
+      ...[0.6, 0.65].map((t) =>
+        k(t, choke, {
+          chest: [-7, -30, -1],
+          head: [-22, 35, -15],
+          armR: [-80, 30, 20],
+          armL: [-120, -10, -20],
+        }),
+      ),
       k(0.72, braced, {
         root: [0, -0.18, 0],
         spine: [14],
@@ -456,12 +606,12 @@ export const takedown: { [name: string]: Source } = {
       k(0, stood),
       k(0.1, clawing),
       k(0.3, kicking),
-      k(0.48, clawing, { head: [-10, 10], chest: [-8, 8] }),
+      k(0.48, clawing, { head: [-10, 10], chest: [0, 8] }),
       k(0.56, clawing, { head: [-12, -10] }),
       k(0.6, limp, {
-        root: [0, -0.04, -0.04],
-        spine: [-4],
-        chest: [-4],
+        root: [0, -0.14, 0.08],
+        spine: [0],
+        chest: [0],
         neck: [-4, 20],
         head: [0, 60, 20],
         legL: [-4, 0, -4],
@@ -485,21 +635,33 @@ export const takedown: { [name: string]: Source } = {
     seconds: 150 / 60,
     keys: [
       k(0, braced, {
+        spine: [0],
+        chest: [-2],
         armR: [-70, 20, 30],
         foreR: [-80],
         armL: [-70, 0, -20],
         foreL: [-70],
       }),
-      k(0.08, choke),
-      k(0.24, choke, {
-        root: [0, -0.12, -0.04],
-        hips: [0, -6],
-        chest: [4, -4],
+      k(0.08, sleeperChoke),
+      k(0.24, sleeperChoke, {
+        root: [-0.04, -0.01, 0.03],
+        hips: [-6, -22],
+        chest: [7, -33, 9],
       }),
-      k(0.4, choke, { root: [0, -0.1, -0.03], hips: [0, 8], chest: [6, 10] }),
-      k(0.56, choke, { root: [0, -0.14, -0.02] }),
-      k(0.7, choke, { root: [0, -0.24, 0], spine: [8], chest: [10, 4] }),
+      k(0.4, sleeperChoke, {
+        root: [-0.04, 0.01, 0.04],
+        hips: [-6, -8],
+        chest: [9, -19, 9],
+      }),
+      k(0.56, sleeperChoke, { root: [-0.04, -0.03, 0.05] }),
+      k(0.7, sleeperChoke, {
+        root: [-0.04, -0.08, 0.06],
+        spine: [8, -12, 1],
+        chest: [6, -25, 9],
+      }),
+      // Down on a knee to the left of the body, clear of its legs.
       k(0.8, kneelBeside, {
+        root: [-0.2, -0.5, -0.05],
         armR: [-60, 10, 20],
         foreR: [-70],
         armL: [-60, 0, -20],
@@ -513,17 +675,17 @@ export const takedown: { [name: string]: Source } = {
     seconds: 150 / 60,
     keys: [
       k(0, stood),
-      k(0.08, clawing),
-      k(0.24, kicking),
-      k(0.4, clawing, { head: [-10, 10] }),
-      k(0.56, clawing, {
-        root: [0, -0.08, -0.04],
+      k(0.08, sleeperClawing),
+      k(0.24, sleeperKicking),
+      k(0.4, sleeperClawing, { head: [-11, 10] }),
+      k(0.56, sleeperClawing, {
+        root: [0, -0.13, -0.04],
         armL: [-80, 10, 10],
         foreL: [-90],
         armR: [-70, -10, -10],
         foreR: [-80],
-        shinL: [24],
-        shinR: [28],
+        shinL: [71],
+        shinR: [75],
       }),
       k(0.69, limp, {
         root: [0, -0.2, -0.02],
@@ -567,10 +729,15 @@ export const takedown: { [name: string]: Source } = {
         foreR: [-50],
         handR: [60],
       }),
+      // Stepped back from the body as it drops, the feet square, clear of
+      // the shins folding back under it.
       k(0.5, braced, {
         root: [0, -0.16, 0.04],
         spine: [12],
         chest: [12],
+        legL: [-8, 0, -14],
+        shinL: [30],
+        footL: [-8],
         armL: [-60, 0, -10],
         foreL: [-50],
         armR: [-60, 0, 20],
@@ -624,43 +791,63 @@ export const takedown: { [name: string]: Source } = {
   tdAerial: {
     seconds: 90 / 60,
     keys: [
-      k(0, {
-        root: [0, -0.3, 0],
+      // Landed a step behind, upright enough to keep off its back.
+      k(0, aerialLanding),
+      // The left foot out beside its legs, the right knee lifted over them.
+      k(0.07, aerialLanding, {
+        root: [-0.1, -0.22, 0],
+        hips: [14],
+        legL: [-55, 0, -14],
+        shinL: [95],
+        legR: [-100, 0, 4],
+        shinR: [130],
+      }),
+      k(0.14, aerialLanding, {
+        root: [-0.13, -0.18, 0],
         hips: [20],
-        spine: [16],
-        chest: [14],
-        legL: [-70, 0, -8],
-        shinL: [100],
-        footL: [-20],
-        legR: [-50, 0, 8],
-        shinR: [110],
-        footR: [-10],
-        armL: [-70, 0, -30],
-        foreL: [-40],
-        armR: [-150, 0, 20],
-        foreR: [-60],
+        spine: [8],
+        chest: [8],
+        legL: [-50, 0, -15],
+        shinL: [92],
+        legR: [-100, 0, 6],
+        shinR: [140],
+        footR: [-20],
       }),
-      k(0.18, kneelBeside, {
-        root: [0, -0.56, 0.06],
-        spine: [24],
-        chest: [24],
-        head: [24],
-        armL: [-50, 0, -20],
-        foreL: [-30],
-        armR: [-70, 0, 10],
-        foreR: [-10],
-      }),
-      k(0.4, kneelBeside, {
-        root: [0, -0.54, 0.06],
-        spine: [20],
-        chest: [20],
-        head: [22],
-        armL: [-46, 0, -20],
-        foreL: [-34],
+      // The right knee down on the small of the back, the left foot on the
+      // ground beside the legs, the blade driven down.
+      k(0.2, aerialPin, { root: [-0.15, -0.13, 0], footR: [0] }),
+      k(0.26, aerialPin),
+      k(0.46, aerialPin, {
         armR: [-60, 0, 14],
         foreR: [-30],
       }),
-      k(0.7, rising, stand),
+      k(0.5, aerialPin, {
+        legR: [-80, 0, 6],
+        shinR: [150],
+        footR: [-20],
+        armR: [-50, 0, 14],
+        foreR: [-36],
+      }),
+      // The knee lifted off, a step aside off the body and back past the
+      // feet.
+      k(0.53, aerialPin, {
+        root: [-0.15, -0.16, 0],
+        hips: [16],
+        legR: [-90, 0, 4],
+        shinR: [150],
+        footR: [-40],
+        armR: [-40, 0, 14],
+        foreR: [-40],
+      }),
+      k(0.6, aerialAside, {
+        root: [-0.48, -0.1, 0],
+        hips: [10],
+        legR: [-80, 0, -6],
+        shinR: [120],
+        footR: [-30],
+      }),
+      k(0.68, aerialAside),
+      k(0.82, rising, stand, { root: [-0.5, -0.14, 0] }),
       k(1, stand),
     ],
   },

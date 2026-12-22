@@ -199,6 +199,7 @@ function duel(index: number, slot = 1) {
   const agent = patrol.agents[index];
   for (const a of patrol.agents) if (a !== agent) a.target.hp = 0;
   c.equip(slot);
+  c.unsheathe();
   agent.target.stun = 400;
   const p = { ...spawn(), x: agent.pos.x, z: agent.pos.z - 1.2 };
   const heard: { name: string; at?: { x: number; z: number } }[] = [];
@@ -251,6 +252,7 @@ it("rings the man-at-arms' shield from in front, his gambeson when he swings", (
 it("thumps a training dummy's straw with a fist", () => {
   const c = (combat = new Combat());
   c.equip(0);
+  c.unsheathe();
   const p = { ...spawn(), x: -19, z: -13 },
     heard: { name: string; at?: { z: number } }[] = [];
   c.step(p, new Set(["Fire"]), 0, 0, { x: -19, y: 1.2, z: -16 });

@@ -18,8 +18,9 @@ afterEach(() => {
   flipTuning.dropMin = 1.8;
 });
 
+// "Run" held: these moves start from a run (src/gait.ts), as the default was.
 const step = (p: Player, keys: string, jump = false) =>
-  move(p, new Set(keys.split(" ").filter(Boolean)), 0, jump);
+  move(p, new Set([...keys.split(" ").filter(Boolean), "Run"]), 0, jump);
 const speed = (p: Player) => Math.hypot(p.vx, p.vz);
 // A block `top` metres high whose north edge is at z = 4.
 const block = (top: number) =>

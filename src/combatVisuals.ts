@@ -1,11 +1,13 @@
 import { sites, colours, ids, items, type Drop } from "./inventory";
 import {
+  Matrix,
   Mesh as Meshes,
   MeshBuilder,
   PhysicsAggregate,
   PhysicsShapeType,
   Quaternion,
   TransformNode,
+  Vector3,
   VertexData,
   type Material,
   type Scene,
@@ -28,7 +30,10 @@ import { bowPlacement, slingBlend, slungApex, slungBow } from "./sling";
 import { fist, sheaths, type Blade } from "./holster";
 import type { baldric } from "./baldric";
 import { assetInfo } from "./assets";
-import { bowString } from "./archery";
+import { bowString, stuckArrows } from "./archery";
+import { figureJoints, type FigureJoints } from "./figureJoints";
+import { names, parents } from "./skeleton";
+import type { Stuck } from "./stuckArrows";
 import { signal as heraldry } from "./materials";
 
 // The sword's scabbard and the dagger's sheath, worn whenever the blade
@@ -420,6 +425,128 @@ export function combatVisuals(
     m.position.set(head.x - x * 0.8, head.y - y * 0.8, head.z - z * 0.8);
     m.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0);
   }
+  // Arrows left where they struck (src/stuckArrows.ts): the arrow's three
+  // parts as one thin-instanced mesh each, so however many stay it is
+  // three draws.
+  const keep = stuckArrows.keep,
+    stuckData = new Float32Array(16 * keep);
+  const stuckParts = (() => {
+    const whole = arrow();
+    const parts = whole.getChildMeshes(true) as Mesh[];
+    for (const m of parts) {
+      m.parent = null;
+      m.bakeCurrentTransformIntoVertices();
+      m.thinInstanceSetBuffer("matrix", stuckData, 16, false);
+      m.thinInstanceCount = 0;
+      // Spread over the whole map, the bounds of the source mean nothing.
+      m.alwaysSelectAsActiveMesh = true;
+      m.setEnabled(false);
+    }
+    whole.dispose();
+    return parts;
+  })();
+  // One in a patrol figure is fixed to the joint nearest its line, with
+  // its point moved in to that bone: `local` is its matrix in the joint's.
+  const fixed = new WeakMap<Stuck, { node: TransformNode; local: Matrix }>();
+  const jointNodes = new WeakMap<FigureJoints, TransformNode[]>();
+  // A node's world matrix from the pose set this frame, not the last
+  // render's: its parents first.
+  const fresh = (node: TransformNode) => {
+    const chain: TransformNode[] = [];
+    for (let n: TransformNode | null = node; n; n = n.parent as TransformNode)
+      chain.push(n);
+    for (let i = chain.length - 1; i >= 0; i--)
+      chain[i].computeWorldMatrix(true);
+    return node.getWorldMatrix();
+  };
+  const turnOf = new Quaternion(),
+    world = new Matrix(),
+    inverse = new Matrix(),
+    one = new Vector3(1, 1, 1),
+    nock = new Vector3();
+  // The arrow's matrix with its point at `tip` along `dir` (a unit vector),
+  // turned about its shaft by `roll`.
+  function shaft(tip: Point, dir: Point, roll: number, out: Matrix) {
+    Quaternion.RotationYawPitchRollToRef(
+      Math.atan2(dir.x, dir.z),
+      -Math.atan2(dir.y, Math.hypot(dir.x, dir.z)),
+      roll,
+      turnOf,
+    );
+    const l = stuckArrows.length;
+    nock.set(tip.x - dir.x * l, tip.y - dir.y * l, tip.z - dir.z * l);
+    return Matrix.ComposeToRef(one, turnOf, nock, out);
+  }
+  // Where a stuck arrow is drawn this frame, into `out`; false if hidden.
+  function stuckMatrix(c: Combat, s: Stuck, out: Matrix) {
+    const roll = (s.id * 2.39996) % (2 * Math.PI);
+    const figure = s.agent && figureJoints.get(s.agent);
+    if (!figure) {
+      // A body no longer drawn takes its arrows with it.
+      if (s.target?.kind === "npc" && s.target.hp <= 0) return false;
+      const { at, dir } = c.stuck.place(s);
+      shaft(at, dir, roll, out);
+      return true;
+    }
+    if (!figure.root.isEnabled()) return false;
+    let hold = fixed.get(s);
+    if (!hold) {
+      const nodes =
+        jointNodes.get(figure) ??
+        jointNodes
+          .set(
+            figure,
+            names.map((b) => figure.socket(b)),
+          )
+          .get(figure)!;
+      const joints = nodes.map((n) => fresh(n).getTranslation());
+      const { at, dir } = c.stuck.place(s);
+      // The bone the line of flight passes closest, owned by the joint at
+      // its top: the arm held up with a shield for one in the shield.
+      let best = -1,
+        gap = 0.35,
+        tip = at;
+      parents.forEach((up, i) => {
+        if (up < 0) return;
+        if (s.shield && names[up] !== "LeftLowerArm") return;
+        const near = closest(at, dir, joints[up], joints[i]);
+        if (near.gap < gap || (s.shield && best < 0)) {
+          gap = near.gap;
+          best = up;
+          // Just past the bone, inside the body.
+          tip = {
+            x: near.on.x + dir.x * 0.04,
+            y: near.on.y + dir.y * 0.04,
+            z: near.on.z + dir.z * 0.04,
+          };
+        }
+      });
+      // Clear of every bone: kept on the hips where the box put it.
+      const node = nodes[Math.max(0, best)];
+      fresh(node).invertToRef(inverse);
+      const local = new Matrix();
+      shaft(tip, dir, roll, world).multiplyToRef(inverse, local);
+      hold = { node, local };
+      fixed.set(s, hold);
+    }
+    hold.local.multiplyToRef(fresh(hold.node), out);
+    return true;
+  }
+  const drawn = new Matrix();
+  function stuckDraw(c: Combat) {
+    let n = 0;
+    for (const s of c.stuck.list) {
+      if (n >= keep) break;
+      if (!stuckMatrix(c, s, drawn)) continue;
+      drawn.copyToArray(stuckData, n * 16);
+      n++;
+    }
+    for (const m of stuckParts) {
+      m.setEnabled(n > 0);
+      m.thinInstanceCount = n;
+      if (n) m.thinInstanceBufferUpdated("matrix");
+    }
+  }
   // Blades sit angled in the fist (src/holster.ts). The bow points where
   // the player aims.
   return (
@@ -614,6 +741,7 @@ export function combatVisuals(
     for (const { origin, velocity } of c.arrows) fly(f++, origin, velocity);
     for (; i < lines.length; i++) lines[i].setEnabled(false);
     for (; f < flights.length; f++) flights[f].setEnabled(false);
+    stuckDraw(c);
     // Lit bombs, their fuses burning down, and the flash of each blast.
     c.bombs.forEach((bomb, n) => {
       const m = (shells[n] ??= shell());
@@ -643,4 +771,34 @@ export function combatVisuals(
       flashes[n].setEnabled(false);
     return muzzle;
   };
+}
+// Where the line through `at` along `dir` (a unit vector), over the
+// arrow's length back from its point and a little past it, comes nearest
+// the bone from `a` to `b`: the point on the line and the gap.
+function closest(at: Point, dir: Point, a: Vector3, b: Vector3) {
+  const len = stuckArrows.length;
+  let best = { gap: Infinity, on: at };
+  // Coarse but plenty for a handful of bones once per arrow.
+  for (let i = 0; i <= 16; i++) {
+    const u = -len + ((len + 0.3) * i) / 16,
+      p = { x: at.x + dir.x * u, y: at.y + dir.y * u, z: at.z + dir.z * u };
+    const ex = b.x - a.x,
+      ey = b.y - a.y,
+      ez = b.z - a.z,
+      e2 = ex * ex + ey * ey + ez * ez || 1;
+    const k = Math.min(
+      1,
+      Math.max(
+        0,
+        ((p.x - a.x) * ex + (p.y - a.y) * ey + (p.z - a.z) * ez) / e2,
+      ),
+    );
+    const gap = Math.hypot(
+      p.x - a.x - ex * k,
+      p.y - a.y - ey * k,
+      p.z - a.z - ez * k,
+    );
+    if (gap < best.gap) best = { gap, on: p };
+  }
+  return best;
 }

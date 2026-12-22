@@ -490,6 +490,7 @@ it("translates player combat state into upper-body actions", () => {
   c.guard = 0;
   c.bag[bowSlot].owned = true;
   c.equip(bowSlot);
+  c.unsheathe();
   expect(upper()).toMatchObject({ upper: "switch" });
   for (let i = 0; i < 20; i++) upper();
   expect(upper().upper).toBe("aim");
@@ -524,6 +525,7 @@ it("sets the combat presentation timers from real actions", () => {
   c.bag[bowSlot].owned = true;
   c.bag[bowSlot].loaded = 1;
   c.equip(bowSlot);
+  c.unsheathe();
   c.step(p, new Set(["Fire", "Aim"]), 0, 0, { x: p.x, y: 1.2, z: p.z });
   expect([c.recoil, c.aiming]).toEqual([8, true]);
   c.step(p, new Set(), 0, 0, p);

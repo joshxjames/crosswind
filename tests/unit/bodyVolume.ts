@@ -192,12 +192,12 @@ export function skinExact(b: Body, s: Solved, i: number): Vec {
 // than the surface at its bearing.
 const sliceH = 0.02,
   bearings = 32;
-type Volume = {
+export type Volume = {
   bone: number;
   bottom: number;
   slices: { cx: number; cz: number; r: number[] }[];
 };
-function volume(b: Body, bone: number): Volume {
+export function volume(b: Body, bone: number): Volume {
   const pts: Vec[] = [];
   b.rest.forEach((v, i) => {
     const d = dominant(b, i);
@@ -242,7 +242,7 @@ const bearing = (x: number, z: number) =>
   Math.floor(((Math.atan2(z, x) / (2 * Math.PI) + 1) % 1) * bearings) %
   bearings;
 // How far a point is inside a volume, metres; negative outside.
-function depth(v: Volume, s: Solved, p: Vec) {
+export function depth(v: Volume, s: Solved, p: Vec) {
   const at = s.at[v.bone],
     q = s.turn[v.bone];
   const inv: [number, number, number, number] = [-q[0], -q[1], -q[2], q[3]];

@@ -117,7 +117,8 @@ it("binds diving prone to Ctrl, and finds it a free key in older saves", () => {
     "collect",
   ]);
   const crowded = sanitise({ ...old, dive: "ControlLeft" });
-  expect(crowded.prone).toBe("KeyT");
+  // T is the Sheathe key, so the next spare.
+  expect(crowded.prone).toBe("KeyO");
   // A stored binding always wins over the spare logic.
   expect(sanitise({ ...defaults(), dive: "ControlLeft" }).prone).toBe(
     "ControlLeft",

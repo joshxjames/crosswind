@@ -14,8 +14,9 @@ afterEach(() => {
   waters.length = 0;
 });
 
+// "Run" held: moving is a run unless the sprint key is down (src/gait.ts).
 const step = (p: Player, keys: string, jump = false) =>
-  move(p, new Set(keys.split(" ").filter(Boolean)), 0, jump);
+  move(p, new Set([...keys.split(" ").filter(Boolean), "Run"]), 0, jump);
 // Sprint north until up to speed and past `z`.
 function sprint(p: Player, z = -Infinity) {
   for (let i = 0; i < 400; i++) {

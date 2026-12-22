@@ -47,6 +47,7 @@ import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
 import { prepareSurfaces } from "./surfaces";
 import { spawn, dt, move } from "./controller";
+import { gait, stepGait } from "./gait";
 import { Rig, edgePush, lookPitch, mouseDelta } from "./camera";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
@@ -304,6 +305,8 @@ async function launch() {
       };
   const keys = new Set<string>();
   const taps = new Set<string>();
+  // Walk, run or sprint, from taps and holds of the sprint key.
+  const stride = gait();
   let p = spawn(),
     yaw = 0,
     pitch = 0.31,
@@ -373,7 +376,8 @@ async function launch() {
       rig.offset = rig.restingOffset = 0.8;
       yaw = -0.06;
       arm(15, 0);
-      combat.patrol = new Patrol(combat);
+      // The city watch keeps the peace about the start line.
+      combat.patrol = new Patrol(combat, false, false, true);
     }
     if (depotStart) {
       p.x = 11.05;
@@ -492,9 +496,8 @@ async function launch() {
       detected: agents.some(
         (a) => a.target.hp && a.role !== "Civilian" && a.group === "Engaged",
       ),
-      civilianHurt: agents.some(
-        (a) => a.role === "Civilian" && a.target.hp < a.profile.hp,
-      ),
+      // Harm done by the player, not the city watch's bullying.
+      civilianHurt: !!combat.patrol?.civilianHurt,
     };
   }
   // Apply an XP gain everywhere it shows, and describe it.
@@ -829,6 +832,8 @@ async function launch() {
     if (code === "Space") jump = true;
     if (
       [
+        // A tap of the sprint key shorter than a frame still toggles the run.
+        "ShiftLeft",
         "KeyN",
         "KeyJ",
         "KeyK",
@@ -866,6 +871,8 @@ async function launch() {
   function letGo() {
     const gripping = (p.tr.grip || p.tr.ride) && keys.has("KeyE");
     keys.clear();
+    // A sprint key let go of this way is neither a tap nor a sprint.
+    stride.held = 0;
     if (gripping) keys.add("KeyE");
     // Forgotten too, so a bow drawn on attack is dropped, not loosed.
     combat.previous.delete("Fire");
@@ -1108,7 +1115,10 @@ async function launch() {
     aimPitch = pitch;
     canvas.style.cursor = free ? "none" : "";
     while (debt >= dt) {
-      const input = taps.size ? new Set([...keys, ...taps]) : keys;
+      const input = stepGait(
+        stride,
+        taps.size ? new Set([...keys, ...taps]) : keys,
+      );
       const before = p.respawns,
         airborne = !p.grounded && !p.tr.swim && !p.tr.grip && !p.tr.ride;
       stepMovers(p);
@@ -1360,7 +1370,10 @@ async function launch() {
               ? "#c6d4de"
               : a.group === "Engaged"
                 ? "#ff5d5d"
-                : "#ffb44a",
+                : // The city watch, at peace with the player.
+                  !a.hostile
+                  ? "#c58fb8"
+                  : "#ffb44a",
         });
       const goal = tracker?.mission.objectives.find(
         (o, i) => o.on === "reach" && tracker!.live(i),
@@ -1414,8 +1427,9 @@ async function launch() {
     guide.hidden =
       !active || !patrol || build.active || !pack.root.hidden || expanded;
     if (patrol && !guide.hidden) {
+      // Seen by a hostile; the city watch at peace does not count.
       const spotted = patrol.agents.some(
-        (a) => a.target.hp && a.role !== "Civilian" && a.visible,
+        (a) => a.target.hp && a.hostile && a.visible,
       );
       guide.textContent = [
         spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
