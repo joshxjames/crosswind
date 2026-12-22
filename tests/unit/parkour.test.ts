@@ -51,7 +51,7 @@ it("climbs, hangs, shimmies and jumps away", () => {
   // Jump for the storey ledge, then climb to the roof edge.
   step(p, "E W", true);
   // The leap overshoots the hang a little, so wait for it to end.
-  until(p, "E W", () => p.y > 4.419 && !p.tr.grip?.move);
+  until(p, "E W", () => p.y > 4.419 && !p.tr.grip?.move, 300);
   step(p, "E");
   expect(p.state).toBe("LedgeHang");
   // D starts a hand-over-hand step; the body follows the reaching hand.

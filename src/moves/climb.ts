@@ -26,24 +26,27 @@ const hang: Key = {
 // Stepping up from one ledge to the next with the left leg, played by the
 // progress of the move (see leap, leapFeet and upPath in traversal.ts, which
 // carry the body and plan the feet). From the hang the arms pull and the
-// feet walk up the wall, left low, right higher, the hips pushed out from
-// it on the arms and the body leaning back from the hands; the third step
-// brings the left knee up to the chest and the foot onto the ledge. The
-// weight comes over onto it, the torso leaning in over the knee with the
-// hands pressing down on the ledge, and the leg drives, slowly, straining
-// while the hips are still below the foot, until the right foot comes up
-// beside it and the body stands on the ledge facing the wall, the hands
-// on the face, looking up. It sinks into a crouch, the knees out to the
-// sides and the arms swung back, then springs from both feet, the arms
-// swinging up overhead; the right hand catches the next ledge and the left
-// after it, and the legs swing out under the ledge and back in to the
-// hang. gripHands fits the hands to the ledges and the feet to their spots
-// on the wall and the ledge, so this is what shows while they are free.
+// feet walk up the wall, three steps, left low, right higher and left again
+// high under the ledge, the hips pushed out from it on the arms and the
+// body leaning back from the hands; pushing up on the left foot the arms
+// turn from pulling to pressing down on the ledge, the elbows back by the
+// body, and hold it with the hips just under the ledge while the left foot
+// comes off the wall onto the ledge beside the left hand, a short step, the
+// knee low and out. The weight comes over onto it, the torso leaning in over
+// the knee with the hands pressing down on the ledge, and the leg drives,
+// slowly, until the right foot comes up beside it and the body stands on the
+// ledge facing the wall, the hands on the face, looking up. It sinks into a
+// crouch, the knees out to the sides and the arms swung back, then springs
+// from both feet, the arms swinging up overhead; the right hand catches the
+// next ledge and the left after it, and the legs swing out under the ledge
+// and back in to the hang. gripHands fits the hands to the ledges and the
+// feet to their spots on the wall and the ledge, so this is what shows while
+// they are free.
 const stepUp: Key[] = [
   { ...hang, t: 0 },
   // The left foot coming up to the wall, the arms starting to pull.
   {
-    t: 0.04,
+    t: 0.03,
     root: [0, -0.41, 0.05],
     armL: [-168, 0, -8],
     foreL: [-16],
@@ -62,7 +65,7 @@ const stepUp: Key[] = [
   },
   // The left foot on the wall low, the hips going out.
   {
-    t: 0.075,
+    t: 0.06,
     root: [0, -0.41, 0],
     armL: [-160, 0, -10],
     foreL: [-20],
@@ -81,7 +84,7 @@ const stepUp: Key[] = [
   },
   // The right foot coming up, the hips out on nearly straight arms.
   {
-    t: 0.12,
+    t: 0.09,
     root: [0, -0.38, -0.02],
     armL: [-156, 0, -10],
     foreL: [-22],
@@ -100,13 +103,13 @@ const stepUp: Key[] = [
   },
   // The right foot on the wall higher, both pressing.
   {
-    t: 0.155,
+    t: 0.12,
     root: [0, -0.35, -0.02],
     armL: [-152, 0, -10],
     foreL: [-30],
     armR: [-152, 0, 10],
     foreR: [-30],
-    hips: [28],
+    hips: [18],
     spine: [6],
     chest: [8],
     head: [-26],
@@ -117,48 +120,108 @@ const stepUp: Key[] = [
     shinR: [104],
     footR: [-40],
   },
-  // Driving on the right leg and pulling, the left foot off the wall,
-  // its knee coming up.
+  // Driving on the right leg and pulling, the left foot off the wall low
+  // and coming up under the body, the knee out.
   {
-    t: 0.22,
-    root: [0, -0.28, -0.04],
-    armL: [-140, 0, -14],
-    foreL: [-70],
-    armR: [-140, 0, 14],
-    foreR: [-70],
-    hips: [18],
+    t: 0.17,
+    root: [0, -0.31, -0.03],
+    armL: [-140, 0, -12],
+    foreL: [-60],
+    armR: [-140, 0, 12],
+    foreR: [-60],
+    hips: [16],
     spine: [8],
     chest: [10],
-    head: [-28],
-    legL: [-100, 0, -14],
-    shinL: [120],
-    footL: [-20],
-    legR: [-62, 0, 8],
+    head: [-26],
+    legL: [-96, 0, -14],
+    shinL: [118],
+    footL: [-30],
+    legR: [-66, 0, 8],
+    shinR: [88],
+    footR: [-40],
+  },
+  // The left foot on the wall high under the ledge, the chest up to it,
+  // the arms bent hard.
+  {
+    t: 0.21,
+    root: [0, -0.29, -0.06],
+    armL: [-124, 0, -14],
+    foreL: [-96],
+    armR: [-124, 0, 14],
+    foreR: [-96],
+    hips: [10],
+    spine: [4],
+    chest: [6],
+    head: [-24],
+    legL: [-104, 0, -12],
+    shinL: [126],
+    footL: [-40],
+    legR: [-56, 0, 8],
     shinR: [80],
     footR: [-40],
   },
-  // The left foot on the ledge, the knee up at the chest.
+  // Pushing up on the left foot, the arms turning from the pull to the
+  // press, the elbows going back; the right foot off the wall.
   {
     t: 0.28,
-    root: [0, -0.27, -0.05],
-    armL: [-130, 0, -16],
+    root: [0, -0.28, -0.05],
+    armL: [-80, 0, -14],
     foreL: [-90],
-    armR: [-130, 0, 16],
+    armR: [-80, 0, 14],
     foreR: [-90],
-    hips: [12],
+    hips: [14],
+    spine: [6],
+    chest: [8],
+    head: [-22],
+    legL: [-88, 0, -12],
+    shinL: [108],
+    footL: [-30],
+    legR: [-30, 0, 6],
+    shinR: [52],
+    footR: [-16],
+  },
+  // The hips just under the ledge on the pressing arms, the left foot off
+  // the wall, the right leg hanging.
+  {
+    t: 0.33,
+    root: [0, -0.27, -0.01],
+    armL: [-60, 0, -16],
+    foreL: [-72],
+    armR: [-60, 0, 16],
+    foreR: [-72],
+    hips: [26],
+    spine: [8],
+    chest: [10],
+    head: [-20],
+    legL: [-100, 0, -14],
+    shinL: [118],
+    footL: [-24],
+    legR: [-22, 0, 6],
+    shinR: [44],
+    footR: [-10],
+  },
+  // The left foot on the ledge beside the hand, the knee low and out.
+  {
+    t: 0.36,
+    root: [0, -0.27, -0.02],
+    armL: [-50, 0, -18],
+    foreL: [-62],
+    armR: [-50, 0, 18],
+    foreR: [-62],
+    hips: [28],
     spine: [10],
-    chest: [14],
-    head: [-26],
-    legL: [-128, 0, -16],
-    shinL: [136],
-    footL: [-8],
-    legR: [-50, 0, 8],
-    shinR: [70],
-    footR: [-40],
+    chest: [12],
+    head: [-20],
+    legL: [-110, 0, -16],
+    shinL: [124],
+    footL: [-12],
+    legR: [-36, 0, 8],
+    shinR: [60],
+    footR: [-20],
   },
   // The weight onto the foot, leaning in over the knee: the hard part.
   {
-    t: 0.34,
+    t: 0.413,
     root: [0, -0.27, -0.04],
     armL: [-110, 0, -18],
     foreL: [-90],
@@ -168,9 +231,9 @@ const stepUp: Key[] = [
     spine: [12],
     chest: [16],
     head: [-20],
-    legL: [-130, 0, -16],
-    shinL: [140],
-    footL: [-10],
+    legL: [-114, 0, -16],
+    shinL: [128],
+    footL: [-12],
     legR: [-60, 0, 8],
     shinR: [92],
     footR: [-30],
@@ -178,7 +241,7 @@ const stepUp: Key[] = [
   // The slow middle of the push, the hips coming up past the foot, the
   // hands pressing down on the ledge.
   {
-    t: 0.42,
+    t: 0.484,
     root: [0, -0.25, -0.03],
     armL: [-60, 0, -20],
     foreL: [-70],
@@ -188,21 +251,22 @@ const stepUp: Key[] = [
     spine: [12],
     chest: [14],
     head: [-12],
-    legL: [-118, 0, -16],
-    shinL: [128],
+    legL: [-106, 0, -14],
+    shinL: [118],
     footL: [-10],
     legR: [-72, 0, 8],
     shinR: [104],
     footR: [-24],
   },
-  // Rising over the foot, the right knee coming up to step beside it.
+  // Rising over the foot, the right knee coming up to step beside it, the
+  // hands off the ledge and coming up in front to the face.
   {
-    t: 0.5,
+    t: 0.556,
     root: [0, -0.25, 0],
-    armL: [-30, 0, -18],
-    foreL: [-50],
-    armR: [-30, 0, 18],
-    foreR: [-50],
+    armL: [-56, 0, -8],
+    foreL: [-80],
+    armR: [-56, 0, 8],
+    foreR: [-80],
     hips: [30],
     spine: [8],
     chest: [8],
@@ -217,7 +281,7 @@ const stepUp: Key[] = [
   // The right foot onto the ledge beside the left, the hands off it and
   // going to the face.
   {
-    t: 0.56,
+    t: 0.609,
     root: [0, -0.17, 0.05],
     armL: [-50, 0, -16],
     foreL: [-60],
@@ -236,7 +300,7 @@ const stepUp: Key[] = [
   },
   // Standing on the ledge facing the wall, the hands on it, looking up.
   {
-    t: 0.62,
+    t: 0.662,
     root: [0, -0.07, 0.09],
     armL: [-78, 0, -12],
     foreL: [-40],
@@ -252,7 +316,7 @@ const stepUp: Key[] = [
     footR: [-4],
   },
   {
-    t: 0.68,
+    t: 0.716,
     root: [0, -0.07, 0.09],
     armL: [-84, 0, -12],
     foreL: [-36],
@@ -270,7 +334,7 @@ const stepUp: Key[] = [
   },
   // Sinking to spring, the arms swung back.
   {
-    t: 0.735,
+    t: 0.764,
     root: [0, -0.29, 0.01],
     armL: [36, 0, -14],
     foreL: [-24],
@@ -290,7 +354,7 @@ const stepUp: Key[] = [
   // Crouched to spring, the knees out to the sides, the arms already
   // swinging forward and out.
   {
-    t: 0.755,
+    t: 0.782,
     root: [0, -0.37, -0.02],
     armL: [4, 0, -30],
     foreL: [-40],
@@ -310,7 +374,7 @@ const stepUp: Key[] = [
   // Driving up off both feet, the arms swinging forward and out to the
   // sides, elbows bent, clear of the wall.
   {
-    t: 0.768,
+    t: 0.794,
     root: [0, -0.22, 0.03],
     armL: [-50, 0, -42],
     foreL: [-56],
@@ -329,7 +393,7 @@ const stepUp: Key[] = [
   },
   // Springing up off the toes, the arms swinging up.
   {
-    t: 0.78,
+    t: 0.804,
     root: [0, -0.07, 0.08],
     armL: [-104, 0, -28],
     foreL: [-34],
@@ -348,7 +412,7 @@ const stepUp: Key[] = [
   },
   // Flying up the wall, both arms overhead.
   {
-    t: 0.83,
+    t: 0.849,
     root: [0, -0.16, 0.06],
     armL: [-166, 0, -6],
     foreL: [-14],
@@ -365,7 +429,7 @@ const stepUp: Key[] = [
   },
   // The right hand catches.
   {
-    t: 0.88,
+    t: 0.893,
     root: [0, -0.37, 0.06],
     armL: [-180, 0, -3],
     foreL: [-4],
@@ -382,7 +446,7 @@ const stepUp: Key[] = [
   },
   // Both hands on, the legs swing out under the ledge...
   {
-    t: 0.92,
+    t: 0.929,
     root: [0, -0.4, 0.06],
     armL: [-172, 0, -6],
     foreL: [-6],
@@ -399,7 +463,7 @@ const stepUp: Key[] = [
   },
   // ...and back in, the feet finding the wall again.
   {
-    t: 0.96,
+    t: 0.964,
     root: [0, -0.4, 0.06],
     armL: [-172, 0, -6],
     foreL: [-8],
@@ -571,8 +635,8 @@ const mirrored = (keys: Key[]) =>
 // Hand events as each hand catches: leap.lead and leap.trail, and
 // descent.lead and descent.trail, in traversal.ts.
 const up: [number, string][] = [
-  [0.87, "hand"],
-  [0.93, "hand"],
+  [0.884, "hand"],
+  [0.938, "hand"],
 ];
 const down: [number, string][] = [
   [0.74, "hand"],
@@ -580,9 +644,9 @@ const down: [number, string][] = [
 ];
 export const climb: { [name: string]: Source } = {
   // One storey up, stepping with the left leg, and its mirror.
-  leapLeft: { seconds: 2.8, events: up, keys: stepUp, smooth: true },
+  leapLeft: { seconds: 3.1, events: up, keys: stepUp, smooth: true },
   leapRight: {
-    seconds: 2.8,
+    seconds: 3.1,
     events: up,
     keys: mirrored(stepUp),
     smooth: true,

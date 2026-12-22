@@ -6,6 +6,7 @@ import { opportunity } from "../../src/stealth";
 import { Keymap, defaults, roadmapLayout } from "../../src/bindings";
 import {
   along,
+  farthest,
   lying,
   promptText,
   specs,
@@ -216,6 +217,40 @@ describe("the takedown", () => {
       { type: "defeat", kind: "npc", role: "Guard" },
       { type: "takedown", method: "Rear" },
     ]);
+  });
+  it("steps back clear of the body even when taken from close by", () => {
+    for (const weapon of ["Fists", "Dagger", "Sword"]) {
+      const { c, patrol, p, guard, tick } = setup();
+      arm(c, weapon);
+      // Right up behind it, nearer than the hold stands.
+      p.z = -9 + 0.6;
+      tick(["KeyJ"]);
+      const spec = patrol.takedowns.active!.spec;
+      let most = 0;
+      for (let i = 0; i < 400 && patrol.takedowns.busy; i++) {
+        tick();
+        most = Math.max(most, Math.hypot(p.x - guard.pos.x, p.z - guard.pos.z));
+      }
+      expect(most, weapon).toBeCloseTo(farthest(spec), 2);
+      expect(most, weapon).toBeGreaterThan(0.75);
+    }
+  });
+  it("keeps short of a wall behind the player", () => {
+    const { patrol, p, guard, tick } = setup();
+    p.z = -9 + 0.6;
+    const wall = box(0, 1, -9 + 0.62 + 0.35 + 0.05, 3, 2, 0.1, "#fff");
+    solids.push(wall);
+    try {
+      tick(["KeyJ"]);
+      let most = 0;
+      for (let i = 0; i < 400 && patrol.takedowns.busy; i++) {
+        tick();
+        most = Math.max(most, Math.hypot(p.x - guard.pos.x, p.z - guard.pos.z));
+      }
+      expect(most).toBeLessThan(0.7);
+    } finally {
+      solids.splice(solids.indexOf(wall), 1);
+    }
   });
   it("plays its own clips for the player and the target", () => {
     const { c, patrol, p, guard, tick } = setup();
@@ -433,23 +468,34 @@ describe("hands on the target", () => {
       expect(dist(tip, neck)).toBeLessThan(0.08);
     }
   });
-  it("locks the arm round the throat for the choke", () => {
-    for (const [style, neck, head] of [
-      ["snap", spots.neckLeft, spots.behindHead],
-      ["sleeper", spots.sleeperNeck, spots.sleeperBehindHead],
-    ] as const) {
-      const { v, s, place } = at(style, 0.3, 1.68);
-      expect(dist(s.at[index.RightHand], place(spotOn(v, neck)))).toBeLessThan(
-        0.03,
-      );
-      expect(dist(s.at[index.LeftHand], place(spotOn(v, head)))).toBeLessThan(
-        0.03,
-      );
-      // The elbow is in front of the throat: the forearm goes round it.
-      expect(s.at[index.RightLowerArm][2]).toBeGreaterThan(
-        place(v.at[index.Neck])[2],
+  it("takes the chin and the head for the snap, from a step behind", () => {
+    for (const vh of [1.76, 1.81, 1.96]) {
+      const { v, s, place } = at("snap", 0.3, vh);
+      expect(
+        dist(s.at[index.RightHand], place(spotOn(v, spots.chin))),
+        "height " + vh,
+      ).toBeLessThan(0.03);
+      expect(
+        dist(s.at[index.LeftHand], place(spotOn(v, spots.crown))),
+      ).toBeLessThan(0.03);
+      // The chest stays well back of the target's head.
+      expect(place(v.at[index.Head])[2] - s.at[index.Chest][2]).toBeGreaterThan(
+        0.3,
       );
     }
+  });
+  it("locks the forearm under the chin for the sleeper", () => {
+    const { v, s, place } = at("sleeper", 0.3, 1.68);
+    expect(
+      dist(s.at[index.RightHand], place(spotOn(v, spots.sleeperNeck))),
+    ).toBeLessThan(0.03);
+    expect(
+      dist(s.at[index.LeftHand], place(spotOn(v, spots.sleeperBehindHead))),
+    ).toBeLessThan(0.03);
+    // The elbow is out at the side of the throat, the forearm across it.
+    const neck = place(v.at[index.Neck]);
+    expect(s.at[index.RightLowerArm][0] - neck[0]).toBeGreaterThan(0.08);
+    expect(s.at[index.RightHand][0] - neck[0]).toBeLessThan(0);
   });
   it("runs the sword through the body and keeps it out of it otherwise", () => {
     const run = at("sword", 0.4),

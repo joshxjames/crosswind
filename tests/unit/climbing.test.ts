@@ -162,10 +162,10 @@ it("catches the first ledge with both hands, then steps up ledge to ledge", () =
     plant = at(leap.plant[0]),
     hang = 6 - hangDrop;
   const steps = ys.slice(1).map((y, i) => y - ys[i]);
-  // The arms pull and the feet walk the body up most of a metre by the
-  // time the foot is on the ledge.
-  expect(ys[plant] - ys[0]).toBeGreaterThan(0.4);
-  expect(ys[plant] - ys[0]).toBeLessThan(0.8);
+  // The arms pull and the feet walk the body up, three steps, most of a
+  // metre by the time the foot is on the ledge.
+  expect(ys[plant] - ys[0]).toBeGreaterThan(0.7);
+  expect(ys[plant] - ys[0]).toBeLessThan(1);
   // The leg then drives it up, never dropping, until the feet stand on
   // the ledge: the body's feet at its height, held there through the
   // crouch until the spring.
@@ -557,10 +557,12 @@ it("steps up: feet up the wall, a foot on the ledge, the leg drives the body up 
       expect(both).toBeGreaterThan(20);
       expect(flew).toBeGreaterThan(8);
       expect(first).toBeGreaterThan(0);
-      // The foot goes on the ledge with the knee high, the hip well below
-      // it; the hip rises past it, the leg folded tight, then the leg
-      // straightens under the body as it stands.
-      expect(above[0]).toBeLessThan(-0.2);
+      // The foot goes on the ledge from high on the wall, a short step, the
+      // hip pushed up nearly level with it but still below; the hip rises
+      // past it, the leg folded tight, then the leg straightens under the
+      // body as it stands.
+      expect(above[0]).toBeLessThan(0);
+      expect(above[0]).toBeGreaterThan(-0.2);
       expect(above.at(-1)).toBeGreaterThan(0.7);
       for (let i = 1; i < above.length; i++)
         expect(above[i]).toBeGreaterThan(above[i - 1]);

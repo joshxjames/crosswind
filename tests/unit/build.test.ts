@@ -94,9 +94,10 @@ it("climbs two storeys, crosses a roof, fires from it and destroys a connecting 
   // Jump to the first hold, then climb hold to hold.
   for (let i = 0; i < 400 && p.y < 6.22; i++)
     move(p, new Set(["KeyW", "Run", "KeyE"]), 0, i === 0);
-  // The pull over the top is a timed move of 2.2 s: up level with the top
-  // by 70% of it, then over.
-  for (let i = 0; i < 60; i++) move(p, new Set(["KeyW", "Run"]), 0, false);
+  // The pull over the top is a timed move of 2.5 s: up level with the top
+  // part way through it, then over until standing on the roof.
+  for (let i = 0; i < 160 && !p.grounded; i++)
+    move(p, new Set(["KeyW", "Run"]), 0, false);
   expect(p.y).toBeCloseTo(6.24);
   expect(p.grounded).toBe(true);
   expect(p.z).toBeGreaterThan(-15.8);

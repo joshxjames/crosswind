@@ -246,3 +246,65 @@ export function pressed(
   return out;
 }
 export { modelBody, figureBody };
+// The arms, which reach for the other figure and may touch it.
+export const armBones = new Set([
+  index.LeftUpperArm,
+  index.LeftLowerArm,
+  index.LeftHand,
+  index.RightUpperArm,
+  index.RightLowerArm,
+  index.RightHand,
+]);
+// The nearest any vertex of `a` (posed `sa`, its character space mapped
+// into `b`'s by `into`) comes to any vertex of `b` (posed `sb`), leaving
+// out the bones in `skipA` and `skipB`: how much air there is between the
+// two bodies. Distances past `most` count as `most`.
+export function clearance(
+  a: Figure,
+  sa: Solved,
+  into: (v: Vec) => Vec,
+  b: Figure,
+  sb: Solved,
+  skipA: Set<number>,
+  skipB: Set<number>,
+  most = 0.3,
+) {
+  const c = 0.06,
+    grid = new Map<string, { p: Vec; bone: number }[]>();
+  for (const { i, bone } of b.verts) {
+    if (skipB.has(bone)) continue;
+    const p = skin(b.body, sb, i);
+    const key =
+      Math.floor(p[0] / c) +
+      "," +
+      Math.floor(p[1] / c) +
+      "," +
+      Math.floor(p[2] / c);
+    const list = grid.get(key);
+    if (list) list.push({ p, bone });
+    else grid.set(key, [{ p, bone }]);
+  }
+  const n = Math.ceil(most / c);
+  const out = { gap: most, at: [-1, -1] as [number, number] };
+  for (const { i, bone } of a.verts) {
+    if (skipA.has(bone)) continue;
+    const p = into(skin(a.body, sa, i));
+    const x = Math.floor(p[0] / c),
+      y = Math.floor(p[1] / c),
+      z = Math.floor(p[2] / c);
+    // Only cells that could hold something nearer than the best so far.
+    const r = Math.min(n, Math.ceil(out.gap / c));
+    for (let di = -r; di <= r; di++)
+      for (let dj = -r; dj <= r; dj++)
+        for (let dk = -r; dk <= r; dk++)
+          for (const q of grid.get(x + di + "," + (y + dj) + "," + (z + dk)) ??
+            []) {
+            const d = Math.hypot(q.p[0] - p[0], q.p[1] - p[1], q.p[2] - p[2]);
+            if (d < out.gap) {
+              out.gap = d;
+              out.at = [bone, q.bone];
+            }
+          }
+  }
+  return out;
+}

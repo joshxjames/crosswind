@@ -53,7 +53,7 @@ export function surfaceUnder(p: Point, b?: Box): Surface {
 }
 
 type Walker = { pos: Point; quiet?: boolean };
-const stride: { [state: string]: number } = { Sprint: 1.3, Sneak: 0.65 },
+const stride: { [state: string]: number } = { Sprint: 1.3, Sneak: 0.7 },
   loud: { [state: string]: number } = { Sprint: 0.72, Sneak: 0.22, Walk: 0.34 };
 // Watches the player and the patrol from tick to tick and reports the
 // moments that make a sound. It reads gameplay and never changes it.

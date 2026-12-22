@@ -33,6 +33,7 @@ import {
   leap,
   leapFeet,
   mantleFeet,
+  pushPlant,
   reachFeet,
   mantling,
   reach as shortReach,
@@ -471,8 +472,16 @@ export function gripHands(rig: Rig, pose: Pose, p: Player, held?: number[]) {
     // press there with the shoulder right over it, the arm folded flat,
     // where the elbow could go either way round.
     const leaving = !!m && !shimmy && h === m.release;
+    // Over a top or up onto a storey ledge the hands press on it until the
+    // body is over the foot, the arms straightening as it rises past them
+    // and the hands lifting off only once well out of reach.
     if (m && !shimmy)
-      w = Math.min(w, (hold.slack + 0.01) / (leaving ? 0.2 : 0.08));
+      w = Math.min(
+        w,
+        steppingPlant(m)
+          ? (hold.slack + 0.1 * rig.scale) / 0.08
+          : (hold.slack + 0.01) / (leaving ? 0.2 : 0.08),
+      );
     if (leaving) w = Math.min(w, (hold.open - 0.12) / 0.1);
     w *= caught;
     w *= Math.min(1, Math.max(0, (high - at[1]) / edge));
@@ -1206,7 +1215,9 @@ function climbFeet(
               d: wall - s0.at[foot][2],
               turn: s0.turn[foot],
             },
-        lift = swingClear * scale,
+        // Up over a top from high on the wall, a short step, the foot
+        // lifting only as far as clears the corner.
+        lift = (over && q.ledge ? overClear : swingClear) * scale,
         // Coming up over a ledge, out past the dressing under its corner.
         edge = q.ledge
           ? proud(at.x - drift, m.release - 0.2 * scale, m.release + 0.06)
@@ -1226,12 +1237,12 @@ function climbFeet(
           3 * u * u * (1 - u) * c +
           u ** 3 * e;
       target = local({
-        // Out to a wide spot early, before it rises past the arm.
+        // Out to a wide spot before it rises past the hand.
         x:
           from.x +
           (at.x - from.x) *
             (q.x !== undefined
-              ? smoothstep(Math.min(1, u * (over ? 3 : 2)))
+              ? smoothstep(Math.min(1, u * (over ? 1.5 : 2)))
               : u) +
           (q.x !== undefined
             ? side * (over ? swingWide : 0) * scale * Math.sin(Math.PI * u)
@@ -1313,17 +1324,19 @@ const forearmRound = 0.035;
 // The stepping foot's spot on the ledge in a pull up over the top or a
 // step up a storey, the one it pushes up from.
 function steppingPlant(m: Move): Plant | undefined {
-  if (m.kind === "mantle") return mantleFeet[2];
-  if (m.kind === "up" && gapOf(m) >= storeyGap) return leapFeet[2];
+  if (m.kind === "mantle") return pushPlant(mantleFeet);
+  if (m.kind === "up" && gapOf(m) >= storeyGap) return pushPlant(leapFeet);
   return undefined;
 }
 // How far out the elbow on the stepping leg's side bends as the foot swings
 // up past it and pushes, against the way under the arm.
-export const elbowUnder = 0.3;
+export const elbowUnder = 0.05;
 // Which way the knee of a foot set down wide on the ledge bends, on the
-// right side: out, and up while the hip is below the foot.
-export const kneeOut: Vec = [0.9, 0.4, 0.3],
-  kneeOutUp: Vec = [0.5, 0.8, 0.3];
+// right side: out, and up while the hip is below the foot. Over a top the
+// foot steps up from high on the wall, the hips just under the edge, and
+// the knee goes as much up as out, beside the elbow and below it.
+export const kneeOut: Vec = [0.55, 0.8, 0.35],
+  kneeOutUp: Vec = [0.55, 0.8, 0.35];
 // The rounds of the arms and legs, in metres on the reference figure, that
 // keep them from passing through one another: each a capsule along its
 // bone, the hand's out to the fingertips, the foot's to the toes.
@@ -1727,6 +1740,9 @@ export const wallTilt = 75,
 // How far out from the corner and above the ledge a foot coming up to it
 // passes before it comes in over it.
 export const footClear = 0.12;
+// How far a foot stepping up onto a top from high on the wall lifts past
+// the corner, in metres on the reference figure.
+export const overClear = 0.16;
 // How far a planted foot turns out from straight ahead, in degrees: on a
 // strip, nearly along it, and on a top.
 export const footTurn = [70, 30];

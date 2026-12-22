@@ -4,7 +4,13 @@ import { box, solids, type Box } from "../../src/world";
 import { Animator } from "../../src/animator";
 import { gripHands, PlayerDriver } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
-import { mantleFeet, mantling, leapFeet, leap } from "../../src/traversal";
+import {
+  mantleFeet,
+  mantling,
+  leapFeet,
+  leap,
+  pushPlant,
+} from "../../src/traversal";
 import { index, restPose, solve, type Pose } from "../../src/skeleton";
 import {
   bodies,
@@ -44,8 +50,8 @@ type Phase = (typeof phases)[number];
 function phaseOf(kind: string, k: number): Phase {
   const [lift, on] =
     kind === "mantle"
-      ? [mantleFeet[2].lift, mantling.plant[0]]
-      : [leapFeet[2].lift, leap.plant[0]];
+      ? [pushPlant(mantleFeet).lift, mantling.plant[0]]
+      : [pushPlant(leapFeet).lift, leap.plant[0]];
   return k < lift ? "wall steps" : k < on ? "onto the ledge" : "push up";
 }
 // From a hang on the first hold, every step up to the top and over it.
@@ -160,15 +166,17 @@ for (const b of bodies()) {
     }
     // The measures, for a look: npx vitest run climbArms --reporter=verbose
     console.log(b.name, report);
-    // Walking up the wall the legs are well clear of the arms. Stepping up
-    // onto the ledge and pushing up from it, within a few centimetres: a
-    // hand brushing a coat over the thigh, as much as the arms hanging at
-    // the sides press into the thighs standing. Before, the knee came up
-    // through the upper arm and the foot over the hand on the ledge, 9 to
-    // 14 cm deep for every figure. The fallback figure, short in the arm,
-    // still puts its foot over its forearm for a few ticks of the step
-    // onto the top.
-    const most = { ranger: 0.065, procedural: 0.045 }[b.name] ?? 0.045;
+    // Walking up the wall the legs are well clear of the arms. The feet
+    // walk three steps up the wall, so the step onto the ledge is short,
+    // from high under it with the hips nearly level with it, the knee out
+    // beside the elbow: within a centimetre of the arms for every figure.
+    // Pushing up from it, within a few centimetres: a hand brushing a coat
+    // over the thigh, as much as the arms hanging at the sides press into
+    // the thighs standing. Before, with two steps up the wall and the foot
+    // swung up from low on it, the fallback figure put its foot 14 cm into
+    // its forearm stepping onto the top, and the ranger a hand 6 cm into
+    // its foot pushing up.
+    const most = { ranger: 0.055 }[b.name] ?? 0.05;
     for (const { name, worst } of all) {
       expect(
         worst["wall steps"].v,
@@ -181,7 +189,7 @@ for (const b of bodies()) {
       expect(
         worst["onto the ledge"].v,
         `${b.name} ${name} onto the ledge: ${worst["onto the ledge"].at}`,
-      ).toBeLessThan(b.name === "procedural" ? 0.15 : most);
+      ).toBeLessThan(0.02);
     }
   }, 120000);
 }

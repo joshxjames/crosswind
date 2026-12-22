@@ -41,7 +41,7 @@ export const specs: { [s in Style]: Spec } = {
   dagger: {
     ticks: 100,
     strike: 34,
-    gap: 0.34,
+    gap: 0.44,
     // A step back as the body goes down, to kneel clear of its legs.
     path: [
       [0.34, 0],
@@ -79,18 +79,17 @@ export const specs: { [s in Style]: Spec } = {
       [92, "td.body"],
     ],
   },
-  // A rear choke, the struggle, a sharp twist and the limp body let fall.
+  // The neck snap: a hand under the chin and one on the back of the head
+  // from a long step behind, the struggle, a sharp twist and the limp body
+  // let fall.
   snap: {
     ticks: 120,
     strike: 70,
-    gap: 0.47,
-    // In close as the hold goes on, then a long step back as the body
-    // drops, clear of its folding legs.
+    gap: 0.45,
+    // A long step back as the body drops, clear of its folding legs.
     path: [
-      [0, 0],
-      [0.16, -0.15],
-      [0.63, -0.15],
-      [0.72, 0.32],
+      [0.6, 0],
+      [0.72, 0.42],
     ],
     player: "tdSnap",
     victim: "tdSnapVictim",
@@ -107,12 +106,10 @@ export const specs: { [s in Style]: Spec } = {
   sleeper: {
     ticks: 150,
     strike: 104,
-    gap: 0.48,
+    gap: 0.5,
     path: [
-      [0, 0],
-      [0.14, -0.14],
-      [0.7, -0.14],
-      [0.84, 0.16],
+      [0.7, 0],
+      [0.84, 0.3],
     ],
     player: "tdSleeper",
     victim: "tdSleeperVictim",
@@ -129,7 +126,7 @@ export const specs: { [s in Style]: Spec } = {
   pommel: {
     ticks: 84,
     strike: 30,
-    gap: 0.56,
+    gap: 0.6,
     // A step back as the knees go, clear of the shins folding back.
     path: [
       [0.42, 0],
@@ -220,6 +217,30 @@ export function along(keys: [number, number][], t: number) {
     }
   return keys[keys.length - 1][1];
 }
+// The farthest behind the target an act takes the player.
+export const farthest = (spec: Spec) =>
+  Math.max(spec.gap, ...spec.path.map(([, back]) => spec.gap + back));
+// How much clear ground there is behind `a` (facing `yaw`), up to `most`:
+// the distance to the nearest wall or body, less the player's girth.
+function behind(patrol: Patrol, a: Agent, yaw: number, most: number) {
+  const girth = 0.35,
+    d = pt(-Math.sin(yaw), 0, -Math.cos(yaw));
+  let free = most;
+  for (const y of [0.3, 1.2]) {
+    const hit = patrol.combat.cast(
+      pt(a.pos.x, a.pos.y + y, a.pos.z),
+      d,
+      most + girth,
+      a.target.body,
+    );
+    if (hit.body)
+      free = Math.min(
+        free,
+        Math.hypot(hit.point.x - a.pos.x, hit.point.z - a.pos.z) - girth,
+      );
+  }
+  return free;
+}
 const turnTo = (from: number, to: number, k: number) =>
   from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
@@ -235,8 +256,10 @@ export type Act = {
   // Where the player started and the target's facing for the clips.
   from: Point & { facing: number };
   yaw: number;
-  // How far behind the target the player may go: never past where they
-  // started, so the step back cannot walk into a wall.
+  // How far behind the target the player may go: as far as the act steps
+  // back where the ground behind is clear, and never less than where they
+  // started, so a player who closed from near by still steps back clear
+  // of the falling body, and the step back cannot walk into a wall.
   room: number;
   crouched: boolean;
   witnessed: boolean;
@@ -311,7 +334,11 @@ export class Takedowns {
       tick: 0,
       from: { x: p.x, y: p.y, z: p.z, facing: p.facing },
       yaw,
-      room: Math.max(spec.gap, r, kind === "Aerial" ? 0.92 : 0),
+      room: Math.max(
+        spec.gap,
+        r,
+        Math.min(farthest(spec), behind(patrol, a, yaw, farthest(spec))),
+      ),
       crouched: p.height < 1.5,
       witnessed: false,
       at: { x: p.x, y: p.y, z: p.z, facing: p.facing },

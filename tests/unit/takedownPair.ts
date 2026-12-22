@@ -5,9 +5,24 @@ import { move, spawn, type Player } from "../../src/controller";
 import { specs, type Style } from "../../src/takedown";
 import { clips } from "../../src/clips";
 import { sample } from "../../src/animator";
-import { clutch, layHands, toPlayer, worldOf } from "../../src/takedownPose";
-import { restPose, solve, type Vec } from "../../src/skeleton";
 import {
+  clutch,
+  grips,
+  layHands,
+  toPlayer,
+  weightAt,
+  worldOf,
+} from "../../src/takedownPose";
+import {
+  index,
+  restPose,
+  solve,
+  type Solved,
+  type Vec,
+} from "../../src/skeleton";
+import {
+  armBones,
+  clearance,
   figure,
   figureBody,
   modelBody,
@@ -102,7 +117,15 @@ export function measure(
   victim: Figure,
   every = Number(process.env.TD_EVERY ?? 3),
 ) {
-  const worst = { body: -1, grip: -1, step: 0, where: "", gripStep: 0 };
+  const worst = {
+    body: -1,
+    grip: -1,
+    step: 0,
+    where: "",
+    gripStep: 0,
+    // The least air between the bodies while the hands are on (see space).
+    air: { gap: Infinity, step: 0, where: [-1, -1] as number[] },
+  };
   for (const f of frames) {
     if (f.k % every && f.k !== frames[frames.length - 1].k) continue;
     const { step, ps, vs, toP, toV } = posed(style, f, player, victim);
@@ -122,9 +145,36 @@ export function measure(
         worst.gripStep = step;
       }
     }
+    if (f.k % every || !handsOn(style, step)) continue;
+    const c = airOf(style, player, ps, toV, victim, vs);
+    if (c.gap < worst.air.gap) worst.air = { gap: c.gap, step, where: c.at };
   }
   return worst;
 }
+// Whether the player's hands are on the target at clip progress `step`:
+// any grip laying a hand on a spot of it at least half in.
+export const handsOn = (style: Style, step: number) =>
+  grips[style].some((g) => g.spot && weightAt(g.weight, step) >= 0.5);
+// The aerial's knee on the back does the work there, as the hands do.
+const working: { [s in Style]?: Set<number> } = {
+  aerial: new Set([
+    ...armBones,
+    index.RightUpperLeg,
+    index.RightLowerLeg,
+    index.RightFoot,
+  ]),
+};
+// The least air between the two bodies, arms left out (and the aerial's
+// kneeling leg).
+const airOf = (
+  style: Style,
+  player: Figure,
+  ps: Solved,
+  toV: (v: Vec) => Vec,
+  victim: Figure,
+  vs: Solved,
+) =>
+  clearance(player, ps, toV, victim, vs, working[style] ?? armBones, armBones);
 // The figures each role wears (src/patrolVisuals.ts), and the player's.
 const roles = {
   Guard: { model: "ranger", height: 1.81, shoulders: 1, wear: [] },

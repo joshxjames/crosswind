@@ -74,6 +74,10 @@ export type Gait = {
   elbowFront: number;
   // Arms held out from the body, degrees.
   spread: number;
+  // Arms carried forward of the trunk through the whole swing, degrees: a
+  // crouch leans the trunk over the feet and hangs the arms out in front of
+  // it for balance rather than trailing behind it.
+  carry?: number;
   keys: number;
 };
 // Sole geometry, metres: depth of the sole below the ankle, heel behind it
@@ -272,7 +276,8 @@ function upper(g: Gait, t: number, pose: Pose, swing = strike.left - 0.04) {
   // opposite thigh is, at `swing` for the right arm.
   for (const side of [-1, 1]) {
     const c = wave(t, swing + (side < 0 ? 0.5 : 0));
-    const shoulder = c > 0 ? -g.armFront * c : -g.armBack * c;
+    const shoulder =
+      (c > 0 ? -g.armFront * c : -g.armBack * c) - (g.carry ?? 0);
     const front = Math.max(0, c);
     const elbow = g.elbowBack + (g.elbowFront - g.elbowBack) * (0.5 + c / 2);
     const arm = side < 0 ? index.LeftUpperArm : index.RightUpperArm;
@@ -428,6 +433,26 @@ function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
     drive: point(gait.drive, g.drive),
   };
 }
+// Clip key names for the bones.
+const joints: [keyof Key, number][] = [
+  ["hips", index.Hips],
+  ["spine", index.Spine],
+  ["chest", index.Chest],
+  ["neck", index.Neck],
+  ["head", index.Head],
+  ["armL", index.LeftUpperArm],
+  ["foreL", index.LeftLowerArm],
+  ["handL", index.LeftHand],
+  ["armR", index.RightUpperArm],
+  ["foreR", index.RightLowerArm],
+  ["handR", index.RightHand],
+  ["legL", index.LeftUpperLeg],
+  ["shinL", index.LeftLowerLeg],
+  ["footL", index.LeftFoot],
+  ["legR", index.RightUpperLeg],
+  ["shinR", index.RightLowerLeg],
+  ["footR", index.RightFoot],
+];
 // The keys of one cycle, built for a rig: the reference figure unless
 // another is given. Root offsets are stored, as for every clip, for the
 // reference height.
@@ -479,26 +504,7 @@ export function locomotion(gait: Gait, rig = reference): Key[] {
         (v) => Math.round((v / rig.scale) * 1e5) / 1e5,
       ) as Vec,
     };
-    const map: [keyof Key, number][] = [
-      ["hips", index.Hips],
-      ["spine", index.Spine],
-      ["chest", index.Chest],
-      ["neck", index.Neck],
-      ["head", index.Head],
-      ["armL", index.LeftUpperArm],
-      ["foreL", index.LeftLowerArm],
-      ["handL", index.LeftHand],
-      ["armR", index.RightUpperArm],
-      ["foreR", index.RightLowerArm],
-      ["handR", index.RightHand],
-      ["legL", index.LeftUpperLeg],
-      ["shinL", index.LeftLowerLeg],
-      ["footL", index.LeftFoot],
-      ["legR", index.RightUpperLeg],
-      ["shinR", index.RightLowerLeg],
-      ["footR", index.RightFoot],
-    ];
-    for (const [joint, bone] of map)
+    for (const [joint, bone] of joints)
       (key as Record<string, unknown>)[joint] = angles(pose.q[bone]);
     return key;
   });
@@ -550,6 +556,64 @@ export const footfalls: [number, string][] = [
 //       Schache & Pandy 2012, J Exp Biol 215:1944: 3.5 to 9 m/s, the swing
 //       knee folding further and earlier the faster.
 //   [7] The thigh peaks about as the other foot leaves the ground.
+//
+// The crouch: the idle crouch (crouchSource below) and the crouched walk
+// (crouchWalk), a ready stealth crouch, deeper than crouch gait in the
+// clinic and short of a full squat, built to the literature and checked in
+// tests/unit/crouch.test.ts on every figure. Knee flexion from straight;
+// hip flexion of the thigh against the pelvis; ankle dorsiflexion of the
+// shank against the foot; trunk from pelvis to neck forward of vertical;
+// pelvis drop a share of leg length, height a share of standing.
+//
+//                         idle crouch     crouch walk     literature
+//   pelvis drop           42%             37-41%          43-47% deepest
+//     (height)            (.60)           (.61-.65)       squat [1]
+//   knee flexion          102-106         76-115 stance   119-125 deepest
+//                                                         squat [1]; 41-43
+//                                                         squat walk [2];
+//                                                         past 40 severe
+//                                                         crouch [3]
+//   hip flexion           90-100          41-106 stance   99 squat [1]; 43-44
+//                                                         squat walk [2]
+//   dorsiflexion          25-38 heels     up to 43, the   30-31 [1], 33 [4]
+//                         down            heel rising     heel down
+//   trunk lean            40-48           33-42           25 squat walk [2];
+//                                                         the lighter the
+//                                                         crouch, the more
+//                                                         of it the trunk [5]
+//   head                  level           level
+//   body over the feet    43-46% heel     no further      -
+//                         to ball         ahead than the
+//                                         upright walk
+//   stride at 2 m/s       -               1.40 m, the     shorter and quicker
+//                                         walk 1.58       trunk flexed [6]
+//
+//   [1] Zawadka et al. 2020, J Sports Sci Med 19:500: deepest bodyweight
+//       squat, heels down, 60 adults: ankle 30-31, knee 119-125, hip 99
+//       degrees of range; the sacrum 43-47% of leg length down.
+//   [2] Berry et al. 2015, J Orthop Sports Phys Ther 45:675: side-stepping
+//       in a self-chosen squat, knee 41-43, hip 43-44, trunk 25.
+//   [3] Rozumalski & Schwartz 2009, Gait Posture 30:155, as used by Kuska
+//       & Steele 2024, J Biomech: crouch by knee at contact, mild 20-30,
+//       moderate 30-40, severe past 40.
+//   [4] Zawadka et al. 2020, Sci Rep 10:19601: single-leg squat, heel
+//       down, peak dorsiflexion 33.
+//   [5] Hora et al. 2024, Am J Biol Anthropol 183:79: crouched walking at
+//       three heights, flexion and muscle work rising as the body lowers;
+//       a light crouch bends mostly at the trunk, a deep one at hip and knee
+//       alike.
+//   [6] Saha, Gard & Fatone 2008, Gait Posture 27:653: walking with the
+//       trunk flexed the legs crouch through stance, the stride 6% shorter
+//       and 7% quicker.
+//   Bent-knee walking costs about half again as much as upright walking
+//   (Carey & Crompton 2005, J Hum Evol 48:25), and its leg-segment
+//   coordination is a walk's, with forces between a walk's and a run's
+//   (Grasso et al. 2000, J Neurophysiol 83:288): the crouched walk below is
+//   a walk, both feet down between steps, soft at mid-stance rather than
+//   vaulting over it, the rear heel up early as the stance knee folds past
+//   what the ankle can take with the heel down. The trunk leans over the
+//   feet, the head comes back level to look ahead, and the arms hang in
+//   front of the trunk for balance rather than trailing behind it.
 const common = { track: 0.08, keys: 24 };
 export const gaits = {
   walk: {
@@ -662,6 +726,36 @@ export const gaits = {
     elbowFront: 105,
     spread: 12,
   },
+  // The crouched walk, at the controller's crouch speed of 2 m/s (see the
+  // table above the gaits).
+  crouchWalk: {
+    ...common,
+    pace: 2,
+    seconds: 0.7,
+    duty: 0.55,
+    plant: 0.42,
+    track: 0.11,
+    strike: -10,
+    push: 50,
+    rise: 0.18,
+    bob: 0.015,
+    knee: 76,
+    recover: [0.35, -0.18, 0.18],
+    drive: [0.75, 0.32, 0.11],
+    flex: 10,
+    lean: 54,
+    rock: 1,
+    twist: 5,
+    counter: 3,
+    tilt: 2,
+    sway: 0.02,
+    armFront: 10,
+    armBack: 8,
+    elbowBack: 30,
+    elbowFront: 45,
+    spread: 10,
+    carry: 62,
+  },
 } satisfies { [name: string]: Gait };
 export type GaitName = keyof typeof gaits;
 // A gait clip's source, built for a rig.
@@ -673,5 +767,122 @@ export function gaitSource(name: GaitName, rig?: Rig): Source {
     pace: g.pace,
     events: footfalls,
     keys: locomotion(g, rig),
+  };
+}
+// The idle crouch, placed as the gaits are: the pelvis at its height, the
+// trunk leaning, the feet flat on the ground a little apart, toes and knees
+// turned out together, and the body over the middle of the feet. Built for
+// a rig, the reference figure unless another is given.
+export const crouchStance = {
+  // Pelvis height, a share of standing.
+  depth: 0.6,
+  // Forward lean of the trunk, degrees, shared as the gaits share it.
+  lean: 62,
+  // Ankle distance from the centre line, the left foot's lead on the right
+  // and the toes' turn out, metres and degrees.
+  track: 0.12,
+  stagger: 0.03,
+  toeOut: 8,
+  // Arms forward of the trunk, elbow bend and arms out from the body.
+  carry: 70,
+  elbow: 38,
+  spread: 12,
+  seconds: 2.6,
+};
+// Centre of mass, from Dempster's segment shares as in Winter's tables.
+function centre(rig: Rig, pose: Pose): Vec {
+  const { at } = solve(rig, pose);
+  const part = (w: number, a: number, b: number, f: number) =>
+    [0, 1, 2].map((i) => w * (at[a][i] + (at[b][i] - at[a][i]) * f));
+  const parts = [
+    part(0.081, index.Head, index.Head, 0),
+    part(0.497, index.Hips, index.Neck, 0.5),
+    ...[index.LeftUpperArm, index.RightUpperArm].flatMap((a) => [
+      part(0.028, a, a + 1, 0.436),
+      part(0.016, a + 1, a + 2, 0.43),
+      part(0.006, a + 2, a + 2, 0),
+    ]),
+    ...[index.LeftUpperLeg, index.RightUpperLeg].flatMap((l) => [
+      part(0.1, l, l + 1, 0.433),
+      part(0.0465, l + 1, l + 2, 0.433),
+      part(0.0145, l + 2, l + 2, 0),
+    ]),
+  ];
+  const mass = 0.081 + 0.497 + 2 * (0.05 + 0.161);
+  return [0, 1, 2].map(
+    (i) => parts.reduce((t, p) => t + p[i], 0) / mass,
+  ) as Vec;
+}
+function crouchPose(rig: Rig, breath: number): Pose {
+  const c = crouchStance,
+    frame = frameOf(rig),
+    k = frame.leg / referenceLeg;
+  const still: Gait = {
+    ...gaits.walk,
+    lean: c.lean + 2 * breath,
+    rock: 0,
+    twist: 0,
+    counter: 0,
+    tilt: 0,
+    sway: 0,
+    armFront: 0,
+    armBack: 0,
+    elbowBack: c.elbow,
+    elbowFront: c.elbow,
+    spread: c.spread,
+    carry: c.carry,
+  };
+  const rest = solve(rig, restPose()).at;
+  const pose = restPose();
+  pose.root = [0, (c.depth - 1) * rest[index.Hips][1] - 0.006 * k * breath, 0];
+  // The middle of the feet, heel to ball, under the character's origin.
+  const middle = (frame.sole.ball - frame.sole.heel) / 2;
+  const feet = legs.map(({ side, foot }) => ({
+    foot,
+    side,
+    at: [
+      side * c.track * k,
+      frame.sole.depth,
+      -middle - (side * c.stagger * k) / 2,
+    ] as Vec,
+  }));
+  const turn = (side: number) => side * c.toeOut;
+  const place = () => {
+    upper(still, 0, pose);
+    for (const { foot, side, at } of feet) {
+      const a = turn(side) * d2r;
+      reach(rig, pose, foot, at, [Math.sin(a), 0.1, Math.cos(a)]);
+    }
+    const solved = solve(rig, pose);
+    for (const { foot, side } of feet)
+      pose.q[foot] = multiply(
+        conjugate(solved.turn[foot - 1]),
+        euler(0, turn(side)),
+      );
+  };
+  // Hips back until the body is over the middle of the feet.
+  for (let i = 0; i < 12; i++) {
+    place();
+    pose.root[2] -= centre(rig, pose)[2] * 0.8;
+  }
+  place();
+  return pose;
+}
+export function crouchSource(rig = reference): Source {
+  return {
+    seconds: crouchStance.seconds,
+    loop: true,
+    keys: [0, 0.5].map((t) => {
+      const pose = crouchPose(rig, t * 2);
+      const key: Key = {
+        t,
+        root: pose.root.map(
+          (v) => Math.round((v / rig.scale) * 1e5) / 1e5,
+        ) as Vec,
+      };
+      for (const [joint, bone] of joints)
+        (key as Record<string, unknown>)[joint] = angles(pose.q[bone]);
+      return key;
+    }),
   };
 }

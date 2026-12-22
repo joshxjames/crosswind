@@ -2,6 +2,7 @@ import { clips, compile, type Clip } from "./clips";
 import { smoothSample } from "./moves/smooth";
 import { pairedStates } from "./moves/takedown";
 import {
+  crouchSource,
   gaits as gaitTable,
   gaitSource,
   legLength,
@@ -17,7 +18,10 @@ import {
   names,
   nlerp,
   parents,
+  reach,
   restPose,
+  rotate,
+  solve,
   type Pose,
   type Rig,
   type Vec,
@@ -117,8 +121,8 @@ export function baseClip(m: Motion) {
 // The gaits share one phase, left foot down at a quarter of the cycle, so
 // changing between them carries on the stride instead of restarting it.
 const gaits = new Set(["walk", "jog", "run", "sprint", "crouchWalk"]);
-// Walk, jog, run and sprint placed for a figure's own proportions, so its
-// feet stay planted. Only the hips and legs shape them, and clips store
+// Walk, jog, run, sprint and the crouch placed for a figure's own
+// proportions, so its feet stay planted. Only the hips and legs shape them, and clips store
 // angles and root offsets for the reference height, so figures of one build
 // at any height share a set.
 const built = new Map<string, { [name: string]: Clip }>();
@@ -134,12 +138,23 @@ function gaitClips(rig: Rig) {
         compile(name, gaitSource(name, rig)),
       ]),
     );
+    // The idle crouch is placed from the feet as well.
+    set.crouch = compile("crouch", crouchSource(rig));
     built.set(id, set);
   }
   return set;
 }
+// Fades into or out of the crouch, from or to a clip with the feet on the
+// ground, keep the feet on the ground (see update).
+const crouching = new Set(["crouch", "crouchWalk"]),
+  standing = new Set(["idle", "walk", "jog", "run", "sprint", "strafe"]);
+const footed = (a: string, b: string) =>
+  (crouching.has(a) || crouching.has(b)) &&
+  [a, b].every((c) => crouching.has(c) || standing.has(c));
 // Seconds to cross-fade into a clip. Impacts and reactions cut in quickly.
 const fades: { [clip: string]: number } = {
+  // Down into the crouch a little slower than other changes of gait.
+  crouch: 0.22,
   land: 0.04,
   softLand: 0.05,
   hardLand: 0.04,
@@ -261,6 +276,8 @@ export function sample(clip: Clip, phase: number, rig: Rig, out: Pose) {
 }
 type Layer = {
   clip?: Clip;
+  // The clip faded from.
+  last?: string;
   phase: number;
   // The pose at the moment the clip changed, faded out over `fade` seconds.
   from: Pose;
@@ -287,9 +304,12 @@ export class Animator {
   // it, and longer legs cover more ground with each stride.
   private stride: number;
   private own: { [name: string]: Clip };
+  // Height of the ankle over the sole.
+  private ankle: number;
   constructor(readonly rig: Rig) {
     this.base.clip = clips.idle;
     this.stride = legLength(rig) / referenceLeg;
+    this.ankle = solve(rig, restPose()).at[index.LeftFoot][1];
     this.own = gaitClips(rig);
   }
   get label() {
@@ -317,6 +337,7 @@ export class Animator {
   ) {
     if (next !== l.clip) {
       copyPose(current, l.from);
+      l.last = l.clip?.name;
       const carry =
         gaits.has(l.clip?.name ?? "") && gaits.has(next?.name ?? "");
       l.clip = next;
@@ -347,13 +368,33 @@ export class Animator {
         : 1;
     this.advance(this.base, base, this.pose, dt, rate, m.step);
     sample(base, this.base.phase, rig, this.work);
-    if (this.base.left > 0)
-      blend(
-        this.base.from,
-        this.work,
-        ease(1 - this.base.left / this.base.fade),
-        this.work,
-      );
+    if (this.base.left > 0) {
+      const w = ease(1 - this.base.left / this.base.fade);
+      const ends = footed(base.name, this.base.last ?? "")
+        ? [solve(rig, this.base.from).at, solve(rig, this.work).at]
+        : undefined;
+      blend(this.base.from, this.work, w, this.work);
+      // Into and out of the crouch the joints alone, blended, would sink
+      // the feet into the ground half way down, the hips dropping faster
+      // than the bending legs shorten: the feet go from where they were to
+      // where they will be instead, and the knees bend for them.
+      if (ends) {
+        const turn = solve(rig, this.work).turn;
+        for (const foot of [index.LeftFoot, index.RightFoot]) {
+          const goal = ends[0][foot].map(
+            (v, i) => v + (ends[1][foot][i] - v) * w,
+          ) as Vec;
+          // Neither heel nor ball through the ground as the foot turns.
+          const under = Math.min(
+            ...[-0.07, 0.155].map(
+              (z) => rotate(turn[foot], [0, -this.ankle, z * this.stride])[1],
+            ),
+          );
+          goal[1] = Math.max(goal[1], -under);
+          reach(rig, this.work, foot, goal, [0, 0.1, 1]);
+        }
+      }
+    }
     // Upper layer: combat actions over the top of any movement.
     const upper = m.upper ? clips[m.upper] : undefined;
     // A finished action keeps its last pose while its weight fades out.

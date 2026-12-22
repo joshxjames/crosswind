@@ -8,7 +8,7 @@ import {
 } from "./skeleton";
 import { moves } from "./moves/index";
 import { alignTracks } from "./moves/smooth";
-import { gaitSource } from "./locomotion";
+import { crouchSource, gaitSource } from "./locomotion";
 
 // Authored keyframes. Angles are degrees as [x, y, z] per joint, root is the
 // hip offset in metres for the 1.81 m reference figure. Joints left out of a
@@ -305,18 +305,21 @@ const shimmyStep: Key[] = [
 // The pull over the top, the left leg stepping, played by the progress of
 // the move (see mantling, mantleFeet, rise, across and mantleOut in
 // traversal.ts, which carry the body and plan the feet). The arms pull and
-// the feet walk up the wall, left low, right higher, the hips out from it
-// on the arms; the third step brings the left knee up and the foot onto
-// the top beside the left hand. The leg pushes, slowly, the torso leaning
-// in over the knee and the hands pressing down on the edge; with the hips
-// over the top the body rises over the foot, the right leg steps up past
-// it and the figure stands. gripHands fits the hands to the edge and the
-// feet to their spots, so this is what shows while they are free.
+// the feet walk up the wall, three steps, left low, right higher and left
+// again high under the edge, the hips out from it on the arms; the arms
+// turn from pulling to pressing down on the top, the elbows back by the
+// body, and hold it with the hips just under the edge while the right foot
+// hangs and the left comes off the wall onto the top beside the left hand,
+// a short step, the knee low and out. The leg pushes, slowly, the torso
+// leaning in over the knee and the hands pressing down on the edge; with
+// the hips over the top the body rises over the foot, the right leg steps
+// up past it and the figure stands. gripHands fits the hands to the edge
+// and the feet to their spots, so this is what shows while they are free.
 const mantleUp: Key[] = [
   { ...hangPose, t: 0 },
   // The left foot coming up to the wall, the arms starting to pull.
   {
-    t: 0.06,
+    t: 0.05,
     root: [0, -0.41, 0.04],
     armL: [-166, 0, -8],
     foreL: [-18],
@@ -335,7 +338,7 @@ const mantleUp: Key[] = [
   },
   // The left foot on the wall low, the hips going out.
   {
-    t: 0.12,
+    t: 0.09,
     root: [0, -0.4, 0.01],
     armL: [-160, 0, -10],
     foreL: [-20],
@@ -354,8 +357,8 @@ const mantleUp: Key[] = [
   },
   // The right foot coming up, the hips out on nearly straight arms.
   {
-    t: 0.18,
-    root: [0, -0.36, -0.03],
+    t: 0.14,
+    root: [0, -0.37, -0.03],
     armL: [-156, 0, -10],
     foreL: [-22],
     armR: [-156, 0, 10],
@@ -373,12 +376,12 @@ const mantleUp: Key[] = [
   },
   // The right foot on the wall higher, both pressing.
   {
-    t: 0.25,
+    t: 0.18,
     root: [0, -0.36, -0.03],
-    armL: [-150, 0, -10],
-    foreL: [-34],
-    armR: [-150, 0, 10],
-    foreR: [-34],
+    armL: [-152, 0, -10],
+    foreL: [-30],
+    armR: [-152, 0, 10],
+    foreR: [-30],
     hips: [28],
     spine: [6],
     chest: [8],
@@ -390,73 +393,133 @@ const mantleUp: Key[] = [
     shinR: [104],
     footR: [-40],
   },
-  // Driving on the right leg and pulling, the chest up to the edge, the
-  // left foot off the wall, its knee coming up.
+  // Driving on the right leg and pulling, the left foot off the wall low
+  // and coming up under the body, the knee out.
   {
-    t: 0.34,
-    root: [0, -0.32, -0.01],
-    armL: [-130, 0, -14],
-    foreL: [-90],
-    armR: [-130, 0, 14],
-    foreR: [-90],
+    t: 0.27,
+    root: [0, -0.34, -0.02],
+    armL: [-140, 0, -12],
+    foreL: [-60],
+    armR: [-140, 0, 12],
+    foreR: [-60],
     hips: [30],
     spine: [8],
-    chest: [12],
+    chest: [10],
     head: [-26],
-    legL: [-104, 0, -14],
-    shinL: [124],
-    footL: [-20],
-    legR: [-62, 0, 8],
+    legL: [-96, 0, -14],
+    shinL: [118],
+    footL: [-30],
+    legR: [-66, 0, 8],
+    shinR: [88],
+    footR: [-40],
+  },
+  // The left foot on the wall high under the edge, the chest up to it,
+  // the arms bent hard.
+  {
+    t: 0.33,
+    root: [0, -0.33, -0.01],
+    armL: [-124, 0, -14],
+    foreL: [-96],
+    armR: [-124, 0, 14],
+    foreR: [-96],
+    hips: [32],
+    spine: [8],
+    chest: [12],
+    head: [-24],
+    legL: [-104, 0, -12],
+    shinL: [126],
+    footL: [-40],
+    legR: [-56, 0, 8],
     shinR: [80],
     footR: [-40],
   },
-  // The left foot on the top beside the hand, the knee above the edge.
+  // Pushing up on the left foot, the arms turning from the pull to the
+  // press, the elbows going back; the right foot off the wall.
   {
-    t: 0.44,
-    root: [0, -0.32, 0.04],
-    armL: [-90, 0, -18],
-    foreL: [-80],
-    armR: [-90, 0, 18],
-    foreR: [-80],
-    hips: [36],
-    spine: [12],
-    chest: [16],
+    t: 0.41,
+    root: [0, -0.32, 0.01],
+    armL: [-90, 0, -14],
+    foreL: [-92],
+    armR: [-90, 0, 14],
+    foreR: [-92],
+    hips: [22],
+    spine: [6],
+    chest: [8],
     head: [-22],
-    legL: [-120, 0, -16],
-    shinL: [132],
+    legL: [-84, 0, -10],
+    shinL: [104],
+    footL: [-36],
+    legR: [-34, 0, 6],
+    shinR: [60],
+    footR: [-20],
+  },
+  // The hips just under the edge on the pressing arms, the left foot off
+  // the wall, the right leg hanging.
+  {
+    t: 0.48,
+    root: [0, -0.32, 0.03],
+    armL: [-60, 0, -16],
+    foreL: [-70],
+    armR: [-60, 0, 16],
+    foreR: [-70],
+    hips: [26],
+    spine: [8],
+    chest: [10],
+    head: [-20],
+    legL: [-100, 0, -14],
+    shinL: [118],
+    footL: [-24],
+    legR: [-22, 0, 6],
+    shinR: [44],
+    footR: [-10],
+  },
+  // The left foot on the top beside the hand, the knee low and out.
+  {
+    t: 0.56,
+    root: [0, -0.32, 0.04],
+    armL: [-46, 0, -18],
+    foreL: [-56],
+    armR: [-46, 0, 18],
+    foreR: [-56],
+    hips: [30],
+    spine: [10],
+    chest: [10],
+    head: [-18],
+    legL: [-108, 0, -16],
+    shinL: [124],
     footL: [-14],
-    legR: [-44, 0, 8],
-    shinR: [70],
-    footR: [-40],
+    legR: [-30, 0, 8],
+    shinR: [56],
+    footR: [-20],
   },
   // The weight onto the foot, leaning in over the knee: the hard part.
   {
-    t: 0.5,
-    root: [0, -0.33, 0.02],
-    armL: [-70, 0, -20],
-    foreL: [-70],
-    armR: [-70, 0, 20],
-    foreR: [-70],
-    hips: [40],
-    spine: [14],
-    chest: [16],
-    head: [-18],
-    legL: [-118, 0, -16],
-    shinL: [130],
-    footL: [-14],
-    legR: [-58, 0, 8],
-    shinR: [86],
-    footR: [-30],
-  },
-  // The slow middle of the push, the hips coming up to the edge, the
-  // hands pressing down on it.
-  {
-    t: 0.6,
-    root: [0, -0.35, 0.06],
+    t: 0.607,
+    root: [0, -0.33, 0.04],
     armL: [-40, 0, -18],
     foreL: [-50],
     armR: [-40, 0, 18],
     foreR: [-50],
+    hips: [36],
+    spine: [12],
+    chest: [12],
+    head: [-16],
+    legL: [-112, 0, -16],
+    shinL: [126],
+    footL: [-14],
+    legR: [-50, 0, 8],
+    shinR: [80],
+    footR: [-26],
+  },
+  // The slow middle of the push, the hips coming up to the edge, the
+  // hands pressing down on it.
+  {
+    t: 0.686,
+    root: [0, -0.35, 0.06],
+    armL: [-50, 0, 6],
+    foreL: [-50],
+    armR: [-4, 0, 12],
+    foreR: [-20],
     hips: [42],
     spine: [14],
     chest: [16],
@@ -470,12 +533,12 @@ const mantleUp: Key[] = [
   },
   // The hips over the top, the right knee coming up to step.
   {
-    t: 0.7,
+    t: 0.764,
     root: [0, -0.45, 0.18],
-    armL: [-24, 0, -16],
-    foreL: [-36],
-    armR: [-24, 0, 16],
-    foreR: [-36],
+    armL: [-50, 0, 6],
+    foreL: [-50],
+    armR: [-2, 0, 12],
+    foreR: [-20],
     hips: [34],
     spine: [12],
     chest: [14],
@@ -489,12 +552,12 @@ const mantleUp: Key[] = [
   },
   // Rising over the left foot, the right foot stepping up past it.
   {
-    t: 0.8,
+    t: 0.843,
     root: [0, -0.23, 0.11],
-    armL: [-14, 0, -12],
-    foreL: [-24],
-    armR: [-14, 0, 12],
-    foreR: [-24],
+    armL: [-30, 0, -4],
+    foreL: [-40],
+    armR: [-8, 0, 12],
+    foreR: [-20],
     hips: [18],
     spine: [8],
     chest: [10],
@@ -507,7 +570,7 @@ const mantleUp: Key[] = [
     footR: [-10],
   },
   {
-    t: 0.88,
+    t: 0.906,
     root: [0, -0.12, -0.05],
     armL: [-8, 0, -10],
     foreL: [-18],
@@ -524,7 +587,7 @@ const mantleUp: Key[] = [
     footR: [-4],
   },
   {
-    t: 0.94,
+    t: 0.953,
     root: [0, -0.08, -0.03],
     armL: [-6, 0, -8],
     foreL: [-14],
@@ -583,21 +646,7 @@ const sources: { [name: string]: Source } = {
   jog: gaitSource("jog"),
   run: gaitSource("run"),
   sprint: gaitSource("sprint"),
-  crouchWalk: {
-    seconds: 0.9,
-    loop: true,
-    pace: 2,
-    events: steps,
-    keys: gait({
-      stride: 18,
-      lift: 26,
-      arms: 8,
-      elbow: 60,
-      lean: 16,
-      bounce: 0.01,
-      squat: 100,
-    }),
-  },
+  crouchWalk: gaitSource("crouchWalk"),
   balance: {
     seconds: 1,
     loop: true,
@@ -649,27 +698,7 @@ const sources: { [name: string]: Source } = {
       };
     }),
   },
-  crouch: {
-    seconds: 2.6,
-    loop: true,
-    keys: [0, 0.5].map((t) => ({
-      t,
-      root: [0, -0.4 - t * 0.02, 0.1] as Vec,
-      legL: [-78, 0, -5] as Angles,
-      shinL: [118] as Angles,
-      footL: [-40] as Angles,
-      legR: [-66, 0, 5] as Angles,
-      shinR: [112] as Angles,
-      footR: [-46] as Angles,
-      spine: [14] as Angles,
-      chest: [22 + t * 3] as Angles,
-      head: [-24] as Angles,
-      armL: [-24, 0, -8] as Angles,
-      foreL: [-70] as Angles,
-      armR: [-24, 0, 8] as Angles,
-      foreR: [-70] as Angles,
-    })),
-  },
+  crouch: crouchSource(),
   jump: {
     seconds: 0.3,
     keys: [
@@ -1145,14 +1174,14 @@ const sources: { [name: string]: Source } = {
   // The pull over the top, left knee first, and its mirror. Both follow
   // the progress of the move.
   mantle: {
-    seconds: 2.2,
-    events: [[0.68, "hand"]],
+    seconds: 2.5,
+    events: [[0.75, "hand"]],
     keys: mantleUp,
     smooth: true,
   },
   mantleRight: {
-    seconds: 2.2,
-    events: [[0.68, "hand"]],
+    seconds: 2.5,
+    events: [[0.75, "hand"]],
     keys: mantleUp.map(mirror),
     smooth: true,
   },

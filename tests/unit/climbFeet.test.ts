@@ -7,7 +7,13 @@ import { strips } from "../../src/holds";
 import { Animator } from "../../src/animator";
 import { gripHands, PlayerDriver } from "../../src/characterMotion";
 import { Combat } from "../../src/combat";
-import { leapFeet, mantleFeet, mantling, leap } from "../../src/traversal";
+import {
+  leapFeet,
+  mantleFeet,
+  mantling,
+  leap,
+  pushPlant,
+} from "../../src/traversal";
 import { Facades, parseKit } from "../../src/facades";
 import { setDrawnRelief } from "../../src/drawnRelief";
 import { index, solve, type Pose, type Vec } from "../../src/skeleton";
@@ -35,8 +41,8 @@ type Phase = (typeof phases)[number];
 function phaseOf(kind: string, k: number): Phase {
   const [lift, on] =
     kind === "mantle"
-      ? [mantleFeet[2].lift, mantling.plant[0]]
-      : [leapFeet[2].lift, leap.plant[0]];
+      ? [pushPlant(mantleFeet).lift, mantling.plant[0]]
+      : [pushPlant(leapFeet).lift, leap.plant[0]];
   return k < lift ? "wall steps" : k < on ? "onto the ledge" : "push up";
 }
 // From a hang on the first hold, every step up to the top and over it.

@@ -75,16 +75,16 @@ export const spots = {
   mouth: { at: head, by: [-0.11, 0.03, 0.18] },
   // Beside the neck on the right, the blade turned in to it.
   neckRight: { at: neck, by: [0.25, 0.16, -0.14] },
-  // The choking forearm across the throat ends at the left of the neck,
-  // its elbow pointed at the front of the throat, the other hand on the
-  // back of the head; for a townsperson (the sleeper) a little further
-  // round.
-  neckLeft: { at: neck, by: [-0.06, 0.02, 0.06] },
-  throat: { at: neck, by: [0.13, 0.09, 0.26] },
-  behindHead: { at: head, by: [0.11, 0.02, -0.2] },
-  sleeperNeck: { at: neck, by: [-0.11, 0.07, 0.03] },
-  sleeperThroat: { at: neck, by: [-0.01, 0.12, 0.16] },
-  sleeperBehindHead: { at: head, by: [0.04, 0.05, -0.15] },
+  // The neck snap: the right wrist under the right of the jaw, the palm
+  // cupping the chin and the fingers round it; the left hand on the back
+  // of the head, the fingers over the crown.
+  chin: { at: head, by: [0.11, -0.04, 0.03] },
+  chinTip: { at: head, by: [-0.04, -0.06, 0.13] },
+  crown: { at: head, by: [-0.11, 0.13, -0.21] },
+  crownTop: { at: head, by: [0.02, 0.22, -0.02] },
+  sleeperNeck: { at: neck, by: [-0.105, 0.05, 0.045] },
+  sleeperThroat: { at: neck, by: [0.24, 0.1, 0] },
+  sleeperBehindHead: { at: head, by: [-0.01, 0.04, -0.21] },
   // The wrist just behind the top of the left shoulder, square to the
   // chest so it stays put as the arm flails, the fingers over the top.
   shoulder: { at: index.LeftUpperArm, frame: chest, by: [-0.04, 0.16, -0.12] },
@@ -120,6 +120,7 @@ export const grips: { [s in Style]: Grip[] } = {
       // in, before the head drops and the arm would run through it.
       weight: [
         [0, 0],
+        [0.07, 0.25],
         [0.12, 1],
         [0.34, 1],
         [0.42, 0],
@@ -183,26 +184,31 @@ export const grips: { [s in Style]: Grip[] } = {
   snap: [
     {
       hand: "R",
-      spot: spots.neckLeft,
-      bend: spots.throat,
+      spot: spots.chin,
+      point: spots.chinTip,
       weight: [
-        [0, 0.4],
+        [0, 0],
+        [0.04, 0.2],
         [0.1, 1],
-        [0.6, 1],
-        [0.67, 0],
+        [0.56, 1],
+        [0.64, 0],
       ],
-      pole: [0.3, 0.4, 1],
+      // The elbow out to the right at the height of the jaw, the forearm
+      // along it, clear of the shoulder.
+      pole: [1, 0.6, 0.5],
     },
     {
       hand: "L",
-      spot: spots.behindHead,
+      spot: spots.crown,
+      point: spots.crownTop,
       weight: [
-        [0, 0.4],
+        [0, 0],
+        [0.04, 0.2],
         [0.1, 1],
-        [0.6, 1],
-        [0.67, 0],
+        [0.56, 1],
+        [0.64, 0],
       ],
-      pole: left,
+      pole: [-1, -0.4, -0.2],
     },
   ],
   sleeper: [
@@ -211,10 +217,11 @@ export const grips: { [s in Style]: Grip[] } = {
       spot: spots.sleeperNeck,
       bend: spots.sleeperThroat,
       weight: [
-        [0, 0.4],
-        [0.08, 1],
-        [0.66, 1],
-        [0.76, 0],
+        [0, 0],
+        [0.04, 0.3],
+        [0.09, 1],
+        [0.62, 1],
+        [0.73, 0],
       ],
       pole: [0.3, 0.4, 1],
     },
@@ -222,10 +229,11 @@ export const grips: { [s in Style]: Grip[] } = {
       hand: "L",
       spot: spots.sleeperBehindHead,
       weight: [
-        [0, 0.4],
-        [0.08, 1],
-        [0.66, 1],
-        [0.76, 0],
+        [0, 0],
+        [0.04, 0.3],
+        [0.09, 1],
+        [0.62, 1],
+        [0.73, 0],
       ],
       pole: left,
     },
@@ -360,21 +368,9 @@ type Match = {
   weight: [number, number][];
 };
 export const matches: { [s in Style]?: Match } = {
-  snap: {
-    at: neck,
-    below: -0.16,
-    lo: -0.16,
-    hi: 0.08,
-    weight: [
-      [0, 0.5],
-      [0.1, 1],
-      [0.6, 1],
-      [0.72, 0],
-    ],
-  },
   sleeper: {
     at: neck,
-    below: -0.08,
+    below: -0.115,
     lo: -0.16,
     hi: 0.05,
     weight: [
@@ -599,18 +595,23 @@ export const holds: { [s in Style]?: Hold[] } = {
     ]),
     pole: [h.hand === "L" ? -1 : 1, -0.6, 0.6] as Vec,
   })),
-  // Both hands on the forearm across the throat, on its upper side, the
-  // elbows in front of the chest rather than out into the player's arm.
+  // Both hands up at the wrist under the jaw, prying at it, the elbows
+  // down in front of the chest.
   snap: clawAt(index.RightLowerArm, index.RightHand, [
     [0.03, 0],
-    [0.1, 0.9],
-    [0.54, 0.9],
-    [0.6, 0],
+    [0.1, 0.8],
+    [0.52, 0.8],
+    [0.58, 0],
   ]).map((h) => ({
     ...h,
-    along: h.hand === "L" ? 0.78 : 1.06,
-    by: [0, -0.02, 0.01] as Vec,
-    pole: [h.hand === "L" ? 1.12 : -1.12, -0.54, 0.11] as Vec,
+    along: h.hand === "L" ? 1 : 0.5,
+    by: [0, -0.07, -0.01] as Vec,
+    // The near hand only half way up, at the elbow.
+    weight: h.weight.map(([t, w]): [number, number] => [
+      t,
+      h.hand === "R" ? w * 0.6 : w,
+    ]),
+    pole: [h.hand === "L" ? -0.6 : 0.6, -1, 0.5] as Vec,
   })),
   sleeper: clawAt(index.RightLowerArm, index.RightHand, [
     [0.03, 0],
@@ -620,7 +621,11 @@ export const holds: { [s in Style]?: Hold[] } = {
   ]).map((h) => ({
     ...h,
     along: h.hand === "L" ? 0.81 : 0.48,
-    by: [0, -0.01, -0.02] as Vec,
+    by: [0, -0.045, -0.02] as Vec,
+    weight: h.weight.map(([t, w]): [number, number] => [
+      t,
+      h.hand === "R" ? w * 0.6 : w,
+    ]),
     pole: [h.hand === "L" ? 0.33 : -0.33, -1, 0.65] as Vec,
   })),
 };

@@ -43,13 +43,14 @@ type Grip = Face & {
   // Ticks since the hold was caught, for drawing the hands reaching it.
   age?: number;
 };
-// Ticks for each move: 2.8 s stepping up a storey, walking the feet up
-// the wall, a slow, hard push up onto the ledge on one leg, a crouch and a
-// jump for the next; 1 s down one; 2.2 s over the top, as hard a push. A
-// caught hold is held still for a sixth of a second first.
-export const climbTicks = 168,
+// Ticks for each move: 3.1 s stepping up a storey, walking the feet up
+// the wall in three steps, a slow, hard push up onto the ledge on one leg,
+// a crouch and a jump for the next; 1 s down one; 2.5 s over the top, the
+// same three steps and as hard a push. A caught hold is held still for a
+// sixth of a second first.
+export const climbTicks = 186,
   descendTicks = 60,
-  mantleTicks = 132,
+  mantleTicks = 150,
   settleTicks = 10;
 // A shimmy step: half a metre sideways in half a second, hand over hand.
 export const shimmyTicks = 30,
@@ -75,24 +76,27 @@ export function shimmyPhase(k: number) {
 }
 // Stepping up to the next ledge, as fractions of the move (see upPath for
 // the body and leapFeet for the feet). From the hang the arms pull and the
-// feet walk up the wall, two steps, the hips pushed out from it on the
-// arms; the third step puts the stepping foot on the ledge the hands hold
-// at `plant[0]`. The leg then drives the body up, slowly, the hardest part
-// of it with the hips still below the foot, the torso leaning in over the
-// knee and the hands pressing on the ledge until they let go in turn over
-// `letGo`; the other foot comes up beside it and the body stands on the
-// ledge from `stand`. It sinks into a crouch, springs from both feet at
-// `plant[1]`, and the hand opposite the stepping leg catches the next ledge
-// at `lead`, the other at `trail`. The body drops back from a small
-// overshoot by `settle` into the hang.
+// feet walk up the wall, three steps, the hips pushed out from it on the
+// arms: the stepping foot low, the other higher, and the stepping foot again
+// high under the ledge, pushing the body up as the arms turn from pulling
+// to pressing down on it. With the hips just under the ledge the stepping
+// foot comes off the wall onto the ledge the hands hold at `plant[0]`, a
+// short step, the knee low beside the elbow. The leg then drives the body
+// up, slowly at first, the torso leaning in over the knee and the hands
+// pressing on the ledge until they let go in turn over `letGo`; the other
+// foot comes up beside it and the body stands on the ledge from `stand`. It
+// sinks into a crouch, springs from both feet at `plant[1]`, and the hand
+// opposite the stepping leg catches the next ledge at `lead`, the other at
+// `trail`. The body drops back from a small overshoot by `settle` into the
+// hang.
 export const leap = {
-  plant: [0.28, 0.78],
-  letGo: [0.55, 0.58],
-  stand: 0.62,
-  crouch: [0.68, 0.755],
-  lead: 0.87,
-  trail: 0.93,
-  settle: 0.965,
+  plant: [0.36, 0.804],
+  letGo: [0.6, 0.627],
+  stand: 0.662,
+  crouch: [0.716, 0.782],
+  lead: 0.884,
+  trail: 0.938,
+  settle: 0.969,
 };
 // Holds closer together than a storey are a short reach instead, the feet
 // left on the wall: the hands let go in turn over `letGo` and catch again,
@@ -128,20 +132,21 @@ export type Plant = {
   x?: number;
 };
 // Up a storey: the stepping foot on the wall low, the other higher, the
-// stepping foot onto the ledge, the other beside it, both springing off
-// together.
+// stepping foot high under the ledge and then onto it, the other beside it,
+// both springing off together.
 export const leapFeet: Plant[] = [
-  { leg: 1, lift: 0.01, on: 0.075, off: 0.19, ledge: false, drop: 1.45 },
-  { leg: -1, lift: 0.08, on: 0.155, off: 0.3, ledge: false, drop: 0.95 },
+  { leg: 1, lift: 0.01, on: 0.06, off: 0.16, ledge: false, drop: 1.45 },
+  { leg: -1, lift: 0.06, on: 0.12, off: 0.27, ledge: false, drop: 1 },
+  { leg: 1, lift: 0.16, on: 0.21, off: 0.31, ledge: false, drop: 0.75 },
   {
     leg: 1,
-    lift: 0.19,
+    lift: 0.31,
     on: leap.plant[0],
     off: leap.plant[1],
     ledge: true,
     x: 0.34,
   },
-  { leg: -1, lift: 0.42, on: 0.53, off: leap.plant[1], ledge: true },
+  { leg: -1, lift: 0.484, on: 0.582, off: leap.plant[1], ledge: true },
 ];
 // A short reach between holds close together: the stepping foot onto the
 // wall, the other a little above it, both pushing as the body rises, then
@@ -253,16 +258,17 @@ export function upPath(k: number, gap: number) {
   const up = curve(
     [
       [0, 0],
-      [0.075, 0.04],
-      [0.155, 0.15],
-      [0.22, 0.38],
-      [leap.plant[0], 0.6],
-      [0.34, 0.72],
-      [0.42, 0.98],
-      [0.5, 1.3],
-      [0.56, 1.5],
+      [0.06, 0.04],
+      [0.12, 0.14],
+      [0.21, 0.36],
+      [0.31, 0.82],
+      [leap.plant[0], 0.88],
+      [0.413, 0.96],
+      [0.484, 1.12],
+      [0.556, 1.32],
+      [0.609, 1.5],
       [leap.stand, stand],
-      [leap.plant[1] - 0.02, stand],
+      [leap.plant[1] - 0.015, stand],
       [leap.plant[1], stand + 0.04],
       [leap.lead, gap - 0.03],
       [leap.lead + 0.025, gap + 0.08],
@@ -274,11 +280,12 @@ export function upPath(k: number, gap: number) {
   const out = curve(
     [
       [0.01, 0],
-      [0.075, 0.04],
-      [0.155, 0.14],
-      [0.34, wallOut],
-      [0.42, 0.14],
-      [0.58, 0],
+      [0.06, 0.04],
+      [0.12, 0.08],
+      [0.22, 0.15],
+      [0.3, 0.15],
+      [leap.plant[0], 0.06],
+      [0.484, 0],
       [leap.crouch[0], 0],
       [leap.crouch[1], 0.03],
       [leap.plant[1] + 0.02, 0],
@@ -321,34 +328,50 @@ export function downPath(k: number, gap: number) {
 }
 // Pulling up over the top, as fractions of the move (see rise, across and
 // mantleOut for the body, mantleFeet for the feet). The arms pull and the
-// feet walk up the wall, two steps, the hips out from it, and the third
-// puts the stepping foot on the top beside the hands at `plant[0]`. The leg
-// pushes the body up, slowly, hardest in the middle, the torso leaning in
-// over the knee and the hands pressing on the edge until `letGo`; with the
-// hips over the top the body rises over the foot, the other leg steps up
-// past it, and the foot comes off its spot at `plant[1]` to stand.
+// feet walk up the wall, three steps, the hips out from it: the stepping
+// foot low, the other higher, and the stepping foot again, high under the
+// edge, as the arms turn from pulling to pressing down on the top. The
+// pressing arms hold the body, its hips just under the edge, while that
+// foot comes off the wall and onto the top outside the hand at `plant[0]`,
+// a short step with the knee low beside the elbow. The leg pushes the body
+// up, slowly at first, the torso leaning in over the knee and the hands
+// pressing on the edge until `letGo`; with the hips over the top the body
+// rises over the foot, the other leg steps up past it, and the foot comes
+// off its spot at `plant[1]` to stand.
 export const mantling = {
-  plant: [0.44, 0.84],
-  letGo: 0.68,
+  plant: [0.56, 0.874],
+  letGo: 0.749,
 };
 // The stepping foot on the wall low, the other higher, the stepping foot
-// onto the top, the other up past it, and the stepping foot beside it to
-// stand: both stay there to the end.
+// high under the edge, then onto the top, the other up past it, and the
+// stepping foot beside it to stand: both stay there to the end.
 export const mantleFeet: Plant[] = [
-  { leg: 1, lift: 0.02, on: 0.12, off: 0.3, ledge: false, drop: 1.45 },
-  { leg: -1, lift: 0.13, on: 0.25, off: 0.47, ledge: false, drop: 0.95 },
+  { leg: 1, lift: 0.02, on: 0.09, off: 0.22, ledge: false, drop: 1.45 },
+  { leg: -1, lift: 0.09, on: 0.18, off: 0.44, ledge: false, drop: 1 },
+  { leg: 1, lift: 0.22, on: 0.33, off: 0.47, ledge: false, drop: 0.65 },
   {
     leg: 1,
-    lift: 0.3,
+    lift: 0.47,
     on: mantling.plant[0],
     off: mantling.plant[1],
     ledge: true,
     in: 0.16,
-    x: 0.34,
+    x: 0.32,
   },
-  { leg: -1, lift: 0.6, on: 0.76, off: 2, ledge: true, in: 0.35 },
-  { leg: 1, lift: mantling.plant[1], on: 0.94, off: 2, ledge: true, in: 0.35 },
+  { leg: -1, lift: 0.7, on: 0.82, off: 2, ledge: true, in: 0.35 },
+  {
+    leg: 1,
+    lift: mantling.plant[1],
+    on: 0.953,
+    off: 2,
+    ledge: true,
+    in: 0.35,
+  },
 ];
+// The stepping foot's spot on the top or the ledge, the one it pushes up
+// from, in a plan of the feet.
+export const pushPlant = (plan: Plant[]) =>
+  plan.find((q) => q.leg === 1 && q.ledge)!;
 // How far through its rise the body is at progress k of a pull up over
 // the top: the pull on the arms and the steps up the wall, the weight onto
 // the foot with little gain, then the slow push, slowest in the middle,
@@ -357,31 +380,34 @@ export function rise(k: number) {
   return curve(
     [
       [0, 0],
-      [0.12, 0.02],
-      [0.25, 0.1],
-      [0.34, 0.28],
-      [mantling.plant[0], 0.45],
-      [0.5, 0.52],
-      [0.6, 0.7],
-      [0.68, 0.96],
-      [0.7, 1],
+      [0.09, 0.02],
+      [0.18, 0.07],
+      [0.33, 0.25],
+      [0.46, 0.58],
+      [mantling.plant[0], 0.64],
+      [0.607, 0.69],
+      [0.686, 0.82],
+      [0.749, 0.97],
+      [0.764, 1],
       [1, 1],
     ],
     k,
   );
 }
 // The mantle crosses onto the top once the feet are over it.
-export const across = (k: number) => smooth((k - 0.69) / 0.24);
+export const across = (k: number) => smooth((k - 0.756) / 0.19);
 // How far out from the wall, away from it, the body is at progress k of
 // the pull up over the top: out on the arms as the feet walk up the wall.
 export const mantleOut = (k: number) =>
   curve(
     [
       [0.02, 0],
-      [0.12, 0.05],
-      [0.25, 0.13],
-      [0.4, 0.12],
-      [0.56, 0],
+      [0.09, 0.05],
+      [0.18, 0.13],
+      [0.33, 0.15],
+      [0.42, 0.12],
+      [0.56, 0.02],
+      [0.62, 0],
     ],
     k,
   );
