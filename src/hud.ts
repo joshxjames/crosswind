@@ -40,5 +40,6 @@ export function resources(c: Combat) {
     { name: "Bandage", count: c.pack.count(ids.bandage) },
     { name: "Medkit", count: c.pack.count(ids.medkit) },
     { name: "Bomb", count: c.pack.count(ids.bomb) },
+    { name: "Silver", count: c.pack.count(ids.silver) },
   ];
 }

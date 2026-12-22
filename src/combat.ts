@@ -229,7 +229,7 @@ function gap(b: Box, p: Point) {
   );
 }
 // Intersect a finite ray against a box, including pitched ramp geometry.
-function intersect(a: Point, d: Point, b: Box) {
+export function intersect(a: Point, d: Point, b: Box) {
   const c = Math.cos(b.angle),
     s = Math.sin(b.angle),
     y = a.y - b.y,

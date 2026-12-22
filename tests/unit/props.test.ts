@@ -517,7 +517,8 @@ it("upgrades a version 1 checkpoint to the current save format", () => {
   const save = parse(JSON.parse(JSON.stringify(old))).save!;
   expect(save.version).toBe(VERSION);
   expect(save.run?.slot).toBe(0);
-  expect(save.run?.other).toEqual([0, 2, 0, 0, 0, 0, 0, 0, 0]);
+  // The silver purse, added since, comes in empty.
+  expect(save.run?.other).toEqual([0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
   expect(save.run?.remaining).toEqual(run.remaining);
   restoreRange();
   const next = new Combat();

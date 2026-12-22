@@ -130,18 +130,25 @@ it("gives patrol agents footsteps where they walk", () => {
   restoreRange();
   const c = new Combat();
   c.patrol = new Patrol(c);
-  const p = { ...spawn(), x: 60, z: 60 },
+  // Other people's footsteps carry 28 m, so listen from among the patrol
+  // but up on a perch out of their way.
+  const a = c.patrol.agents[0].pos;
+  const p = { ...spawn(), x: a.x + 8, z: a.z + 8, y: 40 },
     cues = new Cues(),
     heard: { name: string; at?: { x: number; z: number } }[] = [];
   for (let i = 0; i < 600; i++) {
-    c.step(p, new Set(), 0, 0, { x: 60, y: 2, z: 55 });
+    p.x = a.x + 8;
+    p.z = a.z + 8;
+    p.y = 40;
+    p.vy = 0;
+    c.step(p, new Set(), 0, 0, { x: p.x, y: 42, z: p.z - 5 });
     heard.push(...cues.watch(p, "concrete", c.patrol.agents));
   }
   const steps = heard.filter((h) => h.name.startsWith("step."));
   expect(steps.length).toBeGreaterThan(10);
   // Each one is placed at an agent, not at the player.
   for (const s of steps)
-    expect(Math.hypot(s.at!.x - p.x, s.at!.z - p.z)).toBeGreaterThan(20);
+    expect(Math.hypot(s.at!.x - p.x, s.at!.z - p.z)).toBeGreaterThan(1);
 });
 it("has combat, building and pickups report their sounds", () => {
   restoreRange();
@@ -311,6 +318,7 @@ it("counts carried resources", () => {
     { name: "Bandage", count: 2 },
     { name: "Medkit", count: 0 },
     { name: "Bomb", count: 0 },
+    { name: "Silver", count: 0 },
   ]);
   c.pack.give(ids.bomb, 2);
   expect(resources(c)[5].count).toBe(2);

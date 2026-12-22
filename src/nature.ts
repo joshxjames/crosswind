@@ -317,9 +317,10 @@ export class BoxIndex {
 }
 let solidIndex: { count: number; index: BoxIndex } | undefined;
 function solidsNear() {
-  const boxes = obstacles();
-  if (!solidIndex || solidIndex.count !== boxes.length)
-    solidIndex = { count: boxes.length, index: new BoxIndex(boxes) };
+  // Rebuilt when the solids change; the town is large, so not looked
+  // through again on every call.
+  if (!solidIndex || solidIndex.count !== solids.length)
+    solidIndex = { count: solids.length, index: new BoxIndex(obstacles()) };
   return solidIndex.index;
 }
 // Whether a solid stands on the ground here: its underside is lower than

@@ -53,6 +53,8 @@ export function surfaceUnder(p: Point, b?: Box): Surface {
 }
 
 type Walker = { pos: Point; quiet?: boolean };
+// Metres either way within which footsteps of others are played.
+const earshot = 28;
 const stride: { [state: string]: number } = { Sprint: 1.3, Sneak: 0.7 },
   loud: { [state: string]: number } = { Sprint: 0.72, Sneak: 0.22, Walk: 0.34 };
 // Watches the player and the patrol from tick to tick and reports the
@@ -86,7 +88,7 @@ export class Cues {
       was = this.last,
       now = (this.last = this.snap(p)),
       at = { x: p.x, y: p.y, z: p.z };
-    this.patrol(walkers, out);
+    this.patrol(walkers, out, at);
     if (!was) return out;
     const flat = Math.hypot(now.x - was.x, now.z - was.z),
       moved = Math.hypot(flat, now.y - was.y);
@@ -184,7 +186,8 @@ export class Cues {
     return out;
   }
   // Enemy and civilian footsteps, one for each stride walked.
-  private patrol(walkers: Walker[], out: Cue[]) {
+  // Only those within earshot are heard: a busy city has hundreds walking.
+  private patrol(walkers: Walker[], out: Cue[], ear: Point) {
     for (const w of walkers) {
       const seen = this.others.get(w);
       if (!seen) {
@@ -193,7 +196,13 @@ export class Cues {
       }
       const d = Math.hypot(w.pos.x - seen.at.x, w.pos.z - seen.at.z);
       seen.at = { ...w.pos };
-      if (w.quiet || d > 3) continue;
+      if (
+        w.quiet ||
+        d > 3 ||
+        Math.abs(w.pos.x - ear.x) > earshot ||
+        Math.abs(w.pos.z - ear.z) > earshot
+      )
+        continue;
       seen.walked += d;
       if (seen.walked < 0.95) continue;
       seen.walked = 0;
@@ -203,9 +212,11 @@ export class Cues {
         gain: 0.42,
       });
     }
-    if (this.others.size > walkers.length)
+    if (this.others.size > walkers.length) {
+      const live = new Set(walkers);
       for (const w of this.others.keys())
-        if (!walkers.includes(w)) this.others.delete(w);
+        if (!live.has(w)) this.others.delete(w);
+    }
   }
 }
 

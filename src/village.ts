@@ -16,7 +16,7 @@ import {
   type KitSet,
   type Layer,
 } from "./facades";
-import { Lamplight } from "./materials";
+import { Lamplight, windowGlow } from "./materials";
 import type { Box } from "./world";
 
 // Runtime side of the village kit (src/facades.ts): loads the module file
@@ -31,8 +31,9 @@ const urls = import.meta.glob<string>(
   "../assets/models/village/**/*.{glb,jpg}",
   { query: "?url", import: "default", eager: true },
 );
-// Beyond this, a house's frames, shutters and doors are left out.
-export const detailDistance = 60;
+// Beyond this, a house's frames, shutters and doors are left out. The
+// terraces stand close, so this takes in as many houses as 60 m once did.
+export const detailDistance = 40;
 
 function load(url: string | undefined, scene: Scene, colour: boolean) {
   return new Promise<Texture>((done, fail) => {
@@ -191,7 +192,7 @@ export async function loadVillage(
     // Lamplight in the windows after dark, and the detail of the houses
     // near the eye: at most two houses are built a frame.
     update(night: number, eye: { x: number; z: number }) {
-      const level = Math.max(0, night - 0.25) * 1.6;
+      const level = windowGlow(night);
       materials.get("glass")!.emissiveColor.copyFrom(glow).scaleInPlace(level);
       let built = 0;
       for (const f of fine) {

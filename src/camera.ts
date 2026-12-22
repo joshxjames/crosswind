@@ -1,5 +1,6 @@
 import { solids } from "./world";
 import type { Player, Point } from "./controller";
+import { roomAt } from "./interiors";
 
 // How far the view can pitch, in radians (positive looks down): nearly
 // straight up and well down. The body follows the pitch only within
@@ -13,6 +14,8 @@ export const bodyPitch = { up: -0.6, down: 1.15 };
 // solids already stop the boom; the open ground (y = 0) has no box, so the
 // camera never sinks below this height and slides in along the boom instead.
 export const cameraFloor = 0.3;
+// The longest boom inside a building (src/interiors.ts).
+export const indoorDistance = 3;
 
 // Intersect the entire boom with padded boxes in each obstacle's local frame.
 export function camera(
@@ -150,8 +153,12 @@ export class Rig {
     seconds: number,
   ) {
     const blend = 1 - Math.exp(-12 * seconds);
+    // Indoors the boom pulls in, so the walls and the ceiling, which stop
+    // it anyway, do not leave it pressed against the back of the head.
+    const room = roomAt(p),
+      reach = room ? Math.min(this.distance, indoorDistance) : this.distance;
     this.zoom +=
-      ((aim ? 2.45 : this.distance + (p.state === "Sprint" ? 0.65 : 0)) -
+      ((aim ? 2.45 : reach + (p.state === "Sprint" && !room ? 0.65 : 0)) -
         this.zoom) *
       blend;
     this.offset +=

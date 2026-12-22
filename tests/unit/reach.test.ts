@@ -46,6 +46,24 @@ function facades() {
         // Standing on that floor, and out of reach of a jump onto it.
         if (Math.abs(b.y - b.h / 2 - floor) > 0.05) continue;
         if (top(b) - floor <= jumpReach) continue;
+        // A gable: a pitched roof covers the top just inside the edge, so
+        // the climb tops out hanging and goes round to the eaves.
+        const ix = b.x - x * (half - 0.4) + z * f * span,
+          iz = b.z - z * (half - 0.4) - x * f * span;
+        if (
+          solids.some((a) => {
+            if (!a.angle) return false;
+            const run = a.w / 2,
+              across = (a.d * Math.cos(a.angle)) / 2;
+            const [ex, ez] = a.cross ? [across, run] : [run, across];
+            return (
+              Math.abs(ix - a.x) <= ex + 0.05 &&
+              Math.abs(iz - a.z) <= ez + 0.05 &&
+              a.y > top(b) - 0.01
+            );
+          })
+        )
+          continue;
         const at = { x: ax, y: floor, z: az },
           stack = wallHolds(b, at, x, z),
           wall = new Set(stack.map((m) => m.b));
@@ -121,4 +139,4 @@ it("gives every building in the world ledges within reach", () => {
   }
   expect(failed).toEqual([]);
   // Every building is climbed to the top, a storey at a time.
-}, 20000);
+}, 60000);

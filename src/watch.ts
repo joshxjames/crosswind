@@ -78,6 +78,12 @@ export const barks = {
     "Watch where you walk.",
   ],
   guard: ["Drop your weapon!", "Who goes there, armed?"],
+  // A roof sentry warning someone off the rooftops.
+  roof: [
+    "Get down off the roofs!",
+    "You there, off the rooftops!",
+    "No one walks the roofs. Down!",
+  ],
 } as const;
 
 type Route = readonly (readonly [number, number])[];

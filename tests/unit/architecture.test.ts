@@ -43,7 +43,8 @@ it("dresses the yard, the city, the gates and the town wall", () => {
   expect(count("house")).toBeGreaterThan(100);
   expect(count("keep")).toBeGreaterThanOrEqual(4);
   expect(count("masonry")).toBeGreaterThanOrEqual(8);
-  expect(count("gate")).toBe(2);
+  // The market gate, the Watch Keep's, and the four in the town wall.
+  expect(count("gate")).toBe(6);
   expect(count("wall")).toBe(4);
   // Every building of the training yard is dressed too.
   const bare = solids
@@ -154,11 +155,18 @@ it("raises gate arches over the road between the piers", () => {
       const q = bounds(p);
       expect(q.y0).toBeGreaterThanOrEqual(archSpring - eps);
       expect(q.y1).toBeLessThanOrEqual(o.y0 + eps);
-      expect(q.x0).toBeGreaterThanOrEqual(o.x0 - eps);
-      expect(q.x1).toBeLessThanOrEqual(o.x1 + eps);
-      // Within the faces of the gate, a hand's thickness proud at most.
-      expect(q.z0).toBeGreaterThanOrEqual(o.z0 - relief);
-      expect(q.z1).toBeLessThanOrEqual(o.z1 + relief);
+      // Along the road between the piers; across it within the faces of
+      // the gate, a hand's thickness proud at most. Gates in the town
+      // wall's east and west sides run along z.
+      const [a, b] = o.x1 - o.x0 >= o.z1 - o.z0 ? ["x", "z"] : ["z", "x"];
+      const lo = (k: string) => q[(k + "0") as "x0" | "z0"],
+        hi = (k: string) => q[(k + "1") as "x1" | "z1"],
+        olo = (k: string) => o[(k + "0") as "x0" | "z0"],
+        ohi = (k: string) => o[(k + "1") as "x1" | "z1"];
+      expect(lo(a)).toBeGreaterThanOrEqual(olo(a) - eps);
+      expect(hi(a)).toBeLessThanOrEqual(ohi(a) + eps);
+      expect(lo(b)).toBeGreaterThanOrEqual(olo(b) - relief);
+      expect(hi(b)).toBeLessThanOrEqual(ohi(b) + relief);
     }
   }
 });

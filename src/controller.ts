@@ -1,5 +1,6 @@
 import { solids, waters, type Box, type Water } from "./world";
 import { tick, traversal, surface, timed, rollTuning } from "./traversal";
+import { powers } from "./powers";
 export { camera } from "./camera";
 export const dt = 1 / 60;
 // The capsule's radius. Its round foot rests on the corner of a top it has
@@ -400,8 +401,9 @@ export function move(
   }
   t.swim = false;
   breathe(p, false);
-  // Already in the air, a jump press is a blink. It cuts a flip short.
-  if (!p.grounded && jump) {
+  // Already in the air, a jump press is a blink, once the mist is earned
+  // (src/powers.ts). It cuts a flip short.
+  if (!p.grounded && jump && powers.mist) {
     p.coast = false;
     const warps = t.warps;
     blink(p, yaw);

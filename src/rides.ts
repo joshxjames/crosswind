@@ -1,5 +1,6 @@
 import type { Player, Point } from "./controller";
 import { box, decor, solids, type Box } from "./world";
+import { town } from "./district";
 
 // Authored traversal fixtures: ladders, zip lines, grapple anchors and moving
 // platforms. All are data. The course stands on the open strip east of the yard.
@@ -14,7 +15,12 @@ const ladderWood = "#8a6440",
   post = "#6b4a2f",
   iron = "#3d3b38";
 // A ladder is a vertical line the climber follows, facing (nx, nz).
-export const ladders = [{ x: 24.66, z: 2, base: 0, top: 8, nx: 1, nz: 0 }];
+// The first is the gadget course's; the rest go up to the town's flat
+// roofs (src/town.ts).
+export const ladders = [
+  { x: 24.66, z: 2, base: 0, top: 8, nx: 1, nz: 0 },
+  ...town.ladders,
+];
 // A zip line runs downhill from `from` to `to`. Riders hang beneath it.
 export const zips = [
   { from: { x: 27, y: 10.3, z: 3.4 }, to: { x: 27, y: 2.7, z: 27 } },

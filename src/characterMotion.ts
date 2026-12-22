@@ -203,6 +203,8 @@ export class AgentDriver {
       m.upper = "heavy";
       m.scrub = 0.55 + 0.45 * (1 - this.follow / 0.22);
     } else if (ranged && a.group === "Engaged") m.upper = "aim";
+    // A townsperson's load held against the chest (src/crowd.ts).
+    else if (a.carry && a.group === "Routine") m.upper = "carry";
     return m;
   }
 }

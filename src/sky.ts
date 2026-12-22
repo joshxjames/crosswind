@@ -14,7 +14,8 @@ import {
 // gradient, a sun disc with its glow, drifting fbm clouds, stars and a moon.
 // Colours arrive in linear light. `look.x` picks the output: 0 leaves them
 // linear for the post-processing pipeline and the light probe, 1 tone maps
-// and gamma encodes them as the materials do on Medium, 2 only gamma encodes.
+// and gamma encodes them as the materials do on Medium, 2 only exposes and
+// gamma encodes.
 export const skyVertex = `precision highp float;
 attribute vec3 position;
 uniform mat4 worldViewProjection;
@@ -152,7 +153,7 @@ void main(void) {
     float shaft = disc * 6.0 + pow(max(mu, 0.0), 600.0) * 1.5 + pow(max(mu, 0.0), 60.0) * 0.25;
     col = sunCol * shaft * (1.0 - dens * 0.9) * smoothstep(-0.02, 0.04, d.y);
   }
-  else if (look.x > 1.5) col = pow(clamp(col, 0.0, 1.0), vec3(0.4545));
+  else if (look.x > 1.5) col = pow(clamp(col * look.y, 0.0, 1.0), vec3(0.4545));
   else if (look.x > 0.5) col = pow(aces(col * look.y), vec3(0.4545));
   gl_FragColor = vec4(col, 1.0);
 }`;

@@ -260,7 +260,8 @@ it("leaves every pose alone in open space", () => {
   // Running, sprinting, a jump, a stop and sword blows, nothing in reach
   // but the ground under the feet.
   const open: Scene = {
-    start: { x: 30, z: -40 },
+    // Up the market street from the spawn, clear of the stalls.
+    start: { x: 64, z: -60 },
     slot: 1,
     steps: [
       { ticks: 40, keys: ["KeyW"] },
@@ -371,7 +372,7 @@ it("costs a small part of a frame", () => {
     return (performance.now() - t) / 3000;
   };
   // Milliseconds a frame: in the open, and pressed into a wall at a run.
-  expect(time({ x: 30, y: 0, z: -40, facing: 0 })).toBeLessThan(0.05);
+  expect(time({ x: 64, y: 0, z: -60, facing: 0 })).toBeLessThan(0.05);
   expect(time({ x: face, y: 0, z: 7, facing: E })).toBeLessThan(0.3);
 });
 

@@ -32,6 +32,9 @@ import { dot } from "./textures";
 // waves in the vertex shader; flames flicker, glow into the bloom at night
 // and the fires nearest the camera burn with particles.
 const region = 64;
+// Squares further than this from the eye are not drawn: the town's houses
+// are streamed in no further out (src/district.ts).
+export const dressingReach = 80;
 // Cloth hangs from its top edge (local y = 0) and swings more the further
 // it hangs. The swing is along one of the instance's own axes.
 // The plugin's shader code is gathered while it is being constructed, so
@@ -287,6 +290,7 @@ export function dressingVisuals(
     vine: kitMaterial(scene, "vine"),
   };
   const meshes: Mesh[] = [];
+  const squares: { m: Mesh; x0: number; z0: number }[] = [];
   for (const [key, b] of batches) {
     const m = new Mesh("dressing " + key, scene);
     const kind = key.split("|")[1] as Finish;
@@ -304,6 +308,8 @@ export function dressingVisuals(
     // Wood, stone and cloth cast shadows; thin ironwork and leaves need not.
     if (kind === "matte" || kind === "atlas") cast(m);
     meshes.push(m);
+    const [i, j] = key.split("|")[0].split(",").map(Number);
+    squares.push({ m, x0: i * region, z0: j * region });
   }
   // Cloth: awnings over the stalls and banners on the poles, one thin
   // instanced mesh per cloth colour and shape.
@@ -541,6 +547,11 @@ export function dressingVisuals(
     ) {
       clock += seconds;
       for (const w of waves) w.time = clock;
+      for (const s of squares) {
+        const dx = Math.max(s.x0 - eye.x, 0, eye.x - s.x0 - region),
+          dz = Math.max(s.z0 - eye.z, 0, eye.z - s.z0 - region);
+        s.m.setEnabled(dx * dx + dz * dz < dressingReach * dressingReach);
+      }
       const dusk = Math.min(1, Math.max(0, (night - 0.25) / 0.35));
       // Flicker the flames and halos within sight; fog hides the rest.
       // Writes straight into the buffers: nothing is allocated per flame.

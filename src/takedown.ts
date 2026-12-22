@@ -3,6 +3,7 @@ import type { Player, Point } from "./controller";
 import type { Motion } from "./animator";
 import { recipes } from "./sound";
 import { takedownRecipes } from "./takedownSound";
+import { viewOf } from "./crowd";
 
 // Paired takedowns: the player closes on an unaware target from behind (or
 // out of cover, or from above), both play matching clips, and the target
@@ -191,7 +192,7 @@ export const witnessRate = { rate: 0.16, reach: 0.6 };
 export function attention(patrol: Patrol, b: Agent, victim: Agent) {
   if (b === victim || !b.target.hp || !sees(patrol, b, victim.pos, victim))
     return 0;
-  const view = (b.role === "Elite" ? 20 : 16) * patrol.combat.conditions.sight,
+  const view = viewOf(b) * patrol.combat.conditions.sight,
     reach = b.group === "Routine" ? view * witnessRate.reach : view,
     d = Math.hypot(b.pos.x - victim.pos.x, b.pos.z - victim.pos.z);
   return Math.max(0, witnessRate.rate * (1 - d / reach));
@@ -563,6 +564,7 @@ function scream(patrol: Patrol, b: Agent, at: Point) {
     if (
       o !== b &&
       o.target.hp &&
+      !o.inside &&
       o.role !== "Civilian" &&
       dist(o.pos, b.pos) <= reach
     )
@@ -578,17 +580,17 @@ export function sees(
   victim: Agent,
   lyingDown = false,
 ) {
+  // Indoors, nobody sees the street.
+  if (b.inside) return false;
   const d = Math.hypot(b.pos.x - at.x, b.pos.z - at.z);
   const view =
-    (b.role === "Elite" ? 20 : 16) *
-    patrol.combat.conditions.sight *
-    (lyingDown ? 0.55 : 1);
+    viewOf(b) * patrol.combat.conditions.sight * (lyingDown ? 0.55 : 1);
   if (d > view) return false;
   if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw) < 0.48) return false;
   const origin = pt(b.pos.x, b.pos.y + 1.52, b.pos.z);
   const aim = pt(at.x, at.y + (lyingDown ? 0.3 : 1.1), at.z);
   const length = dist(origin, aim) || 0.001;
-  const hit = patrol.combat.cast(
+  const hit = patrol.look(
     origin,
     pt(
       (aim.x - origin.x) / length,

@@ -20,6 +20,9 @@ import {
   type Graphics,
 } from "./quality";
 import { createAudio } from "./audio";
+import { installInteriors } from "./interiors";
+import { createTrade } from "./trade";
+import { priceFactor } from "./standing";
 import { Cues, surfaceUnder } from "./sound";
 import { minimap, type Blip } from "./minimap";
 import { Toasts, resources } from "./hud";
@@ -28,7 +31,6 @@ import { controlsScreen } from "./controlsScreen";
 import { waters } from "./world";
 import {
   mission as findMission,
-  missions,
   Tracker,
   type Facts,
   type Mission,
@@ -49,6 +51,12 @@ import { prepareSurfaces } from "./surfaces";
 import { spawn, dt, move } from "./controller";
 import { gait, stepGait } from "./gait";
 import { Rig, edgePush, lookPitch, mouseDelta } from "./camera";
+import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
+import { challengeVisuals } from "./challengeVisuals";
+import { exit as gateExit, isChallenge } from "./challenges";
+import { regionEnd } from "./regionEnd";
+import { Tutorial, resumeAt, steps as lessons } from "./tutorial";
+import { equip as lessonGear, lessonPanel, observe, seat } from "./tutorialRun";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
 const hud = document.querySelector("aside")!;
@@ -100,6 +108,8 @@ const detail = document.querySelector<HTMLElement>("#detail")!;
 const supply = document.querySelector<HTMLElement>("#supply")!;
 const hint = document.querySelector<HTMLElement>("#hint")!;
 const foot = document.querySelector("footer")!;
+const tabHint = document.querySelector<HTMLElement>("#tabHint")!;
+const drawLesson = lessonPanel(document.querySelector<HTMLElement>("#lesson")!);
 const choices = plans.map((plan, i) => {
   const el = document.createElement("span");
   el.textContent = ((i + 1) % 10) + " " + plan.name;
@@ -108,6 +118,8 @@ const choices = plans.map((plan, i) => {
 });
 const button = (id: string) =>
   document.querySelector<HTMLButtonElement>("#" + id)!;
+const tutorialButton = button("tutorial"),
+  skipButton = button("skipTutorial");
 const start = button("start"),
   restart = button("restart"),
   range = button("range"),
@@ -150,6 +162,8 @@ async function launch() {
   // Textures are made by workers while the rest loads (src/surfaces.ts).
   void prepareSurfaces();
   installSites();
+  // Shop Row about the West Arcade, before the world is drawn.
+  installInteriors();
   installRides();
   installProps();
   installPool();
@@ -236,6 +250,18 @@ async function launch() {
   let cues = new Cues();
   const toasts = new Toasts();
   const drawMini = minimap();
+  // The city's challenges, their markers and the region's end screen
+  // (src/challengeWorld.ts).
+  const deeds = new ChallengeWorld({
+    profile,
+    commit: () => void vault.commit(),
+    notify: (text) => combat.notify(text),
+  });
+  const drawDeeds = challengeVisuals();
+  const ending = regionEnd(
+    () => play(),
+    () => {},
+  );
   let shownResources = "";
   let combat = new Combat();
   combat.conditions.hour = day.hour;
@@ -251,6 +277,36 @@ async function launch() {
   let arena = false,
     construction = false;
   let lastEye = { x: 0, y: 2, z: -7 };
+  // Shop Row's counters, the witch's errand and the mist (src/trade.ts).
+  const trade = createTrade({
+    profile,
+    commit: () => void vault.commit(),
+    combat: () => combat,
+    player: () => p,
+    hold() {
+      if (!active) return false;
+      active = false;
+      letGo();
+      taps.clear();
+      jump = false;
+      debt = 0;
+      release();
+      hud.hidden = true;
+      return true;
+    },
+    resume: () => play(),
+    accept(m) {
+      if (tracker?.status === "active") return false;
+      take(m);
+      return true;
+    },
+    tracker: () => tracker,
+    factor: () => priceFactor(profile()),
+    notify: (text) => combat.notify(text),
+    announce,
+    sound: (name) => audio.play({ name }),
+    relabel: (text) => keymap.relabel(text),
+  });
   const view = await create(canvas, report);
   // Graphics: a preset, or the player's own mix under Custom. Auto and
   // adaptive Custom lower the resolution when frames run long.
@@ -305,6 +361,11 @@ async function launch() {
       };
   const keys = new Set<string>();
   const taps = new Set<string>();
+  // The guided tutorial while it runs (src/tutorial.ts), whether it is
+  // choosing its own area, and seconds played, for the controls reminder.
+  let tutor: Tutorial | undefined,
+    staging = false,
+    played = 0;
   // Walk, run or sprint, from taps and holds of the sprint key.
   const stride = gait();
   let p = spawn(),
@@ -359,7 +420,8 @@ async function launch() {
       Object.assign(p, districtSpawn);
       pitch = 0.16;
       arm(15, 0);
-      combat.patrol = new Patrol(combat, true);
+      // The busy city: crowds, the watch and roof sentries (src/crowd.ts).
+      combat.patrol = new Patrol(combat, true).populate(districtSpawn);
     }
     if (stealthStart) {
       p.x = trainingStart.x;
@@ -399,6 +461,12 @@ async function launch() {
       pitch = 0.04;
       arm(12, 3);
     }
+    // The tutorial puts the player at its station with its gear.
+    if (tutor) {
+      const view = seat(tutor, p, combat);
+      yaw = view.yaw ?? yaw;
+      pitch = view.pitch ?? pitch;
+    }
     jump = false;
     keys.clear();
     taps.clear();
@@ -432,6 +500,8 @@ async function launch() {
       combat.notify("Mouse not captured - click the game to capture it");
   }
   function choose(mode: Mode) {
+    // Any other change of area ends the tutorial.
+    if (!staging) tutor = undefined;
     arena = mode === "range";
     construction = mode === "workshop";
     depotStart = mode === "depot";
@@ -456,6 +526,46 @@ async function launch() {
     choose(mode);
     reset();
     play();
+  }
+  // The guided tutorial: each station is its practice area, reset, with the
+  // player put where the step can be done (src/tutorialRun.ts seat).
+  function stage() {
+    if (!tutor) return;
+    staging = true;
+    choose(tutor.station.mode);
+    staging = false;
+    reset();
+  }
+  function remember(done = !!vault.save.tutorial?.done) {
+    vault.save.tutorial = { done, step: tutor && !done ? tutor.step.id : "" };
+    vault.commit();
+  }
+  function teach(from = resumeAt(vault.save.tutorial)) {
+    abandon();
+    tutor = new Tutorial(from);
+    stage();
+    remember();
+    play();
+    announce("Tutorial\n" + tutor.step.section);
+  }
+  // Finished, or skipped: the city is next either way.
+  function graduate(skipped: boolean) {
+    const was = tutor;
+    tutor = undefined;
+    remember(true);
+    if (skipped || !was) return free("city");
+    audio.play({ name: "complete" });
+    announce("Tutorial complete\nThe city is yours", 5);
+  }
+  function lesson(step: ReturnType<Tutorial["next"]>) {
+    if (!tutor || !step.advanced) return;
+    if (step.done) return graduate(false);
+    audio.play({ name: "objective" });
+    if (step.restage) {
+      stage();
+      announce(tutor.step.section, 2.5);
+    } else lessonGear(combat, tutor.step.gear);
+    remember();
   }
   function checkpoint() {
     if (!tracker) return;
@@ -484,6 +594,14 @@ async function launch() {
     due = false;
     view.sync?.(combat.build);
   }
+  // Take up a city challenge where the player stands, without a reset.
+  function take(m: Mission) {
+    tracker = new Tracker(m);
+    due = false;
+    checkpoint();
+    announce(m.name + "\n" + m.category);
+    audio.play({ name: "objective" });
+  }
   function facts(): Facts {
     const agents = combat.patrol?.agents ?? [];
     return {
@@ -498,6 +616,7 @@ async function launch() {
       ),
       // Harm done by the player, not the city watch's bullying.
       civilianHurt: !!combat.patrol?.civilianHurt,
+      ...deeds.facts(),
     };
   }
   // Apply an XP gain everywhere it shows, and describe it.
@@ -540,6 +659,19 @@ async function launch() {
         due = true;
     }
     const status = t.status as Tracker["status"];
+    // A city challenge settles in the street, without leaving play.
+    if (status !== "active" && isChallenge(t.mission)) {
+      const head =
+        status === "complete"
+          ? credit(award(profile(), t), t.mission.name)
+          : t.mission.name;
+      tracker = undefined;
+      vault.save.run = undefined;
+      announce(head + deeds.settle(t), 6);
+      if (status === "failed") audio.play({ name: "failed" });
+      vault.commit();
+      return;
+    }
     if (status === "complete") {
       vault.save.run = undefined;
       outcome = {
@@ -575,6 +707,14 @@ async function launch() {
     resumeButton.textContent = saved ? "Continue: " + saved.name : "Continue";
     if (!started)
       start.textContent = armed ? "Erase progress and start over" : "New game";
+    // Tutorial replays, or carries on from the station it was left at.
+    const taught = vault.save.tutorial;
+    tutorialButton.textContent = tutor
+      ? "Restart tutorial"
+      : taught?.step && !taught.done
+        ? "Continue tutorial"
+        : "Tutorial";
+    skipButton.hidden = !tutor && (started || !!taught?.done);
     const spare = points(profile());
     careerLine.textContent = [
       standing(profile()) +
@@ -622,7 +762,13 @@ async function launch() {
     document.querySelector<HTMLButtonElement>("#missions")!;
   const career = board(
     profile,
-    begin,
+    // A city challenge is taken up from its giver: the board shows the way.
+    (m) => {
+      if (!isChallenge(m)) return begin(m);
+      deeds.tracked = m.id;
+      if (cityStart && started) play();
+      else free("city");
+    },
     () => {
       combat.apply(perks(profile()));
       vault.commit();
@@ -642,7 +788,7 @@ async function launch() {
     menuState();
   };
   resumeButton.onclick = () => {
-    if (!vault.save.run) return free("yard");
+    if (!vault.save.run) return free("city");
     resume(vault.save.run);
     play();
   };
@@ -660,7 +806,8 @@ async function launch() {
         vault.erase();
         combat.apply(perks(profile()));
       }
-      return begin(missions[0]);
+      // The tutorial first, until it has been finished or skipped once.
+      return vault.save.tutorial?.done ? free("city") : teach(0);
     }
     if (tracker?.status === "failed") {
       // Out of time: a checkpoint would only run out again.
@@ -670,6 +817,17 @@ async function launch() {
     } else if (tracker?.status === "complete") tracker = undefined;
     play();
   };
+  tutorialButton.disabled = false;
+  tutorialButton.onclick = () => teach(tutor ? 0 : undefined);
+  skipButton.onclick = () => graduate(true);
+  // The practice areas are for development and tests: ?areas shows their
+  // buttons, ?area=range starts in one, ?lesson=bow at a tutorial step.
+  const query = new URLSearchParams(location.search);
+  document.querySelector<HTMLElement>("#practice")!.hidden = !(
+    import.meta.env.DEV ||
+    query.has("dev") ||
+    query.has("areas")
+  );
   button("yard").disabled = false;
   button("yard").onclick = () => free("yard");
   workshop.disabled = false;
@@ -767,6 +925,11 @@ async function launch() {
     if (devPanel && !devPanel.root.hidden) return;
     if (!active) return;
     if (code === "Escape") return pause();
+    // Enter skips a tutorial step, unless it is bound to an action.
+    if (code === "Enter" && tutor && !hits.length) {
+      e.preventDefault();
+      return lesson(tutor.next());
+    }
     // Bound keys must not also scroll the page or move the focus.
     if (hits.length && !mouse) e.preventDefault();
     for (const h of hits) press(h.token, h.build);
@@ -819,8 +982,12 @@ async function launch() {
       view.sync?.(b);
       return;
     }
+    // E at a counter on Shop Row talks to whoever serves, and is not also
+    // a climb (src/trade.ts). G is the challenges'.
+    if (code === "KeyE" && trade.use(p)) return;
     if (code === "KeyQ") rig.shoulder *= -1;
     if (code === "KeyB") {
+      if (tutor) return combat.notify("Finish or skip the tutorial first");
       abandon();
       choose(arena ? "yard" : "range");
       reset();
@@ -1154,6 +1321,11 @@ async function launch() {
       };
       const hp = p.health;
       combat.muzzle = view.muzzle?.();
+      // The interact key at a challenge is not for combat.
+      if (cityStart && deeds.claim(p, tracker, taps.has("KeyG"))) {
+        input.delete("KeyG");
+        keys.delete("KeyG");
+      }
       combat.step(p, input, aimYaw, aimPitch, lastEye);
       if (dev.god) p.health = 100;
       // Sound: what the movement did this tick, then what combat reported.
@@ -1204,8 +1376,25 @@ async function launch() {
           const gain = discover(profile(), l.name);
           if (gain) announce(credit(gain, "Discovered " + l.name));
         }
+      deeds.sync(combat);
+      if (cityStart) {
+        const deed = deeds.step(p, combat, tracker);
+        if (deed.start) take(deed.start);
+        if (deed.leave) {
+          ending.show(deeds.leave());
+          outcome = { heading: "Region complete", detail: intro };
+        }
+      }
       advance(events);
       if (outcome) break;
+      if (tutor) {
+        const step = tutor.tick(
+          observe(p, combat, yaw, pitch, input, events, expanded),
+        );
+        lesson(step);
+        // A new station resets the area: this tick's input is stale.
+        if (step.restage) break;
+      }
       taps.clear();
       jump = false;
       debt -= dt;
@@ -1233,7 +1422,7 @@ async function launch() {
     banner.hidden = !active || now > bannerUntil;
     objectives.hidden = !active || !tracker || !pack.root.hidden || expanded;
     if (tracker && !objectives.hidden) {
-      const text = keymap.relabel(trackerText(tracker, p, yaw));
+      const text = keymap.relabel(trackerText(tracker, p, yaw, deeds.where));
       if (text !== shownObjectives)
         objectives.textContent = shownObjectives = text;
     }
@@ -1255,6 +1444,17 @@ async function launch() {
     readout.hidden = !active || build.active;
     const controls = keymap.hints(build.active);
     if (foot.textContent !== controls) foot.textContent = controls;
+    // The key list shows only while its key is held. For the first minute
+    // of play and through the tutorial a line says so.
+    if (active) played += elapsed;
+    foot.hidden = !active || !keys.has("Controls");
+    drawLesson(tutor, active && pack.root.hidden, (id) => keymap.label(id));
+    tabHint.hidden =
+      !active || !foot.hidden || !pack.root.hidden || !(tutor || played < 60);
+    if (!tabHint.hidden) {
+      const ask = "Hold " + keymap.label("controls") + " for controls";
+      if (tabHint.textContent !== ask) tabHint.textContent = ask;
+    }
     if (!panel.hidden) {
       const plan = plans[build.slot],
         mat = materials[build.mat],
@@ -1306,6 +1506,7 @@ async function launch() {
       survey,
       cityStart && active && pack.root.hidden && !build.active,
       expanded,
+      deeds,
     );
     // Debug drawing, rebuilt every sixth frame, before the scene renders.
     combat.rays = dev.layers.has("rays") ? (combat.rays ?? []) : undefined;
@@ -1328,9 +1529,19 @@ async function launch() {
       debugCount = 0;
     }
     profiler.end("hud");
+    drawDeeds(
+      cityStart,
+      eye,
+      offered(profile()),
+      deeds.marks(tracker),
+      gateOpen(profile()).open ? gateExit() : undefined,
+      now / 1000,
+    );
     view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
     profiler.end("draw");
-    const agents = combat.patrol?.agents.filter((a) => a.target.hp) ?? [];
+    // Townsfolk gone indoors (src/crowd.ts) are off the map.
+    const agents =
+      combat.patrol?.agents.filter((a) => a.target.hp && !a.inside) ?? [];
     audio.update({
       eye,
       yaw,
@@ -1380,6 +1591,7 @@ async function launch() {
       );
       if (goal?.on === "reach")
         blips.push({ x: goal.x, z: goal.z, colour: "#ffcf70", edge: true });
+      if (cityStart) blips.push(...deeds.blips(p, tracker));
     }
     drawMini(mapped, p, yaw, blips);
     reticle.hidden =
@@ -1388,7 +1600,8 @@ async function launch() {
     const w = combat.weapon,
       a = combat.ammo,
       drop = combat.pack.prompt(p);
-    const ride = p.tr.ride;
+    const ride = p.tr.ride,
+      counter = trade.prompt(p);
     const fixture = build.active
       ? ""
       : ride
@@ -1397,7 +1610,7 @@ async function launch() {
           : "Space  Let go"
         : p.tr.swim
           ? carryPrompt(p) || "C  Sink   /   Space  Rise"
-          : carryPrompt(p) || (nearFixture(p, yaw)?.prompt ?? "");
+          : carryPrompt(p) || counter || (nearFixture(p, yaw)?.prompt ?? "");
     const patrol = combat.patrol;
     intel.hidden = !active || !patrol;
     if (patrol && active) {
@@ -1485,7 +1698,9 @@ async function launch() {
         : undefined;
     const ask = opening
       ? promptText(keymap.label("takedown"), opening.label)
-      : keymap.relabel(fixture || drop || "");
+      : keymap.relabel(
+          fixture || (cityStart ? deeds.prompt(p, tracker) : "") || drop || "",
+        );
     prompt.classList.toggle("takedown", !!opening);
     prompt.hidden = !active || !ask || !pack.root.hidden;
     if (ask && prompt.textContent !== ask) prompt.textContent = ask;
@@ -1601,6 +1816,22 @@ async function launch() {
     if (!e.persisted) view.dispose();
   });
   loading.hidden = true;
+  const area = query.get("area") as Mode | null,
+    at = lessons.findIndex((s) => s.id === query.get("lesson"));
+  if (at >= 0) teach(at);
+  else if (
+    area &&
+    [
+      "yard",
+      "range",
+      "workshop",
+      "depot",
+      "patrol",
+      "city",
+      "stealth",
+    ].includes(area)
+  )
+    free(area);
   frame(previous);
 }
 launch().catch(fail);

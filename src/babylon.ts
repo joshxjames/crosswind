@@ -96,6 +96,7 @@ import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
 import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
+import { interiorVisuals } from "./interiorVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { WorldFit, fitOptions, fitting } from "./worldFit";
@@ -357,13 +358,24 @@ export async function create(
       : [architecture([b], solids).flatMap(boxTriangles)],
   );
   installCity();
+  // Shop Row's furniture, lamps, signs, the witch's cauldron and the
+  // moment her draught is drunk (src/interiorVisuals.ts).
+  interiorVisuals(scene, {
+    library,
+    paint,
+    glow: (colour) => materials.glow(colour),
+    cast: atmosphere.cast,
+    light: (at, o) => atmosphere.addTorchLight(at, o),
+    effects,
+  });
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
   // town (src/dressing.ts).
   const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
     atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
   );
   const dressed = new Map<string, Box[]>();
-  const loaded = new Map<string, () => void>();
+  const loaded = new Map<string, () => void>(),
+    fronting = new Map<string, () => void>();
   let previousCell = "";
   function stream(p: Parameters<typeof visibleChunks>[0]) {
     const cell = Math.floor(p.x / 32) + "," + Math.floor(p.z / 32);
@@ -389,13 +401,28 @@ export async function create(
           ...c.detail.filter((b) => !ribbon(b)),
           ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
         ]),
-        dress = ornament(dressed.get(c.id)!),
-        fronts = village?.draw(c.solid.filter(fronted), solids);
+        dress = ornament(dressed.get(c.id)!);
       loaded.set(c.id, () => {
         blocks();
         dress();
-        fronts?.();
       });
+    }
+    // Kit house fronts on the chunks round the player only: further out
+    // the houses keep their painted boxes, which read the same at range.
+    const cx = Math.floor(p.x / 32),
+      cz = Math.floor(p.z / 32),
+      near = chunks.filter(
+        (c) => Math.abs(c.x - cx) <= 1 && Math.abs(c.z - cz) <= 1,
+      );
+    for (const [id, dispose] of fronting)
+      if (!near.some((c) => c.id === id)) {
+        dispose();
+        fronting.delete(id);
+      }
+    for (const c of near) {
+      if (fronting.has(c.id)) continue;
+      const fronts = village?.draw(c.solid.filter(fronted), solids);
+      if (fronts) fronting.set(c.id, fronts);
     }
   }
   // Rain: a recycled pool of streaks around the camera.

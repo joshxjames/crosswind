@@ -30,23 +30,33 @@ export function cityMap(say = (text: string) => text) {
     s: Survey,
     show: boolean,
     expanded: boolean,
+    // The city's challenges: a line for the panel and marks on the map
+    // (src/challengeWorld.ts).
+    deeds?: {
+      mapLine(): string;
+      drawMap(
+        ctx: CanvasRenderingContext2D,
+        at: (x: number, z: number) => [number, number],
+      ): void;
+    },
   ) => {
     panel.hidden = !show;
     canvas.hidden = !show || !expanded;
     if (!show) return;
     const next = route.find((l) => !s.visited.has(l.name));
-    panel.textContent = say(
-      next
-        ? "M  MAP   /   " +
-            s.visited.size +
-            "/3   " +
-            next.name +
-            "  " +
-            Math.round(Math.hypot(next.x - p.x, next.z - p.z)) +
-            " m" +
-            (next.height ? "   ·   West stairs ↑" : "")
-        : "M  MAP   /   3/3   Survey complete   +30 timber",
-    );
+    panel.textContent =
+      say(
+        next
+          ? "M  MAP   /   " +
+              s.visited.size +
+              "/3   " +
+              next.name +
+              "  " +
+              Math.round(Math.hypot(next.x - p.x, next.z - p.z)) +
+              " m" +
+              (next.height ? "   ·   West stairs ↑" : "")
+          : "M  MAP   /   3/3   Survey complete   +30 timber",
+      ) + (deeds ? "\n" + deeds.mapLine() : "");
     if (!expanded) return;
     ctx.drawImage(base, 0, 0);
     ctx.font = "bold 17px sans-serif";
@@ -68,6 +78,7 @@ export function cityMap(say = (text: string) => text) {
       ctx.strokeText(l.name, tx, y + 6);
       ctx.fillText(l.name, tx, y + 6);
     }
+    deeds?.drawMap(ctx, (x, z) => [384 + x * 3, 384 - z * 3]);
     ctx.textAlign = "left";
     ctx.fillStyle = "#90caff";
     ctx.fillText("N ↑     BLUE   Supplies", 20, 32);

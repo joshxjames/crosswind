@@ -1,5 +1,6 @@
 import { box, skin, type Box, solids } from "./world";
 import type { Point } from "./controller";
+import { buildTown, gutter, rect, slab, TILE, type Rect } from "./town";
 
 export const size = 256,
   chunkSize = 32;
@@ -8,7 +9,8 @@ export const landmarks = [
   { name: "Exchange Hall", x: 64, z: -12, kind: "route" },
   { name: "Skywalk", x: 64, z: -30, kind: "route", height: 6 },
   { name: "Bell Court", x: 64, z: 6, kind: "plaza" },
-  { name: "North Gate", x: 64, z: 39, kind: "guard" },
+  // The gatehouse in the north wall, the way out of the region.
+  { name: "North Gate", x: -27, z: 117, kind: "guard" },
   { name: "The Yard", x: 0, z: 0, kind: "plaza" },
   { name: "Watch Keep", x: -64, z: 64, kind: "guard" },
   { name: "Cedar Park", x: -64, z: -64, kind: "park" },
@@ -60,7 +62,12 @@ const shell = "#cfbfac",
   woad = "#2c4a73",
   ochre = "#c9a66b",
   // Landing pads share the yard's verdigris canvas (src/materials.ts).
-  pad = "#38bba7";
+  pad = "#38bba7",
+  // Gate leaves, the cathedral's ashlar, its glass and window trim.
+  leaves = "#5a3f28",
+  stoneWall = "#b9ad97",
+  glassTone = "#2a323b",
+  stoneTrim = "#9b8f7f";
 export const districtSpawn = { x: 64, y: 0, z: -52 };
 export const patrolRoutes = [
   [
@@ -93,7 +100,24 @@ export const patrolRoutes = [
     [10, 9, 4],
   ],
 ];
-export function generate(seed = 812) {
+// The main roads: to the North Gate, south from the yard, west to the
+// arcade, the market street south to the wall, round the yard and the lane
+// inside the town wall.
+const roads: Rect[] = [
+  rect(-31, -23, 38, 123.5),
+  rect(-3, 3, -123.5, -38),
+  rect(-123.5, -100, -3, 3),
+  rect(61, 67, -123.5, -64),
+  rect(-127.5, 127.5, 123.5, 127.5),
+  rect(-127.5, 127.5, -127.5, -123.5),
+  rect(-127.5, -123.5, -123.5, 123.5),
+  rect(123.5, 127.5, -123.5, 123.5),
+  rect(-38, 38, 32, 38),
+  rect(-38, 38, -38, -32),
+  rect(-38, -32, -32, 32),
+  rect(32, 38, -32, 32),
+];
+function plan(seed = 812) {
   let state = seed >>> 0;
   function random() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -199,12 +223,20 @@ export function generate(seed = 812) {
     add(x, 6.3, z, 9, 0.6, 2, rust);
     paint(x, 6.3, z - 1.04, 4, 0.2, 0.1, gold);
   }
-  // Roads and paving follow the grid, independently of the decorative seed.
+  // A gate in a wall running along z: piers either side of the road, a
+  // lintel the arch is drawn under, and barred leaves behind it.
+  function gateZ(x: number, z: number, out: number) {
+    for (const s of [-1, 1]) add(x, 3, z + s * 4, 2, 6, 1, slate);
+    add(x, 6.3, z, 2, 0.6, 9, rust);
+    add(x + out * 1.6, 3, z, 0.4, 6, 7, leaves);
+  }
+  // Flagstones over the town, cobbles on the market street's old grid.
   for (const c of chunks.values()) {
     const x = c.x * 32 + 16,
       z = c.z * 32 + 16;
     if (Math.abs(x) < 32 && Math.abs(z) < 32) continue;
     paint(x, 0.003, z, 32, 0.006, 32, "#c5c0b5");
+    if (!core(x, z)) continue;
     for (const shift of [-16, 16]) {
       paint(x + (shift / 16) * 14.5, 0.011, z, 3, 0.01, 32, "#858f96");
       paint(x, 0.013, z + (shift / 16) * 14.5, 32, 0.01, 3, "#858f96");
@@ -236,53 +268,235 @@ export function generate(seed = 812) {
   gate(64, 34);
   gate(-64, 55);
   hall(64, -12);
-  hall(-64, 0);
+  // The West Arcade's hall and stalls stood at (-64, 0): that ground is the
+  // shop street now (src/interiors.ts).
   tower(0, 90, 21);
   tower(-75, 64, 18);
   tower(11, -88, 15);
   for (const x of [-75, -53]) block(x, 76, 10, 10, 9, slate, true);
   for (const x of [-8, 8]) block(x, 66, 8, 12, 9, shell);
   add(0, 8.8, 66, 8, 0.4, 3, deck);
-  // Modular outer neighbourhoods. The centres remain open courtyards and construction lots.
-  for (let x = -112; x <= 112; x += 32)
-    for (let z = -112; z <= 112; z += 32) {
-      if (Math.abs(x) < 32 && Math.abs(z) < 32) continue;
-      if ((x === 48 || x === 80) && z >= -48 && z <= 48) continue;
-      if (
-        (Math.abs(x) === 16 && Math.abs(z) >= 64 && Math.abs(z) <= 96) ||
-        ((x === -80 || x === -48) && z >= -16 && z <= 80)
-      )
-        continue;
-      if (Math.hypot(x + 64, z + 64) < 28 || Math.hypot(x - 64, z - 80) < 26) {
-        paint(x, 0.024, z, 26, 0.02, 26, "#98ad7d");
-        for (let i = 0; i < 6; i++)
-          tree(x + random() * 19 - 9.5, z + random() * 19 - 9.5);
-        continue;
-      }
-      const height = () => 6 + 3 * Math.floor(random() * 4);
-      const tint = () =>
-        [shell, white, "#b18573", "#9caeaf"][Math.floor(random() * 4)];
-      block(x - 6, z - 5, 10, 12, height(), tint(), true);
-      block(x + 6, z - 5, 10, 12, height(), tint());
-      if (random() < 0.5) block(x, z + 7, 20, 7, height(), tint(), true);
-      else {
-        tree(x - 8, z + 8);
-        stall(x + 6, z + 7, tint());
-      }
-    }
+  // The parks: lawns of 26 m and their trees.
+  for (const [x, z] of [
+    [-80, -80],
+    [-48, -80],
+    [-80, -48],
+    [-48, -48],
+    [48, 80],
+    [80, 80],
+  ]) {
+    paint(x, 0.024, z, 26, 0.02, 26, "#98ad7d");
+    for (let i = 0; i < 6; i++)
+      tree(x + random() * 19 - 9.5, z + random() * 19 - 9.5);
+  }
+  // The houses round the Watch Keep and along the market street.
   for (const x of [-87, -41])
-    for (const z of [-10, 10, 40, 60]) block(x, z, 13, 13, 9, ochre, true);
-  // Clear of the hall walls either side.
-  for (const x of [-70, -58]) for (const z of [-8.2, 8.2]) stall(x, z, rust);
+    for (const z of [40, 60]) block(x, z, 13, 13, 9, ochre, true);
+  // The Watch Keep's curtain wall: from the houses either side of its gate
+  // round the keep, the barracks and the yard behind. In by the gate.
+  // Level with the top of the gate's lintel, so the wall walk runs over it.
+  for (const x of [-74.5, -53.5]) add(x, 3.3, 55, 12, 6.6, 1.2, stoneWall);
+  for (const x of [-92.9, -35.1]) add(x, 3.5, 75.25, 1.2, 7, 17.5, stoneWall);
+  // In two lengths, either side of the middle.
+  for (const x of [-78.75, -49.25]) add(x, 3.5, 84.6, 29.5, 7, 1.2, stoneWall);
   for (const x of [42, 86])
     for (const z of [-44, -24, 0, 22, 44]) block(x, z, 6, 12, 9, white, true);
-  return chunks;
+  // More stalls on the Spice Market's south side, by the spawn.
+  for (const x of [56, 72])
+    for (const z of [-58, -63.5]) stall(x, z, x < 64 ? woad : rust);
+  // The cathedral on Bell Court's east side: a hollow nave of masonry
+  // walls under a tiled roof, buttresses, lancet windows, a door in the
+  // west front facing the square, and a bell tower.
+  const nave = { x0: 102.4, x1: 117.6, z0: 19.4, z1: 46.6, h: 13 };
+  for (const x of [103, 117]) add(x, 6.5, 33, 1.2, 13, 27.2, stoneWall);
+  add(110, 6.5, 46, 15.2, 13, 1.2, stoneWall);
+  for (const [x, w] of [
+    [105.2, 5.6],
+    [114.8, 5.6],
+  ])
+    add(x, 6.5, 20, w, 13, 1.2, stoneWall);
+  // Over the door, the wall carries on up to the roof.
+  add(110, 9, 20, 4, 8, 1.2, stoneWall);
+  for (const z of [24.5, 30.5, 36.5, 42.5])
+    for (const s of [-1, 1]) add(110 + s * 8.1, 4.5, z, 1, 9, 1.4, stoneWall);
+  for (const z of [27.5, 33.5, 39.5])
+    for (const s of [-1, 1]) {
+      paint(110 + s * 7.62, 6.6, z, 0.04, 5, 1.1, glassTone);
+      paint(110 + s * 7.64, 9.25, z, 0.06, 0.3, 1.4, stoneTrim);
+    }
+  paint(110, 11.2, 19.35, 2.6, 2.6, 0.04, glassTone);
+  paint(110, 11.2, 19.38, 3.1, 3.1, 0.04, stoneTrim);
+  // Pews either side of the aisle, and the altar.
+  for (let z = 25; z <= 40; z += 1.7)
+    for (const s of [-1, 1]) add(110 + s * 3.4, 0.24, z, 4.2, 0.48, 0.42, deck);
+  add(110, 0.5, 43.4, 2.6, 1, 1.1, white);
+  roofOver(nave.x0, nave.x1, nave.z0, nave.z1, nave.h, "z", stoneWall, 40);
+  block(98.5, 15.5, 7, 7, 21, stoneWall);
+  for (const [w, h, y] of [
+    [4.4, 1.2, 21.6],
+    [3.4, 1.6, 23],
+    [2.2, 2, 24.8],
+    [1.1, 2.4, 27],
+  ])
+    add(98.5, y, 15.5, w, h, w, slate);
+  paint(98.5, 29.2 + skin, 15.5, 0.12, 2, 0.12, gold);
+  // Stalls in the cathedral square.
+  for (const [x, z] of [
+    [100, -5],
+    [106, -5],
+    [110, 8],
+    [116, 8],
+  ])
+    stall(x, z, [rust, woad][Math.round(x + z) % 2 === 0 ? 0 : 1]);
+  // The town wall's gates. The North Gate leads out of the region; the
+  // others are barred.
+  gate(-27, 124.5);
+  add(-27, 3, 126.1, 7, 6, 0.4, leaves);
+  tower(-36, 122.5, 16);
+  tower(-18, 122.5, 16);
+  gate(0, -124.5);
+  add(0, 3, -126.1, 7, 6, 0.4, leaves);
+  for (const x of [-9, 9]) tower(x, -122.5, 16);
+  gateZ(-124.5, 0, -1);
+  for (const z of [-9, 9]) tower(-122.5, z, 16);
+  gateZ(124.5, 1, 1);
+  for (const z of [-8, 10]) tower(122.5, z, 16);
+  // Market and works stalls by the North Gate and in South Works.
+  for (const [x, z] of [
+    [-37, 108],
+    [-17, 108],
+    [-7.5, -84],
+    [-7.5, -92],
+  ])
+    stall(x, z, x < -20 ? woad : rust);
+  // A pitched roof over a rectangle, for buildings outside the terraces.
+  function roofOver(
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    top: number,
+    along: "x" | "z",
+    gable: string,
+    degrees: number,
+  ) {
+    const a = (degrees * Math.PI) / 180,
+      w = x1 - x0,
+      d = z1 - z0,
+      span = (along === "x" ? d : w) / 2 - gutter,
+      rise = span * Math.tan(a),
+      y = top + rise / 2 - slab / (2 * Math.cos(a)),
+      cx = (x0 + x1) / 2,
+      cz = (z0 + z1) / 2;
+    for (const s of [-1, 1]) {
+      const off = (s * span) / 2,
+        p = add(
+          along === "x" ? cx : cx + off,
+          y,
+          along === "x" ? cz + off : cz,
+          along === "x" ? w : d,
+          slab,
+          span / Math.cos(a),
+          TILE,
+        );
+      p.angle = s < 0 ? -a : a;
+      if (along === "z") p.cross = true;
+    }
+    const n = Math.ceil(rise / 0.25);
+    for (const end of [-1, 1])
+      for (let k = 0; k < n; k++) {
+        const y0 = top + (rise * k) / n,
+          y1 = top + (rise * (k + 1)) / n,
+          half = span * (1 - (k + 1) / n);
+        if (half < 0.05) continue;
+        if (along === "x")
+          paint(
+            cx + end * (w / 2 - 0.05),
+            (y0 + y1) / 2,
+            cz,
+            0.1,
+            y1 - y0,
+            2 * half,
+            gable,
+          );
+        else
+          paint(
+            cx,
+            (y0 + y1) / 2,
+            cz + end * (d / 2 - 0.05),
+            2 * half,
+            y1 - y0,
+            0.1,
+            gable,
+          );
+      }
+  }
+  // The terraces, streets and rooftop routes of the town (src/town.ts).
+  const taken = [...chunks.values()]
+    .flatMap((c) => c.solid)
+    .map((b) => {
+      const w = b.cross ? b.d : b.w,
+        d = b.cross ? b.w : b.d;
+      return rect(b.x - w / 2, b.x + w / 2, b.z - d / 2, b.z + d / 2);
+    });
+  const town = buildTown({ random, add, paint, taken });
+  // Cobbles on the streets, the main roads and the lane inside the wall.
+  for (const s of [...town.streets, ...roads]) {
+    const x0 = Math.max(s.x0, -127.5),
+      x1 = Math.min(s.x1, 127.5),
+      z0 = Math.max(s.z0, -127.5),
+      z1 = Math.min(s.z1, 127.5);
+    if (x1 - x0 < 0.5 || z1 - z0 < 0.5) continue;
+    paint(
+      (x0 + x1) / 2,
+      0.011,
+      (z0 + z1) / 2,
+      x1 - x0,
+      0.01,
+      z1 - z0,
+      "#858f96",
+    );
+  }
+  return { chunks, town };
 }
-export const city = generate(
+export const generate = (seed = 812) => plan(seed).chunks;
+const built = plan(
   typeof location === "undefined"
     ? 812
     : Number(new URLSearchParams(location.search).get("seed") ?? 812),
 );
+export const city = built.chunks;
+// The town's houses, streets, flat roofs and the planks, stairs and ladders
+// that join them (src/town.ts).
+export const town = built.town;
+// Whether a point is on the travelled part of a street: anywhere in an
+// alley, the middle of a wider street. Dressing keeps off it.
+const laneCells = new Map<string, Rect[]>();
+for (const s of [...town.streets, ...roads])
+  for (let i = Math.floor(s.x0 / 16); i <= Math.floor(s.x1 / 16); i++)
+    for (let j = Math.floor(s.z0 / 16); j <= Math.floor(s.z1 / 16); j++) {
+      const k = i + "," + j;
+      if (!laneCells.has(k)) laneCells.set(k, []);
+      laneCells.get(k)!.push(s);
+    }
+export function lane(x: number, z: number) {
+  for (const s of laneCells.get(
+    Math.floor(x / 16) + "," + Math.floor(z / 16),
+  ) ?? []) {
+    if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+    const w = s.x1 - s.x0,
+      d = s.z1 - s.z0;
+    if (Math.min(w, d) < 3.2) return true;
+    const edge =
+      w < d ? Math.min(x - s.x0, s.x1 - x) : Math.min(z - s.z0, s.z1 - z);
+    if (edge > 1.3) return true;
+  }
+  return false;
+}
+// The market street keeps the old grid of roads.
+export function core(x: number, z: number) {
+  return x > 32 && x < 96 && z > -64 && z < 64;
+}
 export function installCity() {
   for (const c of city.values())
     for (const b of c.solid) if (!solids.includes(b)) solids.push(b);

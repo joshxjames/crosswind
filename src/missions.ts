@@ -1,6 +1,8 @@
 import type { GameEvent } from "./catalog";
 import { districtSpawn, landmarks } from "./district";
 import { ids } from "./inventory";
+import { challenges } from "./challenges";
+import { witchMissions } from "./witch";
 
 export type Mode =
   "yard" | "range" | "workshop" | "depot" | "patrol" | "city" | "stealth";
@@ -14,7 +16,27 @@ type Trigger =
   | { on: "collect"; item: number }
   | { on: "build"; plan?: number; material?: number }
   | { on: "distract" }
-  | { on: "deliver" };
+  | { on: "deliver" }
+  // The city's challenges (src/challenges.ts). `use`: the interact key
+  // pressed at a spot or beside a named actor, optionally crouched, unseen
+  // by the watch and guards, or with a weapon drawn. `down`: the named actors
+  // defeated or taken down, by anyone. `escort`: a named actor brought
+  // within reach of a spot. `wait`: the stage held for a time.
+  | {
+      on: "use";
+      x: number;
+      z: number;
+      y?: number;
+      radius?: number;
+      actor?: string;
+      verb: string;
+      crouch?: boolean;
+      unseen?: boolean;
+      armed?: boolean;
+    }
+  | { on: "down"; actors: string[] }
+  | { on: "escort"; actor: string; x: number; z: number; radius?: number }
+  | { on: "wait"; seconds: number };
 export type Objective = Trigger & {
   text: string;
   count?: number;
@@ -23,6 +45,13 @@ export type Objective = Trigger & {
   side?: boolean;
   bonus?: number;
   checkpoint?: boolean;
+  // Objectives of one stage that carry a branch are alternatives: finishing
+  // either settles the stage, and the branch taken is the mission's choice.
+  // Each may pay its own silver and move the player's standing.
+  branch?: "good" | "bad";
+  silver?: number;
+  renown?: number;
+  infamy?: number;
 };
 export type Failure = "detected" | "civilian";
 export type Mission = {
@@ -37,7 +66,11 @@ export type Mission = {
   fail?: Failure[];
   xp: number;
   requires?: string;
+  // Named actors who must not fall: the mission fails if any is defeated.
+  keep?: string[];
 };
+// Where the city's challenge actors stand this tick (src/challengeWorld.ts).
+export type ActorFact = { x: number; y: number; z: number; down: boolean };
 export type Facts = {
   x: number;
   y: number;
@@ -47,6 +80,14 @@ export type Facts = {
   built: boolean;
   detected: boolean;
   civilianHurt: boolean;
+  // For the city's challenges, all optional: the interact key pressed this
+  // tick, crouched, seen by the watch or a guard, a weapon drawn, and the
+  // challenge actors by name.
+  pressed?: boolean;
+  crouched?: boolean;
+  seen?: boolean;
+  armed?: boolean;
+  actors?: { [tag: string]: ActorFact };
 };
 const place = (name: string) => {
   const l = landmarks.find((l) => l.name === name)!;
@@ -351,7 +392,7 @@ missions.push({
   kind: "Side",
   category: "Traversal gadgets",
   brief:
-    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, take the ferry across, then jump off and press Space again in the air to blink forward.",
+    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, then take the ferry across. Once the witch's mist is yours, jump off and press Space again in the air to blink forward.",
   mode: "yard",
   xp: 200,
   requires: "first-run",
@@ -382,8 +423,8 @@ missions.push({
     {
       on: "state",
       states: ["Blink"],
-      text: "Blink: jump off, then press Space again in mid-air",
-      stage: 4,
+      text: "Blink: jump off, then press Space again in mid-air (needs the witch's mist)",
+      side: true,
     },
   ],
 });
@@ -443,6 +484,9 @@ missions.push({
     },
   ],
 });
+// The city's challenges follow the yard missions. Other modules append their
+// own the same way (src/challenges.ts explains how).
+missions.push(...challenges, ...witchMissions);
 export const mission = (id: string) => missions.find((m) => m.id === id);
 export type Progress = { progress: number[]; elapsed: number };
 export class Tracker {
@@ -452,6 +496,9 @@ export class Tracker {
   status: "active" | "complete" | "failed" = "active";
   reason = "";
   private last = "";
+  // The tick the current stage opened, for objectives that hold for a time.
+  private opened = 0;
+  private current = 0;
   constructor(
     readonly mission: Mission,
     saved?: Progress,
@@ -460,13 +507,36 @@ export class Tracker {
       Math.max(0, Math.min(o.count ?? 1, Math.floor(saved?.progress[i] ?? 0))),
     );
     this.elapsed = Math.max(0, Math.floor(saved?.elapsed ?? 0));
+    this.opened = this.elapsed;
+    this.current = this.stage;
   }
   done(i: number) {
     return this.progress[i] >= (this.mission.objectives[i].count ?? 1);
   }
+  // A branch objective whose alternative in the same stage is finished.
+  settled(i: number) {
+    const o = this.mission.objectives[i];
+    return (
+      !!o.branch &&
+      this.mission.objectives.some(
+        (q, j) =>
+          j !== i &&
+          !!q.branch &&
+          (q.stage ?? 0) === (o.stage ?? 0) &&
+          this.done(j),
+      )
+    );
+  }
+  // The branch taken, once one is.
+  get choice() {
+    const i = this.mission.objectives.findIndex(
+      (o, i) => o.branch && this.done(i),
+    );
+    return i < 0 ? undefined : this.mission.objectives[i];
+  }
   get stage() {
     const open = this.mission.objectives
-      .filter((o, i) => !o.side && !this.done(i))
+      .filter((o, i) => !o.side && !this.done(i) && !this.settled(i))
       .map((o) => o.stage ?? 0);
     return open.length ? Math.min(...open) : Infinity;
   }
@@ -475,6 +545,7 @@ export class Tracker {
     return (
       this.status === "active" &&
       !this.done(i) &&
+      !this.settled(i) &&
       (o.side || (o.stage ?? 0) === this.stage)
     );
   }
@@ -504,6 +575,36 @@ export class Tracker {
         return o.states.includes(f.state) && !o.states.includes(this.last)
           ? 1
           : 0;
+      case "use": {
+        if (!f.pressed) return 0;
+        const who = o.actor ? f.actors?.[o.actor] : undefined;
+        if (o.actor && (!who || who.down)) return 0;
+        const at = who ?? { x: o.x, y: o.y ?? 0, z: o.z };
+        return Math.hypot(at.x - f.x, at.z - f.z) <= (o.radius ?? 2) &&
+          Math.abs(at.y - f.y) < 1.6 &&
+          (!o.crouch || !!f.crouched) &&
+          (!o.unseen || !f.seen) &&
+          (!o.armed || !!f.armed)
+          ? 1
+          : 0;
+      }
+      case "down": {
+        const n = o.actors.filter((t) => f.actors?.[t]?.down).length;
+        return Math.max(
+          0,
+          n - this.progress[this.mission.objectives.indexOf(o)],
+        );
+      }
+      case "escort": {
+        const who = f.actors?.[o.actor];
+        return who &&
+          !who.down &&
+          Math.hypot(who.x - o.x, who.z - o.z) <= (o.radius ?? 3)
+          ? 1
+          : 0;
+      }
+      case "wait":
+        return this.elapsed - this.opened >= o.seconds * 60 ? 1 : 0;
     }
     let total = 0;
     for (const e of events) {
@@ -531,6 +632,10 @@ export class Tracker {
     const finished: number[] = [];
     if (this.status !== "active") return finished;
     this.elapsed++;
+    if (this.stage !== this.current) {
+      this.current = this.stage;
+      this.opened = this.elapsed;
+    }
     const live = this.mission.objectives.map((_, i) => this.live(i));
     this.mission.objectives.forEach((o, i) => {
       if (!live[i]) return;
@@ -547,6 +652,8 @@ export class Tracker {
     const rules = this.mission.fail ?? [];
     const limit = this.mission.seconds;
     if (limit !== undefined && this.elapsed >= limit * 60) this.fail("Time up");
+    else if (this.mission.keep?.some((t) => f.actors?.[t]?.down))
+      this.fail("Your charge was struck down");
     else if (rules.includes("civilian") && f.civilianHurt)
       this.fail("Civilian harmed");
     else if (rules.includes("detected") && f.detected) this.fail("Detected");

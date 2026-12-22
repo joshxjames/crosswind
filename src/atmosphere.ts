@@ -94,6 +94,10 @@ export function createAtmosphere(scene: Scene) {
   let output = 0,
     exposure = 1,
     octaves = 4;
+  // The eye adapts: exposure rises as the light goes at dusk and after
+  // dark, so streets in shade still read. `gain0` is the preset's own.
+  let gain0 = 1,
+    adapted = 1;
   const setLook = (mode: number, probe: number) =>
     sky.setArray4("look", [mode, exposure, probe, octaves]);
   setLook(output, 0);
@@ -224,7 +228,12 @@ export function createAtmosphere(scene: Scene) {
     frame = 0;
   }
   // Torches: point lights the props can ask for, within the budget.
-  const torches: { light: PointLight; base: number; seed: number }[] = [];
+  const torches: {
+    light: PointLight;
+    base: number;
+    seed: number;
+    steady: boolean;
+  }[] = [];
   const tint = (c: Rgb) => new Color3(c[0], c[1], c[2]);
   return {
     // The sky dome, for anything that should ignore it (picking, effects).
@@ -255,6 +264,9 @@ export function createAtmosphere(scene: Scene) {
       output = linear ? 0 : q.tone ? 1 : 2;
       setLook(output, 0);
       setShafts(q.volumetric && q.post, camera);
+      gain0 = gain;
+      // Adapt afresh on the next frame.
+      adapted = -1;
     },
     get environment() {
       return !!probe;
@@ -263,9 +275,18 @@ export function createAtmosphere(scene: Scene) {
     // when the budget is spent. Dispose the light to give its place back.
     // Materials light each mesh with their nearest few lights only (see
     // maxSimultaneousLights), so keep torches a few metres apart.
+    //
+    // For lit rooms and shop interiors pass `steady: true`: a lamp that
+    // neither flickers nor fades by day, for light that comes from within.
+    // It shares the torch budget, so dispose it when the room is left.
     addTorchLight(
       at: Point,
-      options: { colour?: Rgb; range?: number; intensity?: number } = {},
+      options: {
+        colour?: Rgb;
+        range?: number;
+        intensity?: number;
+        steady?: boolean;
+      } = {},
     ) {
       if (torches.length >= torchBudget) return undefined;
       const light = new PointLight(
@@ -280,7 +301,12 @@ export function createAtmosphere(scene: Scene) {
       const base = options.intensity ?? 6;
       light.intensity = base;
       scene.requireLightSorting = true;
-      const torch = { light, base, seed: torches.length * 7.31 };
+      const torch = {
+        light,
+        base,
+        seed: torches.length * 7.31,
+        steady: !!options.steady,
+      };
       torches.push(torch);
       light.onDisposeObservable.addOnce(() => {
         const i = torches.indexOf(torch);
@@ -293,6 +319,15 @@ export function createAtmosphere(scene: Scene) {
       time += seconds;
       const v = skyLook(s, rain);
       const camera = scene.activeCamera;
+      // Without tone mapping (Low) the picture is left as lit: night
+      // there is already bright enough.
+      const adapt = output === 2 ? 1 : adaptation(s, rain);
+      if (Math.abs(adapt - adapted) > 0.004) {
+        adapted = adapt;
+        exposure = gain0 * adapt;
+        scene.imageProcessingConfiguration.exposure = exposure;
+        setLook(output, 0);
+      }
       // Lamps: the sun or moon, and a sky fill that gives way to the
       // captured sky where image-based lighting is on.
       const env = !!probe;
@@ -324,7 +359,7 @@ export function createAtmosphere(scene: Scene) {
       scene.fogColor.set(haze[0], haze[1], haze[2]);
       scene.clearColor.set(haze[0], haze[1], haze[2], 1);
       aerial.density = underwater ? 0.12 : v.density;
-      aerial.falloff = underwater ? 0 : 0.03;
+      aerial.falloff = underwater ? 0 : 0.042;
       aerial.start = underwater ? 0.5 : 6;
       aerial.sun = s.sun;
       aerial.glow = underwater ? [0, 0, 0] : v.glow;
@@ -371,6 +406,7 @@ export function createAtmosphere(scene: Scene) {
       }
       // Torches flicker and matter more after dark.
       for (const t of torches) {
+        if (t.steady) continue;
         const k = time * 9 + t.seed;
         const flicker =
           0.82 + 0.1 * Math.sin(k) + 0.08 * Math.sin(k * 2.7 + 1.3);
@@ -398,6 +434,13 @@ export function createAtmosphere(scene: Scene) {
       frame++;
     },
   };
+}
+// How much brighter than the preset the picture is exposed, from the light:
+// up to about a quarter more with the sun on the horizon, a little more
+// again at night and under rain.
+export function adaptation(s: Sky, rain = 0) {
+  const low = 1 - smooth(Math.abs(s.sun[1]) / 0.42);
+  return 1 + 0.4 * low * s.daylight + 0.14 * s.night + 0.12 * rain;
 }
 function unit(v: Rgb): Rgb {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;

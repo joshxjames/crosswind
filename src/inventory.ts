@@ -17,6 +17,9 @@ export const supplies = [
   { name: "Charcoal", tier: 0, drop: 2, heal: 0 },
   { name: "Black powder", tier: 2, drop: 1, heal: 0 },
   { name: "Fuse", tier: 0, drop: 2, heal: 0 },
+  // The purse: coin earned from challenges and spent in the city's shops.
+  // Dropped a handful at a time.
+  { name: "Silver", tier: 1, drop: 10, heal: 0 },
 ];
 export const items = [
   ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2][i] })),
@@ -39,6 +42,7 @@ export const ids = {
   charcoal: first + 9,
   powder: first + 10,
   fuse: first + 11,
+  silver: first + 12,
 };
 type Stack = { id: number; qty: number };
 type Site = Point & {

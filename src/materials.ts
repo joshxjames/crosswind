@@ -8,6 +8,7 @@ import {
   type Material,
   type MaterialDefines,
   type Scene,
+  type UniformBuffer,
 } from "@babylonjs/core";
 import {
   limewash,
@@ -304,8 +305,11 @@ export function faceUVs(b: Box, finish = finishOf(b)): number[][] {
     const v = Math.ceil(b.h / storey - 1e-9) / houseTile.storeys,
       front = [x0, 0, x0 + b.w / houseTile.width, v],
       side = [z0, 0, z0 + b.d / houseTile.width, v],
-      // The roof takes a plain patch of the stone storey.
-      roof = [0.3, 0.05, 0.31, 0.051];
+      // The roof takes a plain patch of the plaster, wide enough that its
+      // texture coordinates still have a slope (a near-zero patch broke the
+      // normal map's tangent frame and drew the roofs near black); the
+      // Rooftop plugin paints its tiles over it.
+      roof = [0.2, 0.45, 0.8, 0.55];
     return [front, front, side, side, roof, roof];
   }
   const front = [x0, y0, x0 + b.w / s, y0 + b.h / s],
@@ -363,6 +367,147 @@ float lampNoise(vec3 p) {
 finalEmissive *= smoothstep(0.38, 0.62, lampNoise(vPositionW * vec3(0.28, 0.33, 0.28)));
 #endif
 `,
+    };
+  }
+}
+// The flat tops of houses, roofed in weathered clay tiles laid by world
+// position, so a whole block reads as one roofscape from above. Faces that
+// look up take the tiles' colour and relief; walls keep their own.
+export class Rooftop extends MaterialPluginBase {
+  constructor(
+    material: Material,
+    private colour: Texture,
+    private normal: Texture,
+  ) {
+    super(material, "Rooftop", 170, { ROOFTOP: false });
+    this._enable(true);
+  }
+  override prepareDefines(defines: MaterialDefines) {
+    defines["ROOFTOP"] = true;
+  }
+  override getClassName() {
+    return "Rooftop";
+  }
+  override getSamplers(samplers: string[]) {
+    samplers.push("roofColour", "roofNormal");
+  }
+  override isReadyForSubMesh() {
+    return this.colour.isReady() && this.normal.isReady();
+  }
+  override bindForSubMesh(ubo: UniformBuffer) {
+    ubo.setTexture("roofColour", this.colour);
+    ubo.setTexture("roofNormal", this.normal);
+  }
+  override getCustomCode(shaderType: string) {
+    if (shaderType !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+#ifdef ROOFTOP
+uniform sampler2D roofColour;
+uniform sampler2D roofNormal;
+float roofHash(vec2 p) {
+  return fract(sin(dot(p, vec2(41.31, 289.17))) * 43758.5453);
+}
+#endif
+`,
+      CUSTOM_FRAGMENT_UPDATE_ALPHA: `
+#ifdef ROOFTOP
+float roofK = smoothstep(0.8, 0.95, vNormalW.y);
+if (roofK > 0.0) {
+  // Two metres to a repeat of the tiles; each house block weathers a
+  // little differently.
+  vec2 roofUV = vPositionW.xz * 0.5;
+  vec3 tiles = toLinearSpace(texture2D(roofColour, roofUV).rgb);
+  vec2 cell = floor(vPositionW.xz / 9.0);
+  float age = roofHash(cell);
+  // Sun-bleached and sooty: less fresh red than new clay.
+  tiles = mix(tiles, vec3(dot(tiles, vec3(0.3, 0.55, 0.15))), 0.3);
+  tiles *= mix(vec3(1.0, 0.94, 0.88), vec3(0.66, 0.64, 0.6), age);
+  vec3 bumped = texture2D(roofNormal, roofUV).xyz * 2.0 - 1.0;
+  surfaceAlbedo = mix(surfaceAlbedo, tiles, roofK);
+  normalW = normalize(mix(normalW, normalize(vec3(bumped.x, bumped.z, -bumped.y)), roofK));
+}
+#endif
+`,
+    };
+  }
+}
+// How brightly lit windows glow: lamps come on through dusk, before full
+// dark, and burn their brightest at night.
+export function windowGlow(night: number) {
+  const t = Math.min(1, Math.max(0, (night - 0.06) / 0.5));
+  return t * t * (3 - 2 * t) * 1.25;
+}
+// Rain on the ground: paving, cobbles and earth darken as they soak, and
+// water gathers in the joints and hollows first, spreading into broad
+// puddles that are flat and glossy enough to mirror the sky.
+export const wetness = { rain: 0 };
+export class Puddles extends MaterialPluginBase {
+  constructor(material: Material) {
+    super(material, "Puddles", 175, { PUDDLES: false }, true, true);
+  }
+  override prepareDefines(defines: MaterialDefines) {
+    defines["PUDDLES"] = true;
+  }
+  override getClassName() {
+    return "Puddles";
+  }
+  override getUniforms() {
+    return {
+      ubo: [{ name: "cwWet", size: 4, type: "vec4" }],
+      fragment: "uniform vec4 cwWet;",
+    };
+  }
+  override bindForSubMesh(ubo: UniformBuffer) {
+    ubo.updateFloat4("cwWet", wetness.rain, 0, 0, 0);
+  }
+  override getCustomCode(shaderType: string) {
+    if (shaderType !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+#ifdef PUDDLES
+float puddleHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float puddleNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(puddleHash(i), puddleHash(i + vec2(1, 0)), f.x),
+             mix(puddleHash(i + vec2(0, 1)), puddleHash(i + vec2(1, 1)), f.x), f.y);
+}
+#endif
+`,
+      CUSTOM_FRAGMENT_UPDATE_ALPHA: `
+float cwPuddle = 0.0;
+#ifdef PUDDLES
+if (cwWet.x > 0.001) {
+  float up = smoothstep(0.85, 0.97, vNormalW.y);
+  // Low ground in the relief fills first: joints, then hollows.
+  float height = 0.5;
+#ifdef BUMP
+  height = texture2D(bumpSampler, vBumpUV).a;
+#endif
+  vec2 xz = vPositionW.xz;
+  float broad = puddleNoise(xz * 0.16) * 0.7 + puddleNoise(xz * 0.5 + 7.3) * 0.3;
+  float fill = cwWet.x * (0.25 + 0.95 * smoothstep(0.45, 0.8, broad));
+  cwPuddle = clamp((fill - height) * 8.0, 0.0, 1.0) * up;
+  surfaceAlbedo *= mix(1.0, 0.62, cwWet.x * up) * mix(1.0, 0.7, cwPuddle);
+  normalW = normalize(mix(normalW, vNormalW, cwPuddle));
+}
+#endif
+`,
+      // Standing water mirrors the sky far more than the captured sky's
+      // modest level gives rough stone (see atmosphere.ts).
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#if defined(PUDDLES) && defined(REFLECTION)
+finalRadianceScaled *= 1.0 + 2.5 * cwPuddle;
+#endif
+`,
+      "!float microSurface=reflectivityOut\\.microSurface;\\s*float roughness=reflectivityOut\\.roughness;": `float microSurface=reflectivityOut.microSurface;
+#ifdef PUDDLES
+microSurface=mix(microSurface,0.97,cwPuddle);
+#endif
+float roughness=1.0-microSurface;`,
     };
   }
 }
@@ -455,6 +600,12 @@ export function createMaterials(scene: Scene) {
           ? texture(limewash(set.surface, washFor(colour)), true)
           : set.colour;
       m.bumpTexture = set.normal;
+      if (kind === "house") {
+        const roof = textures("tiles");
+        new Rooftop(m, roof.colour, roof.normal);
+      }
+      if (kind === "cobbles" || kind === "flags" || kind === "earth")
+        new Puddles(m);
       m.metallicTexture = set.packed;
       m.useRoughnessFromMetallicTextureGreen = true;
       m.useAmbientOcclusionFromMetallicTextureRed = true;
@@ -519,7 +670,8 @@ export function createMaterials(scene: Scene) {
     },
     // Windows light up after dark, and rain leaves surfaces glossier.
     update(night: number, rain: number) {
-      const level = Math.max(0, night - 0.25) * 1.6;
+      wetness.rain = rain;
+      const level = windowGlow(night);
       for (const m of faces) m.emissiveColor.set(level, level, level);
       if (Math.abs(rain - wet) > 0.02) {
         wet = rain;

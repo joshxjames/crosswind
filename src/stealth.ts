@@ -51,6 +51,7 @@ function method(p: Player, a: Agent, yaw: number, reach = 0): Kind | undefined {
     rise = p.y - a.pos.y;
   if (
     !a.target.hp ||
+    a.inside ||
     a.group === "Engaged" ||
     a.alert >= 0.8 ||
     a.traversing ||

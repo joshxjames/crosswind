@@ -34,6 +34,59 @@ function overlaps(a: Node, b: Node, o: Box) {
     Math.max(a.z, b.z) > o.z - d / 2 - 0.31
   );
 }
+// The grid key of a ground cell, as `Navigation.reach` gives them.
+export const cellKey = (x: number, z: number) =>
+  key(Math.round(x), Math.round(z));
+// A binary heap of nodes by priority, for the long routes.
+class Heap {
+  private items: Node[] = [];
+  private keys: number[] = [];
+  get size() {
+    return this.items.length;
+  }
+  push(n: Node, k: number) {
+    const { items, keys } = this;
+    let i = items.length;
+    items.push(n);
+    keys.push(k);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (keys[up] <= k) break;
+      items[i] = items[up];
+      keys[i] = keys[up];
+      i = up;
+    }
+    items[i] = n;
+    keys[i] = k;
+  }
+  pop() {
+    const { items, keys } = this,
+      top = items[0],
+      last = items.pop()!,
+      k = keys.pop()!;
+    if (items.length) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1,
+          r = l + 1;
+        let m = i,
+          mk = k;
+        if (l < items.length && keys[l] < mk) {
+          m = l;
+          mk = keys[l];
+        }
+        if (r < items.length && keys[r] < mk) m = r;
+        if (m === i) break;
+        items[i] = items[m];
+        keys[i] = keys[m];
+        i = m;
+      }
+      items[i] = last;
+      keys[i] = k;
+    }
+    return top;
+  }
+}
 // Cache static edge clearance. Runtime geometry is tested separately per route.
 export class Navigation {
   private fixed = solids.filter((b) => !live(b));
@@ -160,6 +213,136 @@ export class Navigation {
       }
     }
     return [];
+  }
+  // Whether a ground cell can be stood on and left: clear of the fixed
+  // boxes and anything built, with at least `ways` ways out of it.
+  open(x: number, z: number, ways = 1) {
+    const n = cell(Math.round(x), Math.round(z));
+    if (n.y || n.link || Math.abs(n.x) > 126 || Math.abs(n.z) > 126)
+      return false;
+    return (
+      this.adjacent(n).filter((b) => !b.y && !b.link).length >= ways &&
+      !this.runtime.some((o) => overlaps(n, n, o))
+    );
+  }
+  // Ground cells joined to `from` without links, as keys (see `cellKey`),
+  // up to `limit` of them.
+  reach(from: Point, limit = 70000) {
+    const start = this.nearest(from, false),
+      seen = new Set<number>();
+    if (!start) return seen;
+    const queue: Node[] = [start];
+    seen.add(key(start.x, start.z));
+    for (let i = 0; i < queue.length && seen.size < limit; i++)
+      for (const n of this.adjacent(queue[i])) {
+        const id = key(n.x, n.z);
+        if (n.y || n.link || seen.has(id)) continue;
+        seen.add(id);
+        queue.push(n);
+      }
+    return seen;
+  }
+  // A straight walk on the ground from `a` to `b` touches nothing fixed or
+  // built: tested in steps of under half a metre.
+  straight(a: Point, b: Point) {
+    const length = Math.hypot(b.x - a.x, b.z - a.z),
+      steps = Math.max(1, Math.ceil(length / 0.45));
+    let last: Node = { x: a.x, y: 0, z: a.z };
+    for (let i = 1; i <= steps; i++) {
+      const next: Node = {
+        x: a.x + ((b.x - a.x) * i) / steps,
+        y: 0,
+        z: a.z + ((b.z - a.z) * i) / steps,
+      };
+      if (
+        this.local(last).some((o) => overlaps(last, next, o)) ||
+        this.runtime.some((o) => overlaps(last, next, o))
+      )
+        return false;
+      last = next;
+    }
+    return true;
+  }
+  // A ground route over any distance for the crowd and the city watch:
+  // A* over the grid, at most `budget` cells looked at, then pulled straight
+  // where the way is clear, so walkers cut corners instead of stepping
+  // along the grid.
+  // Costs and the way back by grid cell for `far`, reused between calls:
+  // a cell's entries count only when stamped with the current call.
+  private costs = new Float32Array(257 * 257);
+  private back = new Int32Array(257 * 257);
+  private stamps = new Uint32Array(257 * 257);
+  private stamp = 0;
+  far(start: Point, goal: Point, budget = 24000) {
+    const from = this.nearest(start, false),
+      to = this.nearest(goal, false);
+    if (!from || !to) return [];
+    const index = (n: Point) => (n.x + 128) * 257 + n.z + 128;
+    // Leaning on the distance left a little, which looks at far fewer
+    // cells in the open for routes barely longer; they are pulled straight
+    // afterwards in any case.
+    const h = (n: Node) => 1.3 * (Math.abs(n.x - to.x) + Math.abs(n.z - to.z));
+    const { costs, back, stamps } = this,
+      stamp = ++this.stamp,
+      heap = new Heap(),
+      nodes = new Map<number, Node>();
+    const start0 = index(from);
+    costs[start0] = 0;
+    back[start0] = -1;
+    stamps[start0] = stamp;
+    nodes.set(start0, from);
+    heap.push(from, h(from));
+    let found = -1;
+    for (let looked = 0; heap.size && looked < budget; looked++) {
+      const a = heap.pop()!,
+        ia = index(a),
+        ga = costs[ia];
+      if (a.x === to.x && a.z === to.z) {
+        found = ia;
+        break;
+      }
+      for (const n of this.adjacent(nodes.get(ia) ?? a)) {
+        if (n.y || n.link) continue;
+        const i = index(n),
+          gn = ga + 1;
+        if (stamps[i] === stamp && gn >= costs[i]) continue;
+        if (this.runtime.length && this.runtime.some((o) => overlaps(a, n, o)))
+          continue;
+        stamps[i] = stamp;
+        costs[i] = gn;
+        back[i] = ia;
+        nodes.set(i, n);
+        heap.push(n, gn + h(n));
+      }
+    }
+    if (found < 0) return [];
+    const cells: Node[] = [];
+    for (let i = found; i !== start0 && i >= 0; i = back[i])
+      cells.push(nodes.get(i)!);
+    cells.reverse();
+    // Pulled straight: from each corner, on to the farthest cell in sight.
+    const path: Node[] = [];
+    let anchor: Point = from;
+    for (let i = 0; i < cells.length;) {
+      let j = i;
+      while (
+        j + 1 < cells.length &&
+        j + 1 - i < 28 &&
+        this.straight(anchor, cells[j + 1])
+      )
+        j++;
+      path.push(cells[j]);
+      anchor = cells[j];
+      i = j + 1;
+    }
+    // On from the last cell to the goal itself, when it can be stood on.
+    const end = { x: goal.x, y: 0, z: goal.z };
+    if (
+      Math.hypot(end.x - anchor.x, end.z - anchor.z) > 0.05 &&
+      this.straight(anchor, end)
+    )
+      path.push(end);
+    return path;
   }
   // Walkable links between grid cells near a point, for debug drawing.
   around(p: Point, radius = 8) {

@@ -119,11 +119,12 @@ export function skyLook(s: Sky, rain: number) {
   const sunTint = mix([1, 0.93, 0.8], [1, 0.5, 0.2], low);
   const above = smooth((height + 0.06) / 0.16);
   const clear = 1 - 0.85 * rain;
-  // A golden haze on the horizon by day. Overcast skies stay grey.
+  // A golden haze on the horizon, faint at noon so the distance stays
+  // a cool blue-white, stronger as the sun sinks. Overcast skies stay grey.
   const horizon = mix(
     s.horizon,
     [0.95, 0.84, 0.68],
-    (0.22 + 0.25 * low) * s.daylight * (1 - rain),
+    (0.1 + 0.37 * low) * s.daylight * (1 - rain),
   );
   return {
     horizon,
@@ -149,7 +150,7 @@ export function skyLook(s: Sky, rain: number) {
       s.daylight,
     ),
     // Fog thickens in rain and a little at dawn and dusk.
-    density: 0.0048 + 0.003 * low * s.daylight + 0.011 * rain,
+    density: 0.0038 + 0.002 * low * s.daylight + 0.011 * rain,
   };
 }
 export const skyLabel = (s: Sky) =>

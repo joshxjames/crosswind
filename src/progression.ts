@@ -10,6 +10,17 @@ export type Profile = {
   thrift: number;
   missions: { [id: string]: Tally };
   found: string[];
+  // The purse, carried between sessions, and the city's view of the player
+  // (src/standing.ts), raised by honourable and dishonourable challenges.
+  silver: number;
+  renown: number;
+  infamy: number;
+  // The way each challenge with a choice was settled.
+  choices: { [id: string]: "good" | "bad" };
+  // Set when the player leaves Crosswind by the unlocked North Gate.
+  region?: { complete: boolean; at: number };
+  // Set once the witch's draught is drunk: the blink is earned (src/witch.ts).
+  mist?: boolean;
 };
 export const fresh = (): Profile => ({
   xp: 0,
@@ -18,6 +29,10 @@ export const fresh = (): Profile => ({
   thrift: 0,
   missions: {},
   found: [],
+  silver: 0,
+  renown: 0,
+  infamy: 0,
+  choices: {},
 });
 export const maxLevel = 10,
   maxRank = 3,

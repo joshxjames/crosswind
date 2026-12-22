@@ -5,6 +5,7 @@ import { landmarks } from "./district";
 import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
 import type { Run } from "./checkpoint";
+import { parseTutorial, type TutorialSave } from "./tutorial";
 import {
   defaults as defaultBindings,
   sanitise,
@@ -33,6 +34,9 @@ export type Save = {
     bindings: Bindings;
   };
   run?: Run;
+  // The guided tutorial: finished, or the step reached (src/tutorial.ts).
+  // Absent in older saves, so it needs no migration.
+  tutorial?: TutorialSave;
 };
 // Each volume runs from 0 to 1.
 export type Volumes = {
@@ -195,8 +199,33 @@ function profile(raw: unknown): Profile {
   }
   const names = list(r.found, -1, String);
   p.found = landmarks.map((l) => l.name).filter((n) => names.includes(n));
+  // The city's challenges (src/challenges.ts): purse, standing, the choices
+  // made and the region's end. Absent in older saves, so all optional.
+  if (r.silver !== undefined) p.silver = int(r.silver, 0, 1e9);
+  if (r.renown !== undefined) p.renown = int(r.renown, 0, 1000);
+  if (r.infamy !== undefined) p.infamy = int(r.infamy, 0, 1000);
+  if (r.choices !== undefined)
+    for (const [id, pick] of Object.entries(dict(r.choices)))
+      if (mission(id) && (pick === "good" || pick === "bad"))
+        p.choices[id] = pick;
+  if (r.region !== undefined) {
+    const done = dict(r.region);
+    p.region = {
+      complete: done.complete === true,
+      at: int(done.at ?? 0, 0, 1e15),
+    };
+  }
+  // The witch's draught, drunk (src/witch.ts). Absent in older saves.
+  if (r.mist === true) p.mist = true;
   return p;
 }
+// Supplies added at the end of the list (the silver purse) come in at none,
+// so an older checkpoint needs no migration step.
+const carried = (v: unknown) => {
+  const n = supplies.length - materials.length;
+  if (!Array.isArray(v) || v.length > n) throw new Invalid();
+  return [...v, ...Array(n - v.length).fill(0)].map((x) => int(x, 0, big));
+};
 function run(raw: unknown): Run {
   const r = dict(raw),
     m = mission(String(r.mission));
@@ -218,9 +247,7 @@ function run(raw: unknown): Run {
     pitch: num(r.pitch, -0.12, 1.15),
     slot: int(r.slot, 0, weapons.length - 1),
     stock: list(r.stock, 3, (n) => int(n, 0, big)),
-    other: list(r.other, supplies.length - materials.length, (n) =>
-      int(n, 0, big),
-    ),
+    other: carried(r.other),
     gear: list(r.gear, weapons.length, (g) => ({
       owned: dict(g).owned === true,
       loaded: int(dict(g).loaded, 0, 999),
@@ -245,7 +272,8 @@ function run(raw: unknown): Run {
       };
     }).slice(0, 200),
     targets: list(r.targets, -1, (n) => num(n, 0, 1000)).slice(0, 32),
-    agents: list(r.agents, -1, (n) => num(n, 0, 1000)).slice(0, 8),
+    // Every agent of the busy city (src/crowd.ts), not only the patrol.
+    agents: list(r.agents, -1, (n) => num(n, 0, 1000)).slice(0, 1024),
     builds: list(r.builds, -1, (b) => {
       const v = dict(b);
       return {
@@ -308,6 +336,8 @@ export function parse(
         bindings: sanitise(settings.bindings),
       },
     };
+    const tutorial = parseTutorial(data.tutorial);
+    if (tutorial) save.tutorial = tutorial;
     // A damaged checkpoint costs only the mission in progress.
     try {
       if (data.run !== undefined) save.run = run(data.run);
@@ -432,8 +462,9 @@ export class Vault {
     return this.queue;
   }
   erase() {
-    const settings = this.save.settings;
-    this.save = { ...blank(), settings };
+    // Settings and the tutorial outlast an erased career.
+    const { settings, tutorial } = this.save;
+    this.save = { ...blank(), settings, ...(tutorial && { tutorial }) };
     return this.commit();
   }
 }

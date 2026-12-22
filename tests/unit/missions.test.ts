@@ -5,6 +5,7 @@ import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { move, spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
+import { installFurnishing, installInteriors } from "../../src/interiors";
 import { ids, installSites, sites } from "../../src/inventory";
 import { opportunity, plantCover } from "../../src/stealth";
 import { installRides } from "../../src/rides";
@@ -13,6 +14,9 @@ import { solids } from "../../src/world";
 const before = solids.length;
 beforeAll(() => {
   installCity();
+  // Shop Row, as the game installs it with the city (src/interiors.ts).
+  installInteriors();
+  installFurnishing();
   installSites();
   installRides();
   plantCover();

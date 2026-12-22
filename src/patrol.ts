@@ -1,6 +1,6 @@
 import type { Combat, Target } from "./combat";
 import type { Player, Point } from "./controller";
-import { box } from "./world";
+import { box, type Box } from "./world";
 import { Navigation, type Node } from "./navigation";
 import { staggerTicks } from "./archery";
 import { guardCue, impactCue, playerMaterial } from "./impacts";
@@ -30,6 +30,7 @@ const pt = (x: number, z: number, y = 0) => ({ x, y, z });
 const dist = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const copy = (p: Point) => pt(p.x, p.z, p.y);
+const flat = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
 const roles = {
   Civilian: { colour: "#35d6bc", hp: 60, speed: 3.6, range: 0, damage: 0 },
@@ -82,6 +83,25 @@ export class Agent {
   threat?: Point;
   harmed = false;
   seen = -1;
+  // Keeps a shop counter (src/interiors.ts): not shy of customers.
+  counter = false;
+  // The busy city (src/crowd.ts). Whether it belongs to the city's watch
+  // (watchmen and roof sentries, never a mission's hostiles); whether it is
+  // simulated by distance (`tier`: 0 full, 1 paths only, 2 coarse); one of
+  // the crowd; the roof it keeps; the partner it walks beside; ticks it
+  // rests at each stop; its walking pace; what it carries; its looks; and
+  // whether it has gone indoors.
+  civic: boolean;
+  lod = false;
+  tier = 0;
+  crowd = false;
+  roof?: Roof;
+  escort?: Agent;
+  dwell = 36;
+  pace = 1;
+  carry = "";
+  look = -1;
+  inside = false;
   get profile() {
     return roles[this.role];
   }
@@ -107,6 +127,7 @@ export class Agent {
     readonly points: Point[],
   ) {
     this.hostile = role !== "Civilian" && role !== "Watchman";
+    this.civic = role === "Watchman";
     this.pos = copy(points[0]);
     this.last = copy(this.pos);
     this.yaw = facing(this.pos, points[1]);
@@ -133,8 +154,18 @@ export class Agent {
   }
 }
 import { coverStatus } from "./stealth";
+import {
+  Crowd,
+  crowdTuning,
+  onRoof,
+  rangeOf,
+  viewOf,
+  type Roof,
+} from "./crowd";
 import { patrolRoutes } from "./district";
+import { keepers, shopFolk } from "./interiors";
 import { Takedowns } from "./takedown";
+import { SightGrid } from "./sightGrid";
 // Stealth training: where the player starts, in the foliage behind the first
 // guard, and the ticks the guards hold still when it opens.
 export const trainingStart = pt(0, -7.25);
@@ -151,12 +182,16 @@ export class Patrol {
     new Agent("Elite", [pt(7, -11), pt(9, 5, 4), pt(10, 9, 4)]),
   ];
   nav = new Navigation();
+  // Lines of sight through the city's solids, filed for speed.
+  sight = new SightGrid();
   frame = 0;
   lure = 0;
   // Paired takedowns under way, and the bodies they leave.
   takedowns = new Takedowns();
   // The city watch, and the ticks before any watchman picks on anyone.
   watchmen: Agent[] = [];
+  // The busy city, once populated (src/crowd.ts).
+  crowd?: Crowd;
   lull = 0;
   // A fixed sequence, so a run of the simulation repeats.
   private seed = 0x2f6e2b1;
@@ -210,6 +245,12 @@ export class Patrol {
       this.agents.push(
         ...this.watchmen,
         ...townsfolk.map((r) => new Agent("Civilian", route(r))),
+        // Shopkeepers and their customers on Shop Row (src/interiors.ts).
+        ...(cityMode ? shopFolk : []).map((r) =>
+          Object.assign(new Agent("Civilian", route(r)), {
+            counter: keepers.includes(r),
+          }),
+        ),
       );
     }
     combat.targets.push(...this.agents.map((a) => a.target));
@@ -217,7 +258,7 @@ export class Patrol {
   // Hostiles left standing. The watch is not counted.
   get remaining() {
     return this.agents.filter(
-      (a) => a.role !== "Civilian" && a.role !== "Watchman" && a.target.hp > 0,
+      (a) => a.role !== "Civilian" && !a.civic && a.target.hp > 0,
     ).length;
   }
   // Whether a townsperson has been hurt by anyone but the watch: by the
@@ -239,12 +280,13 @@ export class Patrol {
   hear(source: Point, radius: number) {
     const range = radius * this.combat.conditions.hearing;
     for (const a of this.agents)
-      if (a.target.hp && dist(a.pos, source) <= range) a.noise = copy(source);
+      if (a.target.hp && !a.inside && dist(a.pos, source) <= range)
+        a.noise = copy(source);
   }
   canSee(a: Agent, p: Player, cone = true) {
     const distance = dist(a.pos, p);
     if (cone && distance > 1.25 && coverStatus(p) === "Concealed") return false;
-    const view = (a.role === "Elite" ? 20 : 16) * this.combat.conditions.sight;
+    const view = viewOf(a) * this.combat.conditions.sight;
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
@@ -259,7 +301,24 @@ export class Patrol {
       (aim.z - origin.z) / length,
       (aim.y - origin.y) / length,
     );
-    return !this.combat.cast(origin, d, length, a.target.body).body;
+    return !this.look(origin, d, length, a.target.body).body;
+  }
+  // What a line from an agent's eyes runs into first: the same as
+  // Combat.cast, faster.
+  look(origin: Point, d: Point, range: number, ignore?: Box) {
+    const hit = this.sight.cast(origin, d, range, this.combat.targets, ignore);
+    // The developer ray view records sight lines as Combat.cast does.
+    const rays = this.combat.rays;
+    if (rays && rays.length < 2000)
+      rays.push([
+        { ...origin },
+        {
+          x: origin.x + d.x * hit.distance,
+          y: origin.y + d.y * hit.distance,
+          z: origin.z + d.z * hit.distance,
+        },
+      ]);
+    return hit;
   }
   private plan(a: Agent, goal: Point, force = false) {
     if (a.traversing) return;
@@ -270,13 +329,44 @@ export class Patrol {
       (a.path.length || a.retry > 0)
     )
       return;
+    // A sentry keeps to its roof, going as near the goal as the roof lets
+    // it; the crowd and the city watch take the long routes, a few a tick.
+    if (a.roof) {
+      a.destination = copy(goal);
+      a.path = [onRoof(a.roof, goal)];
+      a.retry = 0;
+      return;
+    }
+    // Near by in plain view it walks straight there.
+    if (
+      a.lod &&
+      !a.pos.y &&
+      flat(a.pos, goal) < 14 &&
+      this.nav.straight(a.pos, goal)
+    ) {
+      a.destination = copy(goal);
+      a.path = [pt(goal.x, goal.z)];
+      a.retry = 0;
+      return;
+    }
+    if (a.lod && this.crowd) {
+      if (this.crowd.budget <= 0) return;
+      this.crowd.budget--;
+    }
     a.destination = copy(goal);
-    a.path = this.nav.route(a.pos, goal, a.role === "Elite");
+    a.path = a.lod
+      ? (this.crowd?.route(a.pos, goal) ?? this.nav.far(a.pos, goal))
+      : this.nav.route(a.pos, goal, a.role === "Elite");
     a.retry = a.path.length ? 0 : 30;
   }
   private decide(a: Agent, p: Player) {
     const was = a.group;
-    const sight = this.canSee(a, p),
+    // Out of the player's way, an agent follows its rounds without looking.
+    // Townsfolk of the crowd only mind a player close by or fighting.
+    const sight =
+        !a.tier &&
+        (!a.crowd || this.combat.swing > 0 || flat(a.pos, p) < 8) &&
+        this.canSee(a, p),
       noise = a.noise,
       hit = a.injured;
     a.noise = undefined;
@@ -290,7 +380,7 @@ export class Patrol {
     // A watchman struck, or one drawn into a fight by what it saw (a
     // takedown it witnessed), turns on the player with the watch near it.
     if (
-      a.role === "Watchman" &&
+      a.civic &&
       !a.hostile &&
       (hit || a.state === "Pursue" || a.state === "Attack")
     )
@@ -334,7 +424,7 @@ export class Patrol {
         (sight && a.group === "Engaged")
       ) {
         if (ranged && distance < 4 && !a.target.windup) a.enter("Defend");
-        else if (distance <= a.profile.range && sight) a.enter("Attack");
+        else if (distance <= rangeOf(a) && sight) a.enter("Attack");
         else a.enter("Pursue");
       } else if (a.group === "Engaged") {
         if (a.lost > 42) a.enter("Investigate");
@@ -387,12 +477,39 @@ export class Patrol {
     }
     switch (a.state) {
       case "Idle":
-        if (a.age >= 36) a.enter("Patrol");
+        if (a.crowd && this.crowd) this.crowd.idle(a);
+        else if (a.escort) this.follow(a);
+        else if (a.age >= a.dwell) a.enter("Patrol");
+        // A sentry at a corner of its roof looks out over the streets,
+        // turning slowly from side to side.
+        else if (a.roof) {
+          const r = a.roof,
+            out = facing(pt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2), a.pos);
+          a.yaw = out + 0.75 * Math.sin(a.age / 55);
+        }
         break;
       case "Patrol":
       case "Return": {
+        if (a.escort) {
+          this.follow(a);
+          break;
+        }
         const goal = a.points[a.waypoint];
-        if (dist(a.pos, goal) < 0.62 || a.age > 1200) {
+        const near = flat(a.pos, goal);
+        // One of the crowd is there once at the end of its way, close to a
+        // goal that may not quite be reachable.
+        if (
+          a.crowd &&
+          this.crowd &&
+          (near < 0.62 ||
+            a.age > 2400 ||
+            (near < 2.5 &&
+              !a.path.length &&
+              !!a.destination &&
+              flat(a.destination, goal) < 0.85))
+        )
+          this.crowd.arrive(a);
+        else if (dist(a.pos, goal) < 0.62 || a.age > 1200) {
           a.waypoint = (a.waypoint + 1) % a.points.length;
           a.enter("Idle");
         } else this.plan(a, goal);
@@ -413,7 +530,7 @@ export class Patrol {
         if (a.age > 180) {
           a.enter("Return");
           // A watchman who has lost the player goes back to keeping the peace.
-          if (a.role === "Watchman") {
+          if (a.civic) {
             a.hostile = false;
             a.wary = 0;
             a.alert = 0;
@@ -500,7 +617,7 @@ export class Patrol {
     startled: boolean,
   ) {
     const c = this.combat,
-      shy = c.armed ? watchTuning.shy : 4;
+      shy = c.armed ? watchTuning.shy : a.counter ? 0 : 4;
     if (startled || (sight && (distance < shy || c.swing > 0))) {
       a.enter("Retreat");
       a.threat = undefined;
@@ -532,7 +649,9 @@ export class Patrol {
   ) {
     const t = watchTuning,
       c = this.combat,
-      drawn = sight && c.armed && distance < t.notice;
+      // A sentry will not have anyone on the roofs about its own.
+      trespass = sight && !!a.roof && p.y > 2.2 && distance < t.notice * 2,
+      drawn = (sight && c.armed && distance < t.notice) || trespass;
     if (drawn)
       a.wary = Math.min(
         1,
@@ -551,7 +670,7 @@ export class Patrol {
       if (a.victim) this.release(a);
       if (!a.warned) {
         a.warned = true;
-        this.bark(a, p, barks.warn);
+        this.bark(a, p, trespass ? barks.roof : barks.warn);
       }
       a.enter(a.wary >= t.approach ? "Confront" : "Suspicious");
       return;
@@ -570,7 +689,15 @@ export class Patrol {
       a.enter("Investigate");
       return;
     }
-    if (a.group === "Routine" && a.state !== "Harass" && !a.spite && !this.lull)
+    // Only where the player might see it.
+    if (
+      a.group === "Routine" &&
+      a.state !== "Harass" &&
+      !a.spite &&
+      !this.lull &&
+      !a.roof &&
+      !a.tier
+    )
       this.pick(a);
   }
   // Picks the nearest townsperson about its business on its level.
@@ -581,6 +708,7 @@ export class Patrol {
       if (
         v.role !== "Civilian" ||
         !v.target.hp ||
+        v.inside ||
         v.group !== "Routine" ||
         // One already knocked about to the floor is left alone.
         v.target.hp <= watchTuning.floor ||
@@ -713,7 +841,7 @@ export class Patrol {
   }
   private strike(a: Agent, p: Player, yaw: number) {
     a.cooldown = a.role === "Archer" ? 96 : 54;
-    if (a.role === "Archer" && dist(a.pos, p) <= a.profile.range + 0.2) {
+    if (a.role === "Archer" && dist(a.pos, p) <= rangeOf(a) + 0.2) {
       // An arrow at a player behind built cover hits the cover instead.
       const c = this.combat,
         from = pt(a.pos.x, a.pos.z, a.pos.y + 1.52),
@@ -762,7 +890,7 @@ export class Patrol {
     }
     if (
       !this.canSee(a, p, false) ||
-      dist(a.pos, p) > a.profile.range + 0.2 ||
+      dist(a.pos, p) > rangeOf(a) + 0.2 ||
       ["Roll", "DiveRoll", "LandRoll"].includes(p.state)
     )
       return;
@@ -805,13 +933,17 @@ export class Patrol {
     }
     c.notify(a.role + "  -" + damage + " HP");
   }
-  private walk(a: Agent, p: Player) {
+  // `ticks` steps at once, for agents far off that move less often.
+  private walk(a: Agent, p: Player, ticks = 1) {
     const n = a.path[0];
     if (!n) return;
     const o = a.pos;
     const step =
-      (a.group === "Routine" ? 1.65 : a.profile.speed * (a.burst ? 1.6 : 1)) /
-      60;
+      ((a.group === "Routine"
+        ? 1.65 * a.pace
+        : a.profile.speed * (a.burst ? 1.6 : 1)) /
+        60) *
+      ticks;
     const length = Math.hypot(n.x - o.x, n.z - o.z);
     const fraction = Math.min(1, step / Math.max(0.0001, length));
     const next: Node = {
@@ -829,7 +961,11 @@ export class Patrol {
       a.traversing = "Stairs";
     if (next.link === "Stairs")
       next.y = Math.min(4, Math.max(0, ((next.z + 3.5 + 0.22) * 2) / 3));
-    if (!this.nav.clear(o, next)) {
+    // A sentry's feet stay on its roof.
+    if (a.roof) {
+      Object.assign(next, onRoof(a.roof, next));
+      next.link = undefined;
+    } else if (!this.nav.clear(o, next)) {
       a.path = [];
       a.traversing = "";
       a.destination = undefined;
@@ -839,17 +975,35 @@ export class Patrol {
     if (!a.traversing && dist(next, p) < 0.78 && dist(next, p) < dist(o, p))
       return;
     // Give way to another agent, but not for ever: after half a second the
-    // agent squeezes past, so two cannot block each other for good.
-    if (
-      a.blocked < 30 &&
-      this.agents.some(
-        (b) =>
-          b !== a &&
-          b.target.hp &&
-          dist(b.pos, next) < 0.7 &&
-          dist(b.pos, next) < dist(b.pos, o),
-      )
-    ) {
+    // agent squeezes past, so two cannot block each other for good. In the
+    // crowd, near the player, it steps round to its right first, so people
+    // coming the other way pass each other.
+    const crowd = this.crowd;
+    if (crowd && a.tier) {
+      // Far off nobody looks closely: they walk through each other.
+    } else if (a.blocked < 30 && this.blocking(a, o, next)) {
+      if (crowd && a.lod && a.group === "Routine" && !a.traversing) {
+        const ahead = facing(o, next);
+        for (const turn of [0.8, -0.8, 1.4]) {
+          const yaw = ahead + turn,
+            side: Node = {
+              ...next,
+              x: o.x + step * Math.sin(yaw),
+              z: o.z + step * Math.cos(yaw),
+            };
+          if (!this.blocking(a, o, side) && this.nav.clear(o, side)) {
+            a.yaw = yaw;
+            a.pos = side;
+            a.travelled += step;
+            Object.assign(a.target.body, {
+              x: side.x,
+              y: side.y + 0.91,
+              z: side.z,
+            });
+            return;
+          }
+        }
+      }
       a.blocked++;
       return;
     }
@@ -863,6 +1017,71 @@ export class Patrol {
       a.traversing = "";
     }
     Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
+  }
+  // Someone in the way of a step from `o` to `next`: closer to it after.
+  private blocking(a: Agent, o: Point, next: Point) {
+    for (const list of this.crowd ? this.crowd.around(next) : [this.agents])
+      for (const b of list)
+        if (
+          b !== a &&
+          b.target.hp &&
+          !b.inside &&
+          dist(b.pos, next) < 0.7 &&
+          dist(b.pos, next) < dist(b.pos, o)
+        )
+          return true;
+    return false;
+  }
+  // Walks beside its partner on the rounds, half a step behind and to its
+  // right, and stands with it when it stops.
+  private follow(a: Agent) {
+    const l = a.escort!;
+    if (!l.target.hp || l.inside) {
+      a.escort = undefined;
+      a.enter("Return");
+      return;
+    }
+    // While its partner deals with something, it holds where it is.
+    if (l.group !== "Routine") return;
+    const goal = pt(
+      l.pos.x + 1.1 * Math.cos(l.yaw) - 0.4 * Math.sin(l.yaw),
+      l.pos.z - 1.1 * Math.sin(l.yaw) - 0.4 * Math.cos(l.yaw),
+      l.pos.y,
+    );
+    if (flat(a.pos, goal) > 1.2) {
+      if (a.state !== "Patrol") a.enter("Patrol");
+      this.plan(a, goal);
+    } else {
+      if (a.state !== "Idle") a.enter("Idle");
+      a.yaw = l.yaw;
+    }
+  }
+  // A new agent in the city (src/crowd.ts), simulated by distance.
+  recruit(role: Role, points: Point[]) {
+    const a = new Agent(role, points);
+    a.lod = true;
+    this.agents.push(a);
+    this.combat.targets.push(a.target);
+    if (role === "Watchman") this.watchmen.push(a);
+    return a;
+  }
+  // Fills the city: townsfolk on their errands, the watch in pairs and at
+  // its posts, and sentries on the roofs. Only the explore city does this
+  // (src/main.ts); `counts` thins it out for tests.
+  populate(from: Point, counts?: Parameters<Crowd["populate"]>[2]) {
+    this.crowd ??= new Crowd(this);
+    this.crowd.populate(from, this.combat.conditions.hour, counts);
+    return this;
+  }
+  // Sends one of the crowd in at a door (a shop, src/interiors.ts) for
+  // `ticks`, or until `bringOut`. It walks there first, then is out of the
+  // world: not drawn, not seen, not hittable. False for anyone else.
+  sendInside(a: Agent, door: Point, ticks = 600) {
+    return !!this.crowd?.send(a, door, ticks);
+  }
+  // Brings it back out of the door it went in by at once.
+  bringOut(a: Agent) {
+    this.crowd?.emerge(a);
   }
   // An agent knocked off balance reels for a while, its attack cut short.
   reel(t: Target, ticks: number) {
@@ -879,10 +1098,12 @@ export class Patrol {
     if (this.lure) this.lure--;
     if (this.lull) this.lull--;
     const dirty = this.nav.sync(this.combat.build.revision);
+    this.sight.sync();
     if (this.frame % 18 === 0 && p.grounded && Math.hypot(p.vx, p.vz) > 3.1)
       this.hear(p, (p.state === "Sprint" ? 10 : 5) * this.combat.perks.noise);
+    this.crowd?.tick(p, this.combat.conditions.hour);
     for (const [i, a] of this.agents.entries()) {
-      if (!a.target.hp || this.takedowns.holds(a)) continue;
+      if (!a.target.hp || a.inside || this.takedowns.holds(a)) continue;
       if (a.target.flash === 7) a.injured = true;
       if (a.staggered) a.staggered--;
       if (a.target.stun) {
@@ -900,12 +1121,14 @@ export class Patrol {
         a.path = [];
         a.destination = undefined;
       }
-      if ((this.frame + i) % 6 === 0) this.decide(a, p);
+      if ((this.frame + i) % crowdTuning.decide[a.tier] === 0)
+        this.decide(a, p);
       if (a.target.windup && !--a.target.windup) {
         if (a.state === "Harass") this.shove(a);
         else this.strike(a, p, yaw);
       }
-      this.walk(a, p);
+      if (a.tier < 2) this.walk(a, p);
+      else if ((this.frame + i) % 3 === 0) this.walk(a, p, 3);
     }
   }
 }

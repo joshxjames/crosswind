@@ -1,0 +1,200 @@
+import { ids, items } from "./inventory";
+import { weapons } from "./catalog";
+
+// What the shops of Shop Row sell and what buying does (src/interiors.ts
+// lays the shops out). Prices are list prices in silver; a shop asks the
+// list price times a factor, the player's standing in the city (see
+// src/standing.ts), rounded and never under one coin. Pure: the caller
+// hands in the pack, the player and the purse.
+
+type Pack = {
+  count(id: number): number;
+  give(id: number, qty: number): boolean;
+  spend(id: number, qty?: number): boolean;
+  gear: { owned: boolean; loaded: number }[];
+};
+type Body = { health: number; stamina: number };
+// Something on a shop's list. `item` and `qty` go into the pack; `weapon`
+// is a weapon slot handed over, sold only to someone without one; `health`
+// and `stamina` are eaten or drunk on the spot.
+export type Ware = {
+  name: string;
+  price: number;
+  note: string;
+  item?: number;
+  qty?: number;
+  weapon?: number;
+  health?: number;
+  stamina?: number;
+};
+export type Shop = {
+  id: string;
+  name: string;
+  keeper: string;
+  greeting: string;
+  wares: Ware[];
+};
+const slot = (name: string) => weapons.findIndex((w) => w.name === name);
+const goods = (id: number, qty: number, price: number, note: string): Ware => ({
+  name: items[id].name + (qty > 1 ? " ×" + qty : ""),
+  item: id,
+  qty,
+  price,
+  note,
+});
+export const shops: Shop[] = [
+  {
+    id: "tavern",
+    name: "The Wind and Lantern",
+    keeper: "Marta the landlady",
+    greeting: "Sit, eat, warm yourself. Coin first.",
+    wares: [
+      {
+        name: "Bowl of mutton stew",
+        price: 6,
+        health: 35,
+        note: "Eaten here. Restores 35 health",
+      },
+      {
+        name: "Mug of dark ale",
+        price: 3,
+        stamina: 100,
+        note: "Drunk here. Restores all stamina",
+      },
+      goods(ids.bandage, 1, 9, "Carried. Heals 25 with the heal key"),
+    ],
+  },
+  {
+    id: "provisioner",
+    name: "Hollow & Hearth Provisions",
+    keeper: "Old Tobin",
+    greeting: "Remedies, powders, fuses. All honest.",
+    wares: [
+      goods(ids.bandage, 2, 16, "Carried. Each heals 25"),
+      goods(ids.medkit, 1, 32, "Carried. Heals 65"),
+      {
+        name: "Willowbark tonic",
+        price: 5,
+        stamina: 100,
+        health: 10,
+        note: "Drunk here. All stamina and 10 health",
+      },
+      goods(ids.saltpetre, 3, 7, "Bomb making"),
+      goods(ids.sulfur, 2, 7, "Bomb making"),
+      goods(ids.charcoal, 2, 4, "Bomb making"),
+      goods(ids.fuse, 2, 5, "Bomb making"),
+    ],
+  },
+  {
+    id: "smithy",
+    name: "Ironhand Smithy",
+    keeper: "Brannoc the smith",
+    greeting: "Steel for those who can pay for it.",
+    wares: [
+      {
+        name: "Sword",
+        weapon: slot("Sword"),
+        price: 80,
+        note: "Weapon 2. Only if you have none",
+      },
+      {
+        name: "Dagger",
+        weapon: slot("Dagger"),
+        price: 45,
+        note: "Weapon 3. Quick and quiet",
+      },
+      goods(ids.bomb, 1, 26, "Thrown with the bomb key"),
+      goods(ids.powder, 1, 14, "Bomb making"),
+      goods(ids.metal, 12, 12, "Building and bombs"),
+    ],
+  },
+  {
+    id: "fletcher",
+    name: "The Grey Goose",
+    keeper: "Wynn the fletcher",
+    greeting: "Goose-feathered, true as a plumb line.",
+    wares: [
+      goods(ids.arrows, 6, 9, "For the bow"),
+      goods(ids.arrows, 20, 26, "For the bow, a full quiver"),
+      {
+        name: "Bow",
+        weapon: slot("Bow"),
+        price: 60,
+        note: "Weapon 4. Only if you have none",
+      },
+      goods(ids.wood, 12, 6, "Building and arrows"),
+    ],
+  },
+  {
+    id: "witch",
+    name: "The Crooked Cauldron",
+    keeper: "Mother Hesk",
+    greeting: "Mind the cat. Mind the jars more.",
+    wares: [
+      {
+        name: "Nettle draught",
+        price: 8,
+        health: 45,
+        stamina: 100,
+        note: "Drunk here. 45 health and all stamina",
+      },
+      goods(ids.medkit, 1, 30, "Carried. Heals 65"),
+      goods(ids.powder, 2, 24, "Bomb making"),
+    ],
+  },
+];
+export const shop = (id: string) => shops.find((s) => s.id === id);
+// What a ware costs at a standing factor.
+export const priceOf = (w: Ware, factor = 1) =>
+  Math.max(1, Math.round(w.price * factor));
+// Why a ware cannot be bought now, or "" if it can.
+export function refusal(w: Ware, pack: Pack, body: Body, factor = 1) {
+  if (w.weapon !== undefined && pack.gear[w.weapon]?.owned)
+    return "Already carried";
+  // Food and drink are taken on the spot, so they are not sold to someone
+  // they would do nothing for.
+  if (
+    w.item === undefined &&
+    w.weapon === undefined &&
+    (!w.health || Math.ceil(body.health) >= 100) &&
+    (!w.stamina || body.stamina >= 99.5)
+  )
+    return w.stamina && !w.health ? "Stamina full" : "No need of it now";
+  if (pack.count(ids.silver) < priceOf(w, factor)) return "Not enough silver";
+  return "";
+}
+// Buy a ware: the silver is spent and the goods given, or nothing happens.
+// Returns what to tell the player and whether it went through.
+export function buy(w: Ware, pack: Pack, body: Body, factor = 1) {
+  const why = refusal(w, pack, body, factor);
+  if (why) return { ok: false, message: why };
+  const cost = priceOf(w, factor);
+  if (!pack.spend(ids.silver, cost))
+    return { ok: false, message: "Not enough silver" };
+  if (w.item !== undefined) pack.give(w.item, w.qty ?? 1);
+  if (w.weapon !== undefined) {
+    const g = pack.gear[w.weapon];
+    g.owned = true;
+    g.loaded = weapons[w.weapon].capacity;
+  }
+  const said: string[] = [];
+  if (w.health) {
+    const before = Math.ceil(body.health);
+    body.health = Math.min(100, before + w.health);
+    said.push("+" + (Math.ceil(body.health) - before) + " HP");
+  }
+  if (w.stamina) {
+    body.stamina = Math.min(100, body.stamina + w.stamina);
+    said.push("stamina restored");
+  }
+  return {
+    ok: true,
+    message:
+      "Bought " +
+      w.name +
+      " for " +
+      cost +
+      " silver" +
+      (said.length ? "  /  " + said.join(", ") : ""),
+  };
+}

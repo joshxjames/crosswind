@@ -96,7 +96,7 @@ it("draws nothing over a roof that rises above the roof", () => {
   }
   expect(bad.slice(0, 5)).toEqual([]);
   expect(checked).toBeGreaterThan(50);
-});
+}, 60_000);
 
 const model = parseModel(
   new Uint8Array(

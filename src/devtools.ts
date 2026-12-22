@@ -6,6 +6,7 @@ import { layerNames, layers, type Layer } from "./debugShapes";
 import { landmarks } from "./district";
 import { weapons } from "./catalog";
 import { ids } from "./inventory";
+import { powers } from "./powers";
 
 // Developer mode: a panel for testing. It is loaded only in development
 // builds or with ?dev in the address, so normal play never sees it.
@@ -148,6 +149,17 @@ export function devTools(h: DevHooks) {
     for (const id of [ids.bandage, ids.medkit, ids.bomb]) c.pack.give(id, 5);
     return "+5 bandages, medkits and bombs";
   }).id = "devSupplies";
+  button(give, "+100 silver", () => {
+    h.combat().pack.give(ids.silver, 100);
+    return "+100 silver for the shops";
+  }).id = "devSilver";
+  button(give, "Grant the mist (blink)", () => {
+    powers.granted = !powers.granted;
+    powers.mist ||= powers.granted;
+    return powers.granted
+      ? "Mist granted this session: Space again in mid-air"
+      : "Mist back to what the save says";
+  }).id = "devMist";
   button(give, "Full health and stamina", () => {
     const p = h.player();
     p.health = p.stamina = p.breath = 100;

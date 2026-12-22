@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { shopFolk } from "../../src/interiors";
 import { Combat } from "../../src/combat";
 import { Patrol, type Agent } from "../../src/patrol";
 import { spawn } from "../../src/controller";
@@ -71,7 +72,10 @@ it("puts the city watch on the streets, at peace with the player", () => {
   const { patrol, p, run } = city();
   Object.assign(p, districtSpawn);
   expect(patrol.watchmen.length).toBeGreaterThanOrEqual(3);
-  expect(patrol.agents.filter((a) => a.role === "Civilian").length).toBe(5);
+  // Five townsfolk, and Shop Row's keepers and customers (src/interiors.ts).
+  expect(patrol.agents.filter((a) => a.role === "Civilian").length).toBe(
+    5 + shopFolk.length,
+  );
   for (const w of patrol.watchmen) {
     expect(w.role).toBe("Watchman");
     expect(w.hostile).toBe(false);

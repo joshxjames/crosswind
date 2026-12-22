@@ -1,6 +1,13 @@
 import manifest from "../assets/manifest.json";
 import { decor, solids, waters, type Box } from "./world";
-import { city, districtSpawn, landmarks, patrolRoutes } from "./district";
+import {
+  city,
+  core,
+  districtSpawn,
+  landmarks,
+  lane,
+  patrolRoutes,
+} from "./district";
 import { sites } from "./inventory";
 import { missions } from "./missions";
 import { anchors, ladders, ropes, sweeps, zips } from "./rides";
@@ -8,6 +15,7 @@ import { plate } from "./props";
 import { bots, crates } from "./combat";
 import { architecture, GLASS, PLANK } from "./architecture";
 import { parkLawns } from "./nature";
+import { quarterAt, type Quarter } from "./town";
 
 // Town dressing: barrels, sacks, stalls, carts, wells, fences, lanterns,
 // torches, braziers and banners laid out around the town. None of it
@@ -149,7 +157,9 @@ export const yardPieces: [Kind, number, number, number][] = [
 ];
 export const yard = (x: number, z: number) =>
   Math.abs(x) < 32 && Math.abs(z) < 32;
-// The road bands that follow the chunk grid outside the yard.
+// The travelled part of the streets: the market street's grid of road
+// bands, and elsewhere the alleys and the middle of the town's streets
+// (src/district.ts).
 export function onRoad(r: Rect) {
   for (const [x, z] of [
     [r.x0, r.z0],
@@ -161,6 +171,10 @@ export function onRoad(r: Rect) {
     const cx = Math.floor(x / 32) * 32 + 16,
       cz = Math.floor(z / 32) * 32 + 16;
     if (yard(cx, cz)) continue;
+    if (!core(cx, cz)) {
+      if (lane(x, z)) return true;
+      continue;
+    }
     if (Math.abs(x - cx) > 12.9 || Math.abs(z - cz) > 12.9) return true;
   }
   return false;
@@ -461,7 +475,8 @@ export function dressing(seed = 4127) {
     if (ground && inYard(r) && !authored) return;
     if (ground && onRoad(r)) return;
     if (
-      !free(r, y, y + f.h) ||
+      // Touching is allowed, overlapping by more than a few millimetres not.
+      !free(r, y, y + f.h, 0.004) ||
       !away(r, ground) ||
       !spaced(r, y, y + f.h, kind === "cask" || kind === "sack" ? 0.03 : 0.12)
     )
@@ -565,14 +580,27 @@ export function dressing(seed = 4127) {
     "stall",
     "anvil",
   ];
+  // What stands about in each quarter of the town (src/town.ts), and how
+  // much: the terraces are long, so the town at large is dressed more
+  // sparsely than the market and the yard.
+  const trades: Partial<Record<Quarter, Kind[]>> = {
+    crafts: ["cask", "cratestack", "cratestack", "anvil", "cart", "sack"],
+    poor: ["sack", "hay", "hay", "cask", "cratestack"],
+    rich: ["cask", "cart", "stall"],
+    church: ["stall", "cask", "sack"],
+  };
+  const busy = (x: number, z: number) => yard(x, z) || core(x, z);
   for (const f of faces) {
     if (f.length < 1.4) continue;
     const yaw = facing(f);
+    const quarter = quarterAt(f.x, f.z).kind,
+      share = busy(f.x, f.z) ? 0.42 : quarter === "rich" ? 0.24 : 0.4,
+      stock = trades[quarter] ?? clutter;
     let along = -f.length / 2 + 0.3 + random() * 1.5;
     while (along < f.length / 2 - 0.3) {
       const roll = random();
-      if (roll < 0.42) {
-        let kind = pick(clutter);
+      if (roll < share) {
+        let kind = pick(stock);
         // Fewer large pieces, and only where the wall runs on.
         if (kind === "anvil" && random() < 0.6) kind = "cratestack";
         const model = look(kind);
@@ -636,7 +664,7 @@ export function dressing(seed = 4127) {
     // Wall lights, a little above head height, spaced along the face.
     if (f.top >= 5 && f.length >= 4) {
       const kind: Kind = random() < 0.55 ? "torch" : "lantern";
-      const gap = 7 + random() * 4;
+      const gap = (busy(f.x, f.z) ? 7 : 9) + random() * 4;
       for (
         let a = -f.length / 2 + 1.5 + random() * 2;
         a < f.length / 2 - 1.2;
@@ -761,7 +789,7 @@ export function dressing(seed = 4127) {
       along < f.length / 2 - 0.8;
       along += 2.5 + later() * 6
     ) {
-      if (later() > 0.22) continue;
+      if (later() > (busy(f.x, f.z) ? 0.22 : 0.2)) continue;
       const kind = choose(goods);
       const done = against(f, kind, along, 0);
       // A bench drawn up to the table.

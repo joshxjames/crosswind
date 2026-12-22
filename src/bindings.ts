@@ -32,13 +32,8 @@ export const actions: Action[] = [
   act("Movement", "play", "back", "Move back", "KeyS"),
   act("Movement", "play", "left", "Move left", "KeyA"),
   act("Movement", "play", "right", "Move right", "KeyD"),
-  act(
-    "Movement",
-    "play",
-    "jump",
-    "Jump, vault, let go. Press again in the air to blink forward",
-    "Space",
-  ),
+  // The blink is earned from the witch (src/witch.ts); `jumpLabel` adds it.
+  act("Movement", "play", "jump", "Jump, vault, let go", "Space"),
   // Moving is a walk. A tap of this key runs, another walks again, and
   // holding it sprints (src/gait.ts).
   act(
@@ -154,12 +149,37 @@ export const actions: Action[] = [
     "KeyB",
     "Range",
   ),
+  {
+    // Held, shows the key list along the bottom of the screen. A stored set
+    // with Tab already taken (the roadmap layout's pack) takes a spare.
+    ...act(
+      "Session",
+      "play",
+      "controls",
+      "Hold to show the controls bar",
+      "Controls",
+      undefined,
+      "Tab",
+    ),
+    spare: ["Backquote", "Backslash"],
+  },
 ];
+// The jump's description, which names the blink once the mist is earned.
+export const jumpLabels = {
+  locked: "Jump, vault, let go",
+  mist: "Jump, vault, let go. Press again in the air to blink forward",
+};
+export function jumpLabel(mist: boolean) {
+  const jump = actions.find((a) => a.id === "jump")!;
+  jump.label = mist ? jumpLabels.mist : jumpLabels.locked;
+  return jump.label;
+}
 // Keys that always do the same thing and cannot be bound.
 export const fixed: [string, string][] = [
   ["Mouse", "Look. Wheel zooms"],
   ["Escape", "Pause, or close a screen"],
   ["F3", "Telemetry"],
+  ["Enter", "Skip a tutorial step, when no action uses it"],
   ["Ctrl", "Also crouch, or slide while sprinting, when no action uses it"],
   ["1 - 0", "Choose a piece in build mode"],
   ["Arrows", "Nudge a piece in build mode"],
@@ -181,6 +201,7 @@ export const roadmapLayout = (): Bindings => ({
   build: "KeyQ",
   rotate: "KeyR",
   pack: "Tab",
+  controls: "Backquote",
   shoulder: "KeyV",
   dive: "KeyX",
   walk: "KeyZ",

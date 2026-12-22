@@ -25,3 +25,19 @@ it("derives sky, sun, cloud and fog looks from the hour and weather", () => {
       expect(c >= 0 && c <= 1).toBe(true);
   expect(lin([0.5, 1, 0])).toEqual([0.5 ** 2.2, 1, 0]);
 });
+
+it("adapts exposure to the light and lights windows from dusk", async () => {
+  const { adaptation } = await import("../../src/atmosphere");
+  const { windowGlow } = await import("../../src/materials");
+  // Noon is exposed as the preset sets it; the low sun and the night are
+  // lifted, but never by more than about half.
+  expect(adaptation(sky(12))).toBeCloseTo(1, 2);
+  expect(adaptation(sky(17.6))).toBeGreaterThan(1.2);
+  expect(adaptation(sky(0))).toBeGreaterThan(1);
+  for (let h = 0; h < 24; h += 0.5)
+    expect(adaptation(sky(h, 1), 1)).toBeLessThan(1.6);
+  // Windows are dark by day, coming on through dusk, brightest at night.
+  expect(windowGlow(sky(12).night)).toBe(0);
+  expect(windowGlow(sky(17.9).night)).toBeGreaterThan(0);
+  expect(windowGlow(sky(0).night)).toBeGreaterThan(windowGlow(sky(17.9).night));
+}, 30_000);

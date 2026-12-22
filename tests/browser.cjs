@@ -62,6 +62,15 @@ async function run() {
     assert.equal(await text("#start"), "New game");
     assert.equal(await page.locator("#resume").isVisible(), false);
     assert.equal(await page.locator("pre").isVisible(), false);
+    // The practice areas are not on the menu: the tutorial is, and so is
+    // skipping it.
+    assert.equal(await page.locator("#practice").isVisible(), false);
+    assert.equal(await text("#tutorial"), "Tutorial");
+    assert.ok(await page.locator("#skipTutorial").isVisible());
+    // ?areas shows the practice areas for testing.
+    await page.goto(home + "?areas");
+    await page.locator("#loading").waitFor({ state: "hidden", timeout: 12000 });
+    assert.ok(await page.locator("#practice").isVisible());
     // Settings and Controls are tabs of the same menu.
     await page.getByRole("tab", { name: "Controls" }).click();
     assert.match(await text("#keys"), /Hold to climb and mantle/);
@@ -70,13 +79,29 @@ async function run() {
     await page.getByRole("tab", { name: "Settings" }).click();
     assert.equal(await page.locator("#volMusic").inputValue(), "50");
     await page.getByRole("tab", { name: "Play" }).click();
-    // New game opens the first mission. Leaving for free play abandons it.
+    // New game opens the tutorial. Leaving for free play ends it.
     await page.locator("#start").click();
-    await page.waitForFunction(() =>
-      document
-        .querySelector("#tracker")
-        .textContent.includes("\u25b8 Mantle onto the roof steps"),
-    );
+    const lesson = (value) =>
+      page.waitForFunction(
+        (v) => document.querySelector("#lesson").textContent.includes(v),
+        value,
+        { timeout: 6000 },
+      );
+    await lesson("TUTORIAL  1/");
+    await lesson("Move the mouse to look around.");
+    // The controls bar shows only while Tab is held, and a line says so.
+    await page.locator("#tabHint").waitFor({ state: "visible" });
+    assert.equal(await text("#tabHint"), "Hold Tab for controls");
+    assert.equal(await page.locator("footer").isVisible(), false);
+    await page.keyboard.down("Tab");
+    await page.locator("footer").waitFor({ state: "visible" });
+    assert.match(await text("footer"), /G COLLECT/);
+    assert.equal(await page.locator("#tabHint").isVisible(), false);
+    await page.keyboard.up("Tab");
+    await page.locator("footer").waitFor({ state: "hidden" });
+    // Enter skips a step; the next one names its keys.
+    await page.keyboard.press("Enter");
+    await lesson("Walk with W A S D.");
     // These parts of the HUD change when the next frame is drawn, so wait
     // for them rather than checking at once.
     await page.locator("#minimap").waitFor({ state: "visible" });
@@ -85,8 +110,10 @@ async function run() {
     await page.keyboard.press("p");
     await page.getByText("Paused").waitFor();
     await page.locator("#minimap").waitFor({ state: "hidden" });
+    assert.ok(await page.locator("#skipTutorial").isVisible());
+    assert.equal(await text("#tutorial"), "Restart tutorial");
     await page.locator("#yard").click();
-    await page.locator("#tracker").waitFor({ state: "hidden" });
+    await page.locator("#lesson").waitFor({ state: "hidden" });
     // Models from the asset pipeline are loaded before play starts.
     assert.match(
       await status(),
@@ -772,7 +799,11 @@ async function run() {
         document.querySelector("#prompt").textContent ===
         "Middle mouse  Open supply chest",
     );
+    await page.keyboard.down("Tab");
+    await page.locator("footer").waitFor({ state: "visible" });
     assert.match(await text("footer"), /MIDDLE MOUSE COLLECT/);
+    await page.keyboard.up("Tab");
+    await page.locator("footer").waitFor({ state: "hidden" });
     // Space no longer jumps. X does.
     await page.keyboard.press("Space");
     await page.waitForTimeout(250);
@@ -830,6 +861,20 @@ async function run() {
     await page.waitForTimeout(200);
     assert.equal(await page.locator("#dev").count(), 0);
     assert.doesNotMatch(await text("header"), /DEV/);
+    // A tutorial station hands over its gear and reads the simulation:
+    // the bow lesson finishes on an arrow loosed.
+    await page.goto(home + "?lesson=bow");
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    await lesson("Press 4 for the bow");
+    await page.keyboard.press("4");
+    await page.waitForFunction(() =>
+      document.querySelector("strong").textContent.startsWith("Bow"),
+    );
+    await page.waitForTimeout(250);
+    await page.mouse.down();
+    await page.mouse.up();
+    await lesson("Hold a full draw");
+    console.log("Tutorial, skipping, stations and the controls bar passed");
     await page.goto(home + "?dev");
     await page.locator("#loading").waitFor({ state: "hidden" });
     assert.match(await text("header"), /DEV/);
@@ -889,9 +934,10 @@ async function run() {
       HTMLCanvasElement.prototype.requestPointerLock = () =>
         Promise.reject(new Error("refused"));
     });
-    await free.goto(home);
+    // ?area=workshop starts straight in the construction yard.
+    await free.goto(home + "?area=workshop");
     await free.locator("#loading").waitFor({ state: "hidden" });
-    await free.locator("#workshop").click();
+    await free.locator("#builder").waitFor({ state: "visible" });
     await free.mouse.click(450, 330);
     await free.waitForFunction(() =>
       document.querySelector("#builder").innerText.includes("1 built"),

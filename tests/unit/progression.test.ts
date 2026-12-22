@@ -1,3 +1,4 @@
+import { isChallenge } from "../../src/challenges";
 import { expect, it } from "vitest";
 import {
   abilities,
@@ -63,9 +64,15 @@ it("pays nothing for a mission that was not completed", () => {
 });
 it("unlocks missions along the chain", () => {
   const p = fresh();
-  expect(missions.filter((m) => available(p, m)).map((m) => m.id)).toEqual([
+  // The yard chain opens one mission at a time. The city's challenges
+  // (src/challenges.ts) and errands are offered about the streets from the
+  // start, except the story, which opens deed by deed.
+  const yard = missions.filter((m) => !isChallenge(m) && m.mode !== "city");
+  expect(yard.filter((m) => available(p, m)).map((m) => m.id)).toEqual([
     "first-run",
   ]);
+  expect(available(p, mission("c-ledger")!)).toBe(true);
+  expect(available(p, mission("c-petition")!)).toBe(false);
   expect(next(p)?.id).toBe("first-run");
   award(p, clear("first-run"));
   expect(available(p, mission("range-clear")!)).toBe(true);

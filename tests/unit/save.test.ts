@@ -302,7 +302,9 @@ it("upgrades a version 6 save: guns out, grenades to bombs, ids shifted", () => 
   const r = save.run!;
   expect(r.slot).toBe(0);
   expect(r.gear).toEqual(six.run.gear.slice(0, 4));
-  expect(r.other).toEqual([5, 3, 1, 2, 0, 0, 0, 0, 0]);
+  // Arrows, bandages, medkits and bombs, five empty bomb materials, and the
+  // silver purse added since, padded in empty.
+  expect(r.other).toEqual([5, 3, 1, 2, 0, 0, 0, 0, 0, 0]);
   expect(r.remaining).toEqual([...run.remaining.slice(0, 15), 3, 3, 3, 3]);
   expect(r.remaining.length).toBe(sites.length);
   expect(r.drops.map((d) => [d.id, d.qty])).toEqual([
