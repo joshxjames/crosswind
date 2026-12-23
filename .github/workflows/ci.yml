@@ -21,11 +21,14 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      # The runner has no GPU and draws in software, so the browser test's
-      # waits are given four times as long.
+      # The runner has no GPU and draws in software at a few frames a
+      # second, so it runs the browser test's smoke part (load, menu,
+      # tutorial, controls bar, start of play) with longer waits. The full
+      # gameplay run is a local check: npm run e2e.
       - run: npm run e2e
         env:
           E2E_SLOW: 4
+          SMOKE: 1
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

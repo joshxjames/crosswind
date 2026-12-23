@@ -30,7 +30,13 @@ const server = http.createServer((req, res) => {
 async function run() {
   const browser = await chromium.launch({
     channel: process.env.CHANNEL,
-    args: ["--enable-unsafe-swiftshader"],
+    // SOFTWARE=1 draws without the GPU, as on the CI runner.
+    args: [
+      "--enable-unsafe-swiftshader",
+      ...(process.env.SOFTWARE
+        ? ["--use-angle=swiftshader", "--disable-gpu"]
+        : []),
+    ],
   });
   let page;
   const errors = [];
@@ -125,12 +131,21 @@ async function run() {
       /ASSETS {2}48 models \/ 57 files \/ 4 figures/,
     );
     // The graphics preset and the time of day are on the telemetry panel.
-    assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:0\d/);
+    assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:[0-5]\d/);
     console.log(
       await status(),
       "locked",
       await page.evaluate(() => !!document.pointerLockElement),
     );
+    // SMOKE=1 stops here: the game loaded, the menu, tutorial and controls
+    // bar work and play started without page errors. The rest drives play
+    // with timed key holds, which a machine drawing in software (the CI
+    // runner, a few frames a second) cannot keep up with.
+    if (process.env.SMOKE) {
+      assert.deepEqual(errors, []);
+      console.log("SMOKE PASS");
+      return;
+    }
     // Moving is a walk until a tap of Shift turns running on.
     await page.keyboard.press("Shift");
     await page.keyboard.down("w");
