@@ -1,5 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+// Waits scale on slow machines (CI draws in software): E2E_SLOW=4.
+const slow = Number(process.env.E2E_SLOW) || 1;
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -36,6 +38,7 @@ async function run() {
     page = await browser.newPage({
       viewport: { width: 900, height: 600 },
     });
+    page.setDefaultTimeout(30000 * slow);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -51,7 +54,7 @@ async function run() {
     // The loading screen gives way to a main menu: New game, no Continue.
     await page
       .locator("#loading")
-      .waitFor({ state: "hidden", timeout: 12000 })
+      .waitFor({ state: "hidden", timeout: 12000 * slow })
       .catch(async (e) => {
         console.error(
           (await page.locator("body").innerText()).slice(0, 400),
@@ -69,7 +72,9 @@ async function run() {
     assert.ok(await page.locator("#skipTutorial").isVisible());
     // ?areas shows the practice areas for testing.
     await page.goto(home + "?areas");
-    await page.locator("#loading").waitFor({ state: "hidden", timeout: 12000 });
+    await page
+      .locator("#loading")
+      .waitFor({ state: "hidden", timeout: 12000 * slow });
     assert.ok(await page.locator("#practice").isVisible());
     // Settings and Controls are tabs of the same menu.
     await page.getByRole("tab", { name: "Controls" }).click();
@@ -85,7 +90,7 @@ async function run() {
       page.waitForFunction(
         (v) => document.querySelector("#lesson").textContent.includes(v),
         value,
-        { timeout: 6000 },
+        { timeout: 6000 * slow },
       );
     await lesson("TUTORIAL  1/");
     await lesson("Move the mouse to look around.");
@@ -209,7 +214,7 @@ async function run() {
       () =>
         document.querySelector("aside output").textContent.includes("Mantle"),
       null,
-      { timeout: 6000 },
+      { timeout: 6000 * slow },
     );
     await page.keyboard.up("w");
     await page.keyboard.up("e");
@@ -218,13 +223,13 @@ async function run() {
         document.querySelector("pre").textContent.includes("0.90   ") &&
         document.querySelector("pre").textContent.includes("GROUND"),
       null,
-      { timeout: 3000 },
+      { timeout: 3000 * slow },
     );
     await page.keyboard.press("f");
     await page.waitForFunction(
       () => document.querySelector("aside output").textContent.includes("Roll"),
       null,
-      { timeout: 2500 },
+      { timeout: 2500 * slow },
     );
     // Drive only normal keyboard events, synchronised to the visible telemetry.
     await page.keyboard.press("r");
@@ -315,7 +320,7 @@ async function run() {
             document.querySelector(s).innerText.includes(value),
           ),
         text,
-        { timeout: 4000 },
+        { timeout: 4000 * slow },
       );
     // The range starts with the bow slung: one arrow nocked, twelve spare.
     await hud("1 / 12");
@@ -353,7 +358,7 @@ async function run() {
       page.waitForFunction(
         (value) => document.querySelector("#builder").innerText.includes(value),
         text,
-        { timeout: 4000 },
+        { timeout: 4000 * slow },
       );
     const place = async () => {
       await page.mouse.down();
@@ -380,7 +385,7 @@ async function run() {
         document.querySelector("pre").textContent.includes("6.24   ") &&
         document.querySelector("pre").textContent.includes("GROUND"),
       null,
-      { timeout: 12000 },
+      { timeout: 12000 * slow },
     );
     await page.keyboard.up("w");
     await page.keyboard.up("e");
@@ -471,7 +476,7 @@ async function run() {
             .split(" ")[0],
         ) >= 14.65,
       null,
-      { timeout: 4000 },
+      { timeout: 4000 * slow },
     );
     await page.keyboard.up("d");
     await page.keyboard.press("g");
@@ -498,7 +503,7 @@ async function run() {
       page.waitForFunction(
         (x) => document.querySelector("#intel").textContent.includes(x),
         text,
-        { timeout: 8500 },
+        { timeout: 8500 * slow },
       );
     await state("Pursue");
     await hud("Hostiles 4/4");
@@ -506,7 +511,7 @@ async function run() {
     await page.waitForFunction(
       () => document.querySelector("#health").value < 100,
       null,
-      { timeout: 3500 },
+      { timeout: 3500 * slow },
     );
     await page.keyboard.press("r");
     await state("Suspicious");
@@ -517,7 +522,7 @@ async function run() {
         .waitForFunction(
           () => document.querySelector("strong").innerText.includes("3/4"),
           null,
-          { timeout: 900 },
+          { timeout: 900 * slow },
         )
         .then(
           () => true,
@@ -542,7 +547,7 @@ async function run() {
     await page.waitForFunction(
       () => document.querySelector("#survey").textContent.includes("2/3"),
       null,
-      { timeout: 18000 },
+      { timeout: 18000 * slow },
     );
     await page.keyboard.up("w");
     await page.keyboard.press("r");
