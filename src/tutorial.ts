@@ -104,8 +104,10 @@ export type Step = {
   id: string;
   section: string;
   // The instruction. {action} is replaced by the key bound to that action
-  // (src/bindings.ts), so a rebound key is named correctly.
+  // (src/bindings.ts), so a rebound key is named correctly. `touch` is
+  // the instruction on a touch screen when it must say something else.
   text: string;
+  touch?: string;
   // Walk to this spot: a marker shows it and the step ends on arrival.
   goal?: Spot;
   // The practice area this step and the ones after it belong to, set up
@@ -165,24 +167,29 @@ export const steps: Step[] = [
     id: "look",
     section: "Movement",
     text: "Move the mouse to look around.",
+    touch: "Drag on the right of the screen to look around.",
     done: (_, m) => m.turned >= 3.2,
   },
   {
     id: "walk",
     section: "Movement",
     text: "Walk with {forward} {left} {back} {right}.",
+    touch: "Put a thumb down on the left of the screen and push to walk.",
     done: (_, m) => m.travelled >= 10,
   },
   {
     id: "run",
     section: "Movement",
     text: "Tap {sprint} while moving to run. Tap it again to walk.",
+    touch: "Push the left stick most of the way to run.",
     done: (_, m) => time(m, "Run") >= 150,
   },
   {
     id: "sprint",
     section: "Movement",
     text: "Hold {sprint} to sprint. Sprinting costs stamina.",
+    touch:
+      "Push the left stick right to its edge to sprint. Sprinting costs stamina.",
     done: (_, m) => time(m, "Sprint") >= 120,
   },
   {
@@ -279,6 +286,7 @@ export const steps: Step[] = [
     section: "Sword",
     gear: { equip: sword },
     text: "Press {attack} three times in rhythm for a three-hit combo.",
+    touch: "Tap the attack stick three times in rhythm for a three-hit combo.",
     done: (l) => l.slot === sword && (l.combo >= 3 || noted(l, /^Combo 3/)),
   },
   {
@@ -306,6 +314,8 @@ export const steps: Step[] = [
     section: "Bow",
     gear: { own: [bow] },
     text: "Press {weapon4} for the bow. Hold {attack} to draw and let go to loose.",
+    touch:
+      "Tap 4 on the weapon bar for the bow. Hold the attack stick to draw, drag it to aim and let go to loose.",
     done: (l) => l.slot === bow && l.flying > 0,
     times: 3,
   },
@@ -340,6 +350,8 @@ export const steps: Step[] = [
     section: "Stealth takedown",
     enter: "stealth",
     text: "The guards will not look your way for ten seconds. Hold {crouch} in the shrubs to hide.",
+    touch:
+      "The guards will not look your way for ten seconds. Tap Crouch and stay in the shrubs to hide.",
     done: (l, m) => l.concealed && m.ticks >= 60,
   },
   {
@@ -509,8 +521,9 @@ export class Tutorial {
     this.memo = memo();
     this.praise = 0;
   }
-  text(label: (id: string) => string) {
-    return fill(this.step.text, label);
+  // The instruction, in the words for a touch screen where they differ.
+  text(label: (id: string) => string, touch = false) {
+    return fill((touch && this.step.touch) || this.step.text, label);
   }
   // The heading: section and step count.
   heading() {

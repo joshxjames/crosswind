@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+// Each test walks every house of the walled town (~400): seconds of work,
+// longer when the whole suite runs at once.
+vi.setConfig({ testTimeout: 30_000 });
 import {
   bounds,
   gripBelow,

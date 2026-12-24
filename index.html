@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
+    />
     <link rel="icon" href="data:," />
     <title>Crosswind · Yard 01</title>
     <style>
@@ -867,6 +870,267 @@
           grid-template-columns: repeat(2, 1fr);
         }
       }
+      /* Touch controls (src/touch.ts) on phones and tablets. --u scales
+         them with the screen: about 0.9 on a phone held sideways, 1.25 on
+         a large iPad. */
+      #touch {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        --u: 1;
+      }
+      #touch[hidden],
+      #touch [hidden] {
+        display: none;
+      }
+      #touch .stick {
+        position: absolute;
+        border-radius: 50%;
+        background: #10233566;
+        border: 2px solid #7aefdd88;
+        pointer-events: none;
+      }
+      #touch .stick.move {
+        width: calc(120px * var(--u));
+        height: calc(120px * var(--u));
+        transform: translate(-50%, -50%);
+      }
+      #touch .knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: calc(52px * var(--u));
+        height: calc(52px * var(--u));
+        margin: calc(-26px * var(--u)) 0 0 calc(-26px * var(--u));
+        border-radius: 50%;
+        background: #7aefddaa;
+      }
+      #touch .stick.attack {
+        width: calc(112px * var(--u));
+        height: calc(112px * var(--u));
+        transform: translate(50%, 50%);
+        background: #ff763f40;
+        border-color: #ff763f;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      #touch .stick.attack .knob {
+        width: calc(74px * var(--u));
+        height: calc(74px * var(--u));
+        margin: calc(-37px * var(--u)) 0 0 calc(-37px * var(--u));
+        display: grid;
+        place-items: center;
+        background: #ff763fcc;
+        color: #102335;
+        font: bold calc(11px * var(--u)) monospace;
+        text-transform: uppercase;
+      }
+      #touch .stick.attack.on {
+        background: #ff763f99;
+      }
+      #touch .pad {
+        position: absolute;
+        width: calc(50px * var(--u));
+        height: calc(50px * var(--u));
+        margin: 0;
+        padding: 0;
+        transform: translate(50%, 50%);
+        border-radius: 50%;
+        background: #102335cc;
+        border: 2px solid #7aefdd99;
+        color: #e9f1f5;
+        font: bold calc(10px * var(--u)) / 1.05 monospace;
+        white-space: pre-line;
+        touch-action: none;
+      }
+      #touch .pad.far {
+        width: calc(44px * var(--u));
+        height: calc(44px * var(--u));
+        border-color: #ffcf7099;
+      }
+      #touch .pad:hover {
+        background: #102335cc;
+        color: #e9f1f5;
+      }
+      #touch .pad.on {
+        background: #7aefdd;
+        color: #102335;
+      }
+      #touch .topbar {
+        position: absolute;
+        top: max(6px, env(safe-area-inset-top));
+        left: max(6px, env(safe-area-inset-left));
+        display: flex;
+        gap: 5px;
+      }
+      #touch .pad.top {
+        position: static;
+        transform: none;
+        width: auto;
+        height: calc(30px * var(--u));
+        padding: 0 calc(9px * var(--u));
+        border-radius: 6px;
+      }
+      #touch .pad.skip {
+        border-color: #ffcf70;
+        color: #ffcf70;
+      }
+      /* The HUD on a touch screen: small, out of the thumbs' way. The menus
+         move to a row along the top left, the status to under it, the map
+         to the top right and the weapon bar to the bottom middle. */
+      .touch header,
+      .touch #tabHint,
+      .touch footer,
+      .touch #resources,
+      .touch #rank {
+        display: none !important;
+      }
+      .touch aside {
+        top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+        bottom: auto;
+        left: max(6px, env(safe-area-inset-left));
+        padding: 6px 9px;
+        font-size: 9px;
+        width: 150px;
+        max-width: 170px;
+      }
+      .touch .bar {
+        grid-template-columns: 46px 1fr 24px;
+        gap: 5px;
+        margin-top: 3px;
+        font-size: 9px;
+      }
+      .touch progress {
+        height: 6px;
+        margin-top: 3px;
+      }
+      .touch #intel,
+      .touch #guide {
+        left: max(6px, env(safe-area-inset-left));
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+      .touch #intel {
+        top: calc(max(6px, env(safe-area-inset-top)) + 104px);
+      }
+      .touch #guide {
+        top: calc(max(6px, env(safe-area-inset-top)) + 132px);
+      }
+      .touch #minimap {
+        top: max(6px, env(safe-area-inset-top));
+        right: max(6px, env(safe-area-inset-right));
+        width: 92px;
+        height: 92px;
+      }
+      /* Mission and tutorial text: the top band between the status and the
+         map, clear of the buttons round the attack stick. */
+      .touch aside output {
+        display: none;
+      }
+      .touch #tracker,
+      .touch #lesson {
+        top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+        right: auto;
+        left: calc(max(6px, env(safe-area-inset-left)) + 184px);
+        max-width: min(340px, calc(100vw - 300px));
+        padding: 6px 10px;
+        font-size: 10px;
+        line-height: 1.5;
+      }
+      .touch #toasts {
+        top: 18%;
+        font-size: 11px;
+      }
+      .touch #prompt {
+        bottom: 42%;
+        font-size: 11px;
+        padding: 6px 10px;
+      }
+      .touch #prompt.takedown {
+        font-size: 13px;
+      }
+      .touch article {
+        z-index: 5;
+        top: auto;
+        bottom: max(6px, env(safe-area-inset-bottom));
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        font-size: 10px;
+      }
+      .touch nav {
+        justify-content: center;
+      }
+      .touch nav span,
+      .touch strong,
+      .touch em {
+        padding: 5px 7px;
+      }
+      .touch #builder {
+        top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+        bottom: auto;
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 10px;
+      }
+      .touch #banner {
+        font-size: 16px;
+      }
+      /* A phone held upright: the map drops under the button row, the
+         mission and tutorial text spans the width under the status, and
+         the weapon bar stands on the left edge, clear of the button ring. */
+      @media (orientation: portrait) {
+        .touch #minimap {
+          top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+          width: 84px;
+          height: 84px;
+        }
+        .touch #tracker,
+        .touch #lesson {
+          top: calc(max(6px, env(safe-area-inset-top)) + 84px);
+          left: max(6px, env(safe-area-inset-left));
+          max-width: calc(100vw - 104px);
+        }
+        .touch article {
+          top: 46%;
+          bottom: auto;
+          left: max(6px, env(safe-area-inset-left));
+          transform: none;
+          text-align: left;
+          font-size: 9px;
+        }
+        .touch article strong {
+          display: none;
+        }
+        .touch nav {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      } /* Small screens with a mouse or keyboard get a smaller HUD too. */
+      @media (max-width: 900px), (max-height: 520px) {
+        aside {
+          padding: 8px 11px;
+          font-size: 10px;
+        }
+        #resources {
+          font-size: 9px;
+        }
+        #minimap {
+          width: 110px;
+          height: 110px;
+        }
+        #tracker,
+        #lesson {
+          top: calc(3% + 120px);
+          font-size: 10px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1055,6 +1319,7 @@
       </div>
     </section>
     <div id="lesson" hidden></div>
+    <div id="touch" hidden></div>
     <div id="tabHint" hidden></div>
     <footer hidden>
       I PACK | G COLLECT | Y HEAL | Z BUILD | B RANGE | 1-4 EQUIP | LMB ATTACK |

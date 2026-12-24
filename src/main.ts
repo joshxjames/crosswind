@@ -55,6 +55,7 @@ import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
 import { challengeVisuals } from "./challengeVisuals";
 import { exit as gateExit, isChallenge } from "./challenges";
 import { regionEnd } from "./regionEnd";
+import { touchControls, touchScreen } from "./touch";
 import { Tutorial, resumeAt, steps as lessons } from "./tutorial";
 import {
   equip as lessonGear,
@@ -490,11 +491,13 @@ async function launch() {
     previous = performance.now();
     cursor = -1;
     pushX = pushY = 0;
-    try {
-      canvas.requestPointerLock()?.catch(unlocked);
-    } catch {
-      unlocked();
-    }
+    if (touch) unlocked();
+    else
+      try {
+        canvas.requestPointerLock()?.catch(unlocked);
+      } catch {
+        unlocked();
+      }
   }
   // Embedded previews and some browsers refuse pointer lock. The mouse still
   // turns the camera from its movement, and a later click on the canvas
@@ -502,7 +505,8 @@ async function launch() {
   function unlocked() {
     if (document.pointerLockElement || freeLook) return;
     freeLook = true;
-    if (active)
+    // A touch screen looks with the sticks; there is no mouse to capture.
+    if (active && !touch)
       combat.notify("Mouse not captured - click the game to capture it");
   }
   function choose(mode: Mode) {
@@ -579,6 +583,20 @@ async function launch() {
     if (skipped || !was) return free("city");
     audio.play({ name: "complete" });
     announce("Tutorial complete\nThe city is yours", 5);
+  }
+  // Enter, or Skip on a touch screen, moves past a tutorial step. Skipping
+  // a walk puts the player where it led.
+  function skipLesson() {
+    if (!tutor) return;
+    const goal = tutor.praise ? undefined : tutor.step.goal;
+    if (goal) {
+      const y = goal.y ?? 0;
+      Object.assign(p, { x: goal.x, y, z: goal.z, vx: 0, vy: 0, vz: 0 });
+      p.grounded = y < 0.05;
+      p.tr = traversal();
+      if (goal.yaw !== undefined) yaw = p.facing = goal.yaw;
+    }
+    lesson(tutor.next());
   }
   function lesson(step: ReturnType<Tutorial["next"]>) {
     if (!tutor) return;
@@ -953,16 +971,7 @@ async function launch() {
     // Enter skips a tutorial step, unless it is bound to an action.
     if (code === "Enter" && tutor && !hits.length) {
       e.preventDefault();
-      // Skipping a walk puts the player where it led.
-      const goal = tutor.praise ? undefined : tutor.step.goal;
-      if (goal) {
-        const y = goal.y ?? 0;
-        Object.assign(p, { x: goal.x, y, z: goal.z, vx: 0, vy: 0, vz: 0 });
-        p.grounded = y < 0.05;
-        p.tr = traversal();
-        if (goal.yaw !== undefined) yaw = p.facing = goal.yaw;
-      }
-      return lesson(tutor.next());
+      return skipLesson();
     }
     // Bound keys must not also scroll the page or move the focus.
     if (hits.length && !mouse) e.preventDefault();
@@ -1123,6 +1132,25 @@ async function launch() {
     yaw += dx;
     pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch + dy));
   }
+  // Phones and tablets: sticks and buttons on screen (src/touch.ts) send
+  // the same tokens the keys do.
+  const touch = touchScreen()
+    ? touchControls(document.querySelector<HTMLElement>("#touch")!, {
+        press: (token) => press(token, false),
+        release: (token) => {
+          keys.delete(token);
+        },
+        look,
+        sensitivity: () => Number(sensitivity.value),
+        skip: () => {
+          if (active && tutor) skipLesson();
+        },
+      })
+    : undefined;
+  document.documentElement.classList.toggle("touch", !!touch);
+  // What the tutorial calls an action: its touch control on a touch screen.
+  const actionLabel = (id: string) =>
+    (touch && touch.label(id)) || keymap.label(id);
   window.onpointermove = (e) => {
     buttons(e);
     if (!active) return;
@@ -1320,6 +1348,8 @@ async function launch() {
         stride,
         taps.size ? new Set([...keys, ...taps]) : keys,
       );
+      // The touch stick's push sets the pace (src/touchStick.ts).
+      for (const t of touch?.extras() ?? []) input.add(t);
       const before = p.respawns,
         airborne = !p.grounded && !p.tr.swim && !p.tr.grip && !p.tr.ride;
       stepMovers(p);
@@ -1480,7 +1510,8 @@ async function launch() {
     // of play and through the tutorial a line says so.
     if (active) played += elapsed;
     foot.hidden = !active || !keys.has("Controls");
-    drawLesson(tutor, active && pack.root.hidden, (id) => keymap.label(id), p);
+    drawLesson(tutor, active && pack.root.hidden, actionLabel, p, !!touch);
+    touch?.update(active && pack.root.hidden && career.root.hidden, !!tutor);
     tabHint.hidden =
       !active || !foot.hidden || !pack.root.hidden || !(tutor || played < 60);
     if (!tabHint.hidden) {

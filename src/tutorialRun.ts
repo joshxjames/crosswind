@@ -95,21 +95,25 @@ export function lessonPanel(root: HTMLElement) {
     visible: boolean,
     label: (id: string) => string,
     at?: { x: number; z: number },
+    touch = false,
   ) => {
     root.hidden = !visible || !t;
     if (!t || root.hidden) return;
     const s = t.step,
       { reps, times } = t.count;
-    let body = t.text(label);
+    let body = t.text(label, touch);
     if (t.praise) body = "\u2713  Done!  " + body;
     else if (times > 1) body += "  (" + reps + "/" + times + ")";
     else if (s.goal && at)
       body +=
         "  " + Math.round(Math.hypot(s.goal.x - at.x, s.goal.z - at.z)) + " m";
+    // A touch screen has a Skip button instead of the footer.
     const text = [
       t.heading(),
       body,
-      "Enter  Skip step   /   " + label("reset") + "  Restart here",
+      ...(touch
+        ? []
+        : ["Enter  Skip step   /   " + label("reset") + "  Restart here"]),
     ].join("\n");
     if (text !== shown) root.textContent = shown = text;
     root.classList.toggle("praised", t.praise > 0);

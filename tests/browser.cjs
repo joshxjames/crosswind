@@ -907,6 +907,41 @@ async function run() {
     assert.match(await text("#lesson"), /range\.\s+\d+ m/);
     await page.keyboard.press("Enter");
     await lesson("Press Left mouse to draw it");
+    // On a touch screen the sticks and buttons stand in for the keys: the
+    // attack stick draws the sword and the Sheathe button puts it away,
+    // and the tutorial names them.
+    await page.goto(home + "?touch=1&lesson=draw");
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    await lesson("Press the attack stick to draw it");
+    assert.ok(await page.locator("#touch").isVisible());
+    assert.equal(await page.locator("footer").isVisible(), false);
+    const thumb = (selector, ms) =>
+      page.evaluate(
+        async ([s, t]) => {
+          const e = document.querySelector(s),
+            b = e.getBoundingClientRect();
+          const send = (type) =>
+            e.dispatchEvent(
+              new PointerEvent(type, {
+                pointerId: 7,
+                pointerType: "touch",
+                clientX: b.x + b.width / 2,
+                clientY: b.y + b.height / 2,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          send("pointerdown");
+          await new Promise((r) => setTimeout(r, t));
+          send("pointerup");
+        },
+        [selector, ms],
+      );
+    await thumb("#touch .stick.attack", 150);
+    await lesson("Done!");
+    await lesson("Press Sheathe to put it away");
+    await thumb('#touch [data-touch="sheathe"]', 100);
+    await lesson("Done!");
     console.log("Tutorial, skipping, stations and the controls bar passed");
     await page.goto(home + "?dev");
     await page.locator("#loading").waitFor({ state: "hidden" });

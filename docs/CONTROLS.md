@@ -269,3 +269,14 @@ F4 opens the developer panel and pauses the game. F4 or Escape returns.
 Changes made in developer mode are saved like any other play, including into a mission checkpoint.
 
 F3 shows the telemetry panel in every build. Alongside frame timings it shows physics ticks this frame, the movement state, velocity, the traversal actions in reach, entity counts, every patrol character's state and alert, and in build mode whether the placement is valid.
+
+# Phones and tablets
+
+On a touch screen (a phone or iPad; `?touch` forces it on, `?touch=0` off) the game draws its own controls:
+
+- **Move**: put a thumb down anywhere on the left of the screen and push. A light push walks, most of the way runs, right to the edge sprints.
+- **Attack stick** (bottom right): press to attack, hold to draw the bow, drag to aim, let go to loose. A drag anywhere else on the right looks round.
+- **Round the attack stick**: Jump, Climb (hold, as E; also talks at a shop counter), Crouch (tap on, tap off), Block (hold), Roll, Heavy, Takedown, Use (collect or take up a challenge) and Bomb.
+- **Along the top**: Pause, Map, Pack, Sheathe, Heal, Build, and Skip during the tutorial. Tap a slot on the weapon bar to take up that weapon.
+
+The HUD shrinks to the status bars at the top left, the map at the top right and the weapon bar at the bottom (on the left edge when the phone is upright). The tutorial names the touch controls instead of keys.
