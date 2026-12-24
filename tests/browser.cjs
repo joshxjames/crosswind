@@ -882,18 +882,31 @@ async function run() {
     assert.equal(await page.locator("#dev").count(), 0);
     assert.doesNotMatch(await text("header"), /DEV/);
     // A tutorial station hands over its gear and reads the simulation:
-    // the bow lesson finishes on an arrow loosed.
+    // the bow lesson counts three arrows loosed, shows Done for a moment,
+    // then moves on.
     await page.goto(home + "?lesson=bow");
     await page.locator("#loading").waitFor({ state: "hidden" });
     await lesson("Press 4 for the bow");
+    await lesson("(0/3)");
     await page.keyboard.press("4");
     await page.waitForFunction(() =>
       document.querySelector("strong").textContent.startsWith("Bow"),
     );
-    await page.waitForTimeout(250);
-    await page.mouse.down();
-    await page.mouse.up();
+    for (let shot = 1; shot <= 3; shot++) {
+      await page.waitForTimeout(900);
+      await page.mouse.down();
+      await page.mouse.up();
+      await lesson(shot < 3 ? "(" + shot + "/3)" : "Done!");
+    }
     await lesson("Hold a full draw");
+    // Between stations the player walks to a marker; Enter skips the walk
+    // and puts them there.
+    await page.goto(home + "?lesson=toRange");
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    await lesson("Follow the marker to the combat range.");
+    assert.match(await text("#lesson"), /range\.\s+\d+ m/);
+    await page.keyboard.press("Enter");
+    await lesson("Press Left mouse to draw it");
     console.log("Tutorial, skipping, stations and the controls bar passed");
     await page.goto(home + "?dev");
     await page.locator("#loading").waitFor({ state: "hidden" });

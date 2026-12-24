@@ -56,7 +56,13 @@ import { challengeVisuals } from "./challengeVisuals";
 import { exit as gateExit, isChallenge } from "./challenges";
 import { regionEnd } from "./regionEnd";
 import { Tutorial, resumeAt, steps as lessons } from "./tutorial";
-import { equip as lessonGear, lessonPanel, observe, seat } from "./tutorialRun";
+import {
+  equip as lessonGear,
+  lessonMarks,
+  lessonPanel,
+  observe,
+  seat,
+} from "./tutorialRun";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
 const hud = document.querySelector("aside")!;
@@ -527,14 +533,31 @@ async function launch() {
     reset();
     play();
   }
-  // The guided tutorial: each station is its practice area, reset, with the
-  // player put where the step can be done (src/tutorialRun.ts seat).
+  // The guided tutorial is one walk through the grounds. Starting or
+  // restarting it resets the area it has reached and puts the player at
+  // the station there (src/tutorialRun.ts seat); moving on never does.
   function stage() {
     if (!tutor) return;
     staging = true;
-    choose(tutor.station.mode);
+    choose(tutor.area);
     staging = false;
     reset();
+  }
+  // Walking into a practice area sets it up round the player, who stays
+  // where they are: the stealth yard's guards, build mode, the city's people.
+  function enterArea(mode: Mode) {
+    staging = true;
+    choose(mode);
+    staging = false;
+    combat.build.active = mode === "workshop";
+    if (mode === "workshop") combat.pack.give(ids.bomb, 3);
+    combat.patrol =
+      mode === "stealth"
+        ? new Patrol(combat, false, true)
+        : mode === "city"
+          ? new Patrol(combat, true).populate(districtSpawn)
+          : undefined;
+    survey = new Survey();
   }
   function remember(done = !!vault.save.tutorial?.done) {
     vault.save.tutorial = { done, step: tutor && !done ? tutor.step.id : "" };
@@ -558,13 +581,15 @@ async function launch() {
     announce("Tutorial complete\nThe city is yours", 5);
   }
   function lesson(step: ReturnType<Tutorial["next"]>) {
-    if (!tutor || !step.advanced) return;
+    if (!tutor) return;
+    // The chime when a step is done; the next follows after a moment.
+    if (step.finished) audio.play({ name: "objective" });
+    if (!step.advanced) return;
     if (step.done) return graduate(false);
-    audio.play({ name: "objective" });
-    if (step.restage) {
-      stage();
-      announce(tutor.step.section, 2.5);
-    } else lessonGear(combat, tutor.step.gear);
+    const was = tutor.list[tutor.index - 1]?.section;
+    if (step.enter) enterArea(step.enter);
+    if (tutor.step.section !== was) announce(tutor.step.section, 2.5);
+    lessonGear(combat, tutor.step.gear);
     remember();
   }
   function checkpoint() {
@@ -928,6 +953,15 @@ async function launch() {
     // Enter skips a tutorial step, unless it is bound to an action.
     if (code === "Enter" && tutor && !hits.length) {
       e.preventDefault();
+      // Skipping a walk puts the player where it led.
+      const goal = tutor.praise ? undefined : tutor.step.goal;
+      if (goal) {
+        const y = goal.y ?? 0;
+        Object.assign(p, { x: goal.x, y, z: goal.z, vx: 0, vy: 0, vz: 0 });
+        p.grounded = y < 0.05;
+        p.tr = traversal();
+        if (goal.yaw !== undefined) yaw = p.facing = goal.yaw;
+      }
       return lesson(tutor.next());
     }
     // Bound keys must not also scroll the page or move the focus.
@@ -1392,8 +1426,6 @@ async function launch() {
           observe(p, combat, yaw, pitch, input, events, expanded),
         );
         lesson(step);
-        // A new station resets the area: this tick's input is stale.
-        if (step.restage) break;
       }
       taps.clear();
       jump = false;
@@ -1448,7 +1480,7 @@ async function launch() {
     // of play and through the tutorial a line says so.
     if (active) played += elapsed;
     foot.hidden = !active || !keys.has("Controls");
-    drawLesson(tutor, active && pack.root.hidden, (id) => keymap.label(id));
+    drawLesson(tutor, active && pack.root.hidden, (id) => keymap.label(id), p);
     tabHint.hidden =
       !active || !foot.hidden || !pack.root.hidden || !(tutor || played < 60);
     if (!tabHint.hidden) {
@@ -1529,12 +1561,13 @@ async function launch() {
       debugCount = 0;
     }
     profiler.end("hud");
+    // Through the tutorial its walk markers stand in for the challenges.
     drawDeeds(
-      cityStart,
+      cityStart || !!tutor,
       eye,
-      offered(profile()),
-      deeds.marks(tracker),
-      gateOpen(profile()).open ? gateExit() : undefined,
+      tutor ? [] : offered(profile()),
+      tutor ? lessonMarks(tutor) : deeds.marks(tracker),
+      !tutor && gateOpen(profile()).open ? gateExit() : undefined,
       now / 1000,
     );
     view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
@@ -1591,7 +1624,10 @@ async function launch() {
       );
       if (goal?.on === "reach")
         blips.push({ x: goal.x, z: goal.z, colour: "#ffcf70", edge: true });
-      if (cityStart) blips.push(...deeds.blips(p, tracker));
+      // The tutorial's next station, held on the rim when out of range.
+      for (const m of lessonMarks(tutor))
+        blips.push({ x: m.x, z: m.z, colour: "#ffcf70", edge: true });
+      if (cityStart && !tutor) blips.push(...deeds.blips(p, tracker));
     }
     drawMini(mapped, p, yaw, blips);
     reticle.hidden =

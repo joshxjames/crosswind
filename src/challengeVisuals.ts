@@ -92,11 +92,11 @@ export function challengeVisuals() {
       const beam = still(
         MeshBuilder.CreateCylinder(
           "objective beam",
-          { height: 6, diameter: 0.5, tessellation: 10 },
+          { height: 9, diameter: 0.7, tessellation: 12 },
           s,
         ),
       );
-      beam.material = paint("#ffcf70", 0.16);
+      beam.material = paint("#ffcf70", 0.32);
       const gem = still(
         MeshBuilder.CreatePolyhedron(
           "objective gem",
@@ -163,7 +163,7 @@ export function challengeVisuals() {
       s.gem.setEnabled(m.actor);
       s.ring.position.set(m.x, m.y + 0.05, m.z);
       s.ring.scaling.set(pulse, 1, pulse);
-      s.beam.position.set(m.x, m.y + 3, m.z);
+      s.beam.position.set(m.x, m.y + 4.5, m.z);
       s.gem.position.set(m.x, m.y + 2.35 + Math.sin(t * 3) * 0.06, m.z);
       s.gem.rotation.y = t * 2;
       s.flames.forEach((f, k) => {

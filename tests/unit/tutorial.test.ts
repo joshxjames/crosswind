@@ -4,6 +4,9 @@ import {
   fill,
   look,
   parseTutorial,
+  praiseTicks,
+  settleTicks,
+  spots,
   resumeAt,
   steps,
   type Look,
@@ -19,6 +22,17 @@ function feed(t: Tutorial, l: Partial<Look>, ticks = 1) {
   return r;
 }
 
+// Feed a look until the step moves on (through its "Done" pause), up to a
+// limit, returning the ticks it took.
+function finish(t: Tutorial, l: Partial<Look>, limit = 2000) {
+  const from = t.index;
+  for (let i = 1; i <= limit; i++) {
+    t.tick(look(l));
+    if (t.index !== from || t.finished) return i;
+  }
+  return Infinity;
+}
+
 describe("tutorial steps", () => {
   it("has unique ids and names only real actions", () => {
     expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
@@ -26,10 +40,6 @@ describe("tutorial steps", () => {
     for (const s of steps)
       for (const [, id] of s.text.matchAll(/\{(\w+)\}/g))
         expect(ids.has(id), s.id + " names " + id).toBe(true);
-  });
-  it("starts at a station and ends in the city", () => {
-    expect(steps[0].station).toBeDefined();
-    expect(new Tutorial(steps.length - 1).station.mode).toBe("city");
   });
   it("never teaches the blink", () => {
     for (const s of steps)
@@ -71,104 +81,179 @@ describe("tutorial steps", () => {
     expect(seen.every((i) => i >= 0)).toBe(true);
     expect([...seen].sort((a, b) => a - b)).toEqual(seen);
   });
+  it("is one walk through the grounds into the city", () => {
+    // Stations are reached by walking to them, in order, and the last walk
+    // ends in the city.
+    const walks = steps.filter((s) => s.goal).map((s) => s.goal);
+    expect(walks).toEqual([
+      spots.vault,
+      spots.climb,
+      spots.swing,
+      spots.beam,
+      spots.range,
+      spots.stealth,
+      spots.workshop,
+      spots.city,
+    ]);
+    expect(steps.at(-1)!.goal).toBe(spots.city);
+    // Areas are set up as the walk enters them.
+    expect(steps[at("hide")].enter).toBe("stealth");
+    expect(steps[at("place")].enter).toBe("workshop");
+    expect(steps[at("map")].enter).toBe("city");
+    expect(new Tutorial(at("bow")).area).toBe("yard");
+    expect(new Tutorial(at("takedown")).area).toBe("stealth");
+  });
 });
 
 describe("tutorial progress", () => {
-  it("looks and walks before running", () => {
+  it("needs practice, then shows Done for a moment before moving on", () => {
     const t = new Tutorial();
     expect(t.step.id).toBe("look");
-    // Turning the view finishes the first step; a jump in the view (a
-    // teleport) does not count.
+    // A jump in the view (a teleport) is not looking round.
     feed(t, { yaw: 3 });
+    let yaw = 3;
+    for (let i = 0; i < 20; i++) feed(t, { yaw: (yaw += 0.1) });
     expect(t.step.id).toBe("look");
-    let yaw = 3,
-      r;
-    for (let i = 0; i < 20 && t.step.id === "look"; i++)
+    let r;
+    for (let i = 0; i < 60 && !t.praise; i++)
       r = feed(t, { yaw: (yaw += 0.1) });
-    expect(r?.advanced).toBe(true);
+    expect(r?.finished).toBe(true);
+    // Still on the step, showing Done, until the pause runs out.
+    expect(t.step.id).toBe("look");
+    expect(t.praise).toBe(praiseTicks);
+    feed(t, {}, praiseTicks - 1);
+    expect(t.step.id).toBe("look");
+    expect(feed(t, {}).advanced).toBe(true);
     expect(t.step.id).toBe("walk");
-    for (let z = 0; z <= 5; z += 0.1) feed(t, { z, state: "Walk" });
-    expect(t.step.id).toBe("run");
+    for (let z = 0; z <= 9; z += 0.1) feed(t, { z, state: "Walk" });
+    expect(t.praise).toBe(0);
+    expect(finish(t, { z: 9, state: "Walk" })).toBe(Infinity);
+    for (let z = 9; z <= 11; z += 0.1) feed(t, { z, state: "Walk" });
+    expect(t.praise).toBeGreaterThan(0);
+  });
+  it("does not pass a step the moment it appears", () => {
+    // Already crouched when the step begins: it still waits a moment.
+    const t = new Tutorial(at("crouch"));
+    feed(t, { state: "Crouch" }, settleTicks - 1);
+    expect(t.praise).toBe(0);
+    feed(t, { state: "Crouch" });
+    expect(t.praise).toBe(praiseTicks);
   });
   it("needs time running and sprinting", () => {
     const t = new Tutorial(at("run"));
-    feed(t, { state: "Run" }, 39);
-    expect(t.step.id).toBe("run");
-    feed(t, { state: "Run" });
+    feed(t, { state: "Run" }, 149);
+    expect(t.praise).toBe(0);
+    expect(finish(t, { state: "Run" })).toBe(1 + praiseTicks);
     expect(t.step.id).toBe("sprint");
-    feed(t, { state: "Sprint" }, 40);
+    expect(finish(t, { state: "Sprint" })).toBe(120 + praiseTicks);
     expect(t.step.id).toBe("jump");
   });
-  it("moves to a new station when one begins", () => {
+  it("counts repeated tries afresh each time", () => {
     const t = new Tutorial(at("jump"));
-    const r = feed(t, { state: "Jump" });
-    expect(r).toEqual({ advanced: true, restage: true, done: false });
+    // One long jump is one jump.
+    feed(t, { state: "Jump" }, 200);
+    expect(t.count).toEqual({ reps: 1, times: 3 });
+    feed(t, { state: "Idle" });
+    feed(t, { state: "Jump" });
+    feed(t, { state: "Idle" });
+    expect(t.praise).toBe(0);
+    feed(t, { state: "Jump" });
+    expect(t.praise).toBe(praiseTicks);
+  });
+  it("walks to the next station instead of moving the player", () => {
+    const t = new Tutorial(at("jump"));
+    for (let i = 0; i < 3; i++) {
+      feed(t, { state: "Jump" });
+      feed(t, { state: "Idle" });
+    }
+    finish(t, {});
+    expect(t.step.id).toBe("toVault");
+    // Nowhere near: the step waits. Arriving moves straight on.
+    expect(finish(t, { x: 0, z: 0 }, 300)).toBe(Infinity);
+    const r = feed(t, { x: spots.vault.x + 0.5, z: spots.vault.z });
+    expect(r).toMatchObject({ finished: true, advanced: true });
     expect(t.step.id).toBe("vault");
-    expect(t.station.at).toBeDefined();
+    // A restart here puts the player back at the low wall.
+    expect(t.station.at).toBe(spots.vault);
+  });
+  it("needs the player up on the block for the beam", () => {
+    const t = new Tutorial(at("toBeam"));
+    const { x, z } = spots.beam;
+    expect(finish(t, { x, z, y: 0 }, 100)).toBe(Infinity);
+    feed(t, { x, z, y: 3.62 });
+    expect(t.step.id).toBe("balance");
   });
   it("counts a climb that goes straight into the mantle", () => {
     const t = new Tutorial(at("climb"));
-    feed(t, { state: "Mantle" });
+    finish(t, { state: "Mantle" });
     expect(t.step.id).toBe("mantle");
     // Standing on top finishes the mantle step even without seeing it.
-    feed(t, { state: "Idle", y: 4, grounded: true });
-    expect(t.step.id).toBe("swing");
+    finish(t, { state: "Idle", y: 4, grounded: true });
+    expect(t.step.id).toBe("toSwing");
   });
   it("draws and sheathes only with the key", () => {
     const t = new Tutorial(at("draw"));
-    feed(t, { armed: true, slot: 2 });
-    expect(t.step.id).toBe("draw");
-    feed(t, { armed: true, slot: 1 });
+    expect(finish(t, { armed: true, slot: 2 }, 200)).toBe(Infinity);
+    finish(t, { armed: true, slot: 1 });
     expect(t.step.id).toBe("sheathe");
     // Put away by itself is not the lesson.
-    feed(t, { armed: false });
-    expect(t.step.id).toBe("sheathe");
+    expect(finish(t, { armed: false }, 200)).toBe(Infinity);
     feed(t, { armed: true, keys: new Set(["Sheathe"]) });
-    feed(t, { armed: false });
+    finish(t, { armed: false });
     expect(t.step.id).toBe("combo");
   });
   it("reads combat notices", () => {
     const t = new Tutorial(at("combo"));
-    feed(t, { slot: 1, notes: ["Combo 2"] });
-    expect(t.step.id).toBe("combo");
-    feed(t, { slot: 1, notes: ["Combo 3"] });
+    expect(finish(t, { slot: 1, notes: ["Combo 2"] }, 200)).toBe(Infinity);
+    finish(t, { slot: 1, notes: ["Combo 3"] });
     expect(t.step.id).toBe("heavy");
     feed(t, { notes: ["Heavy strike"] });
+    feed(t, {});
+    finish(t, { notes: ["Heavy strike"] });
     expect(t.step.id).toBe("guard");
-    feed(t, { notes: ["Parried Melee  /  riposte!"] });
+    finish(t, { notes: ["Parried Melee  /  riposte!"] });
     expect(t.step.id).toBe("dagger");
   });
   it("teaches the bow, its strain and pulling arrows", () => {
     const t = new Tutorial(at("bow"));
     expect(t.step.gear?.own).toContain(3);
-    feed(t, { slot: 3, flying: 1 });
+    for (let i = 0; i < 3; i++) {
+      feed(t, { slot: 3, flying: 1 }, 30);
+      feed(t, { slot: 3, flying: 0 });
+    }
+    finish(t, { slot: 3 });
     expect(t.step.id).toBe("strain");
-    feed(t, { slot: 3, strain: 10 });
-    expect(t.step.id).toBe("strain");
-    feed(t, { slot: 3, strain: 40 });
+    expect(finish(t, { slot: 3, strain: 10 }, 200)).toBe(Infinity);
+    finish(t, { slot: 3, strain: 40 });
     expect(t.step.id).toBe("pull");
     feed(t, { notes: ["+1 Arrow"] });
+    feed(t, {});
+    finish(t, { notes: ["+1 Arrow"] });
     expect(t.step.id).toBe("bomb");
-    feed(t, { notes: ["Bomb lit  /  1 left"] });
+    finish(t, { notes: ["Bomb lit  /  1 left"] });
+    expect(t.step.id).toBe("toStealth");
+  });
+  it("enters the stealth yard on arrival and finishes the takedown on the event", () => {
+    const t = new Tutorial(at("toStealth"));
+    const r = feed(t, spots.stealth);
+    expect(r.enter).toBe("stealth");
     expect(t.step.id).toBe("hide");
-  });
-  it("finishes the takedown on the event", () => {
-    const t = new Tutorial(at("takedown"));
-    feed(t, { events: [{ type: "defeat", kind: "npc" }] });
+    finish(t, { concealed: true });
     expect(t.step.id).toBe("takedown");
-    const r = feed(t, {
-      events: [{ type: "takedown", method: "Assassinate" }],
-    });
-    expect(r.restage).toBe(true);
-    expect(t.station.mode).toBe("workshop");
+    expect(finish(t, { events: [{ type: "defeat", kind: "npc" }] }, 200)).toBe(
+      Infinity,
+    );
+    finish(t, { events: [{ type: "takedown", method: "Assassinate" }] });
+    expect(t.step.id).toBe("toWorkshop");
   });
-  it("waits on information steps and then ends", () => {
+  it("waits on information steps and ends on reaching the city", () => {
     const t = new Tutorial(at("missions"));
     feed(t, {}, 7 * 60 - 1);
     expect(t.step.id).toBe("missions");
     feed(t, {});
     expect(t.step.id).toBe("city");
-    const r = feed(t, {}, 5 * 60);
+    expect(finish(t, {}, 300)).toBe(Infinity);
+    const r = feed(t, spots.city);
     expect(r.done).toBe(true);
     expect(t.finished).toBe(true);
     expect(feed(t, {}).advanced).toBe(false);
@@ -182,10 +267,11 @@ describe("tutorial progress", () => {
     t.next();
     expect(t.step.id).toBe("bomb");
   });
-  it("keeps the station and its gear through the section", () => {
+  it("restarts at the station the walk reached, with its gear", () => {
     const t = new Tutorial(at("bow"));
     expect(t.stationed.id).toBe("draw");
-    expect(t.station.mode).toBe("range");
+    expect(t.station.at).toBe(spots.range);
+    expect(new Tutorial(0).station.at).toBeUndefined();
   });
 });
 
@@ -201,7 +287,7 @@ describe("tutorial text", () => {
     });
     expect(t.text((id) => moved.label(id))).toContain("hold Z + F");
     expect(fill("{attack}", (id) => map.label(id))).toBe("Left mouse");
-    expect(t.heading()).toMatch(/^TUTORIAL {2}7\/\d+ {2}\/ {2}PARKOUR$/);
+    expect(t.heading()).toMatch(/^TUTORIAL {2}\d+\/\d+ {2}\/ {2}PARKOUR$/);
   });
 });
 

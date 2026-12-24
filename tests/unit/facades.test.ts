@@ -48,7 +48,8 @@ beforeAll(() => {
     for (const k of Object.keys(totals) as (keyof typeof totals)[])
       totals[k] += stats[k];
   }
-});
+  // Fronting all ~400 houses of the walled town takes about 10 s.
+}, 60_000);
 afterAll(() => {
   solids.splice(before);
 });

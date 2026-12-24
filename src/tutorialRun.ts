@@ -57,42 +57,61 @@ export function equip(c: Combat, gear: Gear | undefined) {
   const short = (gear.bombs ?? 0) - c.pack.count(ids.bomb);
   if (short > 0) c.pack.give(ids.bomb, short);
 }
-// After the area has been reset for the current station: put the player
-// where it starts and hand over the gear of every step taken there so far.
+// After the area has been reset for a (re)start: put the player at the
+// station the walk had reached and hand back the gear of every step so far.
 // Returns the view to start with, when the station sets one.
 export function seat(t: Tutorial, p: Player, c: Combat) {
   t.again();
-  const s = t.station,
-    first = t.list.indexOf(t.stationed);
-  if (s.at) {
+  const s = t.station.at;
+  if (s) {
+    const y = s.y ?? 0;
     Object.assign(p, {
-      ...s.at,
+      x: s.x,
+      y,
+      z: s.z,
       vx: 0,
       vy: 0,
       vz: 0,
-      grounded: s.at.y < 0.05,
+      grounded: y < 0.05,
       facing: s.yaw ?? p.facing,
     });
     p.tr = traversal();
   }
-  for (let i = first; i <= t.index; i++) equip(c, t.list[i].gear);
-  return { yaw: s.yaw, pitch: s.pitch };
+  for (let i = 0; i <= t.index; i++) equip(c, t.list[i].gear);
+  return { yaw: s?.yaw, pitch: s?.pitch };
 }
-// The panel: the section and count, the instruction, and how to move on.
+// The marker for a walk step: a ring and a column of light at its spot,
+// drawn by the challenge markers (src/challengeVisuals.ts).
+export function lessonMarks(t: Tutorial | undefined) {
+  const g = t && !t.praise ? t.step.goal : undefined;
+  return g ? [{ x: g.x, y: g.y ?? 0, z: g.z, fire: false, actor: false }] : [];
+}
+// The panel: the section and count, the instruction with how far along it
+// is, and how to move on. "Done" for a moment once a step is finished.
 export function lessonPanel(root: HTMLElement) {
   let shown = "";
   return (
     t: Tutorial | undefined,
     visible: boolean,
     label: (id: string) => string,
+    at?: { x: number; z: number },
   ) => {
     root.hidden = !visible || !t;
     if (!t || root.hidden) return;
+    const s = t.step,
+      { reps, times } = t.count;
+    let body = t.text(label);
+    if (t.praise) body = "\u2713  Done!  " + body;
+    else if (times > 1) body += "  (" + reps + "/" + times + ")";
+    else if (s.goal && at)
+      body +=
+        "  " + Math.round(Math.hypot(s.goal.x - at.x, s.goal.z - at.z)) + " m";
     const text = [
       t.heading(),
-      t.text(label),
+      body,
       "Enter  Skip step   /   " + label("reset") + "  Restart here",
     ].join("\n");
     if (text !== shown) root.textContent = shown = text;
+    root.classList.toggle("praised", t.praise > 0);
   };
 }
