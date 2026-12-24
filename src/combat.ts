@@ -38,7 +38,13 @@ import {
   strained,
   stuckArrows,
 } from "./archery";
-import { StuckArrows } from "./stuckArrows";
+import {
+  StuckArrows,
+  bandOf,
+  pluckTuning,
+  type PluckBand,
+  type Stuck,
+} from "./stuckArrows";
 import { arrowCue, creak, twang, type ArrowStruck } from "./sound";
 import {
   bombRadius,
@@ -212,14 +218,42 @@ type Effect = { from: Point; to: Point; life: number; arrow?: boolean };
 // A black powder bomb: it bounces and rolls until its fuse burns down
 // (src/bombThrow.ts).
 export type Bomb = BombBody & { fuse: number };
-// One lit in the hand: the fuse left, the ticks it has been held drawn
-// back, and whether the throw is under way.
-export type LitBomb = { fuse: number; held: number; throwing: boolean };
-// Ticks a lit fuse burns before the bomb goes off, from when it is lit.
+// One in the hand: the ticks of the lighting so far (the key's tick the
+// first; the fuse catches at bombTuning.catchTick), the fuse left, the
+// ticks it has been held drawn back since it caught, and whether the
+// throw is under way.
+export type LitBomb = {
+  light: number;
+  fuse: number;
+  held: number;
+  throwing: boolean;
+};
+// Whether the fuse of the bomb in the hand has caught.
+export const burning = (l?: LitBomb) => !!l && l.light >= bombTuning.catchTick;
+// An arrow being pulled out: the ticks of it so far, the arrow, where the
+// hand closes on its shaft (in the world, followed as what it is in
+// moves), and how high that is: stooping, at the chest or reaching up.
+export type Pluck = {
+  tick: number;
+  s: Stuck;
+  grip: Point;
+  band: PluckBand;
+};
+// Ticks a lit fuse burns before the bomb goes off, from when it catches.
 export const fuseTicks = 180;
 export { bombRadius };
-// The keys a bomb in the hand blocks.
+// The keys a bomb in the hand blocks, and those pulling an arrow blocks
+// as well: the hands are taken, the weapon and the pack wait.
 const busyHand = ["Fire", "KeyH", "Aim"];
+const busyPluck = [
+  ...busyHand,
+  "KeyG",
+  "KeyK",
+  "KeyY",
+  "KeyJ",
+  "KeyN",
+  "Sheathe",
+];
 type Blast = Point & { radius: number; power: number; life: number };
 function plus(a: Point, d: Point, k: number) {
   return { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k };
@@ -286,6 +320,12 @@ export const holsterTuning = {
 };
 export class Combat {
   patrol?: Patrol;
+  // Black magic (src/spells.ts): the hex on the next blow, and the cast
+  // gesture's ticks for the figure.
+  magic?: {
+    empower(t: Target, amount: number, source?: Source): number;
+    gesture: number;
+  };
   pack = new Inventory();
   build = new Builder(this);
   slot = 1;
@@ -317,12 +357,16 @@ export class Combat {
     }),
   ];
   bombs: Bomb[] = [];
+  // Whether the player has been told bombs are bought on Shop Row.
+  toldShop = false;
   blasts: Blast[] = [];
   // A bomb lit in the hand, the ticks of the throw clip still to play, and
   // while winding up the path it would take thrown now and where it would
   // first land (drawn by src/bombArc.ts).
   lit?: LitBomb;
   lob = 0;
+  // An arrow being pulled out of where it struck.
+  pluck?: Pluck;
   arc: Point[] = [];
   landing?: Impact;
   // Weather modifiers on how well enemies see and hear. Neutral by default.
@@ -568,6 +612,7 @@ export class Combat {
     if (!t.hp) return;
     if (t.kind === "structure" && source)
       amount = Math.max(1, Math.round(amount * structureDamage[source]));
+    if (this.magic) amount = this.magic.empower(t, amount, source);
     t.hp = Math.max(0, t.hp - amount);
     // Dust where a built piece was struck, coloured by its material.
     if (t.kind === "structure" && this.build.chips.length < 32) {
@@ -1150,22 +1195,99 @@ export class Combat {
     );
     return this.cast(plus(eye, d, skip), d, Math.max(1, range - skip));
   }
-  // The bomb key lights a bomb in the hand and draws it back to throw.
-  // The fuse burns from now, so holding it cooks it.
+  // The collect key with nothing else to take reaches for the nearest
+  // stuck arrow in reach: the player turns to it and steps in, stooping to
+  // one low, reaching out or up to one higher, the hand closes on the
+  // shaft and tugs it out, and it is back in the quiver on the tug tick
+  // (pluckTuning, src/moves/pluck.ts). The feet stay put meanwhile.
+  private startPluck(p: Player, s: Stuck) {
+    const grip = this.stuck.grip(s);
+    this.pluck = { tick: 0, s, grip, band: bandOf(grip.y - p.y) };
+  }
+  private stepPluck(p: Player) {
+    const k = this.pluck!,
+      t = pluckTuning;
+    k.tick++;
+    p.vx = p.vz = 0;
+    if (k.tick <= t.tug) {
+      // Gone from under the hand, broken out or fallen with what it was
+      // in: the reach is let go.
+      if (!this.stuck.list.includes(k.s)) {
+        this.pluck = undefined;
+        return;
+      }
+      k.grip = this.stuck.grip(k.s);
+    }
+    if (k.tick <= t.step) {
+      // Turned so the right hand meets the shaft, and stepped in to it
+      // unless that would go into something.
+      const dx = k.grip.x - p.x,
+        dz = k.grip.z - p.z,
+        d = Math.hypot(dx, dz),
+        want = t.standoff[k.band],
+        left = t.step - k.tick + 1;
+      if (d > 0.05) {
+        const end = Math.min(d, Math.max(want, t.side + 0.05));
+        const aim = Math.atan2(dx, dz) - Math.asin(Math.min(0.9, t.side / end));
+        let turn = aim - p.facing;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        p.facing += turn / Math.max(1, left - 4);
+        const go = (d - end) / left;
+        if (go > 1e-4) {
+          const u = { x: dx / d, y: 0, z: dz / d },
+            waist = { x: p.x, y: p.y + 0.5, z: p.z };
+          if (!this.cast(waist, u, go + 0.32).body) {
+            p.x += u.x * go;
+            p.z += u.z * go;
+          }
+        }
+      }
+    }
+    if (k.tick === t.tug && this.stuck.take(k.s)) {
+      this.pack.give(ids.arrows, 1);
+      this.cue("collect", p);
+      this.notify("+1 Arrow");
+    }
+    if (k.tick >= t.ticks) this.pluck = undefined;
+  }
+  // Movement keys held while pulling an arrow: none but the crouch.
+  holdStill(keys: Set<string>) {
+    return this.pluck ? new Set([...keys].filter((k) => k === "KeyC")) : keys;
+  }
+  // The bomb key takes a bomb in the hand and lights it: the match goes
+  // to the fuse, and once it catches (bombTuning.catchTick) it is drawn
+  // back to throw. The fuse burns from the catch, so holding it cooks it.
   private lightBomb(p: Player) {
-    if (!this.pack.spend(ids.bomb)) {
-      this.notify("No bombs - craft them in the field pack");
+    if (this.pack.count(ids.bomb) < 1) {
+      // The first time, say where bombs are had.
+      this.notify(
+        this.toldShop
+          ? "No bombs"
+          : "No bombs - buy them at the smithy on Shop Row",
+      );
+      this.toldShop = true;
       return;
     }
-    this.lit = { fuse: fuseTicks, held: 0, throwing: false };
+    this.lit = { light: 0, fuse: fuseTicks, held: 0, throwing: false };
+    this.cue("equip", p, 0.4);
+  }
+  // The fuse catches: the bomb is spent from the pack then, and burns.
+  private caught(p: Player) {
+    if (!this.pack.spend(ids.bomb)) {
+      this.lit = undefined;
+      return false;
+    }
     this.cue("fuse", releasePoint(p, p.facing), 0.8);
     this.notify("Bomb lit  /  " + this.pack.count(ids.bomb) + " left");
+    return true;
   }
-  // A tick with a lit bomb in hand. Held, it stays drawn back, the player
-  // turned to the aim, and the arc it would take is predicted. Let go (or
-  // sprinting, or with a second of fuse left) the throw clip plays, after
-  // at least the shortest wind-up, and the bomb leaves the hand at the
-  // clip's release frame.
+  // A tick with a bomb in hand. Being lit, the match goes to the fuse; it
+  // catches on the lighting's catch tick and the arm goes back. Lit and
+  // held, it stays drawn back, the player turned to the aim, and the arc
+  // it would take is predicted. Let go (or sprinting, or with a second of
+  // fuse left) the throw clip plays, once the lighting is over and after
+  // at least the shortest wind-up from the catch, and the bomb leaves the
+  // hand at the clip's release frame.
   private holdBomb(
     p: Player,
     keys: Set<string>,
@@ -1175,15 +1297,20 @@ export class Combat {
   ) {
     const l = this.lit!,
       t = bombTuning;
-    l.fuse--;
     p.facing = yaw;
+    if (l.light < t.lightTicks) l.light++;
+    if (l.light < t.catchTick) return;
+    if (l.light === t.catchTick && !l.held && !this.caught(p)) return;
+    l.fuse--;
     if (l.fuse % 24 === 0) this.cue("fuse", releasePoint(p, yaw), 0.6);
     if (!l.throwing) {
       l.held++;
       const late = l.fuse <= t.autoThrow;
       if (
         late ||
-        (l.held >= t.minWindup && (!keys.has("KeyK") || p.state === "Sprint"))
+        (l.held >= t.minWindup &&
+          l.light >= t.lightTicks &&
+          (!keys.has("KeyK") || p.state === "Sprint"))
       ) {
         l.throwing = true;
         this.lob = t.throwTicks;
@@ -1279,8 +1406,14 @@ export class Combat {
     this.patrol?.hear(p, 4);
   }
   // Caught up in a climb, a roll or the like with a lit bomb in hand, it
-  // is let fall where the hand was.
+  // is let fall where the hand was. One not yet caught is put away.
   private dropBomb(p: Player) {
+    if (!burning(this.lit)) {
+      this.lit = undefined;
+      this.arc = [];
+      this.landing = undefined;
+      return;
+    }
     const at = releasePoint(p, p.facing);
     this.bombs.push({
       origin: {
@@ -1486,7 +1619,13 @@ export class Combat {
     // A lit bomb in the hand, or the throw of one, leaves no hand free to
     // strike, guard or draw a bow.
     const pressed = keys;
-    if (this.lit || this.lob)
+    if (this.pluck)
+      keys = new Set(
+        [...keys].filter(
+          (k) => !busyPluck.includes(k) && !k.startsWith("Digit"),
+        ),
+      );
+    else if (this.lit || this.lob)
       keys = new Set([...keys].filter((k) => !busyHand.includes(k)));
     const tap = (k: string) => keys.has(k) && !this.previous.has(k);
     for (const k of [
@@ -1563,6 +1702,7 @@ export class Combat {
       this.blows = [];
       this.drawNoise(p, held);
       if (this.lit) this.dropBomb(p);
+      this.pluck = undefined;
     } else {
       this.land(p, yaw);
       if (tap("KeyG")) {
@@ -1571,13 +1711,14 @@ export class Combat {
         for (const g of result.gained ?? [])
           this.events.push({ type: "collect", ...g });
         if (result.gained || result.slot !== undefined) this.cue("collect", p);
-        // With nothing else to take, an arrow is pulled from where it
-        // struck, back into the quiver.
-        else if (this.stuck.pull(p)) {
-          this.pack.give(ids.arrows, 1);
-          this.cue("collect", p);
-          this.notify("+1 Arrow");
-          result.message = "";
+        // With nothing else to take, the hand reaches for an arrow where
+        // it struck, to pull it back into the quiver (see stepPluck).
+        else if (!this.lit && !this.lob) {
+          const s = this.stuck.nearest(p, pluckTuning.top);
+          if (s) {
+            this.startPluck(p, s);
+            result.message = "";
+          }
         }
         if (result.message) this.notify(result.message);
       } else if (tap("KeyK")) {
@@ -1594,6 +1735,7 @@ export class Combat {
         if (n >= 0 && !this.equip(n))
           this.notify("Find " + weapons[n].name + " in the yard");
       }
+      if (this.pluck) this.stepPluck(p);
       if (this.lit) this.holdBomb(p, keys, yaw, pitch, eye);
       const w = this.weapon,
         a = this.ammo;

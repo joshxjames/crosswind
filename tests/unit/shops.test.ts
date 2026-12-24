@@ -5,8 +5,15 @@ import {
   installFurnishing,
   installInteriors,
 } from "../../src/interiors";
-import { Inventory, ids } from "../../src/inventory";
-import { buy, priceOf, refusal, shop, shops } from "../../src/shops";
+import { Inventory, bombCap, ids, retired } from "../../src/inventory";
+import {
+  bombPrices,
+  buy,
+  priceOf,
+  refusal,
+  shop,
+  shops,
+} from "../../src/shops";
 import { move, spawn } from "../../src/controller";
 import { powers } from "../../src/powers";
 import { jumpLabel, jumpLabels, actions } from "../../src/bindings";
@@ -52,6 +59,45 @@ test("buying spends silver and hands over the goods", () => {
   expect(r.ok).toBe(true);
   expect(pack.count(ids.arrows)).toBe(before + arrows.qty!);
   expect(pack.count(ids.silver)).toBe(30 - arrows.price);
+});
+
+test("bombs are sold by the smithy, the provisioner and the witch, to the cap", () => {
+  const selling = shops
+    .filter((s) => s.wares.some((w) => w.item === ids.bomb))
+    .map((s) => s.id);
+  expect(selling.sort()).toEqual(["provisioner", "smithy", "witch"]);
+  // Priced about a challenge's pay each, the smithy cheapest.
+  for (const id of selling) {
+    const w = shop(id)!.wares.find((w) => w.item === ids.bomb)!;
+    expect(w.price).toBe(bombPrices[id as keyof typeof bombPrices]);
+    expect(w.qty).toBe(1);
+  }
+  expect(bombPrices.smithy).toBeLessThan(bombPrices.provisioner);
+  expect(bombPrices.provisioner).toBeLessThan(bombPrices.witch);
+  expect(bombPrices.smithy).toBeGreaterThanOrEqual(25);
+  // Nothing sells the old bomb ingredients or black powder any more.
+  for (const s of shops)
+    for (const w of s.wares)
+      expect([...retired, ids.powder], s.id + " " + w.name).not.toContain(
+        w.item,
+      );
+  const pack = purse(500),
+    p = spawn(),
+    bomb = shop("smithy")!.wares.find((w) => w.item === ids.bomb)!;
+  for (let i = 0; i < bombCap; i++) expect(buy(bomb, pack, p).ok).toBe(true);
+  expect(pack.count(ids.bomb)).toBe(3);
+  expect(pack.count(ids.silver)).toBe(500 - 3 * bomb.price);
+  // A full pack: refused, and no silver taken.
+  expect(refusal(bomb, pack, p)).toBe("You can carry 3 bombs");
+  expect(buy(bomb, pack, p)).toEqual({
+    ok: false,
+    message: "You can carry 3 bombs",
+  });
+  expect(pack.count(ids.bomb)).toBe(3);
+  expect(pack.count(ids.silver)).toBe(500 - 3 * bomb.price);
+  // Throw one and there is room again.
+  pack.spend(ids.bomb);
+  expect(refusal(bomb, pack, p)).toBe("");
 });
 
 test("a purchase that cannot be paid for changes nothing", () => {

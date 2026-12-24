@@ -17,7 +17,7 @@ import { mission, Tracker } from "../../src/missions";
 import { Combat, restoreRange } from "../../src/combat";
 import { Patrol } from "../../src/patrol";
 import { spawn } from "../../src/controller";
-import { bowSlot, ids, Inventory, sites } from "../../src/inventory";
+import { bombCap, bowSlot, ids, Inventory, sites } from "../../src/inventory";
 import { solids } from "../../src/world";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -305,7 +305,8 @@ it("upgrades a version 6 save: guns out, grenades to bombs, ids shifted", () => 
   // Arrows, bandages, medkits and bombs, five empty bomb materials, and the
   // silver purse added since, padded in empty.
   expect(r.other).toEqual([5, 3, 1, 2, 0, 0, 0, 0, 0, 0]);
-  expect(r.remaining).toEqual([...run.remaining.slice(0, 15), 3, 3, 3, 3]);
+  // Version 7 added four mineral piles; they have since gone again.
+  expect(r.remaining).toEqual(run.remaining.slice(0, 15));
   expect(r.remaining.length).toBe(sites.length);
   expect(r.drops.map((d) => [d.id, d.qty])).toEqual([
     [bowSlot, 1],
@@ -329,6 +330,34 @@ it("upgrades a version 6 save: guns out, grenades to bombs, ids shifted", () => 
   ).toEqual([5, 3, 1, 2]);
   expect(next.pack.other.length).toBe(new Inventory().other.length);
   next.build.clear();
+  restoreRange();
+});
+it("cuts bombs back to the cap and drops the old mineral piles on load", () => {
+  const { c, p, t } = session();
+  const run = capture(c, p, 1.5, 0.3, t);
+  c.build.clear();
+  restoreRange();
+  const other = [...run.other];
+  other[ids.bomb - ids.arrows] = 9;
+  // A checkpoint from before the cap: nine bombs and the four saltpetre
+  // and sulfur piles at the end of the loot sites.
+  const old = clone({
+    ...career(),
+    run: { ...run, other, remaining: [...run.remaining, 2, 3, 0, 1] },
+  });
+  const r = parse(old).save!.run!;
+  expect(r.other[ids.bomb - ids.arrows]).toBe(bombCap);
+  expect(r.remaining).toEqual(run.remaining);
+  // Nothing else is touched.
+  expect(r.other.filter((_, i) => i !== ids.bomb - ids.arrows)).toEqual(
+    run.other.filter((_, i) => i !== ids.bomb - ids.arrows),
+  );
+  // Any other length of the site list is still damage.
+  const wrong = clone({
+    ...career(),
+    run: { ...run, remaining: [...run.remaining, 1] },
+  });
+  expect(parse(wrong).save?.run).toBeUndefined();
   restoreRange();
 });
 it("keeps the career when only the checkpoint is damaged", () => {

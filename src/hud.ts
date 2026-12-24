@@ -1,6 +1,6 @@
 import { materials } from "./catalog";
 import type { Combat } from "./combat";
-import { ids } from "./inventory";
+import { bombCap, ids } from "./inventory";
 
 // Notices stack for a few seconds each instead of replacing one another.
 export class Toasts {
@@ -34,12 +34,15 @@ export class Toasts {
   }
 }
 // Building materials and consumables carried, for the counters on the HUD.
-export function resources(c: Combat) {
+export function resources(
+  c: Combat,
+): { name: string; count: number | string }[] {
   return [
     ...materials.map((m, i) => ({ name: m.name, count: c.pack.stock[i] })),
     { name: "Bandage", count: c.pack.count(ids.bandage) },
     { name: "Medkit", count: c.pack.count(ids.medkit) },
-    { name: "Bomb", count: c.pack.count(ids.bomb) },
+    // Bombs are capped, so the counter shows the cap: BOMB 1/3.
+    { name: "Bomb", count: c.pack.count(ids.bomb) + "/" + bombCap },
     { name: "Silver", count: c.pack.count(ids.silver) },
   ];
 }

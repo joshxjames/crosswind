@@ -213,5 +213,7 @@ for (const b of bodies()) {
           `${b.name} ${c.name} ${f}: ${worst[f].at}`,
         ).toBeLessThan(0.05);
     }
-  }, 60000);
+    // Posing every figure through a long climb takes well over a minute
+    // when the whole suite runs at once.
+  }, 180_000);
 }

@@ -12,6 +12,9 @@ export const supplies = [
   { name: "Bandage", tier: 1, drop: 1, heal: 25 },
   { name: "Medkit", tier: 3, drop: 1, heal: 65 },
   { name: "Bomb", tier: 2, drop: 1, heal: 0 },
+  // Saltpetre, sulfur, charcoal and fuses were bomb ingredients when bombs
+  // were crafted. They stay in the list so saved item ids keep their
+  // meaning, but nothing gives them any more (see `retired`).
   { name: "Saltpetre", tier: 1, drop: 3, heal: 0 },
   { name: "Sulfur", tier: 1, drop: 2, heal: 0 },
   { name: "Charcoal", tier: 0, drop: 2, heal: 0 },
@@ -44,6 +47,17 @@ export const ids = {
   fuse: first + 11,
   silver: first + 12,
 };
+// The most bombs the pack holds. Bombs are bought on Shop Row, so this is
+// what makes them precious.
+export const bombCap = 3;
+// How many of an item the pack can hold, Infinity for no limit.
+export const capOf = (id: number) => (id === ids.bomb ? bombCap : Infinity);
+// What the player is told when the pack is full of an item.
+export const fullNotice = (id: number) =>
+  "You can carry " + capOf(id) + " " + items[id].name.toLowerCase() + "s";
+// Old bomb ingredients nothing hands out any more. Older packs may still
+// hold some; the pack screen hides them once there are none.
+export const retired = [ids.saltpetre, ids.sulfur, ids.charcoal, ids.fuse];
 type Stack = { id: number; qty: number };
 type Site = Point & {
   name: string;
@@ -74,16 +88,11 @@ const nodes: Site[] = materials.map((_, i) =>
     -20.5,
   ),
 );
-// The powder minerals, gathered for bombs. Each pile has three harvests.
-const minerals = (x: number, z: number, dx: number, dz: number) => [
-  node("Saltpetre", ids.saltpetre, 3, x, z),
-  node("Sulfur", ids.sulfur, 2, x + dx, z + dz),
-];
-// Chests never hold bombs: they must be crafted. The order of this list is
-// stored in saves, so new sites go on the end.
+// Chests never hold bombs: they are bought on Shop Row (src/shops.ts). The
+// order of this list is stored in saves, so new sites go on the end.
 export const sites = [
   cache(12, -20.5, [
-    { id: ids.saltpetre, qty: 6 },
+    { id: ids.arrows, qty: 6 },
     { id: ids.medkit, qty: 1 },
     { id: ids.bandage, qty: 2 },
   ]),
@@ -94,35 +103,35 @@ export const sites = [
     { id: ids.bandage, qty: 1 },
   ]),
   cache(-24, -16, [
-    { id: ids.sulfur, qty: 3 },
+    { id: ids.arrows, qty: 4 },
     { id: ids.medkit, qty: 1 },
   ]),
   cache(9, 7, [
     { id: ids.metal, qty: 24 },
     { id: ids.medkit, qty: 2 },
-    { id: ids.saltpetre, qty: 6 },
+    { id: ids.stone, qty: 12 },
   ]),
 ];
 sites[sites.length - 1].y = 4;
 sites.push(
   ...nodes.map((n, i) => ({ ...n, x: 72, z: -46 + i * 2 })),
   cache(65.5, -52, [
-    { id: ids.saltpetre, qty: 6 },
+    { id: ids.bandage, qty: 1 },
     { id: ids.arrows, qty: 8 },
   ]),
   cache(66, -12, [{ id: ids.bandage, qty: 2 }]),
   { ...cache(74, -30, [{ id: ids.metal, qty: 18 }]), y: 6 },
   cache(-64, 66, [{ id: ids.medkit, qty: 2 }]),
-  // Inside the vault north-west of the yard.
+  // Inside the vault north-west of the yard: the black powder the Break in
+  // mission is after.
   cache(-27.6, 27.6, [
     { id: ids.powder, qty: 2 },
-    { id: ids.fuse, qty: 2 },
     { id: ids.medkit, qty: 1 },
   ]),
-  // The end of the yard harvest row, and beside the city's piles.
-  ...minerals(24, -20.5, 3, 0),
-  ...minerals(74, -46, 0, 2),
 );
+// Saves from before the bomb cap list four more sites: the saltpetre and
+// sulfur piles that used to end this list. src/save.ts drops them.
+export const retiredSites = 4;
 // Bases persist after collection, leaving a physical empty container or pallet.
 export function installSites() {
   for (const b of bases) if (!solids.includes(b)) solids.push(b);
@@ -133,8 +142,8 @@ const bases = sites.map((s) =>
 const distance = (p: Point, q: Point) =>
   Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 const of = (id: number, qty: number) => ({ id, qty });
-// Field crafting: turn gathered materials into supplies. A bomb is built up
-// from charcoal, a fuse and black powder.
+// Field crafting: turn gathered materials into supplies. Bombs are not
+// crafted; they are bought on Shop Row.
 export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
   { makes: ids.bandage, qty: 1, cost: [of(ids.wood, 10)] },
   {
@@ -143,22 +152,6 @@ export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
     cost: [of(ids.bandage, 2), of(ids.metal, 6)],
   },
   { makes: ids.arrows, qty: 4, cost: [of(ids.wood, 4), of(ids.stone, 2)] },
-  { makes: ids.charcoal, qty: 2, cost: [of(ids.wood, 6)] },
-  {
-    makes: ids.fuse,
-    qty: 2,
-    cost: [of(ids.wood, 2), of(ids.saltpetre, 1)],
-  },
-  {
-    makes: ids.powder,
-    qty: 1,
-    cost: [of(ids.saltpetre, 3), of(ids.sulfur, 1), of(ids.charcoal, 1)],
-  },
-  {
-    makes: ids.bomb,
-    qty: 1,
-    cost: [of(ids.powder, 1), of(ids.metal, 2), of(ids.fuse, 1)],
-  },
 ];
 export const recipeText = (r: (typeof recipes)[number]) =>
   items[r.makes].name +
@@ -178,6 +171,10 @@ export class Inventory {
   healing = 1;
   // Fractions of loot bonus not yet paid out, by item.
   carry: { [id: number]: number } = {};
+  // Items lent for practice (the range's and the yard's bombs), by id. They
+  // are used up first and taken back by `settle` on the way out, so they
+  // never reach the city or a save.
+  lent: { [id: number]: number } = {};
   drops: Drop[] = pickups.map((p) => ({
     ...p,
     y: 0,
@@ -219,11 +216,42 @@ export class Inventory {
       return false;
     if (id < ids.arrows) this.stock[id - ids.wood] = next;
     else this.other[id - ids.arrows] = next;
+    // What leaves the pack is the lent stock first.
+    if (qty < 0 && this.lent[id])
+      this.lent[id] = Math.max(0, this.lent[id] + qty);
     return true;
   }
-  // Add carried supplies, as a grant rather than a find.
-  give(id: number, qty: number) {
+  // How many more of an item the pack can take.
+  room(id: number) {
+    return Math.max(0, capOf(id) - this.count(id));
+  }
+  // Add carried supplies, as a grant rather than a find. Stops at the
+  // item's cap; false if nothing could be added. `force` (the developer
+  // panel) goes past the cap.
+  give(id: number, qty: number, force = false) {
+    if (qty > 0 && !force) qty = Math.min(qty, this.room(id));
+    if (!qty) return false;
     return this.change(id, qty);
+  }
+  // Give for practice: up to the cap, and taken back by `settle`.
+  lend(id: number, qty: number) {
+    const before = this.count(id);
+    this.give(id, qty);
+    const added = this.count(id) - before;
+    if (added) this.lent[id] = (this.lent[id] ?? 0) + added;
+    return added;
+  }
+  // Take back what is left of everything lent.
+  settle() {
+    for (const [id, qty] of Object.entries(this.lent)) {
+      const n = Math.min(qty, this.count(Number(id)));
+      if (n) this.change(Number(id), -n);
+    }
+    this.lent = {};
+  }
+  // The count of an item that is the player's own, not lent.
+  owned(id: number) {
+    return Math.max(0, this.count(id) - (this.lent[id] ?? 0));
   }
   // Use up carried supplies. Fails without spending if there are too few.
   spend(id: number, qty = 1) {
@@ -323,8 +351,25 @@ export class Inventory {
         gear.owned = true;
         gear.loaded = obj.loaded ?? 0;
         gear.reserve += obj.bonus ?? 0;
-      } else if (!this.change(obj.id, obj.qty))
-        return { message: "Cannot collect" };
+      } else {
+        // A full pack takes what it has room for and leaves the rest.
+        const qty = Math.min(obj.qty, this.room(obj.id));
+        if (!qty) return { message: fullNotice(obj.id) };
+        if (!this.change(obj.id, qty)) return { message: "Cannot collect" };
+        if (qty < obj.qty) {
+          obj.qty -= qty;
+          return {
+            message:
+              "+" +
+              qty +
+              " " +
+              items[obj.id].name +
+              "  /  " +
+              fullNotice(obj.id),
+            gained: obj.own ? [] : [{ id: obj.id, qty }],
+          };
+        }
+      }
       this.drops.splice(this.drops.indexOf(obj), 1);
       return {
         message: "+" + obj.qty + " " + items[obj.id].name,
@@ -340,7 +385,7 @@ export class Inventory {
       const raw = s.qty * this.loot + (this.carry[s.id] ?? 0),
         qty = Math.floor(raw + 1e-9);
       this.carry[s.id] = raw - qty;
-      return { id: s.id, qty };
+      return { id: s.id, qty: Math.min(qty, this.room(s.id)) };
     });
     for (const stack of gained) this.change(stack.id, stack.qty);
     return {

@@ -29,7 +29,7 @@ P pauses and I opens the pack. B switches to the practice range and resets the r
 
 # Supply depot
 
-Select Supply depot and press G. The gold chest adds six saltpetre, two bandages and a medkit. Move right along the row of pallets and tap G at the timber, stone and scrap metal prompts, then the pale saltpetre and yellow sulfur piles at the end of the row. Each pile has three harvests. Press Z to check the construction budget.
+Select Supply depot and press G. The gold chest adds six arrows, two bandages and a medkit. Move right along the row of pallets and tap G at the timber, stone and scrap metal prompts. Each pile has three harvests. Press Z to check the construction budget.
 
 - I opens the field pack and suspends gameplay. Select a slot with the mouse. Equip, use, drop a bundle or drop the whole supply stack. I or Return resumes. Finish any active traversal action before changing equipment.
 - G interacts with the closest available pickup, chest or pile in range. Dropped items are at your feet. When dropping the bow its nocked arrow travels with it. Spare arrows stay in your pack. Fists are permanent.
@@ -58,7 +58,7 @@ Select Construction yard. Leave the mouse facing forward. Press 6 and click twic
 
 Aim at the ground or a flat surface to snap on a 2 m grid. Aim at a structure to use its top socket. Aim near a deck edge with floor or roof selected to extend it. Teal previews are valid. Red previews show the rejection reason. The highlighted structure is the target for edits, repair and removal. It shows red when a right click or Delete would remove it and amber when it is aimed at but more than 11 m from you, and the panel names its health and either Right mouse / Delete Remove or why it cannot be removed. Removing with nothing aimed at says Aim at a built piece. Removing a piece that holds others up asks first: the panel warns how many pieces it holds up, the piece glows brighter red, and a second right click or Delete within about two and a half seconds removes it and brings them down. Holding the right button removes once: each removal, including the confirming one, needs its own click. Right mouse only removes in build mode, where it no longer leaves it; press Z to leave. Whatever key aim is bound to does the removing, unless a build action uses that key. Only the removed piece is salvaged; what collapses is lost. The preview shows new placement, not the in-place edit. U will not close a doorway occupied by the player.
 
-Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 2.4 and 4 respectively: a wood wall has 300 health, stone 720 and metal 1200. Editing a piece into another shape or material credits the old cost and charges the new one, both scaled by the health the piece has left, and the health carries across. Turning, moving or opening a piece is free. An edit that would leave other pieces without support is refused. Dismantling returns at most half the original cost. Destroying a piece gives no refund. The construction yard starts you with three bombs to try on your own walls.
+Wood, stone and metal start at 180, 120 and 90 units. Health multipliers are 1, 2.4 and 4 respectively: a wood wall has 300 health, stone 720 and metal 1200. Editing a piece into another shape or material credits the old cost and charges the new one, both scaled by the health the piece has left, and the health carries across. Turning, moving or opening a piece is free. An edit that would leave other pieces without support is refused. Dismantling returns at most half the original cost. Destroying a piece gives no refund. The construction yard lends you three bombs (the most the pack holds) to try on your own walls; what is left of them stays behind when you leave.
 
 The building budget and structures last for one round. Restart, defeat or switching starts resets the round. Walk between the three areas to preserve progress.
 
@@ -143,22 +143,32 @@ The street about the West Arcade (-64, 0) is built to walk into: the Wind and La
 
 - Stand before a counter and press E (the climb key; G is for challenges) to talk to whoever serves there. Number keys or a click buy; Escape or E leaves. Prices are in silver, from the purse the city's challenges fill, and move with your standing: infamy raises them, renown lowers them. Food and drink are taken on the spot; everything else goes into the pack. A shop whose keeper is down or gone has nobody serving.
 - Mother Hesk, the witch, asks for four herbs that grow only on the rooftops: on the West Arcade, the Wind and Lantern, the Watch Keep gate and the Exchange Hall. The errand is a hidden West Arcade challenge: she offers it herself, it is not on the board until then. Gather the herbs (they glow green while the errand runs), bring them back and she brews a draught. Drinking it gives the mist: from then on Space pressed again in mid-air blinks forward. The draught is kept in the save. The developer panel can grant the mist for a session.
+- Once the draught is drunk, talking to her opens her grimoire: the black magic she teaches (see Black magic below). Each spell costs silver at her counter, moved by your standing like any price, and some ask more first: a deed for her, or a name in the city. "Back to her shelves" shows her wares as before.
+
+# Black magic
+
+After the mist, Mother Hesk teaches spells. Learned spells are kept in the save (with the draught; none are kept without it). Casting draws on essence, the violet and green bar under stamina, shown once a spell is known. It holds 100 and refills on its own, from empty to full in a minute. The line under it names the chosen spell and its cooldown.
+
+- 5 casts the chosen spell, 6 chooses the next one you know. Both can be rebound under Settings, Controls, Black magic; neither key is used by anything else in the default or the roadmap layout. The left hand comes up, palm out, as you cast. Spells cannot be cast while climbing, swimming, riding a line, diving, carrying, building, holding a lit bomb or in a takedown, nor during the tutorial, which does not teach magic.
+- **Whisper** (20 silver). 15 essence, 4 second cooldown. Throws your voice to where the camera looks, up to 26 metres away. Every guard and watchman within 10 metres of that point goes to look, as at a distraction; townsfolk do not hear it.
+- **Smoke Veil** (35 silver, after her deed "Soot for the veil": scrape soot from the Bell Court chimneys and the Spice Market roofs and bring it back). 30 essence, 14 second cooldown. A cloud of black smoke swells about you, about 3.4 metres across each way, and lasts 10 seconds. No line of sight passes into or through it, so nobody sees you in it or behind it, and a guard inside it is blind.
+- **Raven's Eye** (30 silver, renown 10). 20 essence, 12 second cooldown. Every guard, watchman and roof sentry within 40 metres is marked with a violet diamond over the head for 9 seconds, drawn through walls. Townsfolk are not marked.
+- **Shadow Cloak** (45 silver, infamy 10). 30 essence, 20 second cooldown. For 12 seconds the watch sees you at 30 per cent of its usual range while you crouch or stand still, 60 per cent while you move upright. Up close you are still seen. Striking a blow or loosing an arrow tears it.
+- **Hex of Withering** (40 silver, infamy 15). 25 essence, 10 second cooldown. Your next blade blow or arrow within 15 seconds that lands on someone deals twice its damage plus 15 and leaves them stunned for a little under a second. Blasts do not use it up.
+- **Dread** (55 silver, infamy 25). 40 essence, 25 second cooldown. Everyone within 7 metres falters: guards and watchmen break off and flee from you for 5 seconds (a watchman picking on someone lets go), elites reel where they stand, and townsfolk cower and run. Frightening townsfolk raises your infamy by 2.
+- All costs, cooldowns and durations are in one table, `spellTuning` in src/spells.ts.
 
 # Crafting
 
-Open the field pack with I. The Workbench row turns materials into bandages, medkits, arrows, charcoal, fuses, black powder and bombs. A recipe is greyed out until you hold every ingredient, and nothing is spent unless you hold them all.
+Open the field pack with I. The Workbench row turns materials into bandages, medkits and arrows. A recipe is greyed out until you hold every ingredient, and nothing is spent unless you hold them all.
 
-| Recipe       | Makes | Ingredients                       |
-| ------------ | ----- | --------------------------------- |
-| Bandage      | 1     | 10 wood                           |
-| Medkit       | 1     | 2 bandages, 6 metal               |
-| Arrows       | 4     | 4 wood, 2 stone                   |
-| Charcoal     | 2     | 6 wood                            |
-| Fuse         | 2     | 2 wood, 1 saltpetre               |
-| Black powder | 1     | 3 saltpetre, 1 sulfur, 1 charcoal |
-| Bomb         | 1     | 1 black powder, 2 metal, 1 fuse   |
+| Recipe  | Makes | Ingredients         |
+| ------- | ----- | ------------------- |
+| Bandage | 1     | 10 wood             |
+| Medkit  | 1     | 2 bandages, 6 metal |
+| Arrows  | 4     | 4 wood, 2 stone     |
 
-Bombs are never found, only made. Saltpetre (the pale pile) and sulfur (the yellow pile) are gathered with G at the end of the yard's harvest row east of the depot chest, and beside the city's piles south of the market. Each pile gives three harvests a round: three saltpetre or two sulfur at a time. The depot chest, the east roof chest and a chest in the city hold some saltpetre, the combat range chest some sulfur, and the vault holds two black powder and two fuses. Two harvests of saltpetre and one of sulfur are enough for a first bomb: burn six wood into charcoal, twist a fuse, mix the powder, then pack it into a shell. The yard's piles make two or three bombs a round.
+Bombs cannot be crafted and are never found in chests: they are bought on Shop Row (see Bombs and props). The vault's black powder is what the Break in mission is after, not a bomb ingredient. Saltpetre, sulfur, charcoal and fuses from older saves stay in the pack but have no use; their cards show only while some are carried.
 
 # Structural support
 
@@ -170,7 +180,9 @@ Built pieces are sturdy. Arrows do about a third of their damage to them, melee 
 
 # Bombs and props
 
-Hold K to light a bomb and draw it back in the right hand, ready to throw overhand. While you hold it you can walk and turn, and a dotted arc shows where it will fly, with a ring where it first lands; let go to throw. A quick tap throws it too, after a quarter-second wind-up. The bomb is lobbed to land on the point under the crosshair (aimed at a wall, at the foot of the wall), up to about 22 metres away; further than that it goes as hard as you can throw. Sprinting throws it at once. The fuse burns from the moment it is lit, so holding the bomb cooks it: hold it a while to leave the enemy less time to run. With one second of fuse left it is thrown regardless. Rolling, climbing or swimming with a lit bomb drops it at your feet. It is an old black iron ball with a short fuse that sparks and hisses as it burns. It bounces off what it hits (livelier off stone and metal, dead on grass), rolls down slopes and off roofs, and goes off three seconds after it was lit, wherever it has come to rest, damaging everything within four metres, including you, structures and props: up to 90 at its centre, less further out. Throw it and step away. You start with none outside the combat range and the construction yard: craft them at the Workbench (see Crafting).
+Hold K to light a bomb and draw it back in the right hand, ready to throw overhand. While you hold it you can walk and turn, and a dotted arc shows where it will fly, with a ring where it first lands; let go to throw. A quick tap throws it too, after a quarter-second wind-up. The bomb is lobbed to land on the point under the crosshair (aimed at a wall, at the foot of the wall), up to about 22 metres away; further than that it goes as hard as you can throw. Sprinting throws it at once. The fuse burns from the moment it is lit, so holding the bomb cooks it: hold it a while to leave the enemy less time to run. With one second of fuse left it is thrown regardless. Rolling, climbing or swimming with a lit bomb drops it at your feet. It is an old black iron ball with a short fuse that sparks and hisses as it burns. It bounces off what it hits (livelier off stone and metal, dead on grass), rolls down slopes and off roofs, and goes off three seconds after it was lit, wherever it has come to rest, damaging everything within four metres, including you, structures and props: up to 90 at its centre, less further out. Throw it and step away.
+
+The pack holds at most three bombs (the HUD shows BOMB 1/3). Bombs are bought: the Ironhand smithy sells them for 30 silver, Hollow and Hearth provisions for 34 and the witch for 38, before your standing moves the price; a city challenge pays about one bomb. A shop will not sell past three, and picking bombs up stops at three, leaving the rest on the ground ("You can carry 3 bombs"). The city map marks the shops that sell them in orange. Pressing K with none says so, and the first time where to buy them. The combat range and the construction yard (and the tutorial's bomb lesson) lend practice bombs up to the cap; whatever is left of them is taken back when you leave for anywhere else and is never saved. Saves holding more than three bombs are cut back to three. The developer panel's grants keep to the cap too.
 
 Red barrels explode when broken and can set each other off. Glass panes shatter in one hit.
 
@@ -236,7 +248,7 @@ Sound starts with the first click or key press, because browsers do not allow it
 - Bottom centre: the controls bar, the list of keys, shows only while Tab (the Show controls key) is held, and hides again when it is let go. For the first minute of play, and all through the tutorial, a faint line there reads Hold Tab for controls. Prompts, notices and the build mode panel show as before.
 - Top centre: notices. Up to four stack, each for about two and a half seconds.
 - Lower centre: the prompt for whatever is in reach, such as a chest, a ladder or the power cell.
-- Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and bombs, and your level.
+- Bottom left: health and stamina bars, the counters for wood, stone, metal, bandages, medkits and bombs (as BOMB 1/3, against the cap), and your level.
 - Bottom right: warnings, the weapon in hand with the bow's nocked and spare arrows, and the weapon bar.
 - F3 shows or hides the telemetry panel, which is hidden by default. It includes the state of the audio engine, frame timings, draw calls, mesh counts, render scale and memory.
 
@@ -261,7 +273,7 @@ Developer mode is on in development builds (npm run dev), and in any build when 
 F4 opens the developer panel and pauses the game. F4 or Escape returns.
 
 - Teleport: a list of places in the yard and the city, typed coordinates, or the point under the crosshair.
-- Resources: every weapon with 40 arrows, five bombs and bomb materials (saltpetre, sulfur, charcoal, black powder and fuses), 200 of each building material, five each of bandages, medkits and bombs, and full health and stamina.
+- Resources: every weapon with 40 arrows and bombs up to the carry cap of three, 200 of each building material, five each of bandages and medkits with bombs again only to the cap, and full health and stamina. The grants keep to the bomb cap like the shops do. "Grant the mist" and "Grant every spell" give the blink and all of the witch's black magic for the session, whatever the save says; press again to go back to the save.
 - Rules: take no damage, unlimited stamina, freeze enemies, force rain and set the hour.
 - Test: an explosion at the aim point, defeat every enemy, and take 25 damage.
 - Debug drawing, each layer on its own: physics colliders, raycasts, shape casts, navigation, ledges and climbable surfaces, construction sockets, enemy detection areas and world chunk boundaries.
@@ -278,5 +290,6 @@ On a touch screen (a phone or iPad; `?touch` forces it on, `?touch=0` off) the g
 - **Attack stick** (bottom right): press to attack, hold to draw the bow, drag to aim, let go to loose. A drag anywhere else on the right looks round.
 - **Round the attack stick**: Jump, Climb (hold, as E; also talks at a shop counter), Crouch (tap on, tap off), Block (hold), Roll, Heavy, Takedown, Use (collect or take up a challenge) and Bomb (hold to aim, let go to throw).
 - **Along the top**: Pause, Map, Pack, Sheathe, Heal, Build, and Skip during the tutorial. Tap a slot on the weapon bar to take up that weapon.
+- **Black magic**: once the witch has taught a spell, a violet button below the far arc casts the chosen spell (it shows its name and cooldown) and Next beside it chooses another. The essence bar sits under stamina.
 
 The HUD shrinks to the status bars at the top left, the map at the top right and the weapon bar at the bottom (on the left edge when the phone is upright). The tutorial names the touch controls instead of keys.

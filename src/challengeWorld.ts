@@ -144,20 +144,38 @@ export class ChallengeWorld {
   // Silver is a carried item (ids.silver) so the shops can count and spend
   // it, but the profile keeps it between sessions: a fresh pack is filled
   // from the profile, and the profile follows the pack after that.
+  // Bombs bought at the shops are kept the same way. Bombs lent for
+  // practice (Inventory.lend) are not the player's: while any are in the
+  // pack the bombs are left alone, and the player's own are put back once
+  // the practice ones are gone.
   sync(c: Combat) {
     const p = this.profile,
       pack = c.pack;
     if (this.purse !== pack) {
       this.purse = pack;
+      this.stocked = false;
       pack.give(ids.silver, p.silver - pack.count(ids.silver));
-      return;
     }
+    let changed = false;
     const now = pack.count(ids.silver);
     if (now !== p.silver) {
       p.silver = now;
-      this.hooks.commit();
+      changed = true;
     }
+    if (!pack.lent[ids.bomb]) {
+      const owned = pack.count(ids.bomb);
+      if (!this.stocked) {
+        this.stocked = true;
+        const due = (p.bombs ?? 0) - owned;
+        if (due > 0) pack.give(ids.bomb, due);
+      } else if (owned !== (p.bombs ?? 0)) {
+        p.bombs = owned;
+        changed = true;
+      }
+    }
+    if (changed) this.hooks.commit();
   }
+  private stocked = false;
   // ---- Each tick in the city ----
   // Before combat steps: whether the interact key, pressed this tick, is
   // for a challenge. If it is, the caller keeps it from combat.

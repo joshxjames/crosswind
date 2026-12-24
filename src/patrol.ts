@@ -186,6 +186,9 @@ export class Patrol {
   sight = new SightGrid();
   frame = 0;
   lure = 0;
+  // Black magic (src/spells.ts): smoke that sight cannot pass, and how far
+  // the cloaked player is seen at, as a fraction.
+  magic?: { veiled(from: Point, to: Point): boolean; sight(p: Player): number };
   // Paired takedowns under way, and the bodies they leave.
   takedowns = new Takedowns();
   // The city watch, and the ticks before any watchman picks on anyone.
@@ -286,7 +289,8 @@ export class Patrol {
   canSee(a: Agent, p: Player, cone = true) {
     const distance = dist(a.pos, p);
     if (cone && distance > 1.25 && coverStatus(p) === "Concealed") return false;
-    const view = viewOf(a) * this.combat.conditions.sight;
+    const view =
+      viewOf(a) * this.combat.conditions.sight * (this.magic?.sight(p) ?? 1);
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
@@ -295,6 +299,7 @@ export class Patrol {
       return false;
     const origin = pt(a.pos.x, a.pos.z, a.pos.y + 1.52);
     const aim = pt(p.x, p.z, p.y + p.height * 0.68);
+    if (this.magic?.veiled(origin, aim)) return false;
     const length = dist(origin, aim) || 0.001;
     const d = pt(
       (aim.x - origin.x) / length,

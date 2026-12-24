@@ -1,6 +1,8 @@
 import type { Motion } from "./animator";
+import { spellTuning } from "./spells";
 import type { Combat } from "./combat";
-import { bombTuning } from "./bombThrow";
+import { bombTuning, fuseTip, inHand, palmBall } from "./bombThrow";
+import { pluckTuning } from "./stuckArrows";
 import { radius, type Player } from "./controller";
 import type { Agent } from "./patrol";
 import {
@@ -111,16 +113,29 @@ export class PlayerDriver {
     } else if (c.finisher) {
       m.upper = "takedown";
       m.scrub = 1 - c.finisher / 30;
+    } else if (c.pluck) {
+      // Pulling a stuck arrow out, at the height of the shaft, the feet
+      // stepping with it (src/moves/pluck.ts).
+      const band = c.pluck.band;
+      m.upper = "pluck" + band[0].toUpperCase() + band.slice(1);
+      m.scrub = Math.min(1, c.pluck.tick / pluckTuning.ticks);
+      m.legs = 1;
     } else if (c.lob || c.lit) {
-      // A lit bomb held drawn back, then the throw (src/moves/bomb.ts).
-      // Standing, the throw steps and turns the hips; walking or crouched
-      // the legs keep to the gait.
-      m.upper = c.lob ? "throw" : "windup";
+      // A bomb lit at the chest, then held drawn back, then the throw
+      // (src/moves/bomb.ts). Standing, the throw steps and turns the hips;
+      // walking or crouched the legs keep to the gait.
+      const lighting = !c.lob && !!c.lit && c.lit.light < bombTuning.lightTicks;
+      m.upper = c.lob ? "throw" : lighting ? "lightBomb" : "windup";
       if (c.lob) m.scrub = 1 - c.lob / bombTuning.throwTicks;
+      if (lighting) m.scrub = c.lit!.light / bombTuning.lightTicks;
       m.legs =
         p.state === "Crouch" || p.state === "Sneak"
           ? 0
           : Math.max(0, 1 - m.speed / 1.5);
+    } else if (c.magic?.gesture) {
+      // A spell cast with the left hand (src/moves/spell.ts).
+      m.upper = "cast";
+      m.scrub = 1 - c.magic.gesture / spellTuning.gesture;
     } else if (action) Object.assign(m, action);
     else if (c.swing && c.move) {
       // A move from the weapon's set plays its own clip. Standing still its
@@ -1765,3 +1780,124 @@ export const swingWide = 0.06;
 // How high a hand lifts off the ledge at the middle of a shimmy reach.
 export const handLift = 0.06;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+// Hand passes for picking up an arrow and lighting a bomb. Both work in
+// character space: feet at the origin, +Z forward.
+const ease = (u: number) => {
+  const k = Math.min(1, Math.max(0, u));
+  return k * k * (3 - 2 * k);
+};
+// The grip in the palm, from the wrist (as src/holster.ts palmGrip).
+const palmHold: Vec = [0, -0.07, 0.02];
+const toFigure = (
+  p: { x: number; y: number; z: number; facing: number },
+  w: { x: number; y: number; z: number },
+): Vec => {
+  const dx = w.x - p.x,
+    dz = w.z - p.z,
+    c = Math.cos(p.facing),
+    s = Math.sin(p.facing);
+  return [dx * c - dz * s, w.y - p.y, dx * s + dz * c];
+};
+// How much of the right hand the reach for a stuck arrow takes at `tick`
+// of the pull, and how far back along the shaft's line the tug has drawn
+// it: in from the start of the reach, on the shaft from the grip to the
+// tug, jerked back, then let go as the hand comes in.
+export function pluckWeights(tick: number) {
+  const t = pluckTuning,
+    u = tick / t.ticks,
+    tug = t.tug / t.ticks;
+  const weight =
+    u <= tug ? ease((u - 0.1) / (0.4 - 0.1)) : 1 - ease((u - tug - 0.1) / 0.2);
+  return { weight, back: 0.2 * ease((u - tug) / 0.09) };
+}
+// The right hand closes on the shaft of an arrow being pulled out (at
+// `grip` in the world, else where combat put it), and draws it back
+// along the line it went in on the tug. Returns how closed the hand is.
+export function pluckHand(
+  rig: Rig,
+  pose: Pose,
+  p: Player,
+  c: Combat,
+  grip?: { x: number; y: number; z: number },
+) {
+  const k = c.pluck;
+  if (!k) return 0;
+  const { weight, back } = pluckWeights(k.tick);
+  if (weight <= 0) return 0;
+  const dir = c.stuck.place(k.s).dir,
+    at = grip ?? k.grip,
+    shaft = toFigure(p, {
+      x: at.x - dir.x * back,
+      y: at.y - dir.y * back,
+      z: at.z - dir.z * back,
+    });
+  const s = solve(rig, pose),
+    hand = index.RightHand,
+    o = rotate(s.turn[hand], palmHold);
+  const target: Vec = [shaft[0] - o[0], shaft[1] - o[1], shaft[2] - o[2]];
+  // The elbow out to the side and down, as it is reaching for anything.
+  reach(rig, pose, hand, target, [0.9, -0.6, -0.2], weight);
+  return weight;
+}
+// The slow match in the left hand: how long it is from the grip, out of
+// the thumb side of the fist.
+export const matchLength = 0.17;
+// Where the match lights the fuse of the bomb in the right hand: the end
+// of the fuse, in character space.
+export function fuseEnd(rig: Rig, pose: Pose): Vec {
+  const s = solve(rig, pose),
+    hand = index.RightHand,
+    at = s.at[hand],
+    ball = inHand({ x: at[0], y: at[1], z: at[2] }, s.turn[hand], 1, palmBall),
+    end = fuseTip(ball.at, ball.turn, 1, 1);
+  return [end.x, end.y, end.z];
+}
+// How much of the left hand the lighting takes at `light` ticks of it:
+// in as the bomb comes up, on the fuse till it catches, then away.
+export function lightWeight(light: number) {
+  const t = bombTuning,
+    u = light / t.lightTicks,
+    caught = t.catchTick / t.lightTicks;
+  return light >= t.lightTicks
+    ? 0
+    : u <= caught
+      ? ease((u - 0.08) / 0.4)
+      : 1 - ease((u - caught - 0.03) / 0.15);
+}
+// The left hand brings the match to the fuse while a bomb is lit: the
+// end of the match on the end of the fuse, the match along the line from
+// the left shoulder. Returns the weight, and where the match's grip and
+// end are (character space) for the renderer.
+export function lightHands(rig: Rig, pose: Pose, c: Combat) {
+  const l = c.lit;
+  if (!l || c.lob || l.light >= bombTuning.lightTicks) return undefined;
+  const weight = lightWeight(l.light);
+  const fuse = fuseEnd(rig, pose);
+  if (weight > 0) {
+    const s = solve(rig, pose),
+      hand = index.LeftHand,
+      shoulder = s.at[index.LeftUpperArm];
+    const v: Vec = [
+      fuse[0] - shoulder[0],
+      fuse[1] - shoulder[1] - 0.12,
+      fuse[2] - shoulder[2],
+    ];
+    const n = length(v) || 1;
+    const grip: Vec = [
+      fuse[0] - (v[0] / n) * matchLength,
+      fuse[1] - (v[1] / n) * matchLength,
+      fuse[2] - (v[2] / n) * matchLength,
+    ];
+    const o = rotate(s.turn[hand], palmHold);
+    reach(
+      rig,
+      pose,
+      hand,
+      [grip[0] - o[0], grip[1] - o[1], grip[2] - o[2]],
+      [-0.9, -0.7, -0.1],
+      weight,
+    );
+  }
+  return { weight, fuse };
+}

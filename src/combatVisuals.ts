@@ -14,7 +14,14 @@ import {
   type Mesh,
 } from "@babylonjs/core";
 import { box, type Box } from "./world";
-import { bombRadius, bots, crates, fuseTicks, type Combat } from "./combat";
+import {
+  bombRadius,
+  bots,
+  burning,
+  crates,
+  fuseTicks,
+  type Combat,
+} from "./combat";
 import { fuseLength, gripBall, inHand } from "./bombThrow";
 import { breakables, glass } from "./props";
 import type { Library } from "./assets";
@@ -173,14 +180,12 @@ const gold = "#ffac37",
   aqua = "#24dcc2";
 // Held and dropped weapons come from the asset pipeline. Slot 0 is bare hands.
 const models = ["", "weapon.sword", "weapon.dagger", "weapon.bow"];
-// Harvest piles by what they yield: logs, dressed stone, iron scrap,
-// sacks of saltpetre and heaps of sulfur, one layer per harvest left.
+// Harvest piles by what they yield: logs, dressed stone and iron scrap,
+// one layer per harvest left.
 const piles: { [id: number]: string } = {
   [ids.wood]: "prop.logs",
   [ids.stone]: "prop.stones",
   [ids.metal]: "prop.ingots",
-  [ids.saltpetre]: "prop.sacks",
-  [ids.sulfur]: "prop.ore",
 };
 export function combatVisuals(
   mesh: (b: Box) => Mesh,
@@ -547,9 +552,37 @@ export function combatVisuals(
       if (n) m.thinInstanceBufferUpdated("matrix");
     }
   }
+  // Where the hand closes on the shaft of a stuck arrow as it is drawn
+  // this frame: on the bone it rides, for one in a body.
+  const gripAt = new Matrix(),
+    gripPoint = new Vector3();
+  function stuckGrip(c: Combat, s: Stuck): Point | undefined {
+    if (!stuckMatrix(c, s, gripAt)) return undefined;
+    Vector3.TransformCoordinatesFromFloatsToRef(
+      0,
+      0,
+      stuckArrows.length - stuckArrows.grip,
+      gripAt,
+      gripPoint,
+    );
+    return { x: gripPoint.x, y: gripPoint.y, z: gripPoint.z };
+  }
+  // The slow match held in the left hand while a bomb is lit: a cord of
+  // tow, its end smouldering.
+  const match = (() => {
+    const root = new TransformNode("slowMatch", scene);
+    const cord = rod("slowMatchCord", 0.012, "#6b5236", 1);
+    cord.position.y = 0.5;
+    cord.parent = root;
+    const glow = flare(box(0, 0, 0, 0.02, 0.02, 0.02, gold));
+    glow.position.y = 1;
+    glow.parent = root;
+    root.setEnabled(false);
+    return Object.assign(root, { cord, glow });
+  })();
   // Blades sit angled in the fist (src/holster.ts). The bow points where
   // the player aims.
-  return (
+  const draw = (
     p: Player,
     c: Combat,
     pitch: number,
@@ -571,6 +604,9 @@ export function combatVisuals(
       };
       // The baldric, worn with the sword's scabbard.
       strap?: TransformNode;
+      // The slow match lighting a bomb: from the left hand's grip to its
+      // smouldering end.
+      match?: { from: Point; to: Point };
     },
   ) => {
     resources.forEach((parts, i) =>
@@ -616,9 +652,9 @@ export function combatVisuals(
       !!p.tr.dive ||
       !!p.tr.swim ||
       !!p.tr.carry ||
-      // The right hand holds a lit bomb: a blade goes in its sheath and
-      // the bow over the shoulder (below).
-      (lobbing && c.weapon.mode !== "arrow");
+      // The right hand holds a lit bomb, or is pulling an arrow out: a
+      // blade goes in its sheath and the bow over the shoulder (below).
+      ((lobbing || !!c.pluck) && c.weapon.mode !== "arrow");
     const melee = c.weapon.mode === "melee";
     // A blade has its sheath on whenever it is the weapon, and goes back in
     // it whenever the hands are wanted for something else.
@@ -756,8 +792,10 @@ export function combatVisuals(
       at: Point,
       turn: Quat,
       fuse: number,
+      lit = true,
     ) => {
       m.setEnabled(true);
+      m.ember.setEnabled(lit);
       m.position.set(at.x, at.y, at.z);
       (m.rotationQuaternion ??= new Quaternion()).set(
         turn[0],
@@ -782,12 +820,35 @@ export function combatVisuals(
     let shown = c.bombs.length;
     if (c.lit) {
       const held = inHand(palm.at, palm.turn, palm.scale, gripBall);
-      place((shells[shown] ??= shell()), held.at, held.turn, c.lit.fuse);
+      place(
+        (shells[shown] ??= shell()),
+        held.at,
+        held.turn,
+        c.lit.fuse,
+        burning(c.lit),
+      );
       shown++;
     }
     for (let n = shown; n < shells.length; n++) shells[n].setEnabled(false);
+    const m = palm.match;
+    match.setEnabled(!!m);
+    if (m) {
+      const x = m.to.x - m.from.x,
+        y = m.to.y - m.from.y,
+        z = m.to.z - m.from.z,
+        l = Math.hypot(x, y, z) || 1;
+      match.position.set(m.from.x, m.from.y, m.from.z);
+      // Along +Y, turned onto the line from the grip to the end.
+      match.rotation.set(Math.acos(Math.min(1, Math.max(-1, y / l))), 0, 0);
+      match.rotation.y = Math.atan2(x, z);
+      match.rotationQuaternion = null;
+      match.scaling.set(1, l, 1);
+      match.glow.scaling.set(1, 1 / l, 1);
+      match.glow.scaling.scaleInPlace(0.8 + 0.5 * Math.random());
+    }
     return muzzle;
   };
+  return Object.assign(draw, { grip: stuckGrip });
 }
 // Where the line through `at` along `dir` (a unit vector), over the
 // arrow's length back from its point and a little past it, comes nearest

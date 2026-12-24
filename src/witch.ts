@@ -2,6 +2,7 @@ import type { Mission } from "./missions";
 import type { Challenge } from "./challenges";
 import type { Profile } from "./progression";
 import { counters } from "./interiors";
+import { spellDeeds } from "./spellShop";
 
 // Mother Hesk of the Crooked Cauldron, the witch's store down the crooked
 // lane off the West Arcade, and the draught that gives the mist. The blink
@@ -95,7 +96,8 @@ export const witchMission: Challenge = {
   ],
 };
 // Spread into the missions list (src/missions.ts).
-export const witchMissions: Mission[] = [witchMission];
+// Her deed for the Smoke Veil (src/spellShop.ts) comes after it.
+export const witchMissions: Mission[] = [witchMission, ...spellDeeds];
 
 // Where the story stands: not yet asked, gathering, the herbs brought
 // back and the draught brewed, or drunk and the mist earned.
@@ -124,7 +126,8 @@ export const lines: { [S in Stage]: string } = {
     "Four herbs, all on the rooftops. The arcade, the tavern, the Keep's gate and the Exchange Hall. Off you go.",
   brewed:
     "Nightshade, mallow, wolfsbane, moonwort. Into the pot... There. Drink it while it smokes, and mind it doesn't drink you.",
-  drunk: "The mist sits well on you. Come back when you need a remedy.",
+  drunk:
+    "The mist sits well on you. Come back when you need a remedy, or when you want more than mist: I keep a book.",
 };
 // What the renderer shows of it (src/interiorVisuals.ts): the herbs still
 // to gather, and the moment the draught was drunk, where and when.

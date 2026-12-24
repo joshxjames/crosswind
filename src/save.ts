@@ -1,9 +1,10 @@
 import { materials, weapons } from "./catalog";
 import { plans } from "./building";
-import { items, sites, supplies } from "./inventory";
+import { capOf, ids, items, retiredSites, sites, supplies } from "./inventory";
 import { landmarks } from "./district";
 import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
+import { spellIds } from "./spells";
 import type { Run } from "./checkpoint";
 import { parseTutorial, type TutorialSave } from "./tutorial";
 import {
@@ -202,6 +203,10 @@ function profile(raw: unknown): Profile {
   // The city's challenges (src/challenges.ts): purse, standing, the choices
   // made and the region's end. Absent in older saves, so all optional.
   if (r.silver !== undefined) p.silver = int(r.silver, 0, 1e9);
+  // Bought bombs: more than the pack can carry are cut back to what it can
+  // (src/inventory.ts capOf), not taken as a damaged save.
+  if (r.bombs !== undefined)
+    p.bombs = Math.min(capOf(ids.bomb), int(r.bombs, 0, 1e9));
   if (r.renown !== undefined) p.renown = int(r.renown, 0, 1000);
   if (r.infamy !== undefined) p.infamy = int(r.infamy, 0, 1000);
   if (r.choices !== undefined)
@@ -217,6 +222,14 @@ function profile(raw: unknown): Profile {
   }
   // The witch's draught, drunk (src/witch.ts). Absent in older saves.
   if (r.mist === true) p.mist = true;
+  // The witch's spells learned since (src/spells.ts). Unknown names are
+  // dropped, and none are kept without the draught.
+  if (p.mist && Array.isArray(r.spells)) {
+    const learned = spellIds.filter((id) =>
+      (r.spells as unknown[]).includes(id),
+    );
+    if (learned.length) p.spells = learned;
+  }
   return p;
 }
 // Supplies added at the end of the list (the silver purse) come in at none,
@@ -224,8 +237,21 @@ function profile(raw: unknown): Profile {
 const carried = (v: unknown) => {
   const n = supplies.length - materials.length;
   if (!Array.isArray(v) || v.length > n) throw new Invalid();
-  return [...v, ...Array(n - v.length).fill(0)].map((x) => int(x, 0, big));
+  // Capped supplies (bombs) held past the cap in older saves are cut back.
+  return [...v, ...Array(n - v.length).fill(0)].map((x, i) =>
+    Math.min(int(x, 0, big), capOf(ids.arrows + i)),
+  );
 };
+// The loot sites' harvests left. Saves from before the bomb cap count the
+// four powder mineral piles that used to end the list; they are dropped.
+const harvests = (v: unknown) =>
+  list(
+    Array.isArray(v) && v.length === sites.length + retiredSites
+      ? v.slice(0, sites.length)
+      : v,
+    sites.length,
+    (n) => int(n, 0, 99),
+  );
 function run(raw: unknown): Run {
   const r = dict(raw),
     m = mission(String(r.mission));
@@ -252,7 +278,7 @@ function run(raw: unknown): Run {
       owned: dict(g).owned === true,
       loaded: int(dict(g).loaded, 0, 999),
     })),
-    remaining: list(r.remaining, sites.length, (n) => int(n, 0, 99)),
+    remaining: harvests(r.remaining),
     drops: list(r.drops, -1, (d) => {
       const v = dict(d),
         id = int(v.id, 0, items.length - 1);

@@ -15,7 +15,13 @@ import { Combat, fuseTicks, intersect } from "../../src/combat";
 import { spawn, type Player } from "../../src/controller";
 import { ids } from "../../src/inventory";
 import { box, solids, type Box } from "../../src/world";
-import { PlayerDriver } from "../../src/characterMotion";
+import {
+  PlayerDriver,
+  lightHands,
+  matchLength,
+} from "../../src/characterMotion";
+import { Animator } from "../../src/animator";
+import { index, makeRig, rotate, solve } from "../../src/skeleton";
 import { clips } from "../../src/clips";
 
 const r = bombRadius;
@@ -166,13 +172,16 @@ it("throws a tapped bomb after the shortest wind-up, at the release frame, from 
   c.pack.give(ids.bomb, 1);
   hold(c, p, ["KeyK"]);
   expect(c.lit).toBeDefined();
-  expect(d.motion(1 / 60, p, c, pitch).upper).toBe("windup");
+  // Lit first, then drawn back: the shortest wind-up runs from the catch.
+  expect(d.motion(1 / 60, p, c, pitch).upper).toBe("lightBomb");
   let wound = 1;
   while (!c.lob) {
     hold(c, p, []);
     wound++;
+    if (!c.lob && c.lit!.light >= bombTuning.lightTicks)
+      expect(d.motion(1 / 60, p, c, pitch).upper).toBe("windup");
   }
-  expect(wound).toBe(bombTuning.minWindup);
+  expect(wound).toBe(bombTuning.catchTick - 1 + bombTuning.minWindup);
   let into = 0;
   while (!c.bombs.length) {
     hold(c, p, []);
@@ -212,7 +221,7 @@ it("flies the arc shown while winding up", () => {
     expect(c.bombs[0].origin.z).toBeCloseTo(arc[i].z, 6);
   }
 });
-it("cooks the bomb held: the fuse burns from lighting", () => {
+it("cooks the bomb held: the fuse burns from when it catches", () => {
   const thrown = (held: number) => {
     const c = new Combat(),
       p = at();
@@ -223,9 +232,11 @@ it("cooks the bomb held: the fuse burns from lighting", () => {
   };
   const tap = thrown(1),
     cooked = thrown(75);
-  // Let go of on the next tick, the throw starts then.
+  // Let go of on the next tick, the throw starts after the shortest
+  // wind-up from the catch; held, it goes on the tick it is let go.
+  const lit = bombTuning.catchTick - 1;
   expect(tap).toBe(fuseTicks - bombTuning.minWindup - releaseTick);
-  expect(cooked).toBe(fuseTicks - 76 - releaseTick);
+  expect(cooked).toBe(fuseTicks - (76 - lit) - releaseTick);
 });
 it("throws a bomb still held with a second of fuse left", () => {
   const c = new Combat(),
@@ -237,7 +248,9 @@ it("throws a bomb still held with a second of fuse left", () => {
     ticks++;
   }
   expect(c.lit!.fuse).toBe(bombTuning.autoThrow);
-  expect(ticks).toBe(fuseTicks - bombTuning.autoThrow);
+  expect(ticks).toBe(
+    fuseTicks - bombTuning.autoThrow + bombTuning.catchTick - 1,
+  );
   while (!c.bombs.length) hold(c, p, ["KeyK"]);
   expect(c.bombs[0].fuse).toBe(bombTuning.autoThrow - releaseTick);
   // It goes off out of the hand.
@@ -251,10 +264,90 @@ it("throws at once on a sprint and blocks blows while a bomb is held", () => {
   const c = new Combat(),
     p = at();
   c.pack.give(ids.bomb, 1);
-  for (let i = 0; i < 20; i++) hold(c, p, ["KeyK", "Fire"]);
+  for (let i = 0; i < bombTuning.lightTicks + 5; i++)
+    hold(c, p, ["KeyK", "Fire"]);
   expect(c.swing).toBe(0);
   expect(c.lob).toBe(0);
   p.state = "Sprint";
   hold(c, p, ["KeyK"]);
   expect(c.lob).toBe(bombTuning.throwTicks);
+});
+it("lights the bomb before the throw: the fuse catches on the catch frame", () => {
+  const c = new Combat(),
+    p = at(),
+    d = new PlayerDriver();
+  c.pack.give(ids.bomb, 1);
+  const { catchTick, lightTicks } = bombTuning;
+  // The lighting clip's catch frame is the catch tick.
+  const frame = clips.lightBomb.events.find(([, e]) => e === "catch")![0];
+  expect(Math.round(frame * lightTicks)).toBe(catchTick);
+  const names: string[][] = [];
+  for (let i = 1; i < lightTicks; i++) {
+    c.cues = [];
+    hold(c, p, i === 1 ? ["KeyK"] : []);
+    names.push(c.cues.map((q) => q.name));
+    const m = d.motion(1 / 60, p, c, pitch);
+    expect(m.upper).toBe("lightBomb");
+    expect(m.scrub).toBeCloseTo(i / lightTicks, 6);
+    if (i < catchTick) {
+      // Not yet: the fuse is whole, nothing said, the bomb not yet spent.
+      expect(c.lit!.fuse).toBe(fuseTicks);
+      expect(c.feedback).toBe("");
+      expect(c.pack.count(ids.bomb)).toBe(1);
+      expect(names[i - 1]).not.toContain("fuse");
+    } else if (i === catchTick) {
+      expect(c.lit!.fuse).toBe(fuseTicks - 1);
+      expect(c.feedback).toBe("Bomb lit  /  0 left");
+      expect(c.pack.count(ids.bomb)).toBe(0);
+      expect(names[i - 1]).toContain("fuse");
+    }
+  }
+  expect(c.lit!.fuse).toBe(fuseTicks - (lightTicks - catchTick));
+  expect(c.lob).toBe(0);
+  // Then drawn back to throw.
+  hold(c, p, []);
+  expect(d.motion(1 / 60, p, c, pitch).upper).toBe("windup");
+});
+it("puts a bomb not yet caught away when the hands are wanted", () => {
+  const c = new Combat(),
+    p = at();
+  c.pack.give(ids.bomb, 1);
+  for (let i = 0; i < 5; i++) hold(c, p, ["KeyK"]);
+  p.tr.action = "Roll";
+  hold(c, p, []);
+  expect(c.lit).toBeUndefined();
+  expect(c.bombs.length).toBe(0);
+  expect(c.pack.count(ids.bomb)).toBe(1);
+});
+it("lays the match on the fuse until it catches", () => {
+  const c = new Combat(),
+    p = at(),
+    d = new PlayerDriver(),
+    rig = makeRig(),
+    a = new Animator(rig);
+  c.pack.give(ids.bomb, 1);
+  let checked = 0;
+  for (let i = 1; i <= bombTuning.catchTick; i++) {
+    hold(c, p, i === 1 ? ["KeyK"] : []);
+    const pose = a.update(1 / 60, d.motion(1 / 60, p, c, pitch));
+    const r = lightHands(rig, pose, c)!;
+    if (r.weight < 0.99) continue;
+    checked++;
+    // The end of the match, along the line from the grip, on the fuse.
+    const s = solve(rig, pose),
+      w = s.at[index.LeftHand],
+      g = rotate(s.turn[index.LeftHand], [0, -0.07, 0.02]);
+    const gap = Math.hypot(
+      w[0] + g[0] - r.fuse[0],
+      w[1] + g[1] - r.fuse[1],
+      w[2] + g[2] - r.fuse[2],
+    );
+    expect(Math.abs(gap - matchLength)).toBeLessThan(0.005);
+    // In front of the chest.
+    expect(r.fuse[1]).toBeGreaterThan(1.1);
+    expect(r.fuse[1]).toBeLessThan(1.6);
+    expect(r.fuse[2]).toBeGreaterThan(0.25);
+  }
+  // Held there for the last part of the lighting, through the catch.
+  expect(checked).toBeGreaterThan(5);
 });

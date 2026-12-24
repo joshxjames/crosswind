@@ -18,6 +18,7 @@ import {
 } from "./witch";
 import { counterScreen, mistMoment, type Choice } from "./shopScreen";
 import { grant, whenGranted } from "./challenges";
+import { grimoire } from "./spellShop";
 
 // The game's side of Shop Row (src/interiors.ts): the prompt at a
 // counter, the counter screen the interact key opens, buying, the witch's
@@ -42,6 +43,8 @@ type Hooks = {
   announce: (text: string, seconds?: number) => void;
   sound: (name: string) => void;
   relabel?: (text: string) => string;
+  // A spell learned from the witch's grimoire (src/spellShop.ts).
+  learned?: (name: string) => void;
 };
 const homes = buildings.filter((b) => b.kind === "house").map((b) => b.outside);
 // How close to a counter the interact key reaches.
@@ -202,10 +205,59 @@ export function createTrade(h: Hooks) {
       choices: [...wares(s), leave()],
     };
   }
-  function show() {
+  // Once the mist is hers to give no longer, the witch keeps a book of
+  // black magic (src/spellShop.ts) beside her shelves.
+  function book(text = "") {
+    message = text;
+    screen.show(
+      grimoire(
+        {
+          profile: h.profile,
+          silver: () => h.combat().pack.count(ids.silver),
+          spend: (n) => h.combat().pack.spend(ids.silver, n),
+          factor,
+          active: () => active()?.mission.id,
+          accept(m) {
+            if (!h.accept(m)) return false;
+            screen.hide();
+            open = undefined;
+            h.resume();
+            h.notify("Fetch soot from two chimney tops for Mother Hesk");
+            return true;
+          },
+          learned(spell) {
+            h.commit();
+            h.sound("levelup");
+            h.learned?.(spell.name);
+            book("Learned " + spell.name + ": " + spell.text);
+          },
+          back: () => {
+            message = "";
+            show(true);
+          },
+          leave: () => {
+            screen.hide();
+            open = undefined;
+            h.resume();
+          },
+        },
+        message,
+      ),
+    );
+  }
+  function show(shelves = false) {
     if (!open) return;
     const s = shop(open.shop)!;
-    screen.show(s.id === "witch" && !mist() ? witch(s) : shopView(s));
+    if (s.id !== "witch") return screen.show(shopView(s));
+    if (!mist()) return screen.show(witch(s));
+    if (!shelves && !message) return book();
+    const view = shopView(s, lines.drunk);
+    view.choices.splice(view.choices.length - 1, 0, {
+      label: "Open her grimoire",
+      note: "Black magic, for silver",
+      act: () => book(),
+    });
+    screen.show(view);
   }
   // The memorable part: the draught is drunk, and drinking it grants the
   // mist through the challenges' grants, like any other power.

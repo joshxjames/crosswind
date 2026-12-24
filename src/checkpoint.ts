@@ -1,7 +1,7 @@
 import type { Combat } from "./combat";
 import type { Player } from "./controller";
 import type { Draft } from "./building";
-import type { Drop } from "./inventory";
+import { ids, type Drop } from "./inventory";
 import type { Progress, Tracker } from "./missions";
 import { solids } from "./world";
 
@@ -57,7 +57,10 @@ export function capture(
     pitch,
     slot: c.slot,
     stock: [...c.pack.stock],
-    other: [...c.pack.other],
+    // Lent practice bombs are not the player's, so they are not kept.
+    other: c.pack.other.map((n, i) =>
+      i === ids.bomb - ids.arrows ? c.pack.owned(ids.bomb) : n,
+    ),
     gear: c.bag.map((g) => ({ owned: g.owned, loaded: g.loaded })),
     remaining: [...c.pack.remaining],
     drops: c.pack.drops.map(({ x, y, z, id, qty, loaded, bonus, own }) => ({
@@ -88,7 +91,12 @@ export function restore(run: Run, c: Combat, p: Player) {
   Object.assign(p, run.player, { vx: 0, vy: 0, vz: 0, grounded: true });
   const pack = c.pack;
   pack.stock.splice(0, pack.stock.length, ...run.stock);
+  // The fresh session lent its practice bombs; lend them again over the
+  // player's own.
+  const lent = pack.lent[ids.bomb] ?? 0;
   pack.other.splice(0, pack.other.length, ...run.other);
+  pack.lent = {};
+  pack.lend(ids.bomb, lent);
   pack.remaining = [...run.remaining];
   pack.drops = run.drops.map((d) => ({ ...d }));
   run.gear.forEach((g, i) => Object.assign(c.bag[i], g));

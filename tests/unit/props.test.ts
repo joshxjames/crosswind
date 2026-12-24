@@ -11,15 +11,19 @@ import {
   stepProps,
 } from "../../src/props";
 import { bombRadius, Combat, fuseTicks, restoreRange } from "../../src/combat";
+import { bombTuning } from "../../src/bombThrow";
 import { Patrol } from "../../src/patrol";
 import { move, spawn, type Player } from "../../src/controller";
 import {
+  bombCap,
   bowSlot,
+  fullNotice,
   ids,
   installSites,
   items,
   recipes,
   recipeText,
+  retired,
   sites,
 } from "../../src/inventory";
 import { solids } from "../../src/world";
@@ -71,8 +75,18 @@ it("throws a lit bomb that rolls, burns its fuse down and bursts", () => {
   expect(c.pack.count(ids.bomb)).toBe(0);
   c.pack.give(ids.bomb, 1);
   tick(c, p, ["KeyK"], 0, 0.1);
-  // Lit in the hand and drawn back; a tap throws it after the shortest
-  // wind-up.
+  // In the hand and being lit; once the fuse catches it is spent from the
+  // pack and drawn back, and a tap throws it after the shortest wind-up.
+  expect([c.bombs.length, c.pack.count(ids.bomb), !!c.lit]).toEqual([
+    0,
+    1,
+    true,
+  ]);
+  for (let i = 1; i < bombTuning.catchTick; i++) {
+    expect(c.feedback).not.toBe("Bomb lit  /  0 left");
+    c.cues = [];
+    tick(c, p, [], 0, 0.1);
+  }
   expect([c.bombs.length, c.pack.count(ids.bomb), !!c.lit]).toEqual([
     0,
     0,
@@ -81,7 +95,7 @@ it("throws a lit bomb that rolls, burns its fuse down and bursts", () => {
   expect(c.feedback).toBe("Bomb lit  /  0 left");
   expect(c.cues.map((q) => q.name)).toContain("fuse");
   // It lands, bounces and rolls to a stop, hissing, and goes off when the
-  // fuse has burnt for three seconds from when it was lit, not when it
+  // fuse has burnt for three seconds from when it caught, not when it
   // lands.
   let burnt = 1,
     rested = 0,
@@ -112,8 +126,13 @@ it("throws a lit bomb that rolls, burns its fuse down and bursts", () => {
   // None left to throw.
   tick(c, p, ["KeyK"], 0);
   expect(c.bombs.length).toBe(0);
-  expect(c.feedback).toBe("No bombs - craft them in the field pack");
+  // The first time says where to buy them; after that, just that there
+  // are none.
+  expect(c.feedback).toBe("No bombs - buy them at the smithy on Shop Row");
   expect(c.pack.count(ids.bomb)).toBe(0);
+  for (let i = 0; i < 5; i++) tick(c, p, [], 0);
+  tick(c, p, ["KeyK"], 0);
+  expect(c.feedback).toBe("No bombs");
 });
 it("bounces a bomb off a wall instead of bursting on it", () => {
   const c = new Combat(),
@@ -153,67 +172,95 @@ it("hurts a player standing in the blast and alerts the patrol", () => {
     z: -20,
   });
 });
-it("crafts a bomb from gathered saltpetre and sulfur, charcoal and a fuse", () => {
+it("has no bomb recipe and no recipe for the old bomb ingredients", () => {
   const c = new Combat(),
     bag = c.pack;
-  const make = (id: number) =>
-    bag.craft(recipes.findIndex((r) => r.makes === id));
-  // Nothing in the pack to start with but wood, stone and metal.
-  expect(make(ids.powder)).toBe("Not enough materials");
-  expect(make(ids.bomb)).toBe("Not enough materials");
-  // Two harvests of saltpetre and one of sulfur at the yard's row.
-  const pile = (id: number) =>
-    sites.find((s) => s.kind === "node" && s.loot[0].id === id && s.x < 50)!;
-  bag.collect(pile(ids.saltpetre));
-  bag.collect(pile(ids.saltpetre));
-  bag.collect(pile(ids.sulfur));
-  expect([bag.count(ids.saltpetre), bag.count(ids.sulfur)]).toEqual([6, 2]);
-  expect(make(ids.charcoal)).toBe("Crafted 2 Charcoal");
-  expect(make(ids.fuse)).toBe("Crafted 2 Fuse");
-  expect(make(ids.powder)).toBe("Crafted 1 Black powder");
-  expect(make(ids.bomb)).toBe("Crafted 1 Bomb");
-  expect(bag.count(ids.bomb)).toBe(1);
-  // Wood for the charcoal and the fuse, metal for the shell.
-  expect([bag.count(ids.wood), bag.count(ids.metal)]).toEqual([172, 88]);
-  expect([
-    bag.count(ids.saltpetre),
-    bag.count(ids.sulfur),
-    bag.count(ids.charcoal),
-    bag.count(ids.powder),
-    bag.count(ids.fuse),
-  ]).toEqual([2, 1, 1, 0, 1]);
-  // Not enough saltpetre for a second charge: nothing is spent.
-  expect(make(ids.powder)).toBe("Not enough materials");
-  expect(bag.count(ids.saltpetre)).toBe(2);
-  expect(bag.spend(ids.bomb, 2)).toBe(false);
-  expect(bag.count(ids.bomb)).toBe(1);
-  // Every recipe reads clearly in the pack.
-  expect(recipes.map(recipeText)).toContain(
-    "Black powder ×1  /  3 Saltpetre + 1 Sulfur + 1 Charcoal",
-  );
-  expect(recipes.map(recipeText)).toContain(
-    "Bomb ×1  /  1 Black powder + 2 Metal + 1 Fuse",
-  );
+  // Bombs are bought on Shop Row; the workbench makes only supplies.
+  const made = recipes.map((r) => r.makes);
+  expect(made).toEqual([ids.bandage, ids.medkit, ids.arrows]);
+  for (const id of [ids.bomb, ids.powder, ...retired])
+    expect(made, items[id].name).not.toContain(id);
+  for (const r of recipes)
+    for (const cost of r.cost) expect(retired).not.toContain(cost.id);
+  expect(recipes.map(recipeText)).toContain("Arrows ×4  /  4 Wood + 2 Stone");
+  expect(bag.spend(ids.bomb)).toBe(false);
 });
-it("never leaves a bomb or gun ammunition in a chest or a pile", () => {
+it("never leaves a bomb, its old ingredients or gun ammunition in a chest or a pile", () => {
   for (const site of sites)
     for (const stack of site.loot) {
       expect(stack.id, site.name).not.toBe(ids.bomb);
+      expect(retired, site.name).not.toContain(stack.id);
       expect(items[stack.id].name, site.name).not.toMatch(/round|grenade/i);
     }
-  // Bombs come only from the workbench, and only from powder.
-  const bombs = recipes.filter((r) => r.makes === ids.bomb);
-  expect(bombs.length).toBe(1);
-  expect(bombs[0].cost.map((c) => c.id)).toContain(ids.powder);
-  // Saltpetre and sulfur grow at the yard row and in the city, and chests
-  // hold some saltpetre and sulfur too.
-  for (const id of [ids.saltpetre, ids.sulfur]) {
-    const piles = sites.filter((s) => s.kind === "node" && s.loot[0].id === id);
-    expect(piles.map((s) => s.x > 50)).toEqual([false, true]);
-    expect(
-      sites.some((s) => s.kind === "cache" && s.loot.some((l) => l.id === id)),
-    ).toBe(true);
-  }
+  // The saltpetre and sulfur piles are gone: only timber, stone and scrap.
+  for (const s of sites.filter((s) => s.kind === "node"))
+    expect([ids.wood, ids.stone, ids.metal]).toContain(s.loot[0].id);
+  // The vault's black powder is a mission's prize, not a bomb ingredient.
+  expect(
+    sites.filter((s) => s.loot.some((l) => l.id === ids.powder)),
+  ).toHaveLength(1);
+});
+it("caps the bombs carried: grants, pickups and chests stop at three", () => {
+  const c = new Combat(),
+    bag = c.pack,
+    p = spawn();
+  expect(bombCap).toBe(3);
+  expect(bag.give(ids.bomb, 5)).toBe(true);
+  expect(bag.count(ids.bomb)).toBe(3);
+  expect(bag.give(ids.bomb, 1)).toBe(false);
+  expect(bag.count(ids.bomb)).toBe(3);
+  expect(bag.room(ids.bomb)).toBe(0);
+  // A dev tool may force past it.
+  expect(bag.give(ids.bomb, 1, true)).toBe(true);
+  expect(bag.count(ids.bomb)).toBe(4);
+  bag.spend(ids.bomb, 2);
+  // Two bombs on the ground and room for one: one is taken, one stays.
+  bag.drops.push({ x: p.x, y: p.y, z: p.z, id: ids.bomb, qty: 2 });
+  const got = bag.collect(p);
+  expect(got.message).toBe("+1 Bomb  /  You can carry 3 bombs");
+  expect(bag.count(ids.bomb)).toBe(3);
+  const left = bag.drops.find((d) => d.id === ids.bomb)!;
+  expect(left.qty).toBe(1);
+  // Full: nothing is taken and the bomb stays where it lies.
+  expect(bag.collect(p).message).toBe("You can carry 3 bombs");
+  expect(bag.drops).toContain(left);
+  expect(fullNotice(ids.bomb)).toBe("You can carry 3 bombs");
+  // Other supplies are not capped.
+  expect(bag.give(ids.arrows, 500)).toBe(true);
+  expect(bag.count(ids.arrows)).toBe(500);
+});
+it("lends practice bombs up to the cap and takes back what is left", () => {
+  const bag = new Combat().pack;
+  bag.give(ids.bomb, 1);
+  // One of the player's own: the practice area tops up to three.
+  expect(bag.lend(ids.bomb, 3)).toBe(2);
+  expect([bag.count(ids.bomb), bag.owned(ids.bomb)]).toEqual([3, 1]);
+  // Throwing uses the lent bombs first.
+  bag.spend(ids.bomb);
+  expect([bag.count(ids.bomb), bag.owned(ids.bomb)]).toEqual([2, 1]);
+  bag.settle();
+  expect([bag.count(ids.bomb), bag.owned(ids.bomb)]).toEqual([1, 1]);
+  expect(bag.lent).toEqual({});
+  // All of them thrown: nothing of the player's is taken.
+  bag.lend(ids.bomb, 3);
+  bag.spend(ids.bomb, 3);
+  bag.settle();
+  expect(bag.count(ids.bomb)).toBe(0);
+});
+it("keeps lent practice bombs out of a checkpoint", () => {
+  const c = new Combat(),
+    p = spawn();
+  c.pack.give(ids.bomb, 1);
+  c.pack.lend(ids.bomb, 3);
+  const run = capture(c, p, 0, 0.3, new Tracker(mission("break-in")!));
+  expect(run.other[ids.bomb - ids.arrows]).toBe(1);
+  // A fresh session lends again, over the player's own.
+  const next = new Combat();
+  next.pack.lend(ids.bomb, 3);
+  restore(run, next, spawn());
+  expect([next.pack.count(ids.bomb), next.pack.owned(ids.bomb)]).toEqual([
+    3, 1,
+  ]);
 });
 it("shatters glass with one shot and opens the window as a way in", () => {
   const c = new Combat(),
@@ -385,7 +432,7 @@ it("can finish the vault mission by solving the plate puzzle", () => {
     3,
   );
   expect(c.pack.count(ids.powder)).toBe(2);
-  expect(c.pack.count(ids.fuse)).toBe(2);
+  expect(c.pack.count(ids.fuse)).toBe(0);
   expect(c.pack.count(ids.bomb)).toBe(0);
   expect(t.reward).toBe(200);
 });

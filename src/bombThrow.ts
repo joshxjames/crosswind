@@ -1,7 +1,12 @@
 import type { Point } from "./controller";
 import type { Box } from "./world";
 import { clips } from "./clips";
-import { throwRelease, throwSeconds } from "./moves/bomb";
+import {
+  lightCatch,
+  lightSeconds,
+  throwRelease,
+  throwSeconds,
+} from "./moves/bomb";
 import {
   index,
   makeRig,
@@ -31,9 +36,13 @@ export const bombTuning = {
   // steepens or flattens it by a third of its own angle, from 25 to 70.
   speed: 15.5,
   loft: 40,
-  // Ticks: the shortest wind-up before a tapped throw goes, the throw
-  // clip's length, and the fuse left when a bomb still held is thrown
-  // regardless, so it never goes off in the hand.
+  // Ticks: the lighting clip's length and the tick of it the fuse catches
+  // on (counting the key's tick as the first), the shortest wind-up from
+  // the catch before a tapped throw goes, the throw clip's length, and the
+  // fuse left when a bomb still held is thrown regardless, so it never
+  // goes off in the hand.
+  lightTicks: Math.round(lightSeconds * 60),
+  catchTick: Math.round(lightCatch * lightSeconds * 60),
   minWindup: 15,
   throwTicks: Math.round(throwSeconds * 60),
   autoThrow: 60,

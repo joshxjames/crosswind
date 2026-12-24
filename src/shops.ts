@@ -1,4 +1,4 @@
-import { ids, items } from "./inventory";
+import { capOf, fullNotice, ids, items } from "./inventory";
 import { weapons } from "./catalog";
 
 // What the shops of Shop Row sell and what buying does (src/interiors.ts
@@ -6,6 +6,13 @@ import { weapons } from "./catalog";
 // list price times a factor, the player's standing in the city (see
 // src/standing.ts), rounded and never under one coin. Pure: the caller
 // hands in the pack, the player and the purse.
+//
+// Bombs are only had here: the pack holds three (bombCap in
+// src/inventory.ts) and a shop will not sell past that. One costs about
+// what a city challenge pays (20 to 110 silver, most 30 to 40), so each
+// throw is a choice. The smithy is cheapest, the provisioner asks a little
+// more and the witch more again.
+export const bombPrices = { smithy: 30, provisioner: 34, witch: 38 };
 
 type Pack = {
   count(id: number): number;
@@ -68,7 +75,7 @@ export const shops: Shop[] = [
     id: "provisioner",
     name: "Hollow & Hearth Provisions",
     keeper: "Old Tobin",
-    greeting: "Remedies, powders, fuses. All honest.",
+    greeting: "Remedies, tonics, a bomb or two. All honest.",
     wares: [
       goods(ids.bandage, 2, 16, "Carried. Each heals 25"),
       goods(ids.medkit, 1, 32, "Carried. Heals 65"),
@@ -79,10 +86,7 @@ export const shops: Shop[] = [
         health: 10,
         note: "Drunk here. All stamina and 10 health",
       },
-      goods(ids.saltpetre, 3, 7, "Bomb making"),
-      goods(ids.sulfur, 2, 7, "Bomb making"),
-      goods(ids.charcoal, 2, 4, "Bomb making"),
-      goods(ids.fuse, 2, 5, "Bomb making"),
+      goods(ids.bomb, 1, bombPrices.provisioner, "Thrown with the bomb key"),
     ],
   },
   {
@@ -103,9 +107,8 @@ export const shops: Shop[] = [
         price: 45,
         note: "Weapon 3. Quick and quiet",
       },
-      goods(ids.bomb, 1, 26, "Thrown with the bomb key"),
-      goods(ids.powder, 1, 14, "Bomb making"),
-      goods(ids.metal, 12, 12, "Building and bombs"),
+      goods(ids.bomb, 1, bombPrices.smithy, "Thrown with the bomb key"),
+      goods(ids.metal, 12, 12, "Building"),
     ],
   },
   {
@@ -139,7 +142,7 @@ export const shops: Shop[] = [
         note: "Drunk here. 45 health and all stamina",
       },
       goods(ids.medkit, 1, 30, "Carried. Heals 65"),
-      goods(ids.powder, 2, 24, "Bomb making"),
+      goods(ids.bomb, 1, bombPrices.witch, "Thrown with the bomb key"),
     ],
   },
 ];
@@ -160,6 +163,9 @@ export function refusal(w: Ware, pack: Pack, body: Body, factor = 1) {
     (!w.stamina || body.stamina >= 99.5)
   )
     return w.stamina && !w.health ? "Stamina full" : "No need of it now";
+  // Nothing is sold past what the pack can hold.
+  if (w.item !== undefined && pack.count(w.item) + (w.qty ?? 1) > capOf(w.item))
+    return fullNotice(w.item);
   if (pack.count(ids.silver) < priceOf(w, factor)) return "Not enough silver";
   return "";
 }

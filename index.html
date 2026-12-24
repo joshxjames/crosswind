@@ -370,6 +370,28 @@
       #stamina {
         accent-color: #46d6c1;
       }
+      /* Black magic's essence (src/spells.ts), once a spell is known. */
+      #essence {
+        accent-color: #9a5ce0;
+      }
+      #essence::-webkit-progress-value {
+        background: linear-gradient(90deg, #6a2fb0, #5fd08a);
+      }
+      #essence::-moz-progress-bar {
+        background: linear-gradient(90deg, #6a2fb0, #5fd08a);
+      }
+      #spellName {
+        margin-top: 3px;
+        font-size: 10px;
+        color: #c9a8f0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .touch #spellName {
+        font-size: 8px;
+        margin-top: 2px;
+      }
       i {
         position: fixed;
         top: 50%;
@@ -952,6 +974,11 @@
         height: calc(44px * var(--u));
         border-color: #ffcf7099;
       }
+      #touch .pad.magic {
+        border-color: #b98cf0cc;
+        background: #2a1640cc;
+        font-size: calc(9px * var(--u));
+      }
       #touch .pad:hover {
         background: #102335cc;
         color: #e9f1f5;
@@ -1166,6 +1193,14 @@
         ><progress aria-label="Stamina" id="stamina" max="100"></progress
         ><span id="staminaText"></span>
       </div>
+      <div id="magicHud" hidden>
+        <div class="bar">
+          <span>Essence</span
+          ><progress aria-label="Essence" id="essence" max="100"></progress
+          ><span id="essenceText"></span>
+        </div>
+        <div id="spellName"></div>
+      </div>
       <div id="resources"></div>
       <div id="rank"></div>
     </aside>
@@ -1335,9 +1370,8 @@
         ><button id="all">Drop stack</button>
         <h3>Workbench</h3>
         <p id="bombHelp">
-          Bombs are made, never found. Gather saltpetre and sulfur from the pale
-          and yellow piles, burn wood into charcoal and twist a fuse, mix black
-          powder, then pack it into an iron shell.
+          Bombs are bought, never made: the smithy on Shop Row sells them, and
+          the provisioner and the witch keep a few. The pack holds three.
         </p>
         <div id="craft"></div>
       </div>

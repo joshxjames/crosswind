@@ -22,7 +22,8 @@ import {
 import { createAudio } from "./audio";
 import { installInteriors } from "./interiors";
 import { createTrade } from "./trade";
-import { priceFactor } from "./standing";
+import { adjust, priceFactor } from "./standing";
+import { Grimoire, known } from "./spells";
 import { Cues, surfaceUnder } from "./sound";
 import { minimap, type Blip } from "./minimap";
 import { Toasts, resources } from "./hud";
@@ -146,6 +147,11 @@ const toastBox = document.querySelector<HTMLElement>("#toasts")!;
 const prompt = document.querySelector<HTMLElement>("#prompt")!;
 const healthText = document.querySelector<HTMLElement>("#healthText")!;
 const staminaText = document.querySelector<HTMLElement>("#staminaText")!;
+// Black magic's essence and the spell chosen (src/spells.ts).
+const magicHud = document.querySelector<HTMLElement>("#magicHud")!,
+  essence = document.querySelector<HTMLProgressElement>("#essence")!,
+  essenceText = document.querySelector<HTMLElement>("#essenceText")!,
+  spellName = document.querySelector<HTMLElement>("#spellName")!;
 const resourceRow = document.querySelector<HTMLElement>("#resources")!;
 // Menu tabs: Play, Settings and Controls.
 const tabs = Array.from(
@@ -317,7 +323,21 @@ async function launch() {
     announce,
     sound: (name) => audio.play({ name }),
     relabel: (text) => keymap.relabel(text),
+    learned(name) {
+      magic.learn(known(profile()));
+      announce(
+        name +
+          " learned\n" +
+          keymap.label("cast") +
+          " casts, " +
+          keymap.label("nextSpell") +
+          " chooses the next spell",
+        6,
+      );
+    },
   });
+  // The witch's black magic for the session (src/spells.ts).
+  const magic = new Grimoire();
   const view = await create(canvas, report);
   // Graphics: a preset, or the player's own mix under Custom. Auto and
   // adaptive Custom lower the resolution when frames run long.
@@ -400,6 +420,7 @@ async function launch() {
     last = previous,
     fps = 0;
   function reset() {
+    magic.clear();
     combat.build.clear();
     view.sync?.(combat.build);
     restoreRange();
@@ -418,13 +439,14 @@ async function launch() {
     survey = new Survey();
     expanded = false;
     // The fighting starts hand out the bow and a quiver, the practice
-    // areas a few bombs to try on targets and structures.
+    // areas a few bombs to try on targets and structures. Practice bombs
+    // are lent: they stop at the cap and are taken back on the way out.
     const arm = (arrows: number, bombs: number) => {
       const bow = combat.bag[bowSlot];
       bow.owned = true;
       bow.loaded = 1;
       combat.pack.give(ids.arrows, arrows);
-      combat.pack.give(ids.bomb, bombs);
+      combat.pack.lend(ids.bomb, bombs);
       combat.equip(bowSlot);
     };
     if (cityStart) {
@@ -462,7 +484,7 @@ async function launch() {
       p.z = -18;
       pitch = 0.29;
       combat.build.active = true;
-      combat.pack.give(ids.bomb, 3);
+      combat.pack.lend(ids.bomb, 3);
     }
     if (arena) {
       p.x = -19;
@@ -558,7 +580,9 @@ async function launch() {
     choose(mode);
     staging = false;
     combat.build.active = mode === "workshop";
-    if (mode === "workshop") combat.pack.give(ids.bomb, 3);
+    // The yard lends practice bombs; anywhere else takes back what is left.
+    if (mode === "workshop") combat.pack.lend(ids.bomb, 3);
+    else if (mode !== "range") combat.pack.settle();
     combat.patrol =
       mode === "stealth"
         ? new Patrol(combat, false, true)
@@ -1041,6 +1065,11 @@ async function launch() {
       return;
     }
     if (code === "KeyR") return tracker ? begin(tracker.mission) : reset();
+    if (code === "NextSpell") {
+      const next = magic.next();
+      if (next) combat.notify("Spell: " + magic.status);
+      return;
+    }
     // A released and re-pressed key can span less than one physics tick.
     combat.previous.delete(code);
     if (code === "Space") jump = true;
@@ -1063,6 +1092,7 @@ async function launch() {
         "Digit2",
         "Digit3",
         "Digit4",
+        "Cast",
       ].includes(code)
     )
       taps.add(code);
@@ -1361,13 +1391,14 @@ async function launch() {
       const carried = stepCarry(p, input);
       // No damage: health high enough that one fall cannot empty it.
       if (dev.god) p.health = 1e6;
-      // A takedown under way holds the player (src/takedown.ts).
+      // A takedown under way holds the player (src/takedown.ts), and so
+      // does pulling an arrow out (src/combat.ts stepPluck).
       const held = combat.patrol?.takedowns;
       move(
         p,
-        held?.filter(input) ?? input,
+        combat.holdStill(held?.filter(input) ?? input),
         yaw,
-        jump && !held?.busy,
+        jump && !held?.busy && !combat.pluck,
         view.ground,
       );
       if (dev.god) p.health = 100;
@@ -1395,6 +1426,23 @@ async function launch() {
         keys.delete("KeyG");
       }
       combat.step(p, input, aimYaw, aimPitch, lastEye);
+      // Black magic: the witch's spells, cast with their key.
+      magic.learn(known(profile()));
+      magic.step({ p, combat });
+      if (taps.has("Cast") && magic.known.length && !tutor) {
+        const said = magic.cast({
+          p,
+          combat,
+          eye: lastEye,
+          yaw: aimYaw,
+          pitch: aimPitch,
+          infamy(n) {
+            adjust(profile(), 0, n);
+            vault.commit();
+          },
+        });
+        if (said) combat.notify(said);
+      }
       if (dev.god) p.health = 100;
       // Sound: what the movement did this tick, then what combat reported.
       for (const cue of cues.watch(
@@ -1816,6 +1864,21 @@ async function launch() {
     stamina.value = p.stamina;
     healthText.textContent = String(Math.ceil(p.health));
     staminaText.textContent = String(Math.ceil(p.stamina));
+    magicHud.hidden = !magic.known.length;
+    if (magic.known.length) {
+      essence.value = magic.essence;
+      essenceText.textContent = String(Math.floor(magic.essence));
+      const line = touch
+        ? magic.status
+        : keymap.label("cast") +
+          " " +
+          magic.status +
+          (magic.known.length > 1
+            ? "   " + keymap.label("nextSpell") + " next"
+            : "");
+      if (spellName.textContent !== line) spellName.textContent = line;
+    }
+    touch?.spell(magic.known.length ? magic.badge : "");
     mode.textContent =
       (p.tr.grip
         ? "Traversal"

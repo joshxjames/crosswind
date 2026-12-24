@@ -11,6 +11,8 @@ import { parkour } from "./parkour";
 import { climb } from "./climb";
 import { takedown } from "./takedown";
 import { bomb } from "./bomb";
+import { pluck } from "./pluck";
+import { spell } from "./spell";
 
 export const moves: { [name: string]: Source } = {
   ...sword,
@@ -23,4 +25,6 @@ export const moves: { [name: string]: Source } = {
   ...climb,
   ...takedown,
   ...bomb,
+  ...pluck,
+  ...spell,
 };

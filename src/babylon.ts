@@ -48,6 +48,9 @@ import {
   PlayerDriver,
   gripHands,
   handCurl,
+  lightHands,
+  matchLength,
+  pluckHand,
   swingMount,
 } from "./characterMotion";
 import {
@@ -65,6 +68,35 @@ import { fitSheaths, sheathHands } from "./holster";
 import { baldric } from "./baldric";
 import { figureSurface, modelSurface } from "./surface";
 // A placement in character space, carried into the world with the figure.
+// The slow match lighting a bomb, in the world: from the left hand's grip
+// towards the end of the fuse (`fuse`, character space), as long as the
+// match.
+function slowMatch(
+  solved: { at: Vec[]; turn: Quat[] },
+  fuse: Vec,
+  facing: Quat,
+  origin: { x: number; y: number; z: number },
+  figure: { wide: number; tall: number },
+) {
+  const at = solved.at[index.LeftHand],
+    g = rotate(solved.turn[index.LeftHand], [0, -0.07, 0.02]),
+    still: Quat = [0, 0, 0, 1];
+  const from = worldMount(
+      { at: [at[0] + g[0], at[1] + g[1], at[2] + g[2]], turn: still },
+      facing,
+      origin,
+      figure,
+    ).at,
+    end = worldMount({ at: fuse, turn: still }, facing, origin, figure).at;
+  const x = end.x - from.x,
+    y = end.y - from.y,
+    z = end.z - from.z,
+    k = Math.min(1, matchLength / (Math.hypot(x, y, z) || 1));
+  return {
+    from,
+    to: { x: from.x + x * k, y: from.y + y * k, z: from.z + z * k },
+  };
+}
 function worldMount(
   m: { at: Vec; turn: Quat },
   facing: Quat,
@@ -85,8 +117,8 @@ import { buildVisuals } from "./buildVisuals";
 import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals, strapMesh } from "./combatVisuals";
 import { bombArc } from "./bombArc";
-import { fuseTip, gripBall, inHand } from "./bombThrow";
-import { bots, crates, fuseTicks } from "./combat";
+import { bombTuning, fuseTip, gripBall, inHand } from "./bombThrow";
+import { bots, burning, crates, fuseTicks, type LitBomb } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
 import { cell } from "./pool";
@@ -96,6 +128,7 @@ import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
 import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
+import { createSpellVisuals } from "./spellVisuals";
 import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
 import { interiorVisuals } from "./interiorVisuals";
@@ -144,7 +177,9 @@ export async function create(
   camera.fov = 1.12;
   const materials = createMaterials(scene),
     atmosphere = createAtmosphere(scene),
-    effects = createEffects(scene);
+    effects = createEffects(scene),
+    // Black magic's smoke, motes and marks (src/spellVisuals.ts).
+    spellVisuals = createSpellVisuals(scene);
   const plugin = new HavokPlugin(false, hk);
   if (!scene.enablePhysics(new Vector3(0, -20, 0), plugin))
     throw Error("Havok failed to start");
@@ -527,6 +562,8 @@ export async function create(
     driver = new PlayerDriver(),
     grounding = new Grounding(),
     worldFit = new WorldFit();
+  // The bomb whose fuse was last seen catch, for the spit of sparks.
+  let caught: LitBomb | undefined;
   // The archer's form over the bow clips: pitched to the aim, the string
   // hand on the nock.
   const bowForm = new BowForm();
@@ -895,6 +932,7 @@ export async function create(
       }
       wasSwimming = p.tr.swim;
       effects.update(seconds);
+      spellVisuals.update(combat, p, seconds);
       const gripping = gripHands(rig, pose, p);
       if (!gripping)
         grounding.apply(
@@ -945,6 +983,17 @@ export async function create(
       const sheathing =
         blade &&
         sheathHands(rig, pose, blade, free ? combat.sling.pos : 0, fits);
+      // Pulling a stuck arrow, the right hand on its shaft where it is
+      // drawn; lighting a bomb, the match in the left on its fuse
+      // (src/characterMotion.ts).
+      const plucked = pluckHand(
+        rig,
+        pose,
+        p,
+        combat,
+        combat.pluck && renderCombat.grip(combat, combat.pluck.s),
+      );
+      const lighting = lightHands(rig, pose, combat);
       worldFit.elbows(rig, pose);
       hero.apply(pose);
       // Fingers close round a held weapon and a handhold, and rest loosely
@@ -963,8 +1012,8 @@ export async function create(
       // The left closes on the hilt with the right when both hold it.
       const both = fist ? twoHands.weight : 0;
       hero.grip(
-        Math.max(holding, 0.15, both),
-        fist ? 1 : Math.max(holding, 0.15),
+        Math.max(holding, 0.15, both, lighting ? 0.85 : 0),
+        fist ? 1 : Math.max(holding, 0.15, plucked),
       );
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
@@ -991,20 +1040,32 @@ export async function create(
           band: fits.sword.band,
         },
         strap,
+        // The slow match, from the left hand's grip to the fuse's end,
+        // until a moment after the fuse catches.
+        match:
+          lighting && combat.lit!.light < bombTuning.catchTick + 8
+            ? slowMatch(solved, lighting.fuse, facing, origin, figure)
+            : undefined,
       };
       // The animator blends on from the pose without the fit.
       worldFit.restore(pose);
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);
       renderArc(combat.arc, combat.landing);
-      // The fuse of a bomb lit in the hand spits sparks too.
+      // The fuse of a bomb lit in the hand spits sparks too, and as it
+      // catches off the match it flares; till then the match smoulders.
       if (combat.lit) {
-        const held = inHand(hand.at, hand.turn, hand.scale, gripBall);
-        effects.burst(
-          "fuse",
-          fuseTip(held.at, held.turn, combat.lit.fuse, fuseTicks),
-          3,
-        );
+        const held = inHand(hand.at, hand.turn, hand.scale, gripBall),
+          tip = fuseTip(held.at, held.turn, combat.lit.fuse, fuseTicks);
+        if (burning(combat.lit)) {
+          if (caught !== combat.lit) {
+            caught = combat.lit;
+            effects.burst("fuse", tip, 22);
+            effects.burst("sparks", tip, 10);
+          }
+          effects.burst("fuse", tip, 3);
+        } else if (hand.match && Math.random() < 0.4)
+          effects.burst("fuse", hand.match.to, 1);
       }
       buildings.draw(combat.build);
       scene.render();

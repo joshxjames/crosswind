@@ -1,6 +1,7 @@
 import type { Point } from "./controller";
 import type { Box } from "./world";
 import { stuckArrows as tuning } from "./archery";
+import { pluckSeconds, pluckTug } from "./moves/pluck";
 
 // Arrows that have struck something stay there, at the angle they flew
 // in, the point a little way into what they hit. One in a body or a
@@ -12,6 +13,28 @@ import { stuckArrows as tuning } from "./archery";
 // What an arrow can be fixed to beyond the box: a target to know when it
 // is gone, and an agent to turn with.
 type Holder = { hp: number; kind: string };
+// Pulling one out (src/combat.ts pluck): the ticks the reach, the tug and
+// the hand coming back take, and the tick of them the arrow comes free on
+// (the clip's tug frame, src/moves/pluck.ts); the ticks of the reach in
+// which the player steps in to within `standoff` (metres, across the
+// ground from the feet to the grip) of the shaft, and how far to the right
+// of the chest the right hand meets it. Below `low` metres over the feet
+// the body stoops to it, above `high` it reaches up, and above `top` it
+// is out of reach.
+export const pluckTuning = {
+  ticks: Math.round(pluckSeconds * 60),
+  tug: Math.round(pluckTug * pluckSeconds * 60),
+  step: 14,
+  standoff: { low: 0.46, mid: 0.52, high: 0.26 },
+  side: 0.2,
+  low: 0.8,
+  high: 1.6,
+  // The highest a shaft can be over the feet and still be reached.
+  top: 2.1,
+};
+export type PluckBand = "low" | "mid" | "high";
+export const bandOf = (above: number): PluckBand =>
+  above < pluckTuning.low ? "low" : above > pluckTuning.high ? "high" : "mid";
 type Turner = { yaw: number };
 export type Stuck = {
   // Counts up, for the renderer to know an arrow it has seen before.
@@ -86,12 +109,14 @@ export class StuckArrows {
     if (this.list.some(gone)) this.list = this.list.filter((s) => !gone(s));
   }
   // The nearest arrow within reach of `p` that is not in a living foe,
-  // pulled out and gone, else undefined.
-  pull(p: Point) {
-    let best = -1,
+  // and whose shaft is no higher than `top` over the feet, else
+  // undefined. It stays where it is.
+  nearest(p: Point, top = Infinity) {
+    let best: Stuck | undefined,
       nearest = tuning.reach;
-    this.list.forEach((s, i) => {
-      if (s.target && s.target.hp > 0) return;
+    for (const s of this.list) {
+      if (s.target && s.target.hp > 0) continue;
+      if (this.grip(s).y - p.y > top) continue;
       const { at } = this.place(s),
         d = Math.hypot(
           at.x - p.x,
@@ -100,10 +125,31 @@ export class StuckArrows {
         );
       if (d < nearest) {
         nearest = d;
-        best = i;
+        best = s;
       }
-    });
-    return best < 0 ? undefined : this.list.splice(best, 1)[0];
+    }
+    return best;
+  }
+  // Pull `s` out: gone from where it struck. False if it was already gone.
+  take(s: Stuck) {
+    const i = this.list.indexOf(s);
+    if (i < 0) return false;
+    this.list.splice(i, 1);
+    return true;
+  }
+  // The nearest arrow within reach of `p`, pulled out at once and gone,
+  // else undefined. In play the hand reaches for it first (src/combat.ts
+  // pluck); the arrow comes free at the tug.
+  pull(p: Point) {
+    const s = this.nearest(p);
+    return s && this.take(s) ? s : undefined;
+  }
+  // Where a hand closes on the shaft of `s`, in the world: `grip` back
+  // from the point along the line it flew in, clear of what it is in.
+  grip(s: Stuck) {
+    const { at, dir } = this.place(s),
+      k = tuning.grip;
+    return { x: at.x - dir.x * k, y: at.y - dir.y * k, z: at.z - dir.z * k };
   }
   clear() {
     this.list = [];

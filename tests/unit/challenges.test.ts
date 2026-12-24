@@ -417,6 +417,43 @@ it("takes up a challenge at its giver, casts its actors and pays out", () => {
   world.sync(next);
   expect(next.pack.count(ids.silver)).toBe(48);
 });
+it("keeps bought bombs between sessions, never lent practice ones", () => {
+  const profile = fresh();
+  const world = new ChallengeWorld({
+    profile: () => profile,
+    commit: () => {},
+    notify: () => {},
+  });
+  restoreRange();
+  // Two bought at a shop are kept in the profile.
+  const city = new Combat();
+  world.sync(city);
+  expect(city.pack.count(ids.bomb)).toBe(0);
+  city.pack.give(ids.bomb, 2);
+  world.sync(city);
+  expect(profile.bombs).toBe(2);
+  // A fresh session gets them back.
+  const later = new Combat();
+  world.sync(later);
+  expect(later.pack.count(ids.bomb)).toBe(2);
+  // At the range a full pack of lent bombs is not written to the profile,
+  // even as they are thrown.
+  const range = new Combat();
+  range.pack.lend(ids.bomb, 3);
+  world.sync(range);
+  range.pack.give(ids.bomb, -2);
+  world.sync(range);
+  expect(profile.bombs).toBe(2);
+  // Once the practice ones are taken back, the player's own come back.
+  range.pack.settle();
+  world.sync(range);
+  expect(range.pack.count(ids.bomb)).toBe(2);
+  // A save is held to what can be carried.
+  expect(
+    parse({ ...blank(), profile: { ...blank().profile, bombs: 9 } }).save
+      ?.profile.bombs,
+  ).toBe(3);
+});
 it("records the way a choice went and calls grants", () => {
   const profile = fresh();
   const world = new ChallengeWorld({

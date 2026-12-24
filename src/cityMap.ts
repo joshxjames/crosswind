@@ -1,6 +1,13 @@
 import { city, landmarks, route, type Survey } from "./district";
 import type { Point } from "./controller";
-import { sites } from "./inventory";
+import { ids, sites } from "./inventory";
+import { counters } from "./interiors";
+import { shop } from "./shops";
+// The counters of the shops that sell bombs, marked on the map since the
+// shops are the only place to get them.
+export const bombShops = counters.filter((c) =>
+  shop(c.shop)?.wares.some((w) => w.item === ids.bomb),
+);
 // `say` rewrites key names for the player's own bindings.
 export function cityMap(say = (text: string) => text) {
   const panel = document.querySelector<HTMLElement>("#survey")!;
@@ -24,6 +31,12 @@ export function cityMap(say = (text: string) => text) {
       ink.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
   ink.fillStyle = "#90caff";
   for (const s of sites) ink.fillRect(s.x - 1, s.z - 1, 2, 2);
+  ink.fillStyle = "#ffac37";
+  for (const c of bombShops) {
+    ink.beginPath();
+    ink.arc(c.customer.x, c.customer.z, 1.6, 0, Math.PI * 2);
+    ink.fill();
+  }
   return (
     p: Point,
     yaw: number,

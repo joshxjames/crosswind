@@ -5,8 +5,9 @@ import type { Weather } from "./weather";
 import { layerNames, layers, type Layer } from "./debugShapes";
 import { landmarks } from "./district";
 import { weapons } from "./catalog";
-import { ids } from "./inventory";
+import { bombCap, ids } from "./inventory";
 import { powers } from "./powers";
+import { spellbook } from "./spells";
 
 // Developer mode: a panel for testing. It is loaded only in development
 // builds or with ?dev in the address, so normal play never sees it.
@@ -127,14 +128,9 @@ export function devTools(h: DevHooks) {
       g.loaded = weapons[i].capacity;
     });
     c.pack.give(ids.arrows, 40);
-    c.pack.give(ids.bomb, 5);
-    // Powder and fuses for five more, and minerals to make more powder.
-    c.pack.give(ids.saltpetre, 20);
-    c.pack.give(ids.sulfur, 5);
-    c.pack.give(ids.charcoal, 5);
-    c.pack.give(ids.powder, 5);
-    c.pack.give(ids.fuse, 5);
-    return "Every weapon, 40 arrows, 5 bombs and bomb materials";
+    // Bombs fill to the carry cap; the panel keeps to it like a shop.
+    c.pack.give(ids.bomb, bombCap);
+    return "Every weapon, 40 arrows and a full pack of bombs";
   }).id = "devArm";
   button(give, "+200 of each material", () => {
     const c = h.combat();
@@ -144,10 +140,10 @@ export function devTools(h: DevHooks) {
     }
     return "+200 wood, stone and metal";
   }).id = "devMaterials";
-  button(give, "+5 medkits, bandages, bombs", () => {
+  button(give, "+5 medkits, bandages, bombs to the cap", () => {
     const c = h.combat();
     for (const id of [ids.bandage, ids.medkit, ids.bomb]) c.pack.give(id, 5);
-    return "+5 bandages, medkits and bombs";
+    return "+5 bandages and medkits, bombs to " + bombCap;
   }).id = "devSupplies";
   button(give, "+100 silver", () => {
     h.combat().pack.give(ids.silver, 100);
@@ -160,6 +156,12 @@ export function devTools(h: DevHooks) {
       ? "Mist granted this session: Space again in mid-air"
       : "Mist back to what the save says";
   }).id = "devMist";
+  button(give, "Grant every spell", () => {
+    spellbook.granted = !spellbook.granted;
+    return spellbook.granted
+      ? "Every spell granted this session: 5 casts, 6 chooses"
+      : "Spells back to what the save says";
+  }).id = "devSpells";
   button(give, "Full health and stamina", () => {
     const p = h.player();
     p.health = p.stamina = p.breath = 100;

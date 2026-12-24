@@ -8,12 +8,40 @@ import type { Key, Source } from "../clips";
 // then the shoulders through, and the arm whips over last, letting go high
 // and in front of the head at `throwRelease`; the follow-through carries
 // the hand down across the body and the back leg comes through.
-// Standing, both clips own the legs too; walking, the gait keeps them.
+// Before either, the bomb is lit: held in the right hand in front of the
+// chest, fuse up, while the left brings a smouldering slow match up to
+// the end of the fuse (laid on it exactly by src/characterMotion.ts
+// lightHands); the head bends to watch, the fuse catches at `lightCatch`
+// with a spit of sparks, the match hand comes away and the right arm
+// swings back into the wind-up.
+// Standing, the clips own the legs too; walking, the gait keeps them.
 type Pose = Omit<Key, "t">;
 const at = (t: number, p: Pose): Key => ({ t, ...p });
 // The phase of the throw clip the bomb leaves the hand at, and its length.
 export const throwRelease = 0.3,
   throwSeconds = 0.5;
+// The lighting's length and the phase the fuse catches at.
+export const lightSeconds = 0.6,
+  lightCatch = 2 / 3;
+// The bomb at the chest, the match coming to it.
+const lighting: Pose = {
+  root: [0, -0.02, 0.01],
+  hips: [0, 4, 0],
+  spine: [4, 2, 0],
+  chest: [6, 4, 0],
+  neck: [8],
+  head: [16, -4],
+  armR: [-34, 0, -6],
+  foreR: [-96],
+  handR: [-10],
+  armL: [-40, 0, 6],
+  foreL: [-100],
+  handL: [10],
+  legL: [-6, 0, -3],
+  shinL: [6],
+  legR: [2, 0, 4],
+  shinR: [6],
+};
 const cocked: Pose = {
   root: [0, -0.035, -0.05],
   hips: [0, 18, 0],
@@ -35,6 +63,49 @@ const cocked: Pose = {
   footR: [-12],
 };
 export const bomb: { [name: string]: Source } = {
+  lightBomb: {
+    seconds: lightSeconds,
+    events: [[lightCatch, "catch"]],
+    keys: [
+      at(0, {
+        armR: [-10, 0, 4],
+        foreR: [-40],
+        armL: [2, 0, -5],
+        foreL: [-10],
+      }),
+      // The bomb comes up to the chest; the match hand follows it in.
+      at(0.3, {
+        ...lighting,
+        armL: [-30, 0, 2],
+        foreL: [-90],
+      }),
+      at(0.52, lighting),
+      // Caught: the head starts back from the spit of sparks.
+      at(lightCatch, { ...lighting, head: [10, -6], neck: [4] }),
+      // The match hand drops away and the bomb goes back over the
+      // shoulder, the weight onto the right foot.
+      at(0.82, {
+        root: [0, -0.03, -0.03],
+        hips: [0, 12, 0],
+        spine: [-2, 8, 0],
+        chest: [-4, 16, -4],
+        neck: [0, -8],
+        head: [4, -14, 2],
+        armR: [-80, 0, 70],
+        foreR: [-112],
+        handR: [-16],
+        armL: [-60, -24, -4],
+        foreL: [-30],
+        legL: [-16, 0, -4],
+        shinL: [12],
+        footL: [6],
+        legR: [6, 0, 6],
+        shinR: [18],
+        footR: [-8],
+      }),
+      at(1, cocked),
+    ],
+  },
   // Held drawn back, the fuse burning: a slow settle of the weight.
   windup: {
     seconds: 1.6,

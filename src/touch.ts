@@ -41,6 +41,12 @@ const far: Button[] = [
   { id: "collect", token: "KeyG", text: "Use" },
   { id: "bomb", token: "KeyK", text: "Bomb" },
 ];
+// Black magic (src/spells.ts): cast, and choose the next spell. Shown only
+// once the witch has taught one, beside the far arc.
+const magic: Button[] = [
+  { id: "cast", token: "Cast", text: "Spell" },
+  { id: "nextSpell", token: "NextSpell", text: "Next" },
+];
 const top: Button[] = [
   { id: "pause", token: "KeyP", text: "II" },
   { id: "map", token: "KeyM", text: "Map" },
@@ -64,7 +70,7 @@ const names: Record<string, string> = {
   reset: "Pause, then Restart",
   pause: "II",
 };
-for (const b of [...near, ...far, ...top])
+for (const b of [...near, ...far, ...magic, ...top])
   names[b.id] ??= b.text.replace(/-\n/, "");
 // Is this a touch screen? ?touch forces the controls on, ?touch=0 off.
 export function touchScreen(query = new URLSearchParams(location.search)) {
@@ -139,6 +145,7 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
   };
   for (const b of near) button(b, "near");
   for (const b of far) button(b, "far");
+  for (const b of magic) button(b, "far magic").hidden = true;
   const bar = el("div", "topbar");
   for (const b of top) button(b, "top", bar);
   const skip = el("button", "pad top skip", bar) as HTMLButtonElement;
@@ -178,6 +185,12 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     // Angles from the right, anticlockwise: 90 is straight up.
     arc(near, 112, 192, 78);
     arc(far, 176, 172, 98);
+    // The spell under the far arc's end, its Next further out beside it.
+    magic.forEach((b, i) => {
+      const e = made.get(b.id)!;
+      e.style.right = cx + (168 + 56 * i) * unit + "px";
+      e.style.bottom = cy - (40 + 8 * i) * unit + "px";
+    });
     attack.style.right = cx + "px";
     attack.style.bottom = cy + "px";
   }
@@ -290,7 +303,7 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     if (attackPointer >= 0) hooks.release("Fire");
     attackPointer = lookPointer = -1;
     attack.classList.remove("on");
-    for (const b of [...near, ...far, ...top]) {
+    for (const b of [...near, ...far, ...magic, ...top]) {
       const e = made.get(b.id)!;
       if (e.classList.contains("on")) {
         e.classList.remove("on");
@@ -304,6 +317,14 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
       if (!visible && !root.hidden) letGo();
       root.hidden = !visible;
       skip.hidden = !tutorial;
+    },
+    // The spell chosen, shown on the Spell button; none hides both.
+    spell(name: string) {
+      const cast = made.get("cast")!,
+        next = made.get("nextSpell")!;
+      cast.hidden = next.hidden = !name;
+      const text = name || "Spell";
+      if (cast.textContent !== text) cast.textContent = text;
     },
     // Tokens the stick's pace adds after the gait (src/gait.ts).
     extras: () => paceTokens(pace),

@@ -336,7 +336,7 @@ export const steps: Step[] = [
     id: "bomb",
     section: "Bombs",
     gear: { bombs: 2 },
-    text: "Hold {bomb} to light a bomb and aim, let go to throw. The fuse burns while you hold it. Bombs are crafted in the pack ({pack}).",
+    text: "Hold {bomb} to light a bomb and aim, let go to throw. The fuse burns while you hold it. Bombs are bought at the smithy on Shop Row, three at most.",
     done: (l) => noted(l, /^Bomb lit/),
   },
   walk(

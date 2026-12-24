@@ -7,6 +7,8 @@ import {
   recipeText,
   ids,
   bowSlot,
+  bombCap,
+  retired,
 } from "./inventory";
 import type { Player } from "./controller";
 import type { Combat } from "./combat";
@@ -53,7 +55,9 @@ export function packScreen(say = (text: string) => text) {
           : qty
             ? "Ready"
             : "Missing"
-        : "× " + qty;
+        : id === ids.bomb
+          ? "× " + qty + " / " + bombCap
+          : "× " + qty;
       el.innerHTML =
         "<small>" +
         rarity[item.tier] +
@@ -64,6 +68,8 @@ export function packScreen(say = (text: string) => text) {
         "</b>";
       el.setAttribute("aria-pressed", String(selected === id));
       el.className = qty ? "" : "empty";
+      // The old bomb ingredients show only while some are still carried.
+      el.hidden = retired.includes(id) && !qty;
     });
     const owned = !!pack.count(selected),
       weapon = selected < ids.wood;

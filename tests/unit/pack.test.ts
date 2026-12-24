@@ -105,5 +105,5 @@ it("does not duplicate a chest payout on held input", () => {
     p = { ...spawn(), x: 12, z: -22 };
   for (let i = 0; i < 20; i++) c.step(p, new Set(["KeyG"]), 0, 0, p);
   expect(c.pack.count(ids.medkit)).toBe(1);
-  expect(c.pack.count(ids.saltpetre)).toBe(6);
+  expect(c.pack.count(ids.arrows)).toBe(6);
 });

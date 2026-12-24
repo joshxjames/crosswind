@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1318556,
-      "sha256": "eaeb3773f631991c6b10861e3352228659ea560d66dbb6753ce9498949ac5d76",
+      "bytes": 1357900,
+      "sha256": "5e39c992ab19319d941baede4ce1bf1543c15f39c747fa8dc4cb7be17787b7cc",
       "collision": null,
       "materials": [
         "vertex"
@@ -814,8 +814,13 @@
         "tdPommelVictim",
         "tdAerial",
         "tdAerialVictim",
+        "lightBomb",
         "windup",
-        "throw"
+        "throw",
+        "pluckLow",
+        "pluckMid",
+        "pluckHigh",
+        "cast"
       ],
       "skeleton": "crosswind-humanoid-17",
       "licence": "Original work made for Crosswind. No third-party content.",

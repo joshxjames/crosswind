@@ -300,12 +300,12 @@ it("crafts supplies from materials without overspending", () => {
   expect(bag.craft(1)).toBe("Not enough materials");
   expect(kit()).toEqual([1, 84, 1]);
   expect(medkit.cost.length).toBe(2);
-  const charcoal = recipes.findIndex((r) => r.makes === ids.charcoal);
-  bag.stock[0] = 5;
-  expect(bag.craft(charcoal)).toBe("Not enough materials");
-  bag.stock[0] = 6;
-  expect(bag.craft(charcoal)).toBe("Crafted 2 Charcoal");
-  expect([bag.count(wood), bag.count(ids.charcoal)]).toEqual([0, 2]);
+  const arrows = recipes.findIndex((r) => r.makes === ids.arrows);
+  bag.stock[0] = 3;
+  expect(bag.craft(arrows)).toBe("Not enough materials");
+  bag.stock[0] = 4;
+  expect(bag.craft(arrows)).toBe("Crafted 4 Arrows");
+  expect([bag.count(wood), bag.count(ids.arrows)]).toEqual([0, 4]);
   expect(bag.craft(99)).toBe("Not enough materials");
   for (const r of recipes)
     for (const cost of r.cost) expect(cost.id).not.toBe(r.makes);

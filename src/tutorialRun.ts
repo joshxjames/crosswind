@@ -54,8 +54,9 @@ export function equip(c: Combat, gear: Gear | undefined) {
     }
   }
   if (gear.equip !== undefined && c.slot !== gear.equip) c.equip(gear.equip);
+  // The bomb lesson's bombs are lent, so they do not follow into the city.
   const short = (gear.bombs ?? 0) - c.pack.count(ids.bomb);
-  if (short > 0) c.pack.give(ids.bomb, short);
+  if (short > 0) c.pack.lend(ids.bomb, short);
 }
 // After the area has been reset for a (re)start: put the player at the
 // station the walk had reached and hand back the gear of every step so far.

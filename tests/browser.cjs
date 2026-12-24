@@ -356,7 +356,7 @@ async function run() {
     await page.keyboard.press("k");
     await hud("Bomb lit");
     await page.waitForFunction(() =>
-      /Bomb\s*2/i.test(document.querySelector("#resources").innerText),
+      /Bomb\s*2\/3/i.test(document.querySelector("#resources").innerText),
     );
     await page.waitForFunction(() =>
       document.querySelector("pre").textContent.includes("+ throw"),
@@ -469,7 +469,11 @@ async function run() {
     await page.keyboard.press("i");
     const card = (name) =>
       page.locator("#pack main button").filter({ hasText: name });
-    assert.match(await card("Saltpetre").textContent(), /6$/);
+    assert.match(await card("Arrows").textContent(), /6$/);
+    // Bombs are capped and none are found: the card reads 0 of 3, and the
+    // old bomb ingredients are not shown at all.
+    assert.match(await card("Bomb").textContent(), /× 0 \/ 3$/);
+    assert.equal(await card("Saltpetre").isVisible(), false);
     assert.match(await card("Bandage").textContent(), /4$/);
     await card("Wood").click();
     await page.locator("#discard").click();
@@ -498,9 +502,9 @@ async function run() {
     await hud("+12 Wood");
     await page.keyboard.press("i");
     assert.match(await card("Wood").textContent(), /192$/);
-    await card("Saltpetre").click();
+    await card("Arrows").click();
     await page.locator("#all").click();
-    assert.match(await card("Saltpetre").textContent(), /× 0$/);
+    assert.match(await card("Arrows").textContent(), /× 0$/);
     await card("Fists").click();
     await page.locator("#use").click();
     await page.keyboard.press("i");
@@ -508,7 +512,7 @@ async function run() {
       document.querySelector("strong").textContent.startsWith("Fists"),
     );
     await page.keyboard.press("g");
-    await hud("+6 Saltpetre");
+    await hud("+6 Arrows");
     console.log(
       "Chest, drop, recovery, harvesting, equipment and shared counts passed",
     );
@@ -699,18 +703,15 @@ async function run() {
     assert.match(await card("Wood").textContent(), /170$/);
     assert.ok(await page.locator("#craft button").nth(1).isEnabled());
     assert.ok(await page.locator("#craft button").nth(2).isEnabled());
-    // Bombs are made at the workbench, from powder the yard does not
-    // start with, so the recipe waits and there is none to throw.
-    assert.ok(
-      await page
-        .locator("#craft button")
-        .filter({ hasText: "Bomb ×1" })
-        .isDisabled(),
-    );
-    assert.match(await text("#craft"), /Black powder ×1 +\/ +3 Saltpetre/);
+    // Bombs are bought, not made: the workbench has no bomb or powder
+    // recipe, the pack says where to buy them, and with none to throw the
+    // bomb key points to the smithy.
+    assert.equal(await page.locator("#craft button").count(), 3);
+    assert.doesNotMatch(await text("#craft"), /Bomb|powder|Charcoal|Fuse/);
+    assert.match(await text("#bombHelp"), /smithy on Shop Row/);
     await page.keyboard.press("i");
     await page.keyboard.press("k");
-    await hud("No bombs - craft them in the field pack");
+    await hud("No bombs - buy them at the smithy on Shop Row");
     await page.keyboard.press("p");
     await page.locator("#missions").click();
     assert.match(await job("Wire and wing").innerText(), /Locked/i);
@@ -972,6 +973,8 @@ async function run() {
     await page.waitForFunction(() =>
       /Wood\s*380/i.test(document.querySelector("#resources").innerText),
     );
+    // The grant fills bombs only to the cap.
+    assert.match(await text("#resources"), /Bomb\s*3\/3/i);
     assert.match(await text("#healthText"), /^75$/);
     // Every weapon is owned now: 4 selects the bow.
     await page.keyboard.press("4");

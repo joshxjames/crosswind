@@ -1,3 +1,4 @@
+import { bombTuning } from "../../src/bombThrow";
 import { expect, it } from "vitest";
 import {
   audible,
@@ -179,9 +180,13 @@ it("has combat, building and pickups report their sounds", () => {
   c.cooldown = 0;
   tick("Fire");
   expect(heard).toContain("dry");
-  // A lit bomb hisses as it leaves the hand and while its fuse burns.
+  // A lit bomb hisses from when its fuse catches off the match, as it
+  // leaves the hand and while its fuse burns.
   c.pack.give(ids.bomb, 1);
   tick("KeyK");
+  expect(heard).not.toContain("fuse");
+  // Each tick here is two of the simulation.
+  for (let i = 1; i < bombTuning.catchTick / 2; i++) tick();
   expect(heard).toContain("fuse");
   for (let i = 0; i < 60; i++) tick();
   expect(heard.filter((n) => n === "fuse").length).toBeGreaterThan(3);
@@ -317,9 +322,12 @@ it("counts carried resources", () => {
     { name: "Metal", count: 90 },
     { name: "Bandage", count: 2 },
     { name: "Medkit", count: 0 },
-    { name: "Bomb", count: 0 },
+    { name: "Bomb", count: "0/3" },
     { name: "Silver", count: 0 },
   ]);
   c.pack.give(ids.bomb, 2);
-  expect(resources(c)[5].count).toBe(2);
+  expect(resources(c)[5].count).toBe("2/3");
+  // Bombs stop at the cap of three.
+  c.pack.give(ids.bomb, 5);
+  expect(resources(c)[5].count).toBe("3/3");
 });

@@ -1,3 +1,4 @@
+import { bombTuning } from "../../src/bombThrow";
 import { afterEach, expect, it } from "vitest";
 import { Combat, fuseTicks, structureDamage, weapons } from "../../src/combat";
 import { bowSlot, ids } from "../../src/inventory";
@@ -59,10 +60,12 @@ function bombsToBreak(mat: number) {
     // Only combat steps here, so the thrower never recovers from the
     // blast's shove (src/blast.ts): stand them afresh for each throw.
     Object.assign(p, make());
-    // A tap: lit, drawn back and thrown at the aim, where it burns down.
+    // A tap: lit, drawn back and thrown at the aim, where it burns down
+    // from when the fuse caught.
     const eye = { x: p.x, y: p.y + 2, z: p.z - 4 };
     c.step(p, new Set(["KeyK"]), 0, 0.12, eye);
-    for (let i = 0; i < fuseTicks + 5; i++) c.step(p, new Set(), 0, 0.12, eye);
+    for (let i = 0; i < fuseTicks + bombTuning.catchTick + 5; i++)
+      c.step(p, new Set(), 0, 0.12, eye);
     expect(c.bombs.length).toBe(0);
     thrown++;
   }

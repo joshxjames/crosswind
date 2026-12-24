@@ -104,6 +104,26 @@ export const actions: Action[] = [
     ),
     spare: ["KeyO", "Backquote", "Mouse3"],
   },
+  // Black magic, taught by the witch (src/spells.ts). 5 and 6 are free in
+  // every layout: the weapons stop at 4.
+  act(
+    "Black magic",
+    "play",
+    "cast",
+    "Cast the chosen spell",
+    "Cast",
+    undefined,
+    "Digit5",
+  ),
+  act(
+    "Black magic",
+    "play",
+    "nextSpell",
+    "Choose the next spell",
+    "NextSpell",
+    undefined,
+    "Digit6",
+  ),
   act(
     "Gear and world",
     "play",

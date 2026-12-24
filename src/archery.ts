@@ -166,10 +166,12 @@ export const drawGivesOut = (ticks: number, stamina: number) =>
 // Arrows left where they struck: the newest `keep` stay. The arrow is
 // `length` from nock to point, and its point goes `depth` into what it
 // hit: a body, timber, or the ground and stone. `reach` is how near the
-// player must be to pull one out with the collect key.
+// player must be to pull one out with the collect key, and `grip` how far
+// back from the point the hand closes on the shaft to pull it.
 export const stuckArrows = {
   keep: 64,
   length: 0.81,
   depth: { body: 0.14, wood: 0.09, hard: 0.05 },
   reach: 1.6,
+  grip: 0.3,
 };

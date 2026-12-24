@@ -13,6 +13,8 @@ export type Profile = {
   // The purse, carried between sessions, and the city's view of the player
   // (src/standing.ts), raised by honourable and dishonourable challenges.
   silver: number;
+  // Bombs bought at the shops, kept between sessions like the purse.
+  bombs?: number;
   renown: number;
   infamy: number;
   // The way each challenge with a choice was settled.
@@ -21,6 +23,8 @@ export type Profile = {
   region?: { complete: boolean; at: number };
   // Set once the witch's draught is drunk: the blink is earned (src/witch.ts).
   mist?: boolean;
+  // The black magic the witch has taught since (src/spells.ts).
+  spells?: string[];
 };
 export const fresh = (): Profile => ({
   xp: 0,
