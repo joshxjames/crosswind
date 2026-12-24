@@ -1455,40 +1455,6 @@ const sources: { [name: string]: Source } = {
       head: [-22] as Angles,
     })),
   },
-  // Overarm throw on the upper body.
-  throw: {
-    seconds: 0.3,
-    events: [[0.5, "release"]],
-    keys: [
-      {
-        t: 0,
-        spine: [-6, 14],
-        chest: [-10, 26],
-        armR: [-150, 30, 30],
-        foreR: [-100],
-        armL: [-60, 10, -20],
-        foreL: [-30],
-      },
-      {
-        t: 0.5,
-        spine: [8, -8],
-        chest: [14, -18],
-        armR: [-120, -10, 10],
-        foreR: [-20],
-        armL: [-20, 0, -24],
-        foreL: [-50],
-      },
-      {
-        t: 1,
-        spine: [14, -16],
-        chest: [22, -30],
-        armR: [-40, -30, 0],
-        foreR: [-10],
-        armL: [0, 0, -26],
-        foreL: [-60],
-      },
-    ],
-  },
   // Reeled in by the grapple: one arm leads, the body trails behind it.
   grapple: {
     seconds: 1,

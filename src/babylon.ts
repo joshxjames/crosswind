@@ -84,7 +84,9 @@ function worldMount(
 import { buildVisuals } from "./buildVisuals";
 import { patrolVisuals } from "./patrolVisuals";
 import { combatVisuals, strapMesh } from "./combatVisuals";
-import { bots, crates } from "./combat";
+import { bombArc } from "./bombArc";
+import { fuseTip, gripBall, inHand } from "./bombThrow";
+import { bots, crates, fuseTicks } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
 import { cell } from "./pool";
@@ -316,7 +318,8 @@ export async function create(
     library,
     { ranger, rangerf, peasant, peasantf },
   );
-  const renderCombat = combatVisuals(mesh, scene, library, flare, paint);
+  const renderCombat = combatVisuals(mesh, scene, library, flare, paint),
+    renderArc = bombArc(scene);
   // Moving platforms are drawn each frame and carry no static physics body.
   // The controller supports the player on them geometrically.
   const riding = [...movers.map((m) => m.box), ...shifting];
@@ -747,6 +750,14 @@ export async function create(
       );
       const now = sky(combat.conditions.hour, wet);
       atmosphere.update(now, p, underwater, wet);
+      // Smoke and dust are unlit sprites: dim them after dark.
+      // A moonlit cloud is a dim blue grey, not black.
+      const lit = 0.48 + 0.52 * now.daylight * (1 - 0.25 * wet);
+      effects.light(
+        lit * (1 - 0.14 * now.night),
+        lit,
+        lit * (1 + 0.06 * now.night),
+      );
       town.update(v, now.night, seconds);
       materials.update(now.night, wet);
       village?.update(now.night, camera.position);
@@ -846,15 +857,15 @@ export async function create(
       for (const blast of combat.blasts) {
         if (seenBlasts.has(blast)) continue;
         seenBlasts.add(blast);
-        effects.burst("flash", blast, 22);
-        effects.burst("smoke", blast, 34);
-        effects.burst("sparks", blast, 30);
-        const floor = floorAt(blast.x, blast.z, blast.y, 0.3);
-        if (blast.y - floor < 2.5)
-          effects.scorch(
-            { x: blast.x, y: floor, z: blast.z },
-            blast.radius * 0.6,
-          );
+        // High in the air there is no ground for the ring and the scorch;
+        // the lumps still fall to the floor below.
+        const floor = floorAt(blast.x, blast.z, blast.y, 0.3),
+          low = blast.y - floor < 2.5,
+          rain = combat.conditions.rain;
+        effects.blast(blast, blast.radius, floor, low, {
+          x: 0.12 + 0.25 * rain,
+          z: 0.06 + 0.1 * rain,
+        });
       }
       // Sparks where a parry turned a blow aside.
       for (const spark of combat.sparks.splice(0))
@@ -868,8 +879,12 @@ export async function create(
       }
       // A lit fuse spits sparks: one bomb a frame, in turn.
       if (combat.bombs.length) {
-        const b = combat.bombs[sparkTurn++ % combat.bombs.length].origin;
-        effects.burst("fuse", { x: b.x, y: b.y + 0.2, z: b.z }, 4);
+        const b = combat.bombs[sparkTurn++ % combat.bombs.length];
+        effects.burst(
+          "fuse",
+          fuseTip(b.origin, b.turn ?? [0, 0, 0, 1], b.fuse, fuseTicks),
+          4,
+        );
       }
       if (p.tr.swim && !wasSwimming) {
         const pool = waters.find(
@@ -981,6 +996,16 @@ export async function create(
       worldFit.restore(pose);
       renderAgents(combat.patrol, seconds);
       muzzle = renderCombat(p, combat, t, hand);
+      renderArc(combat.arc, combat.landing);
+      // The fuse of a bomb lit in the hand spits sparks too.
+      if (combat.lit) {
+        const held = inHand(hand.at, hand.turn, hand.scale, gripBall);
+        effects.burst(
+          "fuse",
+          fuseTip(held.at, held.turn, combat.lit.fuse, fuseTicks),
+          3,
+        );
+      }
       buildings.draw(combat.build);
       scene.render();
     },

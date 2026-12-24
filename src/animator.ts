@@ -211,6 +211,8 @@ const fades: { [clip: string]: number } = {
   heavy: 0.06,
   takedown: 0.05,
   throw: 0.04,
+  // Drawing the lit bomb back.
+  windup: 0.2,
   swordSlash1: 0.04,
   swordSlash1b: 0.04,
   swordSlash2: 0.04,

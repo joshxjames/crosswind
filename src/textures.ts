@@ -102,6 +102,78 @@ export function scorch(size: number, seed: number) {
   return out;
 }
 
+// A soft, lumpy puff of smoke: a round falloff broken up by noise so that
+// overlapping puffs read as a billowing cloud, lit a little from above (the
+// top paler, the underside greyer) for some body.
+export function puff(size: number, seed: number) {
+  const out = image(size),
+    lumps = heights(size, seed, 4, 4),
+    fine = heights(size, seed + 7, 12, 2);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size - 0.5,
+        v = (y + 0.5) / size - 0.5,
+        r = Math.hypot(u, v) * 2,
+        i = y * size + x;
+      const edge = r + (lumps[i] - 0.5) * 0.55 + (fine[i] - 0.5) * 0.12;
+      const a = Math.min(1, Math.max(0, (0.92 - edge) / 0.55)) ** 1.5;
+      // Image rows run top down: v below zero is the top of the puff.
+      const lit = 0.78 + 0.22 * Math.min(1, Math.max(0, 0.5 - v * 1.3)),
+        grey = Math.round(255 * Math.min(1, lit * (0.9 + fine[i] * 0.12)));
+      out.data.set([grey, grey, grey, Math.round(255 * a * a)], i * 4);
+    }
+  return out;
+}
+// The mark a powder blast leaves: a black heart, a ragged charred ring with
+// soot flecks thrown past it, transparent beyond.
+export function blastScorch(size: number, seed: number) {
+  const out = image(size),
+    edge = heights(size, seed, 6, 3),
+    grain = heights(size, seed + 3, 48, 2);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x,
+        u = x + 0.5 - size / 2,
+        v = y + 0.5 - size / 2,
+        r = Math.hypot(u, v) / (size / 2);
+      const ragged = r + (edge[i] - 0.5) * 0.3;
+      // Soot laid over the ground, not a hole in it: it thins towards a
+      // ragged edge and is patchy all over, so the paving shows through.
+      const body = Math.min(1, Math.max(0, (0.8 - ragged) * 1.9));
+      const patchy = 0.55 + 0.45 * edge[(i * 7) % edge.length] * grain[i];
+      // Flecks: specks beyond the edge, thinning outwards.
+      const fleck =
+        grain[i] > 0.72 - 0.3 * Math.max(0, 1 - r) && r < 0.98
+          ? Math.max(0, 1 - r) * 0.9
+          : 0;
+      // A darker ring of char just inside the edge, where the burning
+      // powder was thrown out and lay.
+      const ring = Math.exp(-(((ragged - 0.58) / 0.13) ** 2));
+      const a = Math.min(
+        0.88,
+        Math.max(body * (0.5 * patchy + 0.32 * ring), fleck * 0.7),
+      );
+      // Warm brown-black soot, lighter and greyer where it lies thin.
+      const shade = Math.round(
+        18 + 34 * (1 - ring) * grain[i] + 16 * (1 - body),
+      );
+      out.data.set([shade + 7, shade + 4, shade, Math.round(255 * a)], i * 4);
+    }
+  return out;
+}
+// A thin bright ring fading inwards: the pale front of a blast wave seen
+// along the ground.
+export function shockRing(size: number) {
+  const out = image(size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      const a = r > 1 ? 0 : r > 0.9 ? (1 - r) / 0.1 : (r / 0.9) ** 4;
+      out.data.set([255, 248, 235, Math.round(255 * a)], (y * size + x) * 4);
+    }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Medieval surfaces. Each generator paints one tile of a material, pixel by
 // pixel, into a sheet of height, colour, roughness, occlusion, metalness and

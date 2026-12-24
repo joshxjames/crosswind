@@ -71,17 +71,24 @@ it("throws a lit bomb that rolls, burns its fuse down and bursts", () => {
   expect(c.pack.count(ids.bomb)).toBe(0);
   c.pack.give(ids.bomb, 1);
   tick(c, p, ["KeyK"], 0, 0.1);
-  expect([c.bombs.length, c.pack.count(ids.bomb), c.lob]).toEqual([1, 0, 18]);
+  // Lit in the hand and drawn back; a tap throws it after the shortest
+  // wind-up.
+  expect([c.bombs.length, c.pack.count(ids.bomb), !!c.lit]).toEqual([
+    0,
+    0,
+    true,
+  ]);
   expect(c.feedback).toBe("Bomb lit  /  0 left");
   expect(c.cues.map((q) => q.name)).toContain("fuse");
   // It lands, bounces and rolls to a stop, hissing, and goes off when the
-  // fuse has burnt for three seconds, not when it lands.
-  let burnt = 0,
+  // fuse has burnt for three seconds from when it was lit, not when it
+  // lands.
+  let burnt = 1,
     rested = 0,
     hisses = 0;
-  while (c.bombs.length && burnt < 400) {
+  while ((c.lit || c.bombs.length) && burnt < 400) {
     c.cues = [];
-    tick(c, p, [], 0);
+    tick(c, p, [], 0, 0.1);
     hisses += c.cues.filter((q) => q.name === "fuse").length;
     if (c.bombs[0]?.resting) rested++;
     burnt++;
@@ -113,10 +120,12 @@ it("bounces a bomb off a wall instead of bursting on it", () => {
     p = at(20, 0, -18),
     wall = c.build.place({ slot: 0, turn: 0, mat: 0, x: 20, z: -14, y: 0 }, p)!;
   c.pack.give(ids.bomb, 1);
-  c.step(p, new Set(["KeyK"]), 0, 0.12, { x: p.x, y: p.y + 2, z: p.z - 4 });
+  const eye = { x: p.x, y: p.y + 2, z: p.z - 4 };
+  c.step(p, new Set(["KeyK"]), 0, 0.12, eye);
+  while (!c.bombs.length) c.step(p, idle, 0, 0.12, eye);
   let turned = false;
   for (let i = 0; i < 60; i++) {
-    c.step(p, idle, 0, 0, p);
+    c.step(p, idle, 0, 0.12, eye);
     turned ||= c.bombs[0].velocity.z < 0;
   }
   // Back off the face, never through it, and still burning.
@@ -533,7 +542,7 @@ it("animates pushing and throwing", () => {
   expect(clips[baseClip({ state: "Push", speed: 1.8 })].name).toBe("push");
   const c = new Combat(),
     d = new PlayerDriver();
-  c.lob = 9;
+  c.lob = 15;
   expect(d.motion(1 / 60, spawn(), c, 0)).toMatchObject({
     upper: "throw",
     scrub: 0.5,

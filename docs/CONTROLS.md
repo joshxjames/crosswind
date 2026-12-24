@@ -170,7 +170,7 @@ Built pieces are sturdy. Arrows do about a third of their damage to them, melee 
 
 # Bombs and props
 
-K lights a bomb and throws it where the camera aims, in an arc. It is an old black iron ball with a short fuse that sparks and hisses as it burns. It bounces off what it hits, rolls a little and goes off three seconds after it leaves your hand, wherever it has come to rest, damaging everything within four metres, including you, structures and props: up to 90 at its centre, less further out. Throw it and step away. You start with none outside the combat range and the construction yard: craft them at the Workbench (see Crafting).
+Hold K to light a bomb and draw it back in the right hand, ready to throw overhand. While you hold it you can walk and turn, and a dotted arc shows where it will fly, with a ring where it first lands; let go to throw. A quick tap throws it too, after a quarter-second wind-up. The bomb is lobbed to land on the point under the crosshair (aimed at a wall, at the foot of the wall), up to about 22 metres away; further than that it goes as hard as you can throw. Sprinting throws it at once. The fuse burns from the moment it is lit, so holding the bomb cooks it: hold it a while to leave the enemy less time to run. With one second of fuse left it is thrown regardless. Rolling, climbing or swimming with a lit bomb drops it at your feet. It is an old black iron ball with a short fuse that sparks and hisses as it burns. It bounces off what it hits (livelier off stone and metal, dead on grass), rolls down slopes and off roofs, and goes off three seconds after it was lit, wherever it has come to rest, damaging everything within four metres, including you, structures and props: up to 90 at its centre, less further out. Throw it and step away. You start with none outside the combat range and the construction yard: craft them at the Workbench (see Crafting).
 
 Red barrels explode when broken and can set each other off. Glass panes shatter in one hit.
 
@@ -218,7 +218,7 @@ The tutorial is a guided run through everything you can do, one step at a time. 
 1. Movement: look, walk, tap Shift to run, hold it to sprint, jump.
 2. Parkour: vault the low wall, climb the twin wall with W + E and pull up onto it, catch and swing from the bar, cross the beam.
 3. Stealth: crouch with C, then sneak.
-4. Weapons: left mouse draws the sheathed sword, T puts it away; a three-hit combo, a heavy strike with H, guarding with right mouse; the dagger on 3; the bow on 4, drawing and loosing, the strain of a draw held too long, and pulling an arrow back out with G; a bomb with K.
+4. Weapons: left mouse draws the sheathed sword, T puts it away; a three-hit combo, a heavy strike with H, guarding with right mouse; the dagger on 3; the bow on 4, drawing and loosing, the strain of a draw held too long, and pulling an arrow back out with G; a bomb held on K to aim and let go to throw.
 5. Stealth takedown: hide in the shrubs during the guards' first quiet ten seconds, then take one down from behind with J.
 6. Building: place a piece, then leave build mode with Z.
 7. The city: open and close the map with M, find the challenges on the Missions board, and head into the city.
@@ -276,7 +276,7 @@ On a touch screen (a phone or iPad; `?touch` forces it on, `?touch=0` off) the g
 
 - **Move**: put a thumb down anywhere on the left of the screen and push. A light push walks, most of the way runs, right to the edge sprints.
 - **Attack stick** (bottom right): press to attack, hold to draw the bow, drag to aim, let go to loose. A drag anywhere else on the right looks round.
-- **Round the attack stick**: Jump, Climb (hold, as E; also talks at a shop counter), Crouch (tap on, tap off), Block (hold), Roll, Heavy, Takedown, Use (collect or take up a challenge) and Bomb.
+- **Round the attack stick**: Jump, Climb (hold, as E; also talks at a shop counter), Crouch (tap on, tap off), Block (hold), Roll, Heavy, Takedown, Use (collect or take up a challenge) and Bomb (hold to aim, let go to throw).
 - **Along the top**: Pause, Map, Pack, Sheathe, Heal, Build, and Skip during the tutorial. Tap a slot on the weapon bar to take up that weapon.
 
 The HUD shrinks to the status bars at the top left, the map at the top right and the weapon bar at the bottom (on the left edge when the phone is upright). The tutorial names the touch controls instead of keys.

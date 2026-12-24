@@ -56,9 +56,13 @@ function bombsToBreak(mat: number) {
   let thrown = 0;
   while (s.target.hp && thrown < 20) {
     c.pack.give(ids.bomb, 1);
-    p.health = 100;
-    c.step(p, new Set(["KeyK"]), 0, 0.12, { x: p.x, y: p.y + 2, z: p.z - 4 });
-    for (let i = 0; i < fuseTicks + 5; i++) c.step(p, new Set(), 0, 0, p);
+    // Only combat steps here, so the thrower never recovers from the
+    // blast's shove (src/blast.ts): stand them afresh for each throw.
+    Object.assign(p, make());
+    // A tap: lit, drawn back and thrown at the aim, where it burns down.
+    const eye = { x: p.x, y: p.y + 2, z: p.z - 4 };
+    c.step(p, new Set(["KeyK"]), 0, 0.12, eye);
+    for (let i = 0; i < fuseTicks + 5; i++) c.step(p, new Set(), 0, 0.12, eye);
     expect(c.bombs.length).toBe(0);
     thrown++;
   }

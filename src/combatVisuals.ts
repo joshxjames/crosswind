@@ -15,6 +15,7 @@ import {
 } from "@babylonjs/core";
 import { box, type Box } from "./world";
 import { bombRadius, bots, crates, fuseTicks, type Combat } from "./combat";
+import { fuseLength, gripBall, inHand } from "./bombThrow";
 import { breakables, glass } from "./props";
 import type { Library } from "./assets";
 import type { Player, Point } from "./controller";
@@ -377,8 +378,7 @@ export function combatVisuals(
     };
   });
   const lines: Mesh[] = [],
-    shells: ReturnType<typeof shell>[] = [],
-    flashes: Mesh[] = [];
+    shells: ReturnType<typeof shell>[] = [];
   // An old black iron bomb: a ball with a collar and a short fuse that
   // burns down, its lit end glowing.
   function shell() {
@@ -608,13 +608,17 @@ export function combatVisuals(
       }
       render.item.rotation.y = performance.now() * 0.001;
     }
+    const lobbing = !!c.lit || c.lob > 0;
     const hidden =
       c.build.active ||
       !!p.tr.grip ||
       !!p.tr.action ||
       !!p.tr.dive ||
       !!p.tr.swim ||
-      !!p.tr.carry;
+      !!p.tr.carry ||
+      // The right hand holds a lit bomb: a blade goes in its sheath and
+      // the bow over the shoulder (below).
+      (lobbing && c.weapon.mode !== "arrow");
     const melee = c.weapon.mode === "melee";
     // A blade has its sheath on whenever it is the weapon, and goes back in
     // it whenever the hands are wanted for something else.
@@ -641,7 +645,8 @@ export function combatVisuals(
     held.forEach((m, i) => m.setEnabled(i === c.slot && (!hidden || !!sheath)));
     const hand = held[c.slot];
     const bow = c.weapon.mode === "arrow";
-    const k = bow && palm.back ? slingBlend(c.sling.pos).place : 0;
+    const slung = lobbing && bow && palm.back ? 1 : c.sling.pos;
+    const k = bow && palm.back ? slingBlend(slung).place : 0;
     stringUp(c, palm.nock, k);
     const q = melee
       ? multiply(palm.turn, fist)
@@ -651,13 +656,13 @@ export function combatVisuals(
         );
     // Held, the bow keeps its turn against the palm, so the hand carries it
     // with it over the head when it goes across the body.
-    if (bow && c.sling.pos <= 0) palmHold = multiply(conjugate(palm.turn), q);
+    if (bow && slung <= 0) palmHold = multiply(conjugate(palm.turn), q);
     // The bow goes over the head and across the body to run, and a blade
     // into its sheath (src/sling.ts, src/holster.ts).
     const placed =
-      bow && palm.back && c.sling.pos > 0
+      bow && palm.back && slung > 0
         ? bowPlacement(
-            c.sling.pos,
+            slung,
             {
               at: [palm.at.x, palm.at.y, palm.at.z],
               turn: palmHold ? multiply(palm.turn, palmHold) : q,
@@ -742,33 +747,45 @@ export function combatVisuals(
     for (; i < lines.length; i++) lines[i].setEnabled(false);
     for (; f < flights.length; f++) flights[f].setEnabled(false);
     stuckDraw(c);
-    // Lit bombs, their fuses burning down, and the flash of each blast.
-    c.bombs.forEach((bomb, n) => {
-      const m = (shells[n] ??= shell());
+    // Lit bombs, their fuses burning down. Blasts are drawn by the effects
+    // (src/effects.ts blast). Each turns as it tumbles and rolls, the fuse
+    // going round with it; one lit in the hand sits in the palm.
+    const still: Quat = [0, 0, 0, 1];
+    const place = (
+      m: ReturnType<typeof shell>,
+      at: Point,
+      turn: Quat,
+      fuse: number,
+    ) => {
       m.setEnabled(true);
-      m.position.set(bomb.origin.x, bomb.origin.y, bomb.origin.z);
-      // A slight wobble in flight. The fuse stays on top.
-      const wobble = bomb.resting ? 0 : Math.sin(performance.now() * 0.02);
-      m.rotation.set(wobble * 0.3, 0, wobble * 0.2);
-      const length = 0.03 + 0.09 * (bomb.fuse / fuseTicks);
+      m.position.set(at.x, at.y, at.z);
+      (m.rotationQuaternion ??= new Quaternion()).set(
+        turn[0],
+        turn[1],
+        turn[2],
+        turn[3],
+      );
+      const length = fuseLength(fuse, fuseTicks);
       m.fuse.scaling.y = length;
       m.fuse.position.y = bombRadius + length / 2;
       m.ember.position.y = bombRadius + length;
       m.ember.scaling.setAll(0.8 + 0.4 * Math.random());
-    });
-    for (let n = c.bombs.length; n < shells.length; n++)
-      shells[n].setEnabled(false);
-    c.blasts.forEach((blast, n) => {
-      const m = (flashes[n] ??= flare(box(0, 0, 0, 1, 1, 1, gold)));
-      const grow = 1 - blast.life / 14;
-      m.setEnabled(true);
-      m.position.set(blast.x, blast.y, blast.z);
-      m.scaling.setAll(blast.radius * (0.4 + 1.2 * grow));
-      m.rotation.y = grow * 2;
-      m.visibility = 0.75 * (1 - grow);
-    });
-    for (let n = c.blasts.length; n < flashes.length; n++)
-      flashes[n].setEnabled(false);
+    };
+    c.bombs.forEach((bomb, n) =>
+      place(
+        (shells[n] ??= shell()),
+        bomb.origin,
+        bomb.turn ?? still,
+        bomb.fuse,
+      ),
+    );
+    let shown = c.bombs.length;
+    if (c.lit) {
+      const held = inHand(palm.at, palm.turn, palm.scale, gripBall);
+      place((shells[shown] ??= shell()), held.at, held.turn, c.lit.fuse);
+      shown++;
+    }
+    for (let n = shown; n < shells.length; n++) shells[n].setEnabled(false);
     return muzzle;
   };
 }

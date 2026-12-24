@@ -1,5 +1,6 @@
 import type { Motion } from "./animator";
 import type { Combat } from "./combat";
+import { bombTuning } from "./bombThrow";
 import { radius, type Player } from "./controller";
 import type { Agent } from "./patrol";
 import {
@@ -69,7 +70,7 @@ export class PlayerDriver {
     const m: Motion = {
       state: p.state,
       speed: Math.hypot(p.vx, p.vz),
-      strafe: c.aiming && Math.abs(lateral) > Math.abs(forward),
+      strafe: (c.aiming || !!c.lit) && Math.abs(lateral) > Math.abs(forward),
       pitch,
     };
     // A climbing move plays its own clip, led by the side the move names,
@@ -110,9 +111,16 @@ export class PlayerDriver {
     } else if (c.finisher) {
       m.upper = "takedown";
       m.scrub = 1 - c.finisher / 30;
-    } else if (c.lob) {
-      m.upper = "throw";
-      m.scrub = 1 - c.lob / 18;
+    } else if (c.lob || c.lit) {
+      // A lit bomb held drawn back, then the throw (src/moves/bomb.ts).
+      // Standing, the throw steps and turns the hips; walking or crouched
+      // the legs keep to the gait.
+      m.upper = c.lob ? "throw" : "windup";
+      if (c.lob) m.scrub = 1 - c.lob / bombTuning.throwTicks;
+      m.legs =
+        p.state === "Crouch" || p.state === "Sneak"
+          ? 0
+          : Math.max(0, 1 - m.speed / 1.5);
     } else if (action) Object.assign(m, action);
     else if (c.swing && c.move) {
       // A move from the weapon's set plays its own clip. Standing still its

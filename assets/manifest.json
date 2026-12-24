@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1309656,
-      "sha256": "5494cee2cdd6a60179c272c7c6e04c1316779703dbb3c3184db080cf05b0615f",
+      "bytes": 1318556,
+      "sha256": "eaeb3773f631991c6b10861e3352228659ea560d66dbb6753ce9498949ac5d76",
       "collision": null,
       "materials": [
         "vertex"
@@ -718,7 +718,6 @@
         "tread",
         "carry",
         "push",
-        "throw",
         "grapple",
         "glide",
         "defeat",
@@ -814,7 +813,9 @@
         "tdPommel",
         "tdPommelVictim",
         "tdAerial",
-        "tdAerialVictim"
+        "tdAerialVictim",
+        "windup",
+        "throw"
       ],
       "skeleton": "crosswind-humanoid-17",
       "licence": "Original work made for Crosswind. No third-party content.",

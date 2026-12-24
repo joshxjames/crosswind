@@ -244,6 +244,10 @@ export type Recipe = {
   // Shortest time between two plays, and how far the sound carries.
   gap?: number;
   reach?: number;
+  // Heard late at a distance, as sound travels (src/blast.ts travelDelay).
+  travel?: boolean;
+  // Within this many metres it leaves the ears ringing and muffled.
+  deafen?: number;
 };
 const noise = (
   from: number,
@@ -603,13 +607,40 @@ export const recipes: { [name: string]: Recipe } = {
       noise(900, 500, 0.1, 0.5, "lowpass"),
     ],
   },
+  // Black powder going off: a sharp crack, a deep boom that sinks into a
+  // long low rumble, then grit and iron pattering down.
   blast: {
     layers: [
-      noise(2500, 80, 1.1, 1.2, "lowpass"),
-      tone("sine", 90, 30, 0.8, 1),
-      noise(3000, 800, 0.5, 0.3, "bandpass", 0.7, { delay: 0.12 }),
+      // The crack: a broad, very short burst of high noise.
+      noise(7000, 2500, 0.05, 1.1, "highpass", 0.7, { attack: 0.001 }),
+      noise(3200, 900, 0.16, 0.9, "bandpass", 0.6, { attack: 0.002 }),
+      // The boom: a falling low thump and the body of the blast.
+      tone("sine", 78, 26, 1.1, 1.2, { attack: 0.006, vary: 0.06 }),
+      tone("triangle", 140, 40, 0.45, 0.5, { attack: 0.004, vary: 0.06 }),
+      noise(1800, 70, 1.3, 1.2, "lowpass", 0.9, { attack: 0.008 }),
+      // The rumble rolling on and off the walls.
+      noise(260, 45, 2.1, 0.75, "lowpass", 1.2, { attack: 0.12, delay: 0.08 }),
+      // Debris falling: short ticks of grit and a clank or two of iron.
+      ...[0.42, 0.55, 0.63, 0.78, 0.9, 1.05, 1.24, 1.4].map((delay, i) =>
+        noise(
+          2600 + (i % 3) * 900,
+          1500,
+          0.05,
+          0.16 - i * 0.012,
+          "bandpass",
+          2.5,
+          {
+            delay,
+            vary: 0.25,
+          },
+        ),
+      ),
+      tone("triangle", 1850, 1780, 0.12, 0.05, { delay: 0.7, vary: 0.2 }),
+      tone("triangle", 2400, 2300, 0.09, 0.04, { delay: 1.12, vary: 0.2 }),
     ],
     reach: 150,
+    travel: true,
+    deafen: 7,
   },
   break: {
     layers: [

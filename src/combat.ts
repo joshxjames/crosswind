@@ -3,7 +3,9 @@ import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, waters, type Box } from "./world";
-import { barrels, breakables } from "./props";
+import { barrels, breakables, nudge, pushables } from "./props";
+import { blastPush } from "./blast";
+import { timed } from "./traversal";
 import { daggerMoves } from "./moves/dagger";
 import { fistMoves } from "./moves/fists";
 import { swordMoves } from "./moves/sword";
@@ -38,6 +40,20 @@ import {
 } from "./archery";
 import { StuckArrows } from "./stuckArrows";
 import { arrowCue, creak, twang, type ArrowStruck } from "./sound";
+import {
+  bombRadius,
+  bombTuning,
+  predictArc,
+  releasePoint,
+  releaseTick,
+  solveLaunch,
+  stepBomb,
+  throwSpin,
+  normalAt,
+  type BombBody,
+  type Caster,
+  type Impact,
+} from "./bombThrow";
 
 import {
   weapons,
@@ -193,16 +209,17 @@ type Shot = {
 // A line drawn for a few ticks. An arrow trace is an archer's arrow in
 // flight, drawn as a short shaft moving from one end to the other.
 type Effect = { from: Point; to: Point; life: number; arrow?: boolean };
-// A black powder bomb: it bounces and rolls until its fuse burns down.
-export type Bomb = {
-  origin: Point;
-  velocity: Point;
-  fuse: number;
-  resting?: boolean;
-};
-// Ticks a lit fuse burns before the bomb goes off, and the bomb's radius.
-export const fuseTicks = 180,
-  bombRadius = 0.13;
+// A black powder bomb: it bounces and rolls until its fuse burns down
+// (src/bombThrow.ts).
+export type Bomb = BombBody & { fuse: number };
+// One lit in the hand: the fuse left, the ticks it has been held drawn
+// back, and whether the throw is under way.
+export type LitBomb = { fuse: number; held: number; throwing: boolean };
+// Ticks a lit fuse burns before the bomb goes off, from when it is lit.
+export const fuseTicks = 180;
+export { bombRadius };
+// The keys a bomb in the hand blocks.
+const busyHand = ["Fire", "KeyH", "Aim"];
 type Blast = Point & { radius: number; power: number; life: number };
 function plus(a: Point, d: Point, k: number) {
   return { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k };
@@ -301,7 +318,13 @@ export class Combat {
   ];
   bombs: Bomb[] = [];
   blasts: Blast[] = [];
+  // A bomb lit in the hand, the ticks of the throw clip still to play, and
+  // while winding up the path it would take thrown now and where it would
+  // first land (drawn by src/bombArc.ts).
+  lit?: LitBomb;
   lob = 0;
+  arc: Point[] = [];
+  landing?: Impact;
   // Weather modifiers on how well enemies see and hear. Neutral by default.
   // The hour of the day is carried for the renderer.
   conditions = { sight: 1, hearing: 1, rain: 0, hour: 12 };
@@ -509,7 +532,14 @@ export class Combat {
     this.ttl = 48;
     if (this.notes.length < 16) this.notes.push(message);
   }
-  cast(origin: Point, d: Point, range: number, ignore?: Box) {
+  // `among` the boxes of the world to cast against, all of them unless given.
+  cast(
+    origin: Point,
+    d: Point,
+    range: number,
+    ignore?: Box,
+    among: Box[] = solids,
+  ) {
     let distance = range,
       body: Box | undefined;
     const check = (b: Box) => {
@@ -519,7 +549,7 @@ export class Combat {
         distance = k;
       }
     };
-    solids.forEach(check);
+    among.forEach(check);
     for (const t of this.targets)
       if (t.hp && (t.kind === "bot" || t.kind === "npc") && t.body !== ignore)
         check(t.body);
@@ -1020,6 +1050,7 @@ export class Combat {
     this.blasts.push({ x: at.x, y: at.y, z: at.z, radius, power, life: 14 });
     this.cue("blast", at);
     this.patrol?.hear(at, 26);
+    this.shove(at, radius);
     for (const t of this.targets.slice()) {
       if (!t.hp) continue;
       // Built pieces are big and flat, so they measure from their nearest
@@ -1043,6 +1074,68 @@ export class Combat {
         });
     }
   }
+  // The blast's shove on the patrol and loose crates. Agents close by are
+  // thrown down, those further reel; walls shelter them. A crate slides.
+  private shove(at: Point, radius: number) {
+    const patrol = this.patrol;
+    for (const a of patrol?.agents ?? []) {
+      if (!a.target.hp || a.traversing || a.inside) continue;
+      const push = blastPush(
+        at,
+        { x: a.pos.x, y: a.pos.y + 0.9, z: a.pos.z },
+        radius,
+        solids,
+      );
+      if (!push.strength || push.blocked) continue;
+      a.staggered = Math.max(a.staggered, Math.round(20 + 40 * push.strength));
+      if (push.effect === "down") a.target.stun = Math.max(a.target.stun, 90);
+      // Thrown back a little, unless something is in the way.
+      const k = 0.09,
+        next = { ...a.pos, x: a.pos.x + push.x * k, z: a.pos.z + push.z * k };
+      if (patrol!.nav.clear(a.pos, next)) a.pos = next;
+    }
+    for (const b of pushables) {
+      const push = blastPush(at, b, radius, solids);
+      if (push.strength && !push.blocked)
+        nudge(b, push.x * 0.08, push.z * 0.08);
+    }
+  }
+  // The player caught by a blast: shoved away from it, lifted off the feet
+  // when close enough, and thrown flat onto the chest when very close.
+  // Walls shelter (src/blast.ts). Holding on or swimming rides it out.
+  private thrown(p: Player, b: Blast) {
+    const push = blastPush(
+      b,
+      { x: p.x, y: p.y + 0.9, z: p.z },
+      b.radius,
+      solids,
+    );
+    const t = p.tr;
+    if (!push.strength || t.grip || t.swim || t.ride) return push;
+    p.vx += push.x;
+    p.vz += push.z;
+    const level = Math.hypot(push.x, push.z);
+    if (push.effect === "down") {
+      // Off the feet and down on the chest, facing the way it threw them.
+      p.facing = Math.atan2(push.x, push.z);
+      p.vy = Math.max(p.vy, push.y);
+      p.grounded = false;
+      t.action = "ProneDive";
+      t.frames = 0;
+      p.lie = 0;
+      p.flip = 0;
+      p.flipped = true;
+    } else if (level > 2.5) {
+      // Lifted a little and carried through the air.
+      p.vy = Math.max(p.vy, push.y * 0.6);
+      p.grounded = false;
+      p.coast = true;
+      p.flip = 0;
+      p.flipped = true;
+    }
+    if (push.effect === "stagger" && !t.action) timed(p, "HardLand", 16);
+    return push;
+  }
   // What the crosshair is on. The ray starts level with the player, so
   // nothing between the camera and the player can be the aim point.
   sight(eye: Point, from: Point, yaw: number, pitch: number, range: number) {
@@ -1057,65 +1150,153 @@ export class Combat {
     );
     return this.cast(plus(eye, d, skip), d, Math.max(1, range - skip));
   }
-  // Light a bomb and lob it where the camera aims, in an arc.
-  throwBomb(p: Player, yaw: number, pitch: number, eye: Point) {
+  // The bomb key lights a bomb in the hand and draws it back to throw.
+  // The fuse burns from now, so holding it cooks it.
+  private lightBomb(p: Player) {
     if (!this.pack.spend(ids.bomb)) {
       this.notify("No bombs - craft them in the field pack");
       return;
     }
-    const start = { x: p.x, y: p.y + p.height * 0.78, z: p.z };
-    const aim = this.sight(eye, start, yaw, pitch, 40);
-    const dir = unit(start, aim.point);
-    this.bombs.push({
-      origin: start,
-      velocity: { x: dir.x * 13, y: dir.y * 13 + 4.5, z: dir.z * 13 },
-      fuse: fuseTicks,
-    });
-    this.lob = 18;
-    this.cue("whoosh", p);
-    this.cue("fuse", start, 0.8);
-    p.facing = yaw;
-    this.patrol?.hear(p, 4);
+    this.lit = { fuse: fuseTicks, held: 0, throwing: false };
+    this.cue("fuse", releasePoint(p, p.facing), 0.8);
     this.notify("Bomb lit  /  " + this.pack.count(ids.bomb) + " left");
   }
-  // One tick of a bomb in the world: gravity, then each axis in turn, so it
-  // bounces off whatever it meets and rolls to a stop on the ground.
-  private roll(b: Bomb) {
-    const v = b.velocity,
-      o = b.origin,
-      r = bombRadius;
-    v.y -= 14 / 60;
-    let floor = false;
-    for (const axis of ["y", "x", "z"] as const) {
-      const step = v[axis] / 60;
-      if (!step) continue;
-      const d = { x: 0, y: 0, z: 0 };
-      d[axis] = Math.sign(step);
-      const hit = this.cast(o, d, Math.abs(step) + r);
-      if (!hit.body) {
-        o[axis] += step;
-        continue;
+  // A tick with a lit bomb in hand. Held, it stays drawn back, the player
+  // turned to the aim, and the arc it would take is predicted. Let go (or
+  // sprinting, or with a second of fuse left) the throw clip plays, after
+  // at least the shortest wind-up, and the bomb leaves the hand at the
+  // clip's release frame.
+  private holdBomb(
+    p: Player,
+    keys: Set<string>,
+    yaw: number,
+    pitch: number,
+    eye: Point,
+  ) {
+    const l = this.lit!,
+      t = bombTuning;
+    l.fuse--;
+    p.facing = yaw;
+    if (l.fuse % 24 === 0) this.cue("fuse", releasePoint(p, yaw), 0.6);
+    if (!l.throwing) {
+      l.held++;
+      const late = l.fuse <= t.autoThrow;
+      if (
+        late ||
+        (l.held >= t.minWindup && (!keys.has("KeyK") || p.state === "Sprint"))
+      ) {
+        l.throwing = true;
+        this.lob = t.throwTicks;
+      } else {
+        this.aimArc(p, yaw, pitch, eye);
+        return;
       }
-      // Stop at the surface, less the bomb's own radius, and bounce.
-      const reach = Math.abs(hit.point[axis] - o[axis]);
-      o[axis] += Math.sign(step) * Math.max(0, reach - r);
-      if (axis === "y" && step < 0) {
-        floor = true;
-        // A hard landing bounces a little and scrubs off speed.
-        if (v.y < -2) {
-          v.y *= -0.3;
-          v.x *= 0.6;
-          v.z *= 0.6;
-        } else v.y = 0;
-      } else v[axis] *= -0.1;
     }
-    // On the ground it rolls, slowing quickly.
-    b.resting = floor && !v.y;
-    if (b.resting) {
-      v.x *= 0.9;
-      v.z *= 0.9;
-      if (Math.hypot(v.x, v.z) < 0.05) v.x = v.z = 0;
+    this.arc = [];
+    this.landing = undefined;
+    if (this.lob === t.throwTicks - releaseTick)
+      this.release(p, yaw, pitch, eye);
+  }
+  // Where the bomb would go thrown from the release point at the aim: the
+  // launch solved for the crosshair's mark, and its flight to the first
+  // impact and on.
+  private launch(p: Player, yaw: number, pitch: number, eye: Point) {
+    let from = releasePoint(p, yaw);
+    // Never from inside a wall the hand has gone into.
+    const chest = { x: p.x, y: from.y, z: p.z },
+      reach = Math.hypot(from.x - p.x, from.z - p.z),
+      d = unit(chest, from),
+      block = reach > 0.01 && this.cast(chest, d, reach + bombRadius);
+    if (block && block.body)
+      from = plus(
+        chest,
+        d,
+        Math.max(
+          0,
+          Math.hypot(block.point.x - p.x, block.point.z - p.z) - bombRadius,
+        ),
+      );
+    const aim = this.sight(eye, from, yaw, pitch, 40);
+    // The ball's centre comes down a radius off the face it is aimed at.
+    // Aimed at a wall, it is lobbed to the foot of it rather than into it.
+    const n = aim.body ? normalAt(aim.body, aim.point) : { x: 0, y: 1, z: 0 };
+    let mark = plus(aim.point, n, bombRadius);
+    if (aim.body && Math.abs(n.y) < 0.5) {
+      const foot = this.cast(mark, { x: 0, y: -1, z: 0 }, 30);
+      if (foot.body) mark = { ...foot.point, y: foot.point.y + bombRadius };
     }
+    const { velocity } = solveLaunch(from, mark, yaw, -pitch);
+    return { from, velocity };
+  }
+  private aimArc(p: Player, yaw: number, pitch: number, eye: Point) {
+    const { from, velocity } = this.launch(p, yaw, pitch, eye);
+    // Only what the arc can reach is cast against: everything within the
+    // box round its ends and its top, a few metres either way.
+    const top =
+        from.y + Math.max(0, velocity.y) ** 2 / (2 * bombTuning.gravity),
+      flat = Math.hypot(velocity.x, velocity.z),
+      far = (flat * 2 * Math.max(0.5, velocity.y)) / bombTuning.gravity + 4,
+      ux = velocity.x / (flat || 1),
+      uz = velocity.z / (flat || 1);
+    const lo = {
+        x: Math.min(from.x, from.x + ux * far) - 3,
+        y: from.y - 12,
+        z: Math.min(from.z, from.z + uz * far) - 3,
+      },
+      hi = {
+        x: Math.max(from.x, from.x + ux * far) + 3,
+        y: top + 1,
+        z: Math.max(from.z, from.z + uz * far) + 3,
+      };
+    const near = solids.filter((b) => {
+      const e = Math.hypot(b.w, b.h, b.d) / 2;
+      return (
+        b.x + e > lo.x &&
+        b.x - e < hi.x &&
+        b.y + e > lo.y &&
+        b.y - e < hi.y &&
+        b.z + e > lo.z &&
+        b.z - e < hi.z
+      );
+    });
+    const cast: Caster = (o, d, range) =>
+      this.cast(o, d, range, undefined, near);
+    const path = predictArc(from, velocity, cast);
+    this.arc = path.points;
+    this.landing = path.landing;
+  }
+  private release(p: Player, yaw: number, pitch: number, eye: Point) {
+    const { from, velocity } = this.launch(p, yaw, pitch, eye);
+    this.bombs.push({
+      origin: from,
+      velocity,
+      fuse: this.lit!.fuse,
+      turn: [0, 0, 0, 1],
+      spin: throwSpin(velocity),
+    });
+    this.lit = undefined;
+    this.cue("whoosh", p);
+    this.patrol?.hear(p, 4);
+  }
+  // Caught up in a climb, a roll or the like with a lit bomb in hand, it
+  // is let fall where the hand was.
+  private dropBomb(p: Player) {
+    const at = releasePoint(p, p.facing);
+    this.bombs.push({
+      origin: {
+        x: p.x + (at.x - p.x) * 0.4,
+        y: p.y + p.height * 0.6,
+        z: p.z + (at.z - p.z) * 0.4,
+      },
+      velocity: { x: p.vx, y: 0, z: p.vz },
+      fuse: this.lit!.fuse,
+      turn: [0, 0, 0, 1],
+    });
+    this.lit = undefined;
+    this.lob = 0;
+    this.arc = [];
+    this.landing = undefined;
+    this.notify("Dropped the lit bomb!");
   }
   // The sound of an arrow flying along `dir` (a unit vector) at `speed`
   // striking `body`, a target's or the world's, at `at`.
@@ -1262,8 +1443,9 @@ export class Combat {
   }
   projectiles(p?: Player) {
     this.traces = this.traces.filter((e) => --e.life > 0);
+    const cast: Caster = (o, d, range) => this.cast(o, d, range);
     this.bombs = this.bombs.filter((b) => {
-      this.roll(b);
+      stepBomb(b, cast);
       // The fuse hisses while it burns.
       if (b.fuse % 24 === 0) this.cue("fuse", b.origin, 0.8);
       if (--b.fuse > 0) return true;
@@ -1301,6 +1483,11 @@ export class Combat {
     this.stuck.step();
   }
   step(p: Player, keys: Set<string>, yaw: number, pitch: number, eye: Point) {
+    // A lit bomb in the hand, or the throw of one, leaves no hand free to
+    // strike, guard or draw a bow.
+    const pressed = keys;
+    if (this.lit || this.lob)
+      keys = new Set([...keys].filter((k) => !busyHand.includes(k)));
     const tap = (k: string) => keys.has(k) && !this.previous.has(k);
     for (const k of [
       "cooldown",
@@ -1325,7 +1512,11 @@ export class Combat {
     this.blasts = this.blasts.filter((b) => {
       if (b.life === 14) {
         const d = Math.hypot(b.x - p.x, b.y - p.y - 0.9, b.z - p.z);
-        const hurt = Math.round(b.power * 0.5 * (1 - d / b.radius));
+        const push = this.thrown(p, b);
+        // Cover takes most of it.
+        const hurt = Math.round(
+          b.power * 0.5 * (1 - d / b.radius) * (push.blocked ? 0.25 : 1),
+        );
         if (hurt > 0) {
           this.cue("hurt", p);
           p.health = Math.max(0, p.health - hurt);
@@ -1371,6 +1562,7 @@ export class Combat {
       this.queued = 0;
       this.blows = [];
       this.drawNoise(p, held);
+      if (this.lit) this.dropBomb(p);
     } else {
       this.land(p, yaw);
       if (tap("KeyG")) {
@@ -1389,7 +1581,7 @@ export class Combat {
         }
         if (result.message) this.notify(result.message);
       } else if (tap("KeyK")) {
-        this.throwBomb(p, yaw, pitch, eye);
+        if (!this.lit && !this.lob) this.lightBomb(p);
       } else if (tap("KeyY")) {
         const before = p.health;
         const { bandage, medkit } = ids;
@@ -1402,6 +1594,7 @@ export class Combat {
         if (n >= 0 && !this.equip(n))
           this.notify("Find " + weapons[n].name + " in the yard");
       }
+      if (this.lit) this.holdBomb(p, keys, yaw, pitch, eye);
       const w = this.weapon,
         a = this.ammo;
       const kind = putAway(w),
@@ -1612,7 +1805,7 @@ export class Combat {
         this.pending = undefined;
       } else if (this.pending && !--this.pending.ttl) this.pending = undefined;
     }
-    this.previous = new Set(keys);
+    this.previous = new Set(pressed);
     for (const t of this.targets) {
       if (t.flash) t.flash--;
       if (!t.hp || t.kind !== "bot") continue;

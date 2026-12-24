@@ -1,8 +1,11 @@
 import {
   Color3,
   Color4,
+  Matrix,
   MeshBuilder,
   ParticleSystem,
+  PointLight,
+  Quaternion,
   RawTexture,
   StandardMaterial,
   Texture,
@@ -10,7 +13,7 @@ import {
   type Mesh,
   type Scene,
 } from "@babylonjs/core";
-import { dot, scorch } from "./textures";
+import { blastScorch, dot, puff, scorch, shockRing } from "./textures";
 
 // Short-lived particle bursts and ground decals. Each kind of burst has one
 // pooled particle system. Bursts queue so that several in one frame each get
@@ -29,7 +32,14 @@ export type Burst =
   | "flare"
   | "shock"
   | "scatter"
-  | "motes";
+  | "motes"
+  | "core"
+  | "fireball"
+  | "char"
+  | "powder"
+  | "groundwave"
+  | "grit"
+  | "embers";
 type Colour = [number, number, number, number];
 type Look = {
   capacity: number;
@@ -58,6 +68,10 @@ type Look = {
   speed?: [number, number][];
   grow?: [number, number][];
   tint?: [number, Colour][];
+  // Drawn with the soft smoke puff rather than the round dot, turning
+  // slowly at up to `spin` radians a second from a random start.
+  soft?: boolean;
+  spin?: number;
 };
 const looks: { [K in Burst]: Look } = {
   dust: {
@@ -337,6 +351,229 @@ const looks: { [K in Burst]: Look } = {
     spread: 0.6,
     lift: 2.2,
   },
+  // A black powder blast (see blast below). Black powder deflagrates: an
+  // orange-white flash of a tenth of a second or so, a fireball that is
+  // gone in a third of a second, then a great deal of thick white smoke
+  // (over half of what burns comes out as solid salts) that hangs for many
+  // seconds. Grit and iron are flung out and a ring of dust races off
+  // along the ground.
+  core: {
+    capacity: 12,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [2.6, 3.4],
+    life: [0.1, 0.16],
+    power: [0, 0],
+    gravity: 0,
+    spread: 0,
+    lift: 0,
+    box: 0.05,
+    add: true,
+    grow: [
+      [0, 0.4],
+      [0.2, 1.2],
+      [1, 1.5],
+    ],
+    tint: [
+      [0, [1, 0.97, 0.88, 1]],
+      [0.4, [1, 0.8, 0.45, 0.8]],
+      [1, [1, 0.45, 0.12, 0]],
+    ],
+  },
+  fireball: {
+    capacity: 240,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [1, 1.8],
+    life: [0.22, 0.42],
+    power: [2.5, 5.5],
+    gravity: 2,
+    spread: 0,
+    lift: 0,
+    add: true,
+    soft: true,
+    spin: 2,
+    shape: "shell",
+    radius: [0.05, 0.35],
+    tall: 0.75,
+    speed: [
+      [0, 1.6],
+      [0.15, 0.4],
+      [1, 0.08],
+    ],
+    grow: [
+      [0, 0.4],
+      [0.18, 1.5],
+      [1, 2.6],
+    ],
+    tint: [
+      [0, [1, 0.96, 0.82, 1]],
+      [0.2, [1, 0.74, 0.34, 1]],
+      [0.55, [0.85, 0.33, 0.07, 0.6]],
+      [1, [0.25, 0.06, 0.01, 0]],
+    ],
+  },
+  // Sooty edges of the fireball, turning into smoke as it cools.
+  char: {
+    capacity: 120,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.9, 1.6],
+    life: [0.6, 1.1],
+    power: [3.5, 6],
+    gravity: 0.8,
+    spread: 0,
+    lift: 0,
+    soft: true,
+    spin: 0.8,
+    shape: "shell",
+    radius: [0.2, 0.5],
+    tall: 0.8,
+    speed: [
+      [0, 1.4],
+      [0.2, 0.3],
+      [1, 0.08],
+    ],
+    grow: [
+      [0, 0.5],
+      [1, 2.4],
+    ],
+    tint: [
+      [0, [0.2, 0.12, 0.07, 0]],
+      [0.12, [0.16, 0.12, 0.09, 0.8]],
+      [0.6, [0.34, 0.31, 0.29, 0.55]],
+      [1, [0.55, 0.54, 0.52, 0]],
+    ],
+  },
+  // The white-grey powder smoke: big soft puffs that swell, billow up and
+  // drift with the breeze, thinning out over six to ten seconds.
+  powder: {
+    capacity: 320,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [1.4, 2.7],
+    life: [7, 11],
+    power: [0.6, 2.4],
+    gravity: 0.2,
+    spread: 1,
+    lift: 0.5,
+    box: 0.8,
+    soft: true,
+    spin: 0.2,
+    speed: [
+      [0, 1],
+      [0.06, 0.45],
+      [0.3, 0.25],
+      [1, 0.18],
+    ],
+    grow: [
+      [0, 0.35],
+      [0.05, 1],
+      [0.5, 2.3],
+      [1, 3.6],
+    ],
+    tint: [
+      [0, [0.46, 0.4, 0.35, 0]],
+      [0.02, [0.6, 0.58, 0.55, 0.95]],
+      [0.25, [0.8, 0.79, 0.77, 0.82]],
+      [0.7, [0.85, 0.85, 0.84, 0.45]],
+      [1, [0.87, 0.87, 0.87, 0]],
+    ],
+  },
+  // Dust kicked up and driven out level along the ground.
+  groundwave: {
+    capacity: 240,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.5, 0.95],
+    life: [1.2, 2.2],
+    power: [10, 14],
+    gravity: 0.3,
+    spread: 0,
+    lift: 0,
+    soft: true,
+    spin: 0.6,
+    shape: "ring",
+    radius: [0.3, 0.6],
+    speed: [
+      [0, 1.4],
+      [0.2, 0.35],
+      [1, 0.05],
+    ],
+    grow: [
+      [0, 0.5],
+      [1, 3.4],
+    ],
+    tint: [
+      [0, [0.6, 0.54, 0.45, 0.75]],
+      [0.4, [0.66, 0.61, 0.54, 0.4]],
+      [1, [0.72, 0.68, 0.62, 0]],
+    ],
+  },
+  // Dirt, gravel and shell fragments flung out on arcs.
+  grit: {
+    capacity: 260,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.03, 0.08],
+    life: [0.8, 1.6],
+    power: [5, 13],
+    gravity: -9.8,
+    spread: 1,
+    lift: 1.3,
+    box: 0.2,
+    streak: [2, 4],
+    tint: [
+      [0, [0.16, 0.13, 0.1, 1]],
+      [0.85, [0.2, 0.16, 0.12, 1]],
+      [1, [0.2, 0.16, 0.12, 0]],
+    ],
+  },
+  // Burning powder grains: they rise on the heat, then fall and go out.
+  embers: {
+    capacity: 200,
+    colours: [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0],
+    ],
+    size: [0.02, 0.05],
+    life: [1, 2.6],
+    power: [2, 7],
+    gravity: -2.5,
+    spread: 1,
+    lift: 1.2,
+    box: 0.3,
+    add: true,
+    speed: [
+      [0, 1],
+      [0.3, 0.45],
+      [1, 0.3],
+    ],
+    tint: [
+      [0, [1, 0.85, 0.45, 1]],
+      [0.5, [1, 0.45, 0.1, 0.9]],
+      [1, [0.4, 0.05, 0, 0]],
+    ],
+  },
   flash: {
     capacity: 60,
     colours: [
@@ -398,13 +635,20 @@ export function createEffects(scene: Scene) {
       false,
       Texture.TRILINEAR_SAMPLINGMODE,
     );
-  const round = sprite(dot(32));
+  const round = sprite(dot(32)),
+    soft = sprite(puff(64, 11));
   const systems = {} as { [K in Burst]: ParticleSystem };
-  const queue: { kind: Burst; at: Point; count: number }[] = [];
+  const queue: { kind: Burst; at: Point; count: number; wait: number }[] = [];
   for (const kind of Object.keys(looks) as Burst[]) {
     const look = looks[kind];
     const s = new ParticleSystem(kind, look.capacity, scene);
-    s.particleTexture = round;
+    s.particleTexture = look.soft ? soft : round;
+    if (look.spin) {
+      s.minAngularSpeed = -look.spin;
+      s.maxAngularSpeed = look.spin;
+      s.minInitialRotation = 0;
+      s.maxInitialRotation = Math.PI * 2;
+    }
     s.emitter = Vector3.Zero();
     const half = look.box ?? 0.12;
     s.minEmitBox = new Vector3(-half, 0, -half);
@@ -458,12 +702,231 @@ export function createEffects(scene: Scene) {
     return { m: m as Mesh, age: Infinity };
   });
   const fade = 40;
+  // A blast's mark is larger and darker, and lasts longer.
+  const charred = sprite(blastScorch(128, 5));
+  charred.hasAlpha = true;
+  const craters = Array.from({ length: 4 }, (_, i) => {
+    const m = MeshBuilder.CreateGround(
+      "blastScorch" + i,
+      { width: 1, height: 1 },
+      scene,
+    );
+    const material = new StandardMaterial("blastScorch" + i, scene);
+    material.diffuseTexture = charred;
+    material.useAlphaFromDiffuseTexture = true;
+    material.specularColor = Color3.Black();
+    material.zOffset = -3;
+    m.material = material;
+    m.isPickable = false;
+    m.setEnabled(false);
+    return { m: m as Mesh, age: Infinity };
+  });
+  const craterFade = 90;
+  // The pale front of the blast wave, racing out along the ground.
+  const wave = MeshBuilder.CreateGround(
+    "blastWave",
+    { width: 1, height: 1 },
+    scene,
+  );
+  {
+    const ring = sprite(shockRing(64));
+    ring.hasAlpha = true;
+    const material = new StandardMaterial("blastWave", scene);
+    material.diffuseTexture = ring;
+    material.opacityTexture = ring;
+    material.emissiveColor = new Color3(1, 0.95, 0.85);
+    material.disableLighting = true;
+    material.zOffset = -4;
+    material.backFaceCulling = false;
+    wave.material = material;
+    wave.isPickable = false;
+    wave.setEnabled(false);
+  }
+  let waveAge = Infinity,
+    waveReach = 1;
+  // The flash: one point light, outside the torch budget, switched on only
+  // for the fifth of a second of a blast. A mesh lights itself with its
+  // first few lights (maxSimultaneousLights), so a light left on would take
+  // a torch's place everywhere. Switching it on adds a light to each
+  // material, so it is lit for the first few frames of play to build those
+  // shaders ahead of the first blast.
+  const flash = new PointLight("blastFlash", new Vector3(0, -50, 0), scene);
+  flash.diffuse = new Color3(1, 0.72, 0.42);
+  flash.specular = new Color3(0.5, 0.36, 0.2);
+  flash.falloffType = PointLight.FALLOFF_PHYSICAL;
+  flash.range = 24;
+  flash.intensity = 0;
+  let warm = 3;
+  // Light thrown on the ground round the blast: a warm additive pool,
+  // brighter and quicker than the light itself can be on every surface.
+  const glow = MeshBuilder.CreateGround(
+    "blastGlow",
+    { width: 1, height: 1 },
+    scene,
+  );
+  {
+    const pool = sprite(dot(64, 1.4));
+    pool.hasAlpha = true;
+    const material = new StandardMaterial("blastGlow", scene);
+    material.diffuseTexture = pool;
+    material.opacityTexture = pool;
+    material.emissiveColor = new Color3(1, 0.62, 0.3);
+    material.disableLighting = true;
+    material.alphaMode = 1; // Additive.
+    material.zOffset = -5;
+    glow.material = material;
+    glow.isPickable = false;
+    glow.setEnabled(false);
+  }
+  // Build the shaders of the meshes that start hidden now, not on the
+  // first blast.
+  for (const m of [wave, glow, craters[0].m]) m.material?.forceCompilation(m);
+  let flashAge = Infinity,
+    flashPeak = 0;
+  // Debris that is drawn as solid lumps: one mesh, a thin instance per
+  // lump, thrown on arcs and bouncing to rest on the floor of its blast.
+  const chunkCount = 48;
+  const chunk = MeshBuilder.CreateBox("blastDebris", { size: 1 }, scene);
+  {
+    const material = new StandardMaterial("blastDebris", scene);
+    material.diffuseColor = new Color3(0.13, 0.11, 0.09);
+    material.specularColor = new Color3(0.08, 0.08, 0.08);
+    chunk.material = material;
+    chunk.isPickable = false;
+  }
+  const chunkMatrices = new Float32Array(chunkCount * 16);
+  const chunks = Array.from({ length: chunkCount }, () => ({
+    p: new Vector3(0, -10000, 0),
+    v: new Vector3(),
+    spin: new Vector3(),
+    turn: new Quaternion(),
+    size: 0,
+    floor: 0,
+    age: Infinity,
+    life: 0,
+    rest: false,
+  }));
+  let nextChunk = 0;
+  const hidden = Matrix.Scaling(0, 0, 0);
+  for (let i = 0; i < chunkCount; i++)
+    hidden.copyToArray(chunkMatrices, i * 16);
+  chunk.thinInstanceSetBuffer("matrix", chunkMatrices, 16, false);
+  chunk.alwaysSelectAsActiveMesh = true;
+  const scratch = new Matrix(),
+    scale = new Vector3(),
+    delta = new Quaternion();
+  // Smoke, dust and grit are unlit sprites: shade them by the daylight.
+  const shaded: Burst[] = [
+    "powder",
+    "char",
+    "groundwave",
+    "grit",
+    "smoke",
+    "dust",
+  ];
+  // Each shaded colour with the colour it was made as, to scale from.
+  const lit = shaded.flatMap((kind) => {
+    const s = systems[kind];
+    return [
+      s.color1,
+      s.color2,
+      s.colorDead,
+      ...(s.getColorGradients() ?? []).map((c) => c.color1),
+    ].map((to) => ({ to, from: to.clone() }));
+  });
+  let shade = [1, 1, 1];
   // Fewer particles in each burst on low settings.
   let detail = 1;
+  const burst = (kind: Burst, at: Point, count: number, wait = 0) => {
+    count = Math.max(1, Math.round(count * detail));
+    queue.push({ kind, at: { ...at }, count, wait });
+  };
   return {
     burst(kind: Burst, at: Point, count: number) {
-      count = Math.max(1, Math.round(count * detail));
-      queue.push({ kind, at: { ...at }, count });
+      burst(kind, at, count);
+    },
+    // A black powder bomb or barrel going off at `at`, over a floor at
+    // height `floor`. `ground` is false for a burst high in the air: no
+    // dust ring or scorch, though the lumps still fall to the floor.
+    // `breeze` is the wind on the smoke, metres a second squared.
+    blast(
+      at: Point,
+      radius: number,
+      floor: number,
+      ground: boolean,
+      breeze = { x: 0.12, z: 0.06 },
+    ) {
+      const k = radius / 4,
+        n = (c: number) => Math.round(c * k);
+      // Flash and fireball.
+      flash.position.set(at.x, at.y + 0.6, at.z);
+      flash.setEnabled(true);
+      flashAge = 0;
+      flashPeak = 260 * k;
+      glow.position.set(at.x, floor + 0.04, at.z);
+      glow.scaling.set(radius * 3.5, 1, radius * 3.5);
+      glow.setEnabled(ground);
+      burst("core", at, 3);
+      burst("fireball", { ...at, y: at.y + 0.25 }, n(56));
+      burst("char", at, n(26), 0.05);
+      burst("sparks", at, n(30));
+      burst("embers", at, n(40));
+      // The smoke: a dense first cloud, then more welling up through it.
+      systems.powder.gravity.set(breeze.x, 0.2, breeze.z);
+      burst("powder", { ...at, y: at.y + 0.3 }, n(40), 0.04);
+      burst("powder", { ...at, y: at.y + 1 }, n(20), 0.3);
+      burst("grit", at, n(60));
+      // Lumps of shell and earth.
+      const lumps = Math.round(16 * k * detail);
+      for (let i = 0; i < lumps; i++) {
+        const c = chunks[nextChunk++ % chunkCount];
+        const a = Math.random() * Math.PI * 2,
+          up = 0.25 + Math.random() * 0.9,
+          speed = 4 + Math.random() * 9;
+        c.p.set(at.x, at.y + 0.1, at.z);
+        c.v.set(Math.sin(a) * speed, up * speed, Math.cos(a) * speed);
+        c.spin.set(
+          (Math.random() - 0.5) * 24,
+          (Math.random() - 0.5) * 24,
+          (Math.random() - 0.5) * 24,
+        );
+        Quaternion.FromEulerAnglesToRef(a, a * 1.7, 0, c.turn);
+        c.size = 0.03 + Math.random() ** 2 * 0.08;
+        c.floor = floor;
+        c.age = 0;
+        c.life = 7 + Math.random() * 5;
+        c.rest = false;
+      }
+      if (!ground) return;
+      // On the ground: the dust ring, the wave and the scorch.
+      const base = { x: at.x, y: floor + 0.12, z: at.z };
+      burst("groundwave", base, n(60));
+      wave.position.set(at.x, floor + 0.05, at.z);
+      wave.setEnabled(true);
+      waveAge = 0;
+      waveReach = radius * 3.2;
+      const slot = craters.reduce((a, b) => (b.age > a.age ? b : a));
+      slot.age = 0;
+      slot.m.position.set(at.x, floor + 0.025, at.z);
+      slot.m.scaling.set(radius * 1.25, 1, radius * 1.25);
+      slot.m.rotation.y = at.x * 1.7 + at.z;
+      slot.m.setEnabled(true);
+    },
+    // The light falling on unlit smoke and dust, 0 to 1 per channel.
+    light(r: number, g: number, b: number) {
+      if (
+        Math.abs(r - shade[0]) +
+          Math.abs(g - shade[1]) +
+          Math.abs(b - shade[2]) <
+        0.01
+      )
+        return;
+      shade = [r, g, b];
+      for (const { from, to } of lit) {
+        to.r = from.r * r;
+        to.g = from.g * g;
+        to.b = from.b * b;
+      }
     },
     detail(k: number) {
       detail = k;
@@ -488,9 +951,10 @@ export function createEffects(scene: Scene) {
         s.updateSpeed = Math.min(seconds, 0.1) / ratio;
       // One burst per system per frame, so each keeps its own position.
       const busy = new Set<Burst>();
+      for (const q of queue) q.wait -= seconds;
       for (let i = 0; i < queue.length;) {
         const q = queue[i];
-        if (busy.has(q.kind)) {
+        if (busy.has(q.kind) || q.wait > 0) {
           i++;
           continue;
         }
@@ -499,6 +963,74 @@ export function createEffects(scene: Scene) {
         (s.emitter as Vector3).set(q.at.x, q.at.y, q.at.z);
         s.manualEmitCount = q.count;
         queue.splice(i, 1);
+      }
+      // The flash: up in a few milliseconds, gone in under a fifth of a
+      // second.
+      if (warm && !--warm && flashAge > 0.25) flash.setEnabled(false);
+      if (flashAge < 0.25) {
+        flashAge += seconds;
+        const k = Math.exp(-flashAge / 0.045);
+        flash.intensity = flashAge < 0.25 ? flashPeak * k : 0;
+        glow.visibility = Math.min(1, 1.3 * k);
+        if (flashAge >= 0.25) {
+          flash.setEnabled(false);
+          glow.setEnabled(false);
+        }
+      }
+      if (waveAge < 0.32) {
+        waveAge += seconds;
+        const t = Math.min(1, waveAge / 0.32);
+        const r = 0.5 + waveReach * (1 - (1 - t) ** 2);
+        wave.scaling.set(r, 1, r);
+        wave.visibility = 0.55 * (1 - t);
+        if (t >= 1) wave.setEnabled(false);
+      }
+      const dt = Math.min(seconds, 0.05);
+      let moved = false;
+      chunks.forEach((c, i) => {
+        if (c.age > c.life) return;
+        moved = true;
+        c.age += seconds;
+        if (!c.rest) {
+          c.v.y -= 9.81 * dt;
+          c.p.addInPlace(c.v.scale(dt));
+          Quaternion.FromEulerAnglesToRef(
+            c.spin.x * dt,
+            c.spin.y * dt,
+            c.spin.z * dt,
+            delta,
+          );
+          c.turn.multiplyInPlace(delta);
+          if (c.p.y < c.floor + c.size / 2) {
+            c.p.y = c.floor + c.size / 2;
+            // A bounce, losing most of its speed, until it lies still.
+            if (Math.abs(c.v.y) < 1.2) {
+              c.rest = true;
+              c.v.setAll(0);
+            } else {
+              c.v.set(c.v.x * 0.45, -c.v.y * 0.3, c.v.z * 0.45);
+              c.spin.scaleInPlace(0.5);
+            }
+          }
+        }
+        // Sinks into the ground at the end of its time.
+        const left = c.life - c.age,
+          s = c.size * (left < 1 ? Math.max(0, left) : 1);
+        scale.set(s, s * 0.7, s * 1.2);
+        Matrix.ComposeToRef(scale, c.turn, c.p, scratch);
+        (c.age > c.life ? hidden : scratch).copyToArray(chunkMatrices, i * 16);
+      });
+      if (moved) chunk.thinInstanceBufferUpdated("matrix");
+      for (const slot of craters) {
+        if (slot.age > craterFade) continue;
+        slot.age += seconds;
+        // Darkens as the fireball clears, holds, then fades over its last
+        // third.
+        slot.m.visibility = Math.min(
+          slot.age / 0.35,
+          Math.max(0, (craterFade - slot.age) / (craterFade / 3)),
+        );
+        if (slot.age > craterFade) slot.m.setEnabled(false);
       }
       for (const slot of marks) {
         if (slot.age > fade) continue;

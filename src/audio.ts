@@ -11,6 +11,7 @@ import {
   type Recipe,
 } from "./sound";
 import { tank } from "./pool";
+import { travelDelay } from "./blast";
 
 import type { Volumes } from "./save";
 export type Scene = {
@@ -111,6 +112,7 @@ export function createAudio(initial: Volumes) {
     air: GainNode,
     muffle: BiquadFilterNode,
     muffleAir: BiquadFilterNode,
+    deaf: BiquadFilterNode,
     wind: GainNode,
     rain: GainNode,
     insects: GainNode,
@@ -162,7 +164,10 @@ export function createAudio(initial: Volumes) {
     world = c.createGain();
     air = c.createGain();
     world.gain.value = air.gain.value = 0;
-    world.connect(muffle).connect(effects);
+    // Ears stunned by a blast close by: the world dulls, then clears.
+    deaf = c.createBiquadFilter();
+    deaf.frequency.value = 20000;
+    world.connect(muffle).connect(deaf).connect(effects);
     air.connect(muffleAir).connect(environment);
     wind = loop("lowpass", 420, 0.4);
     sway(wind.gain, 0.07, 0.035);
@@ -268,6 +273,28 @@ export function createAudio(initial: Volumes) {
       nextBar += barSeconds;
     }
   }
+  // A blast within `near` metres: the world drops to a dull thud for a
+  // moment and a thin high tone rings on as the hearing comes back.
+  function ring(from: Point, near: number, t: number) {
+    const c = ctx!,
+      d = Math.hypot(from.x - ear.x, from.y - ear.y, from.z - ear.z),
+      k = Math.max(0, 1 - d / near);
+    if (!k) return;
+    const f = deaf.frequency;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(f.value, t);
+    f.exponentialRampToValueAtTime(20000 - 19400 * k, t + 0.03);
+    f.setTargetAtTime(20000, t + 0.4, 0.9 + 0.8 * k);
+    const o = c.createOscillator(),
+      g = c.createGain();
+    o.frequency.value = 3900 + Math.random() * 400;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.03 * k, t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5 + 2 * k);
+    o.connect(g).connect(effects);
+    o.start(t);
+    o.stop(t + 3.6);
+  }
   const smooth = (p: AudioParam, value: number, seconds = 0.4) =>
     p.setTargetAtTime(value, ctx!.currentTime, seconds);
   document.addEventListener("visibilitychange", () => {
@@ -300,6 +327,11 @@ export function createAudio(initial: Volumes) {
       if (cue.at && !audible(cue.at, ear, recipe.reach)) return;
       if (!voices.admit(cue.name, ctx.currentTime, length(recipe), recipe.gap))
         return;
+      // Loud sounds far off arrive late, at the speed of sound.
+      const at =
+        ctx.currentTime +
+        (recipe.travel && cue.at ? travelDelay(cue.at, ear) : 0);
+      if (recipe.deafen && cue.at) ring(cue.at, recipe.deafen, at);
       let out: AudioNode = effects,
         panner: PannerNode | undefined;
       if (cue.at) {
@@ -319,7 +351,7 @@ export function createAudio(initial: Volumes) {
         hiss,
         recipe,
         out,
-        ctx.currentTime,
+        at,
         cue.gain ?? 1,
         // Footsteps and impacts vary a little so repeats do not drone. A
         // cue that sets its own pitch (a bow creaking up with the draw)

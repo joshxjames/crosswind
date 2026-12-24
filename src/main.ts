@@ -28,7 +28,8 @@ import { minimap, type Blip } from "./minimap";
 import { Toasts, resources } from "./hud";
 import { Keymap, normalise } from "./bindings";
 import { controlsScreen } from "./controlsScreen";
-import { waters } from "./world";
+import { solids, waters } from "./world";
+import { covered, shake, soundSpeed } from "./blast";
 import {
   mission as findMission,
   Tracker,
@@ -72,6 +73,9 @@ const health = document.querySelector<HTMLProgressElement>("#health")!;
 const stamina = document.querySelector<HTMLProgressElement>("#stamina")!;
 const mode = document.querySelector("output")!;
 let rig = new Rig();
+// Blasts already felt, and the player's wish for less motion.
+const shaken = new WeakSet<object>(),
+  calm = matchMedia("(prefers-reduced-motion: reduce)");
 let weather = new Weather();
 // The day runs on through resets. ?hour=22 starts the session at that time.
 const day = new DayCycle(
@@ -1491,6 +1495,16 @@ async function launch() {
     const grade = standing(profile());
     if (grade !== shownRank) rank.textContent = shownRank = grade;
     const aim = keys.has("Aim");
+    // Each new blast shakes the camera when its wave arrives.
+    for (const b of combat.blasts) {
+      if (shaken.has(b)) continue;
+      shaken.add(b);
+      const d = Math.hypot(b.x - lastEye.x, b.y - lastEye.y, b.z - lastEye.z);
+      rig.kick(
+        shake(d, !covered(b, lastEye, solids), calm.matches),
+        d / soundSpeed,
+      );
+    }
     const eye = rig.follow(
       p,
       yaw,
@@ -1601,7 +1615,15 @@ async function launch() {
       !tutor && gateOpen(profile()).open ? gateExit() : undefined,
       now / 1000,
     );
-    view.draw(p, eye, yaw, pitch, rig.field, combat, active ? elapsed : 0);
+    view.draw(
+      p,
+      eye,
+      yaw + rig.jolt.yaw,
+      pitch + rig.jolt.pitch,
+      rig.field,
+      combat,
+      active ? elapsed : 0,
+    );
     profiler.end("draw");
     // Townsfolk gone indoors (src/crowd.ts) are off the map.
     const agents =

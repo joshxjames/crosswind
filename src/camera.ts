@@ -144,6 +144,34 @@ export class Rig {
   restingOffset = 0.45;
   field = 65;
   lag = { x: 0, y: 0, z: 0 };
+  // Camera shake from blasts: a sharp kick that dies away. `jolt` is the
+  // turn it adds to the view this frame, in radians.
+  jolt = { yaw: 0, pitch: 0 };
+  private tremor = 0;
+  private clock = 0;
+  private kicks: { in: number; k: number }[] = [];
+  // Shake by `k`, 0 to 1, after `delay` seconds (the blast wave's travel).
+  kick(k: number, delay = 0) {
+    if (k > 0.005) this.kicks.push({ in: delay, k });
+  }
+  private quake(seconds: number) {
+    this.clock += seconds;
+    this.kicks = this.kicks.filter((q) => {
+      q.in -= seconds;
+      if (q.in > 0) return true;
+      this.tremor = Math.min(1.2, Math.max(this.tremor, q.k) + q.k * 0.3);
+      return false;
+    });
+    this.tremor *= Math.exp(-4.2 * seconds);
+    if (this.tremor < 0.002) this.tremor = 0;
+    const a = this.tremor,
+      t = this.clock;
+    this.jolt.pitch =
+      a * 0.045 * (Math.sin(t * 53) + 0.5 * Math.sin(t * 97 + 0.7));
+    this.jolt.yaw =
+      a * 0.03 * (Math.sin(t * 61 + 1.3) + 0.4 * Math.sin(t * 89));
+    return a * 0.07 * Math.sin(t * 71 + 2.1);
+  }
   follow(
     p: Player,
     yaw: number,
@@ -169,6 +197,9 @@ export class Rig {
     this.lag.z += (-p.vz * 0.04 - this.lag.z) * blend;
     this.lag.y +=
       (Math.max(-0.35, Math.min(0.35, -p.vy * 0.04)) - this.lag.y) * blend;
-    return camera(p, yaw, pitch, this.zoom, this.offset, this.lag);
+    const bob = this.quake(seconds),
+      eye = camera(p, yaw, pitch, this.zoom, this.offset, this.lag);
+    eye.y += bob;
+    return eye;
   }
 }

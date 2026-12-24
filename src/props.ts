@@ -64,6 +64,23 @@ const overlaps = (a: Box, x: number, z: number, b: Box) =>
   Math.abs(z - b.z) < (a.d + b.d) / 2 - 0.001 &&
   Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 0.001;
 const reach = 0.47;
+// Shove a loose crate along the ground by up to (dx, dz), as a blast does.
+// It goes as far as it can in short steps and stops at anything solid.
+export function nudge(b: Box, dx: number, dz: number) {
+  const steps = Math.ceil(Math.hypot(dx, dz) / 0.05);
+  for (let i = 0; i < steps; i++) {
+    const x = b.x + dx / steps,
+      z = b.z + dz / steps;
+    if (
+      Math.abs(x) > 125 ||
+      Math.abs(z) > 125 ||
+      solids.some((s) => s !== b && overlaps(b, x, z, s))
+    )
+      return;
+    b.x = x;
+    b.z = z;
+  }
+}
 // Push a crate by walking into one of its faces. Returns true while pushing.
 function push(p: Player, keys: Set<string>, yaw: number) {
   const side = +keys.has("KeyD") - +keys.has("KeyA"),
