@@ -25,6 +25,9 @@ import { cloth, dressing, flames, type Piece } from "./dressing";
 import { kitLook, kitMaterial, lookFor } from "./kitMaterials";
 import { createFires } from "./effects";
 import { dot } from "./textures";
+import { hdrMaterial, lightSource } from "./glow";
+import { weather } from "./weathering";
+import { scatter } from "./scatter";
 
 // Draws the town dressing laid out by dressing.ts. Static pieces are baked
 // into two meshes (wood and cloth, and metal) for each 64 m square of the town, so the whole
@@ -276,6 +279,8 @@ export function dressingVisuals(
   const finish = (metal: boolean) => {
     const base = paint(metal ? "#3d3b38" : "#6b4a2f") as PBRMaterial;
     const m = base.clone("dressing " + (metal ? "metal" : "matte"));
+    // Clones leave plugins behind: the grain of the models' own finish.
+    weather(m, { macro: 0.5, relief: metal ? 1.2 : 2.5 });
     m.albedoColor = Color3.White();
     if (metal) {
       m.metallic = 0.55;
@@ -321,7 +326,11 @@ export function dressingVisuals(
     m.environmentIntensity = 0.5;
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
+    // The weave's grain and the dust and fading of a hanging cloth.
+    weather(m, { macro: 0.6, relief: 3 });
     const wave = new (clothWave(axis, amount))(m);
+    // Thin cloth: the sun and lamps shine through it from behind.
+    scatter(m, "cloth");
     return { m, wave };
   };
   const banner = (name: string) =>
@@ -409,9 +418,10 @@ export function dressingVisuals(
     size: f.kind === "brazier" ? 1.55 : f.kind === "torch" ? 1 : 0.55,
     phase: (f.x * 7.31 + f.z * 3.17) % 6.28,
   }));
-  const hot = new StandardMaterial("flame", scene);
+  // Light sources: their emissives go over 1 (src/glow.ts), so they bloom.
+  const hot = hdrMaterial(new StandardMaterial("flame", scene));
   hot.disableLighting = true;
-  hot.emissiveColor = new Color3(1.9, 0.78, 0.18);
+  hot.emissiveColor = new Color3(2.1, 0.92, 0.22);
   hot.diffuseColor = Color3.Black();
   hot.specularColor = Color3.Black();
   // A teardrop: a squashed sphere drawn up to a point by its scaling.
@@ -422,6 +432,7 @@ export function dressingVisuals(
   );
   flame.material = hot;
   flame.isPickable = false;
+  lightSource(flame);
   // A soft halo round every flame: three crossed quads of a round falloff,
   // added over the scene, so it reads as glow from any side.
   const soft = RawTexture.CreateRGBATexture(
@@ -433,7 +444,7 @@ export function dressingVisuals(
     false,
     Texture.TRILINEAR_SAMPLINGMODE,
   );
-  const haze = new StandardMaterial("flame halo", scene);
+  const haze = hdrMaterial(new StandardMaterial("flame halo", scene));
   haze.disableLighting = true;
   haze.opacityTexture = soft;
   haze.emissiveColor = new Color3(1, 0.5, 0.16);
@@ -454,9 +465,9 @@ export function dressingVisuals(
   halo.material = haze;
   halo.isPickable = false;
   halo.alwaysSelectAsActiveMesh = true;
-  const glass = new StandardMaterial("lantern light", scene);
+  const glass = hdrMaterial(new StandardMaterial("lantern light", scene));
   glass.disableLighting = true;
-  glass.emissiveColor = new Color3(1.5, 0.72, 0.2);
+  glass.emissiveColor = new Color3(1.9, 1, 0.3);
   const pane = MeshBuilder.CreateBox(
     "lantern light",
     { width: 0.09, height: 0.13, depth: 0.09 },
@@ -464,6 +475,7 @@ export function dressingVisuals(
   );
   pane.material = glass;
   pane.isPickable = false;
+  lightSource(pane);
   const flamed = fires.filter((f) => f.kind !== "lantern"),
     lit = fires.filter((f) => f.kind === "lantern");
   const flameData = new Float32Array(Math.max(1, flamed.length) * 16);
@@ -604,7 +616,7 @@ export function dressingVisuals(
       const bright = 0.3 + 0.7 * dusk;
       haze.emissiveColor.set(0.9 * bright, 0.42 * bright, 0.12 * bright);
       pane.setEnabled(dusk > 0);
-      glass.emissiveColor.set(1.5 * dusk + 0.1, 0.72 * dusk + 0.06, 0.2 * dusk);
+      glass.emissiveColor.set(1.8 * dusk + 0.1, 0.94 * dusk + 0.06, 0.3 * dusk);
       const glow = 0.15 + 0.85 * dusk;
       warm.emissiveColor.set(0.55 * glow, 0.3 * glow, 0.1 * glow);
       glowDisc.setEnabled(night > 0.15);

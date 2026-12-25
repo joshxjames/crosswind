@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   blank,
   defaultVolumes,
@@ -434,4 +434,34 @@ it("plays on in memory when storage cannot be read or written", async () => {
   expect(vault.status).toBe("unavailable");
   await vault.commit();
   expect(writes).toBe(1);
+});
+
+it("keeps saving after a write that is slow but succeeds", async () => {
+  vi.useFakeTimers();
+  try {
+    const kept: unknown[] = [];
+    const slow: Store = {
+      read: async () => undefined,
+      write: (_key, value) =>
+        new Promise((done) =>
+          setTimeout(() => {
+            kept.push(value);
+            done();
+          }, 6000),
+        ),
+    };
+    const vault = await Vault.open(slow);
+    const first = vault.commit();
+    await vi.advanceTimersByTimeAsync(6000);
+    await first;
+    expect(vault.status).not.toBe("unavailable");
+    vault.save.profile.xp = 70;
+    const second = vault.commit();
+    await vi.advanceTimersByTimeAsync(6000);
+    await second;
+    expect(kept).toHaveLength(2);
+    expect((kept[1] as { profile: { xp: number } }).profile.xp).toBe(70);
+  } finally {
+    vi.useRealTimers();
+  }
 });

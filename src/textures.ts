@@ -254,9 +254,70 @@ export function fbm(
   }
   return sum / total;
 }
+// Sixteen unit gradients round the circle, for Perlin noise.
+const gradients = Float64Array.from({ length: 32 }, (_, i) =>
+  (i & 1 ? Math.sin : Math.cos)(((i >> 1) / 16) * Math.PI * 2 + 0.2),
+);
+// Gradient (Perlin) noise with px by py cells across the tile, so it wraps
+// at the edge: smoother and less blocky than value noise, for mottling and
+// wear. About 0 to 1, centred on a half.
+export function perlin(
+  u: number,
+  v: number,
+  px: number,
+  py: number,
+  s: number,
+) {
+  const x = u * px,
+    y = v * py,
+    x0 = Math.floor(x),
+    y0 = Math.floor(y),
+    tx = x - x0,
+    ty = y - y0;
+  const g = (i: number, j: number, dx: number, dy: number) => {
+    const k = (hash(wrap(i, px), wrap(j, py), s) * 16) | 0;
+    return gradients[k * 2] * dx + gradients[k * 2 + 1] * dy;
+  };
+  // Quintic fade, so the slope is continuous across cells too.
+  const fx = tx * tx * tx * (tx * (tx * 6 - 15) + 10),
+    fy = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
+  const a = g(x0, y0, tx, ty),
+    b = g(x0 + 1, y0, tx - 1, ty),
+    c = g(x0, y0 + 1, tx, ty - 1),
+    d = g(x0 + 1, y0 + 1, tx - 1, ty - 1);
+  const top = a + (b - a) * fx,
+    bottom = c + (d - c) * fx;
+  return clamp(0.5 + (top + (bottom - top) * fy) * 0.75);
+}
+// Octaves of Perlin noise, each twice as fine and half as strong.
+export function pfbm(
+  u: number,
+  v: number,
+  px: number,
+  py: number,
+  octaves: number,
+  seed: number,
+) {
+  let sum = 0,
+    amp = 1,
+    total = 0;
+  for (let o = 0; o < octaves; o++) {
+    sum += perlin(u, v, px << o, py << o, seed + o * 137) * amp;
+    total += amp;
+    amp *= 0.5;
+  }
+  return sum / total;
+}
 // Cellular noise: distance to the nearest and second nearest of one jittered
 // point per cell, in cell units, and the nearest cell's id.
 const cellular = { f1: 0, f2: 0, id: 0, dx: 0, dy: 0 };
+// Worley noise over n by n cells, wrapping: the distances to the nearest
+// and second nearest feature points, in cell units, and the nearest's id.
+// Stones, cells and cracks are drawn from f1 and the edge f2 - f1.
+export function worley(u: number, v: number, n: number, seed: number) {
+  const c = cells(u, v, n, seed);
+  return { f1: c.f1, f2: c.f2, id: c.id };
+}
 function cells(u: number, v: number, n: number, seed: number, jitter = 0.85) {
   const x = u * n,
     y = v * n,
@@ -321,7 +382,14 @@ function sheet(
   height: number,
   depth: number,
   paint: Painter,
-  options: { glow?: boolean; plaster?: boolean; cavity?: number } = {},
+  options: {
+    glow?: boolean;
+    plaster?: boolean;
+    cavity?: number;
+    // How far wear moves the roughness: grime in the hollows, polish on
+    // the high spots and a slow mottle of weathering. 0 leaves it alone.
+    wear?: number;
+  } = {},
 ): Surface {
   const n = size * rows,
     h = new Float32Array(n),
@@ -373,36 +441,111 @@ function sheet(
       }
       if (plaster) plaster[i] = t.plaster;
     }
-  // Cavities: a pixel below its blurred neighbourhood is shadowed.
+  // Cavities: a pixel below its blurred neighbourhood is shadowed, at two
+  // scales: the fine one darkens joints and pits, the broad one the
+  // hollows between whole stones and boards.
   const blur = boxBlur(
-    boxBlur(h, size, rows, Math.max(2, size >> 6)),
-    size,
-    rows,
-    2,
-  );
+      boxBlur(h, size, rows, Math.max(2, size >> 6)),
+      size,
+      rows,
+      2,
+    ),
+    broad = boxBlur(
+      boxBlur(h, size, rows, Math.max(3, size >> 4)),
+      size,
+      rows,
+      Math.max(2, size >> 5),
+    );
   const sx = (depth * size) / (2 * width),
     sy = (depth * rows) / (2 * height),
-    cavity = options.cavity ?? 2.2;
+    cavity = options.cavity ?? 2.2,
+    wear = options.wear ?? 1,
+    // Weathering mottle: about two cells a metre, whole cells to the tile.
+    mu = Math.max(1, Math.round(width * 1.5)),
+    mv = Math.max(1, Math.round(height * 1.5)),
+    seed = 977 + Math.round(depth * 1000 + width * 10);
+  const at = (x: number, y: number) => h[wrap(y, rows) * size + wrap(x, size)];
+  // The mottle is smooth, so it is worked out on a grid an eighth the size
+  // and filtered up, wrapping.
+  const cw = Math.max(1, size >> 3),
+    ch = Math.max(1, rows >> 3),
+    grid = new Float32Array(cw * ch);
+  if (wear)
+    for (let y = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++)
+        grid[y * cw + x] = pfbm(x / cw, y / ch, mu, mv, 3, seed);
+  const coarse = (x: number, y: number) => {
+    const fx = (x / size) * cw,
+      fy = (y / rows) * ch,
+      x0 = Math.floor(fx),
+      y0 = Math.floor(fy),
+      tx = fx - x0,
+      ty = fy - y0,
+      g = (i: number, j: number) => grid[wrap(j, ch) * cw + wrap(i, cw)];
+    const top = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * tx,
+      bottom = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * tx;
+    return top + (bottom - top) * ty;
+  };
   for (let y = 0; y < rows; y++)
     for (let x = 0; x < size; x++) {
       const i = y * size + x,
-        j = i * 4,
-        l = h[y * size + ((x + size - 1) % size)],
-        r = h[y * size + ((x + 1) % size)],
-        d = h[((y + rows - 1) % rows) * size + x],
-        u = h[((y + 1) % rows) * size + x];
-      const dx = (r - l) * sx,
-        dy = (u - d) * sy,
-        len = Math.sqrt(dx * dx + dy * dy + 1);
-      normal.data[j] = Math.round((-dx / len) * 127.5 + 127.5);
-      normal.data[j + 1] = Math.round((-dy / len) * 127.5 + 127.5);
-      normal.data[j + 2] = Math.round((1 / len) * 127.5 + 127.5);
+        j = i * 4;
+      // Sobel slopes: central differences smoothed across the other axis,
+      // so one-pixel steps do not alias into speckled normals.
+      const gx =
+          (at(x + 1, y - 1) +
+            2 * at(x + 1, y) +
+            at(x + 1, y + 1) -
+            at(x - 1, y - 1) -
+            2 * at(x - 1, y) -
+            at(x - 1, y + 1)) /
+          4,
+        gy =
+          (at(x - 1, y + 1) +
+            2 * at(x, y + 1) +
+            at(x + 1, y + 1) -
+            at(x - 1, y - 1) -
+            2 * at(x, y - 1) -
+            at(x + 1, y - 1)) /
+          4;
+      const n = tangentNormal(gx * sx, gy * sy);
+      normal.data[j] = n[0];
+      normal.data[j + 1] = n[1];
+      normal.data[j + 2] = n[2];
       normal.data[j + 3] = Math.round(h[i] * 255);
-      const occlusion = clamp(1 - Math.max(0, blur[i] - h[i]) * cavity) * ao[i];
+      const hollow = Math.max(0, blur[i] - h[i]),
+        basin = Math.max(0, broad[i] - h[i]),
+        crown = Math.max(0, h[i] - broad[i]);
+      const occlusion =
+        clamp(1 - hollow * cavity - basin * cavity * 0.45) * ao[i];
       surface.data[j] = Math.round(clamp(occlusion, 0.15) * 255);
-      surface.data[j + 1] = Math.round(clamp(rough[i], 0.04) * 255);
+      let r = rough[i];
+      if (wear) {
+        // Grime and dust gather in the hollows; feet, hands and weather
+        // polish the high spots; and the whole face weathers unevenly.
+        const mottle = coarse(x, y);
+        r +=
+          wear *
+          (clamp(hollow * cavity * 1.5) * 0.12 -
+            clamp(crown * cavity * 1.5) * 0.1 +
+            (mottle - 0.5) * 0.16);
+      }
+      surface.data[j + 1] = Math.round(clamp(r, 0.04) * 255);
     }
   return { colour, normal, surface, glow, plaster, width, height };
+}
+// A tangent-space normal for slopes dx and dy (height per pixel, scaled),
+// packed into bytes. The normal is unit length before it is rounded.
+export function tangentNormal(
+  dx: number,
+  dy: number,
+): [number, number, number] {
+  const l = Math.sqrt(dx * dx + dy * dy + 1);
+  return [
+    Math.round((-dx / l) * 127.5 + 127.5),
+    Math.round((-dy / l) * 127.5 + 127.5),
+    Math.round((1 / l) * 127.5 + 127.5),
+  ];
 }
 // Wrapping box blur, one pass each way.
 function boxBlur(src: Float32Array, size: number, rows: number, r: number) {
@@ -876,13 +1019,16 @@ export function rooftiles(size: number, seed = 61): Surface {
 export function earth(size: number, seed = 67): Surface {
   const w = 4;
   return sheet(size, size, w, w, 0.03, (u, v, t) => {
-    const broad = fbm(u, v, 4, 4, 5, seed),
+    const broad =
+        fbm(u, v, 4, 4, 4, seed) * 0.6 + perlin(u, v, 3, 3, seed) * 0.4,
       mid = fbm(u, v, 24, 24, 3, seed + 1),
       fine = noise(u, v, 300, 300, seed + 2);
     t.h = 0.35 + 0.25 * broad + 0.15 * mid + 0.05 * fine;
     const damp = smooth(0.45, 0.62, fbm(u, v, 3, 3, 3, seed + 3));
     set(t, [0.5, 0.42, 0.31], 0.85 + 0.25 * mid + 0.08 * fine);
-    mix(t, [0.3, 0.25, 0.19], damp * 0.65);
+    // Kept faint: the patches repeat with the tile, and the broad damp
+    // and dry of the ground comes from the world-space weathering instead.
+    mix(t, [0.3, 0.25, 0.19], damp * 0.3);
     t.rough = 0.95 - damp * 0.15;
     // Gravel.
     const c = cells(u, v, 60, seed + 4, 0.9);
@@ -894,6 +1040,17 @@ export function earth(size: number, seed = 67): Surface {
         set(t, [0.5, 0.47, 0.42], 0.7 + 0.35 * hash(c.id, 3, seed));
         t.rough = 0.8;
       }
+    }
+    // Dried mud: where the ground dries out after rain it shrinks into
+    // plates, cracked along the edges of Worley cells.
+    const dry = smooth(0.55, 0.7, perlin(u, v, 3, 3, seed + 7)) * (1 - damp);
+    if (dry > 0) {
+      const m = worley(u, v, 22, seed + 8),
+        crack = 1 - smooth(0.03, 0.09, m.f2 - m.f1);
+      t.h -= 0.2 * crack * dry;
+      mix(t, [0.26, 0.21, 0.16], crack * dry * 0.8);
+      mix(t, [0.58, 0.5, 0.38], (1 - crack) * dry * 0.25);
+      t.rough = Math.min(1, t.rough + 0.04 * crack * dry);
     }
     const tuft = clamp((fbm(u, v, 14, 14, 3, seed + 5) - 0.66) * 5) * fine;
     mix(t, [0.33, 0.4, 0.16], tuft);
@@ -911,7 +1068,9 @@ export function turf(size: number, seed = 71): Surface {
     set(t, [0.3, 0.42, 0.15], 0.7 + 0.45 * blades + 0.1 * fine);
     mix(t, [0.46, 0.46, 0.2], smooth(0.5, 0.8, broad) * 0.5);
     mix(t, [0.4, 0.33, 0.24], bare * (0.8 + 0.2 * fine));
-    t.rough = 0.9;
+    // Blades are waxy and catch a little sheen; bare earth is dull.
+    t.rough = 0.84 + 0.08 * (1 - blades) + 0.08 * bare;
+    t.ao = 0.8 + 0.2 * blades + 0.2 * bare;
   });
 }
 // Wrought iron plates with rivets, hammer marks and rust.
@@ -972,7 +1131,9 @@ export function canvas(size: number, seed = 79): Surface {
     t.h = 0.3 + 0.4 * weave + 0.3 * fold;
     set(t, [0.86, 0.84, 0.79], (0.82 + 0.15 * weave) * (0.88 + 0.12 * fold));
     mix(t, [0.5, 0.46, 0.4], clamp((grime - 0.55) * 2) * 0.6);
-    t.rough = 0.95;
+    // Raised threads rub smoother than the gaps; grime dulls it.
+    t.rough = 0.88 - 0.06 * weave + 0.08 * clamp((grime - 0.5) * 2);
+    t.ao = 0.82 + 0.18 * weave;
   });
 }
 // Leaves in clusters, with dark gaps between.
@@ -994,7 +1155,7 @@ export function leaves(size: number, seed = 83): Surface {
     mix(t, [0.42, 0.45, 0.18], hash(id, 3, seed) < 0.15 ? 0.6 : 0);
     mix(t, [0.04, 0.07, 0.03], (1 - leaf) * 0.85);
     t.ao = 0.55 + 0.45 * cluster;
-    t.rough = 0.65;
+    t.rough = 0.56 + 0.14 * (1 - leaf) + 0.1 * hash(id, 4, seed);
   });
 }
 
@@ -1040,7 +1201,7 @@ export function glazing(size: number, seed = 103): Surface {
       t.g *= 0.85 + 0.3 * k;
       t.glow *= 0.7 + 0.3 * k;
     },
-    { glow: true },
+    { glow: true, wear: 0.15 },
   );
 }
 // Houses. One tile is a bay four metres wide and five storeys tall: a
@@ -1069,7 +1230,8 @@ export function houseFacade(size: number, seed = 89): Surface {
       const Y = v * height,
         s = Math.floor(Y / storey),
         y = Y - s * storey;
-      const broad = fbm(u, v, a1, b1, 3, seed),
+      const broad =
+          fbm(u, v, a1, b1, 2, seed) * 0.5 + perlin(u, v, a1, b1, seed) * 0.5,
         grain = fbm(u, v, a24, b24, 3, seed + 1),
         fine = noise(u, v, a80, b80, seed + 2);
       if (s === 0) {

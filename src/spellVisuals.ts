@@ -37,6 +37,9 @@ type Spec = {
   tint: [number, [number, number, number, number]][];
   grow?: [number, number][];
   spin?: number;
+  // Brightness over the tint, for glowing motes: over 1 in linear light
+  // they bloom (src/glow.ts).
+  hdr?: number;
 };
 const specs = {
   // The veil's cloud: big slow black puffs, a little violet at heart.
@@ -68,6 +71,7 @@ const specs = {
     capacity: 400,
     texture: "round",
     add: true,
+    hdr: 1.8,
     size: [0.04, 0.1],
     life: [0.5, 1.1],
     power: [0.4, 1.6],
@@ -141,8 +145,12 @@ export function createSpellVisuals(scene: Scene) {
       s.maxInitialRotation = Math.PI * 2;
     }
     for (const [at, k] of spec.grow ?? []) s.addSizeGradient(at, k);
+    const hdr = spec.hdr ?? 1;
     for (const [at, c] of spec.tint)
-      s.addColorGradient(at, new Color4(c[0], c[1], c[2], c[3]));
+      s.addColorGradient(
+        at,
+        new Color4(c[0] * hdr, c[1] * hdr, c[2] * hdr, c[3]),
+      );
     s.emitRate = 0;
     s.updateSpeed = 1 / 60;
     s.start();

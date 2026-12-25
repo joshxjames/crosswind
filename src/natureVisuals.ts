@@ -36,6 +36,8 @@ import {
   type TreeKind,
 } from "./nature";
 import type { Quality } from "./quality";
+import { weather } from "./weathering";
+import { scatter } from "./scatter";
 
 // Drawing the countryside and the town's planting. Every surface is a PBR
 // material, so it is lit like the rest of the world, with one plugin that
@@ -835,6 +837,8 @@ export function createNature(
     haze: true,
     far: true,
   });
+  // Sun through the crowns: far trees only on the higher presets.
+  scatter(treeMat, "leaf", { from: 2 });
   const kinds: TreeKind[] = ["oak", "beech", "pine", "poplar", "bush"];
   const models = kinds.map((kind) =>
     [1, 0].map((detail) => {
@@ -893,6 +897,7 @@ export function createNature(
     leaf: true,
   });
   leafMat.backFaceCulling = false;
+  scatter(leafMat, "leaf");
   {
     const g = new Geo();
     for (const t of parkTrees()) {
@@ -1022,6 +1027,9 @@ export function createNature(
     { leaf: true, fade: [26, 36] },
     0.95,
   );
+  // Blades, petals and leaves glow with the sun behind them.
+  for (const m of [grassMat, farGrassMat, flowerMat, shrubMat])
+    scatter(m, "leaf");
   const templates = {
     grass: template("nature.grass", grassClump(11, 1), grassMat),
     farGrass: template("nature.grass.far", grassClump(5, 1.7), farGrassMat),
@@ -1033,6 +1041,8 @@ export function createNature(
   };
   // A lawn under the grass, so the parks read green between the clumps.
   const lawnMat = plantMaterial(scene, "nature.lawn", { lawn: true }, 0.92);
+  // Grounded where the park meets its walls and kerbs (src/weathering.ts).
+  weather(lawnMat, { macro: 0 });
   lawnMat.backFaceCulling = false;
   const lawns: Mesh[] = [];
   for (const p of parkLawns) {

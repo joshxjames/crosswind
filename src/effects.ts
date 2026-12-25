@@ -72,6 +72,9 @@ type Look = {
   // slowly at up to `spin` radians a second from a random start.
   soft?: boolean;
   spin?: number;
+  // Brightness of an added (glowing) burst over its colours: hot things
+  // go over 1 in linear light, so they bloom (src/glow.ts).
+  hdr?: number;
 };
 const looks: { [K in Burst]: Look } = {
   dust: {
@@ -319,6 +322,7 @@ const looks: { [K in Burst]: Look } = {
     spread: 1,
     lift: 0.6,
     add: true,
+    hdr: 2,
   },
   // The lit fuse of a bomb: a few tiny, short-lived sparks.
   fuse: {
@@ -336,6 +340,7 @@ const looks: { [K in Burst]: Look } = {
     lift: 0.8,
     add: true,
     box: 0.02,
+    hdr: 2,
   },
   splash: {
     capacity: 160,
@@ -382,6 +387,7 @@ const looks: { [K in Burst]: Look } = {
       [0.4, [1, 0.8, 0.45, 0.8]],
       [1, [1, 0.45, 0.12, 0]],
     ],
+    hdr: 1.5,
   },
   fireball: {
     capacity: 240,
@@ -418,6 +424,7 @@ const looks: { [K in Burst]: Look } = {
       [0.55, [0.85, 0.33, 0.07, 0.6]],
       [1, [0.25, 0.06, 0.01, 0]],
     ],
+    hdr: 1.3,
   },
   // Sooty edges of the fireball, turning into smoke as it cools.
   char: {
@@ -573,6 +580,7 @@ const looks: { [K in Burst]: Look } = {
       [0.5, [1, 0.45, 0.1, 0.9]],
       [1, [0.4, 0.05, 0, 0]],
     ],
+    hdr: 2,
   },
   flash: {
     capacity: 60,
@@ -588,6 +596,7 @@ const looks: { [K in Burst]: Look } = {
     spread: 1,
     lift: 0.4,
     add: true,
+    hdr: 1.6,
   },
 };
 // Particles that start on a shell or ring round the emitter and fly
@@ -653,8 +662,9 @@ export function createEffects(scene: Scene) {
     const half = look.box ?? 0.12;
     s.minEmitBox = new Vector3(-half, 0, -half);
     s.maxEmitBox = new Vector3(half, half * 0.8, half);
+    const hdr = look.add ? (look.hdr ?? 1) : 1;
     const [a, b, dead] = look.colours.map(
-      (c) => new Color4(c[0], c[1], c[2], c[3]),
+      (c) => new Color4(c[0] * hdr, c[1] * hdr, c[2] * hdr, c[3]),
     );
     s.color1 = a;
     s.color2 = b;
@@ -676,7 +686,10 @@ export function createEffects(scene: Scene) {
     for (const [at, k] of look.speed ?? []) s.addVelocityGradient(at, k);
     for (const [at, k] of look.grow ?? []) s.addSizeGradient(at, k);
     for (const [at, c] of look.tint ?? [])
-      s.addColorGradient(at, new Color4(c[0], c[1], c[2], c[3]));
+      s.addColorGradient(
+        at,
+        new Color4(c[0] * hdr, c[1] * hdr, c[2] * hdr, c[3]),
+      );
     s.emitRate = 0;
     s.updateSpeed = 1 / 60;
     s.start();
@@ -1083,8 +1096,9 @@ export function createFires(scene: Scene, slots = 6) {
     flame.direction2 = new Vector3(0.15, 1.6, 0.15);
     flame.gravity = new Vector3(0, 1.4, 0);
     const embers = make("embers" + i, 24);
-    embers.color1 = new Color4(1, 0.72, 0.3, 1);
-    embers.color2 = new Color4(1, 0.4, 0.08, 1);
+    // Hot enough to bloom (src/glow.ts).
+    embers.color1 = new Color4(2, 1.44, 0.6, 1);
+    embers.color2 = new Color4(2, 0.8, 0.16, 1);
     embers.colorDead = new Color4(0.4, 0.05, 0, 0);
     embers.minSize = 0.015;
     embers.maxSize = 0.035;

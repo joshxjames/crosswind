@@ -17,6 +17,7 @@ import {
   type Layer,
 } from "./facades";
 import { Lamplight, windowGlow } from "./materials";
+import { weather } from "./weathering";
 import type { Box } from "./world";
 
 // Runtime side of the village kit (src/facades.ts): loads the module file
@@ -79,6 +80,8 @@ export async function loadVillage(
       // As the game's own materials (src/materials.ts).
       m.environmentIntensity = 0.85;
       materials.set(set, m);
+      // Contact occlusion, and variation over the kit's repeating sheets.
+      weather(m, { macro: set === "glass" ? 0 : 0.8 });
       if (set === "glass") {
         // Dark leaded panes that catch the sky, lit from within at night.
         m.albedoColor = new Color3(0.018, 0.022, 0.026);

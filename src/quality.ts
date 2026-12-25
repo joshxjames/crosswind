@@ -45,6 +45,35 @@ export type Quality = {
   scale: number;
   // Lower the resolution when frames run long.
   adaptive: boolean;
+  // Steps of the ray-marched fog, with sunlight in shafts through the
+  // cascaded shadows (src/volumetricFog.ts). Zero leaves the analytic height
+  // fog in the materials. Needs post-processing and two or more cascades.
+  fogSteps: number;
+  // How water mirrors the world (src/waterVisuals.ts): "planar" draws the
+  // scene again, reflected in the tank's surface, at `mirror` of the
+  // screen's resolution every `mirrorRate` frames; "probe" reflects the
+  // captured sky (needs `environment`); "sky" mixes the sky's colours by
+  // fresnel.
+  reflection: "sky" | "probe" | "planar";
+  mirror: number;
+  mirrorRate: number;
+  // Moving caustic light on the bed and walls under water, and on swimmers.
+  caustics: boolean;
+  // Light through thin things (src/scatterShading.ts): 0 none, 1 skin,
+  // leaves and cloth lit through by the sun and moon, 2 also by the lamps,
+  // and the far trees.
+  translucency: number;
+  // Strength of the rim light round figures, 0 to 1. Zero leaves it out.
+  rim: number;
+  // Weathering of world surfaces (src/weathering.ts): 0 none, 1 world-space
+  // variation over albedo and roughness and contact occlusion baked from
+  // the city's boxes, 2 also a procedural grain bumped into models drawn
+  // without texture coordinates.
+  weathering: number;
+  // Bloom on light sources (src/glow.ts): 0 none, 1 a glow layer of the
+  // emissive meshes alone (no post-processing needed), 2 the pipeline's
+  // bloom on the HDR frame. 2 needs post-processing.
+  bloom: number;
 };
 export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
   low: {
@@ -56,7 +85,7 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     trees: 0.35,
     post: false,
     samples: 1,
-    tone: false,
+    tone: true,
     grade: false,
     ssao: false,
     environment: 0,
@@ -65,6 +94,15 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     relief: false,
     scale: 1.25,
     adaptive: false,
+    fogSteps: 0,
+    reflection: "sky",
+    mirror: 0,
+    mirrorRate: 0,
+    caustics: false,
+    translucency: 0,
+    rim: 0,
+    weathering: 1,
+    bloom: 0,
   },
   medium: {
     shadows: 1024,
@@ -84,10 +122,22 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     relief: false,
     scale: 1,
     adaptive: false,
+    fogSteps: 0,
+    reflection: "probe",
+    mirror: 0,
+    mirrorRate: 0,
+    caustics: true,
+    translucency: 1,
+    rim: 1,
+    weathering: 2,
+    bloom: 1,
   },
   high: {
     shadows: 2048,
     cascades: 2,
+    // Plain PCF: contact hardening looks much the same here but its shader
+    // variants take about 2.5× longer to compile on ANGLE/D3D11, stalling
+    // the first half minute in the city. Ultra keeps it.
     contact: false,
     grass: true,
     foliage: 1,
@@ -103,6 +153,15 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     relief: true,
     scale: 1,
     adaptive: false,
+    fogSteps: 10,
+    reflection: "planar",
+    mirror: 0.35,
+    mirrorRate: 2,
+    caustics: true,
+    translucency: 2,
+    rim: 1,
+    weathering: 2,
+    bloom: 2,
   },
   ultra: {
     shadows: 2048,
@@ -122,6 +181,15 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     relief: true,
     scale: 1,
     adaptive: false,
+    fogSteps: 16,
+    reflection: "planar",
+    mirror: 0.5,
+    mirrorRate: 1,
+    caustics: true,
+    translucency: 2,
+    rim: 1,
+    weathering: 2,
+    bloom: 2,
   },
 };
 export const shadowChoices = ["off", "low", "medium", "high"] as const;
@@ -178,6 +246,18 @@ export function resolve(
       relief: custom.post,
       scale: 100 / Math.min(100, Math.max(50, custom.resolution)),
       adaptive: custom.adaptive,
+      // The post-processing switch carries the ray-marched fog where the
+      // shadows have the cascades it needs.
+      fogSteps: custom.post && cascades >= 2 ? 10 : 0,
+      // Post-processing carries the planar reflection, at High's cost.
+      reflection: custom.post ? "planar" : "probe",
+      mirror: custom.post ? 0.35 : 0,
+      mirrorRate: custom.post ? 2 : 0,
+      caustics: true,
+      translucency: custom.post ? 2 : 1,
+      rim: 1,
+      weathering: 2,
+      bloom: custom.post ? 2 : 1,
     };
   }
   return { ...presets[level] };

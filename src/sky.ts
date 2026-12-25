@@ -7,6 +7,7 @@ import {
   type Material,
   type UniformBuffer,
 } from "@babylonjs/core";
+import { fogGlsl } from "./fog";
 
 // The procedural sky and the aerial perspective that matches it.
 //
@@ -27,6 +28,7 @@ void main(void) {
   gl_Position = p.xyww;
 }`;
 export const skyFragment = `precision highp float;
+${fogGlsl}
 varying vec3 vDir;
 uniform vec3 sunDir;
 uniform vec3 moonDir;
@@ -91,16 +93,19 @@ void main(void) {
   // Sky: horizon to zenith, the horizon band warmed on the sun's side as the
   // fog is, so the two meet without a seam.
   float rise = pow(up, 0.42);
-  vec3 col = mix(horizonCol, zenithCol, rise);
+  // Haze with the sun behind is lit by the blue sky, not the sun: the
+  // fog cools the same way (aerial fog below), so the two meet cleanly.
+  vec3 haze = horizonCol * mix(vec3(1.0), vec3(0.8, 0.9, 1.12), glow.w * (1.0 - mu) * 0.5);
   float band = pow(1.0 - up, 3.0);
-  col += glow.rgb * pow(max(mu, 0.0), glow.w) * band;
+  vec3 col = mix(haze, zenithCol, rise);
+  col += glow.rgb * cwSunward(mu) * band;
   // Mie glow round the sun, wider in haze and rain.
   float clear = 1.0 - 0.8 * rain;
   col += sunCol * (phase(mu, 0.82) * 0.018 + pow(max(mu, 0.0), 8.0) * 0.04 * band) * clear * daylight;
   // Below the horizon the haze carries on down.
   float probe = look.z;
   if (d.y < 0.0) {
-    col = horizonCol + glow.rgb * pow(max(mu, 0.0), glow.w);
+    col = haze + glow.rgb * cwSunward(mu);
     // The light probe sees sunlit earth below, not more sky: a dim warm
     // bounce, so the ground does not light things from underneath.
     col = mix(col, horizonCol * vec3(0.28, 0.24, 0.18), probe * smoothstep(0.0, -0.12, d.y));
@@ -145,7 +150,7 @@ void main(void) {
     cc += sunCol * phase(mu, 0.55) * 0.5 * (1.0 - dens) * daylight * clear;
     float fade = smoothstep(0.0, 0.2, d.y);
     // Near the horizon the clouds melt into haze.
-    cc = mix(horizonCol, cc, smoothstep(0.0, 0.35, d.y));
+    cc = mix(haze, cc, smoothstep(0.0, 0.35, d.y));
     col = mix(col, cc, dens * fade * 0.96);
   }
   // The shaft pass: only the sun and its near glow, where clouds let it by.
@@ -169,10 +174,17 @@ export const aerial = {
   falloff: 0.03,
   base: 0,
   start: 6,
-  // Direction to the sun and the inscattered colour towards it (linear).
+  // A second, low layer: mist in the streets at dawn, in rain and at night.
+  mist: 0,
+  mistFalloff: 0.2,
+  // Direction to the sun and the inscattered colour towards it (linear),
+  // shaped by a Henyey-Greenstein phase (src/fog.ts). `glowScale` turns it
+  // down where the ray-marched fog adds the sunlit part itself.
   sun: [0, 1, 0] as number[],
   glow: [0, 0, 0] as number[],
-  sharpness: 8,
+  glowScale: 1,
+  // How much bluer the haze is with the sun behind.
+  cool: 0,
 };
 class AerialFog extends MaterialPluginBase {
   constructor(material: Material) {
@@ -190,32 +202,39 @@ class AerialFog extends MaterialPluginBase {
         { name: "cwFogA", size: 4, type: "vec4" },
         { name: "cwFogB", size: 4, type: "vec4" },
         { name: "cwFogC", size: 4, type: "vec4" },
+        { name: "cwFogD", size: 4, type: "vec4" },
       ],
       fragment: `uniform vec4 cwFogA;
 uniform vec4 cwFogB;
-uniform vec4 cwFogC;`,
+uniform vec4 cwFogC;
+uniform vec4 cwFogD;`,
     };
   }
   bindForSubMesh(ubo: UniformBuffer) {
     const a = aerial;
     ubo.updateFloat4("cwFogA", a.density, a.falloff, a.base, a.start);
-    ubo.updateFloat4("cwFogB", a.sun[0], a.sun[1], a.sun[2], a.sharpness);
-    ubo.updateFloat4("cwFogC", a.glow[0], a.glow[1], a.glow[2], 0);
+    ubo.updateFloat4("cwFogB", a.sun[0], a.sun[1], a.sun[2], a.cool);
+    ubo.updateFloat4("cwFogC", a.glow[0], a.glow[1], a.glow[2], a.glowScale);
+    ubo.updateFloat4("cwFogD", a.mist, a.mistFalloff, 0, 0);
   }
   getCustomCode(shaderType: string) {
     if (shaderType !== "fragment") return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `#ifdef FOG
+${fogGlsl}
+// One exponential layer's fog along the ray, exact (src/fog.ts).
+float cwLayer(float d, float k, float L, float dh) {
+  float at = d * exp(-k * max(vEyePosition.y - cwFogA.z, 0.0));
+  float kh = k * dh;
+  float fall = abs(kh) > 0.01 ? (1.0 - exp(-kh)) / kh : 1.0 - 0.5 * kh;
+  return at * L * max(fall, 0.0);
+}
 float cwFogFactor() {
   vec3 ray = vPositionW - vEyePosition.xyz;
   float L = max(length(ray) - cwFogA.w, 0.0);
-  float k = cwFogA.y;
   float dh = ray.y * L / max(length(ray), 0.001);
-  // Density at the eye, integrated along the ray as it climbs or falls.
-  float dens = cwFogA.x * exp(-k * max(vEyePosition.y - cwFogA.z, 0.0));
-  float kh = k * dh;
-  float fall = abs(kh) > 0.01 ? (1.0 - exp(-kh)) / kh : 1.0 - 0.5 * kh;
-  float t = exp(-dens * L * max(fall, 0.0));
+  // The high haze and the low mist, each thinning with height.
+  float t = exp(-cwLayer(cwFogA.x, cwFogA.y, L, dh) - cwLayer(cwFogD.x, cwFogD.y, L, dh));
 #ifdef PBR
   // Babylon squares the factor into linear space for PBR; undo that.
   return pow(t, 0.4545);
@@ -225,12 +244,14 @@ float cwFogFactor() {
 }
 vec3 cwFogColour() {
   vec3 dir = normalize(vPositionW - vEyePosition.xyz);
-  float mu = max(dot(dir, cwFogB.xyz), 0.0);
-  vec3 tint = cwFogC.rgb * pow(mu, cwFogB.w);
+  float mu = dot(dir, cwFogB.xyz);
+  // Gold towards the sun, a little bluer away from it, as the sky does.
+  vec3 cool = mix(vec3(1.0), vec3(0.8, 0.9, 1.12), cwFogB.w * (1.0 - mu) * 0.5);
+  vec3 tint = cwFogC.rgb * cwFogC.w * cwSunward(mu);
 #ifdef PBR
-  return vFogColor + tint;
+  return vFogColor * cool + tint;
 #else
-  return vFogColor + pow(max(tint, 0.0), vec3(0.4545));
+  return vFogColor * pow(cool, vec3(0.4545)) + pow(max(tint, 0.0), vec3(0.4545));
 #endif
 }
 #endif

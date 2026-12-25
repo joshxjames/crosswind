@@ -5,6 +5,7 @@ import {
   type Material,
   type Scene,
 } from "@babylonjs/core";
+import { weather } from "./weathering";
 
 // Materials for the imported props (tools/asset-pipeline/kits.ts). A model
 // material named "<colour>@atlas" or "<colour>@cloth" takes the shared trim
@@ -36,6 +37,7 @@ export function kitMaterial(scene: Scene, look: KitLook): PBRMaterial {
   if (m) return m;
   if (key === "cloth") {
     m = kitMaterial(scene, "atlas").clone("kit cloth")!;
+    weather(m, { macro: 0.6 });
     list.set(key, m);
     return m;
   }
@@ -77,6 +79,8 @@ export function kitMaterial(scene: Scene, look: KitLook): PBRMaterial {
     // glTF normal maps, in Babylon's left-handed space.
     m.invertNormalMapX = true;
   }
+  // Contact occlusion where props stand, and some variation between them.
+  weather(m, { macro: 0.6 });
   list.set(key, m);
   return m;
 }

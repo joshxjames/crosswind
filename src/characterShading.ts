@@ -307,12 +307,3 @@ cwReflectivity.g = mix(cwRoughness, cwRoughness * 0.6, cwWet);
 #endif
 #endif
 `;
-
-// After the lights: a faint cool rim at night, so figures keep their outline
-// against dark streets.
-export const fragmentRim = `
-{
-  float rimNV = max(dot(normalW, normalize(vEyePosition.xyz - vPositionW)), 0.0);
-  finalEmissive += cwCharLight.x * cwCharLight.z * pow(1.0 - rimNV, 3.0) * vec3(0.55, 0.66, 0.95);
-}
-`;

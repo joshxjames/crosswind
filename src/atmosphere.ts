@@ -22,6 +22,10 @@ import { lin, mix, skyLook, smooth, type Rgb, type Sky } from "./daylight";
 import type { Quality } from "./quality";
 import { aerial, installAerialFog, skyFragment, skyVertex } from "./sky";
 import { cullCasters } from "./shadowCulling";
+import { fogLayers } from "./fog";
+import { cascadeBias, lightSize } from "./softShadows";
+import { createVolumetricFog } from "./volumetricFog";
+import { hdrTarget } from "./glow";
 
 // Sky, sun and moon light, shadows, image-based lighting, aerial fog and
 // sun shafts. Everything is driven from one Sky value each frame.
@@ -105,6 +109,7 @@ export function createAtmosphere(scene: Scene) {
     cascaded = false,
     casters: AbstractMesh[] = [],
     frame = 0,
+    listed = 0,
     time = 0;
   // Image-based lighting: the sky captured into a small cube now and then.
   let probe: ReflectionProbe | undefined,
@@ -173,6 +178,9 @@ export function createAtmosphere(scene: Scene) {
       engine,
       false,
       scene,
+      // The scene is drawn into this pass's target: half float, so light
+      // over 1 still reaches the bloom and tone mapping (src/glow.ts).
+      hdrTarget(engine),
     );
     shafts.useCustomMeshPosition = true;
     shafts.decay = 0.955;
@@ -184,10 +192,16 @@ export function createAtmosphere(scene: Scene) {
     pass?.onBeforeRenderObservable.add(() => setLook(3, 1));
     pass?.onAfterRenderObservable.add(() => setLook(output, 0));
   }
+  // Soft sun shadows (src/softShadows.ts): cascades
+  // that hold still as the camera moves and blend into one another, each
+  // with its own bias for its texel size, so neither acne nor a gap at the
+  // foot of a wall; contact hardening (PCSS) where the preset can afford it,
+  // so a shadow is sharp where it touches its caster and widens away.
+  let contactShadows = false;
   function setShadows(size: number, cascades: number, contact: boolean) {
     shadows?.dispose();
     shadows = undefined;
-    cascaded = false;
+    cascaded = contactShadows = false;
     if (!size) return;
     if (cascades && engine.version >= 2) {
       const c = new CascadedShadowGenerator(size, sun);
@@ -195,27 +209,43 @@ export function createAtmosphere(scene: Scene) {
       // Most of the resolution near the player, the last cascade far out.
       c.shadowMaxZ = shadowDistance(cascades);
       c.lambda = 0.86;
+      // Cascades snap to whole texels and keep a fixed size, so shadow
+      // edges do not crawl as the camera turns and moves.
       c.stabilizeCascades = true;
-      c.cascadeBlendPercentage = 0.12;
+      c.cascadeBlendPercentage = 0.15;
       c.depthClamp = true;
       c.autoCalcDepthBounds = false;
       if (contact) {
         c.useContactHardeningShadow = true;
         c.contactHardeningLightSizeUVRatio = 0.05;
-        c.penumbraDarkness = 0.85;
+        c.penumbraDarkness = 0.9;
+        contactShadows = true;
       } else c.usePercentageCloserFiltering = true;
-      c.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-      c.bias = 0.004;
-      c.normalBias = 0.025;
+      // Contact hardening with two cascades (High) takes the cheaper
+      // filter; Ultra's three take the finer one.
+      c.filteringQuality =
+        contact && cascades < 3
+          ? ShadowGenerator.QUALITY_LOW
+          : ShadowGenerator.QUALITY_MEDIUM;
+      const bias = cascadeBias(cascades);
+      c.bias = bias[0].bias;
+      c.normalBias = bias[0].normal;
+      // The casters' bias is read as each mesh is drawn: set it per cascade.
+      c.getShadowMap()!.onBeforeRenderObservable.add((layer: number) => {
+        const b = bias[Math.min(layer, bias.length - 1)];
+        c.bias = b.bias;
+        c.normalBias = b.normal;
+      });
       shadows = c;
       cascaded = true;
     } else {
       const g = new ShadowGenerator(size, sun);
-      // Poisson rather than PCF: the single map's PCF path drew no shadows
-      // at all on an Intel ANGLE (D3D11) GPU, where cascaded PCF works.
-      g.usePoissonSampling = true;
+      // Soft-edged PCF on one map. (Poisson, which this used to take, is
+      // four fixed taps: grainy edges and stair-stepped at 1024.)
+      g.usePercentageCloserFiltering = true;
+      g.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
       g.bias = 0.0015;
-      g.normalBias = 0.03;
+      g.normalBias = 0.035;
       shadows = g;
     }
     shadows.setDarkness(0.05);
@@ -235,6 +265,8 @@ export function createAtmosphere(scene: Scene) {
     steady: boolean;
   }[] = [];
   const tint = (c: Rgb) => new Color3(c[0], c[1], c[2]);
+  const volumetric = createVolumetricFog(scene);
+  let marched = false;
   return {
     // The sky dome, for anything that should ignore it (picking, effects).
     dome,
@@ -252,11 +284,22 @@ export function createAtmosphere(scene: Scene) {
     setShadows(size: number) {
       setShadows(size, 0, false);
     },
+    // The ray-marched fog: build it once ambient occlusion is in the chain,
+    // before bloom and tone mapping (src/volumetricFog.ts). Without it the
+    // materials' analytic height fog carries the sun's glow in full.
+    fog(q: Quality, camera: Camera) {
+      marched = volumetric.configure(q, camera);
+      aerial.glowScale = marched ? 0.6 : 1;
+    },
     // Apply a graphics preset's sky, shadow, lighting and shaft settings.
     // Call before the post-processing pipeline is built, so the shafts land
     // ahead of tone mapping. `linear` is true when the pipeline will do the
     // image processing, so the sky leaves its colour in linear light.
     configure(q: Quality, camera: Camera, linear: boolean, gain: number) {
+      // The pass is rebuilt after ambient occlusion (fog() below).
+      volumetric.dispose();
+      marched = false;
+      aerial.glowScale = 1;
       setShadows(q.shadows, q.cascades, q.contact);
       setEnvironment(q.environment);
       octaves = q.clouds;
@@ -358,12 +401,37 @@ export function createAtmosphere(scene: Scene) {
       const haze: Rgb = underwater ? [0.16, 0.45, 0.58] : v.horizon;
       scene.fogColor.set(haze[0], haze[1], haze[2]);
       scene.clearColor.set(haze[0], haze[1], haze[2], 1);
-      aerial.density = underwater ? 0.12 : v.density;
-      aerial.falloff = underwater ? 0 : 0.042;
+      // Haze aloft and mist in the streets (src/fog.ts).
+      const layers = fogLayers(s, rain, v.density);
+      aerial.density = underwater ? 0.12 : layers.haze;
+      aerial.falloff = underwater ? 0 : layers.hazeFalloff;
+      aerial.mist = underwater ? 0 : layers.mist;
+      aerial.mistFalloff = layers.mistFalloff;
+      aerial.base = layers.base;
       aerial.start = underwater ? 0.5 : 6;
       aerial.sun = s.sun;
       aerial.glow = underwater ? [0, 0, 0] : v.glow;
+      aerial.cool = underwater ? 0 : layers.cool;
       scene.fogDensity = aerial.density;
+      // The sun's penumbra widens as it sinks.
+      if (contactShadows)
+        (shadows as CascadedShadowGenerator).contactHardeningLightSizeUVRatio =
+          lightSize(s);
+      if (marched)
+        volumetric.update({
+          layers,
+          light: s.light,
+          colour: underwater
+            ? [0, 0, 0]
+            : s.lightColour.map((c) => c * sun.intensity),
+          // Shafts in clear air; rain greys them into the haze.
+          shafts: 0.1 * (1 - 0.6 * rain),
+          // Lantern halos after dark; by day the lamps are lost in the light.
+          halo: 0.6 * s.night * s.night,
+          time,
+          shadows: cascaded ? (shadows as CascadedShadowGenerator) : undefined,
+          torches: torches.map((t) => t.light),
+        });
       // The sky shader.
       const moon = unit([-s.sun[0], Math.abs(s.sun[1]) + 0.35, -s.sun[2]]);
       sky.setVector3("sunDir", new Vector3(...s.sun));
@@ -371,7 +439,8 @@ export function createAtmosphere(scene: Scene) {
       sky.setColor3("zenithCol", tint(lin(v.zenith)));
       sky.setColor3("horizonCol", tint(lin(haze)));
       sky.setColor3("sunCol", tint(v.sun));
-      sky.setArray4("glow", [...v.glow, 6]);
+      // The glow's w is how much the haze cools away from the sun.
+      sky.setArray4("glow", [...v.glow, aerial.cool]);
       sky.setArray4("state", [s.daylight, s.night, rain, time]);
       sky.setColor3("cloudLit", tint(v.cloudLit));
       sky.setColor3("cloudShade", tint(v.cloudShade));
@@ -412,8 +481,12 @@ export function createAtmosphere(scene: Scene) {
           0.82 + 0.1 * Math.sin(k) + 0.08 * Math.sin(k * 2.7 + 1.3);
         t.light.intensity = t.base * flicker * (0.45 + 0.55 * s.night);
       }
-      // Only nearby meshes are drawn into the shadow map.
-      if (shadows && frame % 20 === 0) {
+      // Only nearby meshes are drawn into the shadow map. The list is made
+      // again every third of a second (and on the first frame), so figures
+      // that have just come into view cast even when frames run slow.
+      listed += seconds;
+      if (shadows && (frame === 0 || listed > 0.33)) {
+        listed = 0;
         casters = casters.filter((m) => !m.isDisposed());
         // Cascades follow the camera's view out to their distance; the
         // single map covers a square round the player.

@@ -26,11 +26,11 @@ import { figureGeometry, type Outfit } from "./figure";
 import {
   fragmentDefinitions,
   fragmentExtension,
-  fragmentRim,
   fragmentSurface,
   vertexDefinitions,
   vertexMain,
 } from "./characterShading";
+import { scatter } from "./scatter";
 export type { Outfit } from "./figure";
 
 // The hour and the weather, as the figures' shading sees them.
@@ -110,7 +110,6 @@ class CharacterShading extends MaterialPluginBase {
       // The lights read metallic and roughness from the patterns.
       "!reflectivityOut=reflectivityBlock\\(\\s*vReflectivityColor":
         "reflectivityOut=reflectivityBlock(cwReflectivity",
-      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: fragmentRim,
     };
   }
   override dispose() {
@@ -172,6 +171,8 @@ export function createCharacter(scene: Scene, rig: Rig, outfit: Outfit) {
   material.environmentIntensity = 0.6;
   material.backFaceCulling = false;
   new CharacterShading(material);
+  // Light through the skin, and the rim (src/scatter.ts).
+  scatter(material, "skin", { skinMask: true });
   mesh.material = material;
   mesh.skeleton = skeleton;
   mesh.parent = root;

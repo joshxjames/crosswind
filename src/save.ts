@@ -473,14 +473,15 @@ export class Vault {
     );
   }
   // Writes run one at a time, each storing the state at the moment it starts.
+  // A write that fails turns saving off; a slow one is waited for. A page
+  // frozen for seconds (shaders compiling on a higher preset) made healthy
+  // writes look timed out, which silently stopped saving for the session.
   commit() {
     if (!this.writable) return this.queue;
     this.queue = this.queue.then(async () => {
       if (!this.writable) return;
       try {
-        await patient(
-          this.store.write("save", JSON.parse(JSON.stringify(this.save))),
-        );
+        await this.store.write("save", JSON.parse(JSON.stringify(this.save)));
       } catch {
         this.status = "unavailable";
       }

@@ -16,6 +16,8 @@ import {
 } from "@babylonjs/core";
 import { fingerTurns, parseModel, type Model } from "./characterRig";
 import { ClothTint, type Dye } from "./clothTint";
+import { scatter } from "./scatter";
+import type { ScatterKind } from "./scatterShading";
 import { index, names, type BoneName, type Pose, type Rig } from "./skeleton";
 
 // Imported character models (tools/asset-pipeline/characters.ts), drawn on
@@ -138,9 +140,20 @@ async function load(scene: Scene, name: string): Promise<LoadedModel> {
     material.backFaceCulling = false;
     material.twoSidedLighting = true;
     material.environmentIntensity = 0.85;
+    const kind = scatterKind(m.name);
+    if (kind) scatter(material, kind);
     return material;
   });
   return { model, geometry, ranges, materials, looks: new Map() };
+}
+// How light passes through each of a model's materials: skin glows through
+// at the ears and fingers, hair at its edges, and the rest takes the rim.
+// The eyes go without.
+export function scatterKind(name: string): ScatterKind | null {
+  if (/skin/i.test(name)) return "skin";
+  if (/^hair/i.test(name)) return "hair";
+  if (/^eyes?$/i.test(name)) return null;
+  return "wear";
 }
 function lookMaterials(loaded: LoadedModel, look: Look) {
   if (!look.dye && !look.hair) return loaded.materials;
@@ -155,6 +168,8 @@ function lookMaterials(loaded: LoadedModel, look: Look) {
     const copy = m.clone(m.name + " " + key);
     if (hair) copy.albedoColor = new Color3(...look.hair!);
     if (cloth) new ClothTint(copy, look.dye!);
+    const kind = scatterKind(name);
+    if (kind) scatter(copy, kind);
     return copy;
   });
   loaded.looks.set(key, list);

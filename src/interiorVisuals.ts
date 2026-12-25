@@ -11,6 +11,7 @@ import {
   type Material,
   type Scene,
 } from "@babylonjs/core";
+import { hdrMaterial, lightSource } from "./glow";
 import type { Library } from "./assets";
 import type { Effects } from "./effects";
 import {
@@ -166,11 +167,13 @@ export function interiorVisuals(scene: Scene, t: Tools) {
   );
   brew.rotation.x = Math.PI / 2;
   brew.position.set(cauldron.x, 0.83, cauldron.z);
-  const brewLook = new StandardMaterial("brew", scene);
+  // The brew and the herbs glow over 1, so they bloom (src/glow.ts).
+  const brewLook = hdrMaterial(new StandardMaterial("brew", scene));
   brewLook.disableLighting = true;
   brewLook.emissiveColor = Color3.FromHexString("#59ff7a");
   brew.material = brewLook;
   brew.isPickable = false;
+  lightSource(brew);
   // Signs: a painted board on an iron bracket over each door.
   for (const f of features) {
     if (f.kind !== "sign") continue;
@@ -247,9 +250,9 @@ export function interiorVisuals(scene: Scene, t: Tools) {
   )?.light;
   // The rooftop herbs of the witch's errand: a glowing sprig that turns
   // and bobs, shown while it is still to gather.
-  const sprigLook = new StandardMaterial("sprig", scene);
+  const sprigLook = hdrMaterial(new StandardMaterial("sprig", scene));
   sprigLook.disableLighting = true;
-  sprigLook.emissiveColor = Color3.FromHexString("#8dff7a");
+  sprigLook.emissiveColor = Color3.FromHexString("#8dff7a").scale(1.35);
   const sprigs = herbs.map((h, i) => {
     const holder = new TransformNode("sprig" + i, scene);
     holder.position.set(h.x, h.y, h.z);
@@ -264,6 +267,7 @@ export function interiorVisuals(scene: Scene, t: Tools) {
       leaf.rotation.set(0.45, (k * Math.PI * 2) / 5, 0);
       leaf.material = sprigLook;
       leaf.isPickable = false;
+      lightSource(leaf);
     }
     const halo = MeshBuilder.CreateSphere(
       "halo",
@@ -291,9 +295,9 @@ export function interiorVisuals(scene: Scene, t: Tools) {
     const now = performance.now(),
       s = (now - start) / 1000;
     brewLook.emissiveColor.set(
-      0.3 + 0.08 * Math.sin(s * 3.1),
-      1,
-      0.45 + 0.06 * Math.sin(s * 4.3),
+      0.42 + 0.11 * Math.sin(s * 3.1),
+      1.45 + 0.08 * Math.sin(s * 2.3),
+      0.62 + 0.08 * Math.sin(s * 4.3),
     );
     brew.position.y = 0.83 + 0.008 * Math.sin(s * 2.3);
     if (green)

@@ -14,7 +14,6 @@ import {
   EngineInstrumentation,
   SceneInstrumentation,
   ImageProcessingConfiguration,
-  PBRMaterial,
   Quaternion,
   MeshBuilder,
   PhysicsBody,
@@ -26,7 +25,7 @@ import {
   HavokPlugin,
   VertexBuffer,
 } from "@babylonjs/core";
-import { installCity, visibleChunks } from "./district";
+import { city, installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { box, solids, decor, waters, type Box } from "./world";
@@ -126,6 +125,7 @@ import { breakables, gate, pushables, shifting } from "./props";
 import { loadAssets } from "./assets";
 import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
+import { createBlobShadows } from "./blobShadows";
 import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
 import { createSpellVisuals } from "./spellVisuals";
@@ -135,8 +135,12 @@ import { interiorVisuals } from "./interiorVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { WorldFit, fitOptions, fitting } from "./worldFit";
-import { createNature, rippleWater } from "./natureVisuals";
+import { createNature } from "./natureVisuals";
+import { createWater } from "./waterVisuals";
 import { presets, type Quality } from "./quality";
+import { hdrTarget, installSoftBloom, setGlowLayer } from "./glow";
+import { bloomLook } from "./tone";
+import { scatterConditions, scatterQuality } from "./scatter";
 import { storeyed, strips } from "./holds";
 import { architecture, ribbon, style } from "./architecture";
 import { loadVillage } from "./village";
@@ -177,6 +181,8 @@ export async function create(
   camera.fov = 1.12;
   const materials = createMaterials(scene),
     atmosphere = createAtmosphere(scene),
+    // Soft discs under figures where there is no shadow map (Low).
+    blobs = createBlobShadows(scene),
     effects = createEffects(scene),
     // Black magic's smoke, motes and marks (src/spellVisuals.ts).
     spellVisuals = createSpellVisuals(scene);
@@ -396,6 +402,12 @@ export async function create(
       : [architecture([b], solids).flatMap(boxTriangles)],
   );
   installCity();
+  // Contact occlusion from the town's standing boxes (src/weathering.ts).
+  materials.ground([
+    ...solids.filter((b) => !moving.has(b)),
+    ...decor,
+    ...[...city.values()].flatMap((c) => [...c.solid, ...c.detail]),
+  ]);
   // Shop Row's furniture, lamps, signs, the witch's cauldron and the
   // moment her draught is drunk (src/interiorVisuals.ts).
   interiorVisuals(scene, {
@@ -508,42 +520,10 @@ export async function create(
     streak.thinInstanceCount = shown;
     streak.thinInstanceBufferUpdated("matrix");
   }
-  // Water: a dim volume under a glossy, rippling surface. The carried cell
-  // and the ropes are drawn each frame from gameplay state.
-  const ripples = materials.bump.clone();
-  const surfaces = waters.map((w) => {
-    const depth = w.surface - w.floor;
-    const volume = mesh(
-      box(w.x, w.floor + depth / 2, w.z, w.w, depth - 0.02, w.d, "#1b4c4f"),
-    );
-    volume.visibility = 0.42;
-    volume.isPickable = volume.receiveShadows = false;
-    const sheet = MeshBuilder.CreateGround(
-      "water",
-      { width: w.w, height: w.d },
-      scene,
-    );
-    sheet.position.set(w.x, w.surface, w.z);
-    // Dark, clear water that mirrors the sky at a glance: low roughness,
-    // fresnel from the PBR model and procedural ripples on the normal.
-    const m = new PBRMaterial("water", scene);
-    m.albedoColor = new Color3(0.012, 0.05, 0.055);
-    m.metallic = 0;
-    m.roughness = 0.05;
-    m.alpha = 0.78;
-    m.backFaceCulling = false;
-    m.environmentIntensity = 1.1;
-    rippleWater(m);
-    const waves = ripples.clone();
-    waves.uScale = w.w / 3;
-    waves.vScale = w.d / 3;
-    waves.level = 0.35;
-    m.bumpTexture = waves;
-    sheet.material = m;
-    sheet.isPickable = false;
-    sheet.receiveShadows = true;
-    return waves;
-  });
+  // Water: the tank's rippling, reflecting surface, the wells', and
+  // caustics under them (src/waterVisuals.ts). The carried cell and the
+  // ropes are drawn each frame from gameplay state.
+  const water = createWater(scene, waters);
   // Countryside beyond the walls, and grass, flowers, moss, shrubs and
   // ivy in town (src/natureVisuals.ts).
   const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
@@ -569,6 +549,7 @@ export async function create(
   const bowForm = new BowForm();
   const twoHands = new TwoHands();
   atmosphere.cast(hero.mesh);
+  water.wade(hero.mesh);
   // The sheaths fitted to the hero's own body, and the sword's baldric laid
   // on it (src/holster.ts, src/baldric.ts).
   const worn = ranger
@@ -615,13 +596,20 @@ export async function create(
       scene.blockMaterialDirtyMechanism = false;
     }
   }
+  // Where the player last stood, for the blob under a leap.
+  let stood = 0;
   function configure(q: Quality) {
     nature.quality(q);
+    blobs.enable(!q.shadows);
+    water.quality(q);
     // Low settings (no shadows, no grass) burst half the particles.
     effects.detail(!q.shadows && !q.grass ? 0.5 : 1);
     materials.relief(q.relief);
+    materials.weathering(q.weathering, q.post && q.ssao);
     // Low runs without image lighting; its figures skip the fine relief too.
     characterDetail(q.environment > 0);
+    // Light through skin, leaves and cloth, and the rim on figures.
+    scatterQuality(q);
     engine.setHardwareScalingLevel(q.scale);
     imaging.toneMappingEnabled = q.tone;
     imaging.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -637,11 +625,16 @@ export async function create(
     // of the pipeline's tone mapping.
     atmosphere.configure(q, camera, q.post, imaging.exposure);
     if (q.post && q.ssao && SSAO2RenderingPipeline.IsSupported) {
+      // The scene is drawn into the occlusion pass's first target, so it
+      // must be half float too, or every light over 1 is clipped there and
+      // nothing reaches the bloom or the filmic shoulder.
       occlusion = new SSAO2RenderingPipeline(
         "ssao",
         scene,
         { ssaoRatio: 0.5, blurRatio: 1 },
         [camera],
+        false,
+        hdrTarget(engine),
       );
       occlusion.radius = 1.4;
       occlusion.totalStrength = 1.1;
@@ -652,17 +645,28 @@ export async function create(
       occlusion.expensiveBlur = true;
       occlusion.bilateralSoften = 0.04;
     }
+    // --- Volumetric fog (src/volumetricFog.ts): after ambient occlusion,
+    // before bloom and tone mapping. High and Ultra only. ---
+    atmosphere.fog(q, camera);
+    // --- end volumetric fog ---
+    // --- Bloom and tone mapping (src/glow.ts, src/tone.ts): last in the
+    // chain. The HDR pipeline blooms what is over the threshold, then tone
+    // maps once with ACES filmic; without it the materials tone map their
+    // own pixels and Medium's glow layer blooms the light sources. ---
+    setGlowLayer(scene, camera, q.bloom === 1 && !q.post);
     if (q.post) {
+      installSoftBloom();
       pipeline = new DefaultRenderingPipeline("post", true, scene, [camera]);
       pipeline.samples = q.samples;
       // Multisampling smooths edges on Ultra; FXAA does it otherwise.
       pipeline.fxaaEnabled = q.samples <= 1;
-      // Bloom picks out the sun, torch flames and lit windows.
-      pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.9;
-      pipeline.bloomWeight = 0.32;
-      pipeline.bloomKernel = 64;
-      pipeline.bloomScale = 0.5;
+      // Bloom on light pushed over 1: lamps, flames, embers, the brew,
+      // spell motes, blast flashes and the sun, not sunlit walls.
+      pipeline.bloomEnabled = q.bloom === 2;
+      pipeline.bloomThreshold = bloomLook.threshold;
+      pipeline.bloomWeight = bloomLook.weight;
+      pipeline.bloomKernel = bloomLook.kernel;
+      pipeline.bloomScale = bloomLook.scale;
       pipeline.sharpenEnabled = true;
       pipeline.sharpen.edgeAmount = 0.18;
       pipeline.chromaticAberrationEnabled = false;
@@ -672,6 +676,7 @@ export async function create(
       pipeline.imageProcessing.vignetteStretch = 0.2;
       pipeline.imageProcessing.vignetteColor = new Color4(0.06, 0.03, 0.02, 0);
     }
+    // --- end bloom and tone mapping ---
   }
   quality(presets.medium);
   // Development builds expose the scene for inspection in the console.
@@ -691,7 +696,6 @@ export async function create(
   const seenBlasts = new WeakSet<object>(),
     seenTraces = new WeakSet<object>();
   let wasSwimming = false,
-    drift = 0,
     sparkTurn = 0;
   return {
     name: "Babylon.js / Havok",
@@ -799,11 +803,8 @@ export async function create(
       materials.update(now.night, wet);
       village?.update(now.night, camera.position);
       characterConditions(now.night, wet);
-      drift += seconds;
-      for (const waves of surfaces) {
-        waves.uOffset = drift * 0.03;
-        waves.vOffset = drift * 0.021;
-      }
+      scatterConditions(now, wet, p);
+      water.update(now, wet, seconds, p, p.tr.swim);
       cellMesh.position.set(cell.box.x, cell.box.y, cell.box.z);
       library.tick(v);
       ropes.forEach((r, i) => {
@@ -1050,6 +1051,15 @@ export async function create(
       // The animator blends on from the pose without the fit.
       worldFit.restore(pose);
       renderAgents(combat.patrol, seconds);
+      if (p.grounded) stood = p.y;
+      blobs.update(v, [
+        { x: p.x, y: p.y, z: p.z, ground: stood, width: 0.95 },
+        ...(combat.patrol?.agents ?? []).map((a) => ({
+          ...a.pos,
+          ground: a.pos.y,
+          width: 0.95,
+        })),
+      ]);
       muzzle = renderCombat(p, combat, t, hand);
       renderArc(combat.arc, combat.landing);
       // The fuse of a bomb lit in the hand spits sparks too, and as it

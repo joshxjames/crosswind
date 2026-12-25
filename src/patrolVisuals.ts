@@ -359,7 +359,7 @@ export function patrolVisuals(
     };
   }
   type Slot = ReturnType<typeof build>;
-  const standIn = models.peasant ? standIns(scene, models) : undefined;
+  const standIn = models.peasant ? standIns(scene, models, cast) : undefined;
   let current: Patrol | undefined,
     slots: Slot[] = [],
     free = new Map<string, Slot[]>(),
@@ -484,7 +484,11 @@ type StandInLook = { model: keyof FigureModels; look: Look; height: number };
 const standInOf = (v: Variant) =>
   v.dress.model +
   (v.role === "Civilian" ? "" : "." + (v.dress.look.dye?.hue ?? "plain"));
-function standIns(scene: Scene, models: FigureModels) {
+function standIns(
+  scene: Scene,
+  models: FigureModels,
+  cast: (m: AbstractMesh) => void,
+) {
   const looks = new Map<string, StandInLook>();
   for (const name of Object.keys(models) as (keyof FigureModels)[]) {
     const model = models[name];
@@ -555,6 +559,8 @@ function standIns(scene: Scene, models: FigureModels) {
         m.thinInstanceSetBuffer("matrix", buffer, 16, false);
         m.thinInstanceCount = 0;
         m.isVisible = false;
+        // Stand-ins still throw a shadow within the cascades' reach.
+        cast(m);
         return buffer;
       }),
       counts: poses.map(() => 0),
@@ -618,6 +624,9 @@ function standIns(scene: Scene, models: FigureModels) {
           if (!n && !m.thinInstanceCount) return;
           m.thinInstanceCount = n;
           m.thinInstanceBufferUpdated("matrix");
+          // Round all the instances, so the shadow pass does not cull them
+          // as if they stood at the origin.
+          if (n) m.thinInstanceRefreshBoundingInfo(false);
         });
     },
   };

@@ -24,6 +24,12 @@ import type { Box } from "./world";
 import { damageColour } from "./building";
 import { materials as stock } from "./catalog";
 import { palette, style } from "./architecture";
+import {
+  heightField,
+  setHeightField,
+  setWeathering,
+  weather,
+} from "./weathering";
 
 // Shared materials, one per palette colour and finish. Every surface is a
 // medieval material generated in code: masonry, cobbles, flagstones, oak,
@@ -230,6 +236,18 @@ export function surfaceFor(colour: string, finish: Finish = "detail"): Kind {
   if (wood) return v < 0.36 ? "oak" : "planks";
   return "painted";
 }
+// How strongly the world-space variation moves each material.
+const macro: Partial<Record<Kind, number>> = {
+  glass: 0,
+  gilt: 0.35,
+  iron: 0.6,
+  painted: 0.6,
+  canvas: 0.7,
+  house: 0.8,
+  earth: 1.7,
+  turf: 1.2,
+  cobbles: 1.1,
+};
 const linear = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
 const luminance = (c: Color3) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // The albedo tint that brings a material towards a palette colour.
@@ -378,6 +396,7 @@ export class Rooftop extends MaterialPluginBase {
     material: Material,
     private colour: Texture,
     private normal: Texture,
+    private packed: Texture,
   ) {
     super(material, "Rooftop", 170, { ROOFTOP: false });
     this._enable(true);
@@ -389,14 +408,17 @@ export class Rooftop extends MaterialPluginBase {
     return "Rooftop";
   }
   override getSamplers(samplers: string[]) {
-    samplers.push("roofColour", "roofNormal");
+    samplers.push("roofColour", "roofNormal", "roofPacked");
   }
   override isReadyForSubMesh() {
-    return this.colour.isReady() && this.normal.isReady();
+    return (
+      this.colour.isReady() && this.normal.isReady() && this.packed.isReady()
+    );
   }
   override bindForSubMesh(ubo: UniformBuffer) {
     ubo.setTexture("roofColour", this.colour);
     ubo.setTexture("roofNormal", this.normal);
+    ubo.setTexture("roofPacked", this.packed);
   }
   override getCustomCode(shaderType: string) {
     if (shaderType !== "fragment") return null;
@@ -405,6 +427,7 @@ export class Rooftop extends MaterialPluginBase {
 #ifdef ROOFTOP
 uniform sampler2D roofColour;
 uniform sampler2D roofNormal;
+uniform sampler2D roofPacked;
 float roofHash(vec2 p) {
   return fract(sin(dot(p, vec2(41.31, 289.17))) * 43758.5453);
 }
@@ -413,6 +436,8 @@ float roofHash(vec2 p) {
       CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef ROOFTOP
 float roofK = smoothstep(0.8, 0.95, vNormalW.y);
+// The tiles' own occlusion and roughness, for the lighting below.
+vec2 roofOrm = vec2(1.0);
 if (roofK > 0.0) {
   // Two metres to a repeat of the tiles; each house block weathers a
   // little differently.
@@ -424,11 +449,23 @@ if (roofK > 0.0) {
   tiles = mix(tiles, vec3(dot(tiles, vec3(0.3, 0.55, 0.15))), 0.3);
   tiles *= mix(vec3(1.0, 0.94, 0.88), vec3(0.66, 0.64, 0.6), age);
   vec3 bumped = texture2D(roofNormal, roofUV).xyz * 2.0 - 1.0;
+  roofOrm = texture2D(roofPacked, roofUV).rg;
   surfaceAlbedo = mix(surfaceAlbedo, tiles, roofK);
   normalW = normalize(mix(normalW, normalize(vec3(bumped.x, bumped.z, -bumped.y)), roofK));
 }
 #endif
 `,
+      // A key of its own (the weathering's matches the same line), so each
+      // goes in ahead of it.
+      "!(float NdotVUnclamped=dot\\(normalW,viewDirectionW\\);)": `
+#ifdef ROOFTOP
+if (roofK > 0.0) {
+  roughness = mix(roughness, roofOrm.y, roofK);
+  microSurface = 1.0 - roughness;
+  aoOut.ambientOcclusionColor *= mix(1.0, roofOrm.x, roofK);
+}
+#endif
+$1`,
     };
   }
 }
@@ -436,7 +473,8 @@ if (roofK > 0.0) {
 // dark, and burn their brightest at night.
 export function windowGlow(night: number) {
   const t = Math.min(1, Math.max(0, (night - 0.06) / 0.5));
-  return t * t * (3 - 2 * t) * 1.25;
+  // Peak over 1 in linear light, so lit windows bloom (src/glow.ts).
+  return t * t * (3 - 2 * t) * 2.2;
 }
 // Rain on the ground: paving, cobbles and earth darken as they soak, and
 // water gathers in the joints and hollows first, spreading into broad
@@ -591,6 +629,8 @@ export function createMaterials(scene: Scene) {
           m.metallic = metal.metallic;
           m.roughness = metal.roughness;
         }
+        // No texture coordinates: a procedural grain, finer on metal.
+        weather(m, { macro: 0.5, relief: metal ? 1.2 : 2.5 });
         return m;
       }
       const spec = specs[kind],
@@ -602,10 +642,13 @@ export function createMaterials(scene: Scene) {
       m.bumpTexture = set.normal;
       if (kind === "house") {
         const roof = textures("tiles");
-        new Rooftop(m, roof.colour, roof.normal);
+        new Rooftop(m, roof.colour, roof.normal, roof.packed);
       }
       if (kind === "cobbles" || kind === "flags" || kind === "earth")
         new Puddles(m);
+      // World-space variation breaks up the repeat; the contact occlusion
+      // grounds every block.
+      weather(m, { macro: macro[kind] ?? 1 });
       m.metallicTexture = set.packed;
       m.useRoughnessFromMetallicTextureGreen = true;
       m.useAmbientOcclusionFromMetallicTextureRed = true;
@@ -664,6 +707,15 @@ export function createMaterials(scene: Scene) {
     },
     // Relief mapping on the masonry, paving and tiles, for the higher
     // graphics levels.
+    // World-space variation, contact occlusion and procedural grain, by
+    // the graphics level (src/weathering.ts).
+    weathering(level: number, ssao: boolean) {
+      setWeathering(level, ssao);
+    },
+    // Bakes the contact occlusion from the static boxes of the world.
+    ground(boxes: readonly Box[]) {
+      setHeightField(scene, heightField(boxes));
+    },
     relief(on: boolean) {
       parallax = on;
       for (const { m } of deep) m.useParallax = m.useParallaxOcclusion = on;
