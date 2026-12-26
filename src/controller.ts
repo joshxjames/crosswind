@@ -73,6 +73,10 @@ export type View = {
     renderer: string;
   };
   ground?: (p: Player) => number | undefined;
+  // Shader programs: whether all the scene would draw about the player are
+  // compiled (starting any that are not), and how many of those made are
+  // ready (src/warmup.ts).
+  warm?: (p: Player) => { ready: boolean; done: number; total: number };
   // Draw debug line segments, one colour per layer. Empty clears them.
   debug?: (shapes: import("./debugShapes").Shapes) => void;
   sync?: (build: import("./building").Builder) => void;

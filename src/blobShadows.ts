@@ -1,6 +1,7 @@
 import {
   Color3,
   Constants,
+  ImageProcessingConfiguration,
   Matrix,
   Mesh,
   Quaternion,
@@ -77,6 +78,10 @@ export function createBlobShadows(scene: Scene) {
   mat.alpha = 0.999;
   mat.alphaMode = Constants.ALPHA_MULTIPLY;
   mat.disableDepthWrite = true;
+  // Its own, switched off: through the scene's tone curve white comes out
+  // at about 0.8 and the whole disc would darken the ground.
+  mat.imageProcessingConfiguration = new ImageProcessingConfiguration();
+  mat.imageProcessingConfiguration.isEnabled = false;
   mat.zOffset = -2;
   mat.zOffsetUnits = -4;
   const disc = new Mesh("blob", scene);

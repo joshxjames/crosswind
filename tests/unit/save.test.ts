@@ -465,3 +465,12 @@ it("keeps saving after a write that is slow but succeeds", async () => {
     vi.useRealTimers();
   }
 });
+it("keeps the touch camera setting, follow when absent or unknown", () => {
+  const camera = (value: unknown) =>
+    parse({ ...blank(), settings: { ...blank().settings, camera: value } }).save
+      ?.settings.camera ?? "follow";
+  expect(camera(undefined)).toBe("follow");
+  expect(camera("free")).toBe("free");
+  expect(camera("follow")).toBe("follow");
+  expect(camera("orbit")).toBe("follow");
+});

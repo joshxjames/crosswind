@@ -11,6 +11,7 @@ import {
   type Scene,
 } from "@babylonjs/core";
 import { dot, puff } from "./textures";
+import { lightSource } from "./glow";
 import { Grimoire, veilRadius, type Fx } from "./spells";
 import type { Combat } from "./combat";
 import type { Player } from "./controller";
@@ -196,6 +197,8 @@ export function createSpellVisuals(scene: Scene) {
       m.isPickable = false;
       m.renderingGroupId = 1;
       m.applyFog = false;
+      // A violet glow round it on Medium (src/glow.ts).
+      lightSource(m);
       marks.push(m);
     }
     return marks[i];

@@ -5,6 +5,7 @@ import {
   type Material,
   type Scene,
 } from "@babylonjs/core";
+import { scatter } from "./scatter";
 import { weather } from "./weathering";
 
 // Materials for the imported props (tools/asset-pipeline/kits.ts). A model
@@ -38,6 +39,7 @@ export function kitMaterial(scene: Scene, look: KitLook): PBRMaterial {
   if (key === "cloth") {
     m = kitMaterial(scene, "atlas").clone("kit cloth")!;
     weather(m, { macro: 0.6 });
+    scatter(m, "surface");
     list.set(key, m);
     return m;
   }
@@ -81,6 +83,8 @@ export function kitMaterial(scene: Scene, look: KitLook): PBRMaterial {
   }
   // Contact occlusion where props stand, and some variation between them.
   weather(m, { macro: 0.6 });
+  // The stone, timber and iron of the sheets take the world's fresnel edge.
+  if (key !== "vine") scatter(m, "surface");
   list.set(key, m);
   return m;
 }

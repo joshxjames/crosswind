@@ -6,6 +6,7 @@ import {
   type Scene,
   type TransformNode,
 } from "@babylonjs/core";
+import { scatter } from "./scatter";
 
 // Rigid armour for the imported figures: helmets worn on the head bone, so
 // the watch, the man-at-arms and the elite keep distinct silhouettes over
@@ -20,6 +21,8 @@ function metal(scene: Scene, name: string, colour: string, roughness: number) {
   m.metallic = 0.85;
   m.roughness = roughness;
   m.environmentIntensity = 1;
+  // The sharp, steel-tinted edge of the world's metal (src/scatter.ts).
+  scatter(m, "surface");
   return m;
 }
 function build(scene: Scene, kind: Helm) {

@@ -1,5 +1,6 @@
 import {
   MaterialPluginBase,
+  type StandardMaterial,
   ShaderLanguage,
   type AbstractMesh,
   type Material,
@@ -10,6 +11,8 @@ import {
 import type { Sky } from "./daylight";
 import type { Quality } from "./quality";
 import {
+  lanternGlassFragment,
+  lanternGlassVertex,
   playerRim,
   rimLight,
   scatterAfterLights,
@@ -41,14 +44,20 @@ const state = {
   rimDir: [0, 1, 0] as [number, number, number],
   player: [0, -1000, 0] as [number, number, number],
 };
-const plugins = new Set<Scatter>();
-// Development builds can switch it all off to compare: scatterSwitch(false).
-let off = false;
+const plugins = new Set<Scatter | LanternGlass>();
+// Development builds can switch it all off to compare: scatterSwitch(false);
+// or scale the world surfaces' rim, which recompiles nothing:
+// scatterSurface(0) to see without it.
+let off = false,
+  surfaceScale = 1;
 if (import.meta.env?.DEV && typeof window !== "undefined")
   Object.assign(window, {
     scatterSwitch(on: boolean) {
       off = !on;
       for (const p of plugins) p.markAllDefinesAsDirty();
+    },
+    scatterSurface(k: number) {
+      surfaceScale = k;
     },
   });
 // Rim falloff: higher keeps it to the very edge.
@@ -117,7 +126,8 @@ class Scatter extends MaterialPluginBase {
       l.wrapTint[2],
       l.thin,
     );
-    ubo.updateFloat4("scMore", l.floor, 0, l.rim, 0);
+    const rim = l.surface > 0 ? l.rim * surfaceScale : l.rim;
+    ubo.updateFloat4("scMore", l.floor, l.surface, rim, 0);
     ubo.updateFloat4("scRim", c[0] * k, c[1] * k, c[2] * k, rimPower);
     const d = state.rimDir;
     ubo.updateFloat4("scRimDir", d[0], d[1], d[2], playerRim.boost);
@@ -137,6 +147,48 @@ class Scatter extends MaterialPluginBase {
   override dispose() {
     plugins.delete(this);
   }
+}
+
+// Lantern glass lit from inside (src/scatterShading.ts): on the unlit
+// StandardMaterial of the panes, thin instances centred on their flames.
+// One material, so one shader: on from the presets with any light through.
+class LanternGlass extends MaterialPluginBase {
+  constructor(material: Material) {
+    super(material, "LanternGlass", 400, { LANTERNGLASS: false });
+    this._enable(true);
+    this.doNotSerialize = true;
+    plugins.add(this);
+  }
+  override getClassName() {
+    return "LanternGlass";
+  }
+  override isCompatible(language: ShaderLanguage) {
+    return language === ShaderLanguage.GLSL;
+  }
+  private get on() {
+    return !off && state.level > 0;
+  }
+  // The edge needs the normals, which an unlit material leaves out.
+  override prepareDefinesBeforeAttributes(defines: MaterialDefines) {
+    if (this.on) defines._needNormals = true;
+  }
+  override prepareDefines(defines: MaterialDefines) {
+    defines["LANTERNGLASS"] = this.on;
+  }
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    return shaderType === "vertex"
+      ? lanternGlassVertex
+      : shaderType === "fragment"
+        ? lanternGlassFragment()
+        : null;
+  }
+  override dispose() {
+    plugins.delete(this);
+  }
+}
+export function lanternGlass(material: StandardMaterial) {
+  const has = material.pluginManager?.getPlugin("LanternGlass");
+  return has ? (has as LanternGlass) : new LanternGlass(material);
 }
 
 // Puts the plugin on a material, once. `skinMask` limits the light through

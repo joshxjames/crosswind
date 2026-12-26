@@ -22,6 +22,7 @@ import { surface as surfaceOf } from "./surfaces";
 import { facade, storey } from "./holds";
 import type { Box } from "./world";
 import { damageColour } from "./building";
+import { scatter as rimAndScatter } from "./scatter";
 import { materials as stock } from "./catalog";
 import { palette, style } from "./architecture";
 import {
@@ -620,6 +621,9 @@ export function createMaterials(scene: Scene) {
       // through the probe's own level (see atmosphere.ts).
       m.environmentIntensity = 0.85;
       made.set(key, m);
+      // A faint fresnel edge by roughness, sharper and tinted on metal, so
+      // walls, roofs and blades read against the fog (src/scatter.ts).
+      rimAndScatter(m, "surface");
       if (kind === "plain") {
         // Loaded models' timber is picked in dark browns; as a PBR albedo
         // those read near black in shade, so lift them to a wood's level.

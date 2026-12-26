@@ -381,10 +381,6 @@ function plantMaterial(
   new PlantPlugin(m, mode);
   return m;
 }
-// Attach ripples to an existing water material.
-export function rippleWater(material: PBRMaterial) {
-  new PlantPlugin(material, { water: true });
-}
 
 // Geometry assembled in code: positions, normals, vertex colours and a
 // per-vertex pair for the plugin: (kind, bend). Kind 0 is bark, 1 leaves,

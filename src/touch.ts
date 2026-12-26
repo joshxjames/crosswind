@@ -330,6 +330,9 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     extras: () => paceTokens(pace),
     // What a touch screen calls an action, for the tutorial's text.
     label: (id: string): string | undefined => names[id],
+    // The attack stick is down: attacking, drawing or aiming with it, so
+    // the follow camera (src/followCamera.ts) keeps out of the way.
+    aiming: () => attackPointer >= 0,
     letGo,
   };
 }

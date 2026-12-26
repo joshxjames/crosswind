@@ -33,12 +33,17 @@ export type Save = {
     custom: Custom;
     audio: Volumes;
     bindings: Bindings;
+    // The touch screen's camera (src/followCamera.ts): it swings behind
+    // the player, or only turns by hand. Absent means follow, so older
+    // saves need no migration.
+    camera?: CameraMode;
   };
   run?: Run;
   // The guided tutorial: finished, or the step reached (src/tutorial.ts).
   // Absent in older saves, so it needs no migration.
   tutorial?: TutorialSave;
 };
+export type CameraMode = "follow" | "free";
 // Each volume runs from 0 to 1.
 export type Volumes = {
   master: number;
@@ -362,6 +367,8 @@ export function parse(
         bindings: sanitise(settings.bindings),
       },
     };
+    if (settings.camera === "free" || settings.camera === "follow")
+      save.settings.camera = settings.camera;
     const tutorial = parseTutorial(data.tutorial);
     if (tutorial) save.tutorial = tutorial;
     // A damaged checkpoint costs only the mission in progress.

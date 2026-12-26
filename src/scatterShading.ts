@@ -11,7 +11,14 @@
 import { mix, smooth, type Rgb, type Sky } from "./daylight";
 import type { Quality } from "./quality";
 
-export const scatterKinds = ["skin", "hair", "leaf", "cloth", "wear"] as const;
+export const scatterKinds = [
+  "skin",
+  "hair",
+  "leaf",
+  "cloth",
+  "wear",
+  "surface",
+] as const;
 export type ScatterKind = (typeof scatterKinds)[number];
 export type ScatterLook = {
   // Light seen straight through, when the eye looks towards the light.
@@ -36,6 +43,9 @@ export type ScatterLook = {
   floor: number;
   // Rim strength, as a factor on the time of day's.
   rim: number;
+  // 0: the figures' even rim (brightest on the player). 1: the world's,
+  // a fresnel by what the surface is made of (see surfaceRim).
+  surface: number;
 };
 export const scatterLooks: Record<ScatterKind, ScatterLook> = {
   skin: {
@@ -49,6 +59,7 @@ export const scatterLooks: Record<ScatterKind, ScatterLook> = {
     thin: 0.88,
     floor: 0.05,
     rim: 1,
+    surface: 0,
   },
   hair: {
     through: 0.35,
@@ -61,6 +72,7 @@ export const scatterLooks: Record<ScatterKind, ScatterLook> = {
     thin: 0,
     floor: 0.25,
     rim: 1,
+    surface: 0,
   },
   leaf: {
     through: 0.2,
@@ -73,6 +85,7 @@ export const scatterLooks: Record<ScatterKind, ScatterLook> = {
     thin: 0,
     floor: 0.08,
     rim: 0,
+    surface: 0,
   },
   cloth: {
     through: 0.45,
@@ -85,6 +98,7 @@ export const scatterLooks: Record<ScatterKind, ScatterLook> = {
     thin: 0,
     floor: 0.3,
     rim: 0,
+    surface: 0,
   },
   // Clothes and gear worn on the body: too thick to pass light, but a rim.
   wear: {
@@ -98,6 +112,26 @@ export const scatterLooks: Record<ScatterKind, ScatterLook> = {
     thin: 0,
     floor: 0,
     rim: 0.75,
+    surface: 0,
+  },
+  // Stone, timber, tiles and iron of the city, weapons and armour: no light
+  // through, but an edge by their roughness and metalness.
+  surface: {
+    through: 0,
+    power: 1,
+    distortion: 0,
+    sheet: 0,
+    tint: [1, 1, 1],
+    wrap: 0,
+    wrapTint: [1, 1, 1],
+    thin: 0,
+    floor: 0,
+    // A large factor on small weights (see surfaceRimWeight): rough stone
+    // stays near a figure's at the same angle. At 3 it was about 1/255 at
+    // night, too faint to read; 9 showed on steps and pillars without
+    // looking plastic; 18 looked computer-made.
+    rim: 6,
+    surface: 1,
   },
 };
 // What each preset pays for: 0 no transmission, 1 through the sun and moon,
@@ -139,11 +173,160 @@ const f = (x: number) => x.toFixed(3);
 const v3 = (c: Rgb) => `vec3(${f(c[0])}, ${f(c[1])}, ${f(c[2])})`;
 export const glslVec3 = v3;
 
+// The rim on the world's surfaces: a grazing-angle fresnel, much fainter
+// than the figures' and kept off rough, level ground, so buildings and
+// blades read against the fog and sky without the city turning to plastic.
+// - Dielectrics (stone, timber, tiles, plaster): a broad Schlick-like edge,
+//   dulled as they get rougher, and faded out on upward faces (the ground
+//   seen far off is all grazing, and would glow at the horizon).
+// - Metals: a narrower, brighter edge tinted by the metal's own colour,
+//   as its reflection would be; a polished blade's more than rusted iron's.
+// Metalness blends one into the other.
+export const surfaceRim = {
+  // Dielectric edge falloff and gain; its share left on the roughest
+  // surface, and the roughness over which it falls to that.
+  power: 4,
+  gain: 1,
+  roughFloor: 0.3,
+  roughFrom: 0.4,
+  roughTo: 1,
+  // Share taken off upward faces, and over which |normal.y| it goes.
+  level: 0.85,
+  levelFrom: 0.55,
+  levelTo: 0.9,
+  // Metal: sharper and brighter, its share left when rough, and how much
+  // of its colour it takes.
+  metalPower: 7,
+  metalGain: 3,
+  metalFloor: 0.35,
+  metalFrom: 0.25,
+  metalTo: 0.9,
+  metalTint: 0.75,
+};
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+// The rim's linear colour weight on a world surface, as the shader works
+// it out: `nv` the cosine between normal and eye, `up` |normal.y|, `base`
+// the linear albedo before metalness takes it.
+export function surfaceRimWeight(
+  nv: number,
+  roughness: number,
+  metallic: number,
+  base: Rgb,
+  up: number,
+): Rgb {
+  const s = surfaceRim,
+    e = 1 - Math.min(1, Math.abs(nv));
+  const gd =
+    (1 - (1 - s.roughFloor) * smoothstep(s.roughFrom, s.roughTo, roughness)) *
+    (1 - s.level * smoothstep(s.levelFrom, s.levelTo, up));
+  const gm =
+    1 - (1 - s.metalFloor) * smoothstep(s.metalFrom, s.metalTo, roughness);
+  const d = s.gain * gd * e ** s.power;
+  const peak = Math.max(base[0], base[1], base[2], 1e-3);
+  const m = s.metalGain * gm * e ** s.metalPower;
+  return base.map((c) => {
+    const tint = 1 + (c / peak - 1) * s.metalTint;
+    return d + (m * tint - d) * metallic;
+  }) as Rgb;
+}
+const surfaceRimGlsl = () => {
+  const s = surfaceRim;
+  return `
+vec3 scSurfaceRim(float nv, float r, float m, vec3 base, float up) {
+  float e = 1.0 - clamp(nv, 0.0, 1.0);
+  float gd = (1.0 - ${f(1 - s.roughFloor)} * smoothstep(${f(s.roughFrom)}, ${f(s.roughTo)}, r))
+    * (1.0 - ${f(s.level)} * smoothstep(${f(s.levelFrom)}, ${f(s.levelTo)}, up));
+  float gm = 1.0 - ${f(1 - s.metalFloor)} * smoothstep(${f(s.metalFrom)}, ${f(s.metalTo)}, r);
+  float d = ${f(s.gain)} * gd * pow(e, ${f(s.power)});
+  float peak = max(max(base.r, base.g), max(base.b, 1e-3));
+  vec3 tint = mix(vec3(1.0), base / peak, ${f(s.metalTint)});
+  vec3 mt = ${f(s.metalGain)} * gm * pow(e, ${f(s.metalPower)}) * tint;
+  return mix(vec3(d), mt, m);
+}
+`;
+};
+
+// Lantern glass, lit from the flame inside: light comes through the pane
+// as glass passes it (all but its Schlick reflectance), brightest where the
+// line of sight runs past the flame, and a faint warm edge where the glass
+// turns away and mirrors the frame's glow instead.
+export const lanternGlass = {
+  // Transmitted share away from the flame, and the extra right over it.
+  base: 0.32,
+  core: 1.3,
+  // How close (metres) the line of sight must pass the flame to see it.
+  radius: 0.03,
+  // The edge's gain and colour, as factors on the pane's glow.
+  edge: 0.45,
+  edgeTint: [1, 0.86, 0.72] as Rgb,
+  // Glass reflectance looking straight on.
+  f0: 0.04,
+};
+// The factor on the pane's glow: `nv` the cosine between normal and eye,
+// `miss` how far (metres) the line of sight passes from the flame.
+export function lanternGlassLight(nv: number, miss: number): Rgb {
+  const g = lanternGlass,
+    e = 1 - Math.min(1, Math.abs(nv));
+  const fresnel = g.f0 + (1 - g.f0) * e ** 5;
+  const seen = Math.exp(-((miss / g.radius) ** 2));
+  const through = (1 - fresnel) * (g.base + g.core * seen);
+  return g.edgeTint.map((t) => through + fresnel * g.edge * t) as Rgb;
+}
+// Shader code for the lantern glass plugin, on an unlit StandardMaterial
+// drawn as thin instances centred on their flames.
+export const lanternGlassVertex = {
+  CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef LANTERNGLASS
+varying vec3 vLgFlame;
+#endif
+`,
+  CUSTOM_VERTEX_MAIN_END: `
+#ifdef LANTERNGLASS
+vLgFlame = finalWorld[3].xyz;
+#endif
+`,
+};
+export const lanternGlassFragment = () => {
+  const g = lanternGlass;
+  return {
+    CUSTOM_FRAGMENT_DEFINITIONS: `
+#ifdef LANTERNGLASS
+varying vec3 vLgFlame;
+vec3 lanternGlassLight() {
+  vec3 eye = vEyePosition.xyz;
+  vec3 ray = normalize(vPositionW - eye);
+#ifdef NORMAL
+  float nv = abs(dot(normalize(vNormalW), ray));
+#else
+  float nv = 1.0;
+#endif
+  float e = 1.0 - clamp(nv, 0.0, 1.0);
+  float fresnel = ${f(g.f0)} + ${f(1 - g.f0)} * pow(e, 5.0);
+  // How near the line of sight passes the flame, beyond the pane.
+  vec3 toFlame = vLgFlame - eye;
+  float miss = length(toFlame - ray * dot(toFlame, ray));
+  float seen = exp(-pow(miss / ${f(g.radius)}, 2.0));
+  float through = (1.0 - fresnel) * (${f(g.base)} + ${f(g.core)} * seen);
+  return vec3(through) + fresnel * ${f(g.edge)} * ${v3(g.edgeTint)};
+}
+#endif
+`,
+    "!vec3 emissiveColor=vEmissiveColor;": `$0
+#ifdef LANTERNGLASS
+emissiveColor *= lanternGlassLight();
+#endif
+`,
+  };
+};
+
 // Shader code. Uniforms, all vec4:
 // scLook: through, power, distortion, sheet
 // scTint: tint rgb, wrap
 // scWrap: wrap tint rgb, thin
-// scMore: floor, unused, rim factor, unused
+// scMore: floor, world surface (0 or 1), rim factor, unused
 // scRim: rim colour times strength, rim power
 // scRimDir: towards the sun or moon, player boost
 // scPlayer: player position, radius
@@ -168,6 +351,9 @@ float scBoost() {
   float d = distance(vPositionW, scPlayer.xyz + vec3(0.0, 0.9, 0.0));
   return 1.0 + (scRimDir.w - 1.0) * (1.0 - smoothstep(scPlayer.w, scPlayer.w * 1.6, d));
 }
+#endif
+#ifdef SCATTER_RIM
+${surfaceRimGlsl()}
 #endif
 `;
 // Before the lights. Sets up what each light adds to.
@@ -258,10 +444,19 @@ finalDiffuse += scAcc * scMask * surfaceAlbedo.rgb * vLightingIntensity.x;
   // Either way round: the imported models are mirrored, so their faces
   // may wind the other way.
   float rimNV = abs(dot(normalW, normalize(vEyePosition.xyz - vPositionW)));
-  float rimEdge = pow(1.0 - rimNV, scRim.w);
   // Brighter on the side the sun or moon is on.
   float rimSide = 0.55 + 0.45 * clamp(dot(normalW, scRimDir.xyz) + 0.3, 0.0, 1.0);
-  finalEmissive += scRim.rgb * scMore.z * rimEdge * rimSide * scBoost();
+  // Figures: one even edge, brightest on the player. The world
+  // (scMore.y): a fresnel by roughness and metalness, tinted by metal.
+  float rimMetal = 0.0;
+#ifdef METALLICWORKFLOW
+  rimMetal = clamp(reflectivityOut.metallic, 0.0, 1.0);
+#endif
+  vec3 rimEdge = mix(
+    vec3(pow(1.0 - rimNV, scRim.w) * scBoost()),
+    scSurfaceRim(rimNV, roughness, rimMetal, baseColor, abs(normalW.y)),
+    scMore.y);
+  finalEmissive += scRim.rgb * scMore.z * rimSide * rimEdge;
 }
 #endif
 `;

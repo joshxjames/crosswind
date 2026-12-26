@@ -10,6 +10,7 @@ import {
   type Mesh,
   type MaterialDefines,
   type Scene,
+  type Color4,
 } from "@babylonjs/core";
 import { bloomLook } from "./tone";
 
@@ -109,6 +110,21 @@ export function hdrMaterial<T extends StandardMaterial>(m: T): T {
   if (!m.pluginManager?.getPlugin("HdrEmissive")) new HdrEmissive(m);
   return m;
 }
+// Meshes drawn into the glow map alone, with their own colour: the main
+// pass draws them fully transparent.
+const glowOnly = new Map<Mesh, Color4>();
+// Draw a mesh into the glow layer only, in `colour` (alpha is its
+// strength). Its material should be transparent (alpha 0) in the main pass.
+export function glowOnlySource<T extends Mesh>(mesh: T, colour: Color4): T {
+  glowOnly.set(mesh, colour);
+  mesh.onDisposeObservable.addOnce(() => glowOnly.delete(mesh));
+  return lightSource(mesh);
+}
+// Whether Medium's glow layer is on, and a count of the times it has been
+// made, so sources that start hidden can build its shader again.
+export const glowActive = () => !!layer;
+let made = 0;
+export const glowEpoch = () => made;
 // Turn Medium's glow layer on or off.
 export function setGlowLayer(scene: Scene, camera: Camera, on: boolean) {
   if (!on) {
@@ -117,6 +133,7 @@ export function setGlowLayer(scene: Scene, camera: Camera, on: boolean) {
     return;
   }
   if (layer) return;
+  made++;
   layer = new GlowLayer("emissive glow", scene, {
     // A sixteenth of the pixels; the blur hides it.
     mainTextureRatio: 0.25,
@@ -128,7 +145,9 @@ export function setGlowLayer(scene: Scene, camera: Camera, on: boolean) {
   layer.intensity = bloomLook.glow;
   // The glow map holds 0 to 1: scale hot emissives down into it whole, so
   // an orange flame glows orange rather than clipping to yellow.
-  layer.customEmissiveColorSelector = (_mesh, _sub, material, result) => {
+  layer.customEmissiveColorSelector = (mesh, _sub, material, result) => {
+    const own = glowOnly.get(mesh as Mesh);
+    if (own) return result.copyFrom(own);
     const c = (material as StandardMaterial).emissiveColor;
     if (!c) return result.set(0, 0, 0, 0);
     const k = 1 / Math.max(1, c.r, c.g, c.b);

@@ -167,7 +167,8 @@ export const steps: Step[] = [
     id: "look",
     section: "Movement",
     text: "Move the mouse to look around.",
-    touch: "Drag on the right of the screen to look around.",
+    touch:
+      "Drag on the right of the screen to look around. As you move, the camera follows behind you.",
     done: (_, m) => m.turned >= 3.2,
   },
   {

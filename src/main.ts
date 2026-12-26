@@ -57,7 +57,9 @@ import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
 import { challengeVisuals } from "./challengeVisuals";
 import { exit as gateExit, isChallenge } from "./challenges";
 import { regionEnd } from "./regionEnd";
+import { Warmup } from "./warmup";
 import { touchControls, touchScreen } from "./touch";
+import { follow, followStep, looked } from "./followCamera";
 import { Tutorial, resumeAt, steps as lessons } from "./tutorial";
 import {
   equip as lessonGear,
@@ -68,6 +70,7 @@ import {
 } from "./tutorialRun";
 const sensitivity = document.querySelector<HTMLInputElement>("#sensitivity")!;
 const field = document.querySelector<HTMLInputElement>("#field")!;
+const cameraMode = document.querySelector<HTMLSelectElement>("#cameraMode")!;
 const hud = document.querySelector("aside")!;
 const reticle = document.querySelector("i")!;
 const health = document.querySelector<HTMLProgressElement>("#health")!;
@@ -221,6 +224,17 @@ async function launch() {
       ...vault.save.settings,
       sensitivity: Number(sensitivity.value),
       field: Number(field.value),
+    };
+    vault.commit();
+  };
+  // The camera follows behind on a touch screen unless set free; only a
+  // touch screen shows the choice.
+  cameraMode.value = vault.save.settings.camera ?? "follow";
+  document.querySelector<HTMLElement>("#cameraRow")!.hidden = !touchScreen();
+  cameraMode.onchange = () => {
+    vault.save.settings = {
+      ...vault.save.settings,
+      camera: cameraMode.value === "free" ? "free" : "follow",
     };
     vault.commit();
   };
@@ -414,6 +428,11 @@ async function launch() {
   // Where shots and building aim: the middle of the screen, captured or not.
   let aimYaw = 0,
     aimPitch = 0.31;
+  // Programs not yet compiled on entering play compile behind the loading
+  // screen, which shows only while some are (src/warmup.ts). ?nowarm
+  // leaves them to compile in play, for comparison.
+  const warmup = new Warmup(),
+    warmable = !new URLSearchParams(location.search).has("nowarm");
   let previous = performance.now(),
     debt = 0,
     frames = 0,
@@ -515,6 +534,7 @@ async function launch() {
     hud.hidden = false;
     readout.hidden = false;
     previous = performance.now();
+    if (view.warm && warmable) warmup.begin(previous);
     cursor = -1;
     pushX = pushY = 0;
     if (touch) unlocked();
@@ -1166,6 +1186,9 @@ async function launch() {
     yaw += dx;
     pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch + dy));
   }
+  // On a touch screen the view swings round behind the player as they
+  // move (src/followCamera.ts), so one thumb can run and steer.
+  const followCam = follow();
   // Phones and tablets: sticks and buttons on screen (src/touch.ts) send
   // the same tokens the keys do.
   const touch = touchScreen()
@@ -1174,7 +1197,11 @@ async function launch() {
         release: (token) => {
           keys.delete(token);
         },
-        look,
+        // A drag looks round by hand, and the follow camera waits.
+        look(dx, dy) {
+          look(dx, dy);
+          looked(followCam);
+        },
         sensitivity: () => Number(sensitivity.value),
         skip: () => {
           if (active && tutor) skipLesson();
@@ -1363,6 +1390,8 @@ async function launch() {
     profiler.begin();
     const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
     if (active) debt += elapsed;
+    // Play holds still while its shaders compile.
+    if (warmup.active) debt = 0;
     previous = now;
     // A free cursor halts at the window edge. Resting there after moving
     // towards it keeps the camera turning that way.
@@ -1373,6 +1402,30 @@ async function launch() {
         edgePush(cursor, innerWidth, pushX) * rate,
         edgePush(cursorY, innerHeight, pushY) * rate * 0.5,
       );
+    }
+    // The follow camera waits while the player aims (the bow, a bomb, the
+    // attack stick or building) and leaves climbs and wall runs to the
+    // move. It follows the way the player is actually going, so a stick
+    // held forward does not wander.
+    if (touch && active && cameraMode.value !== "free") {
+      const t = p.tr;
+      ({ yaw, pitch } = followStep(followCam, {
+        yaw,
+        pitch,
+        heading: Math.atan2(p.vx, p.vz),
+        speed: Math.hypot(p.vx, p.vz),
+        aiming:
+          keys.has("Aim") ||
+          combat.aiming ||
+          combat.pulling ||
+          combat.draw > 0 ||
+          !!combat.lit ||
+          combat.build.active ||
+          touch.aiming(),
+        held: !!(t.grip || t.ride),
+        dt: elapsed,
+      }));
+      pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch));
     }
     aimYaw = yaw;
     aimPitch = pitch;
@@ -1663,10 +1716,26 @@ async function launch() {
       !tutor && gateOpen(profile()).open ? gateExit() : undefined,
       now / 1000,
     );
+    if (warmup.active && view.warm) {
+      const w = view.warm(p);
+      if (warmup.step(now, w)) {
+        if (warmup.shown) loading.hidden = true;
+      } else if (warmup.shown) {
+        const { ready, made, fraction } = warmup.progress(w);
+        report(
+          fraction,
+          warmup.linking
+            ? "Compiling shaders  " + ready + " / " + made
+            : "Drawing the view",
+        );
+        loading.hidden = false;
+      }
+    }
     view.draw(
       p,
       eye,
-      yaw + rig.jolt.yaw,
+      // Behind the loading screen the view turns to draw all round.
+      yaw + rig.jolt.yaw + (warmup.active ? (warmup.turn * Math.PI) / 2 : 0),
       pitch + rig.jolt.pitch,
       rig.field,
       combat,

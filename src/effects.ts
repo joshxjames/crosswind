@@ -14,6 +14,7 @@ import {
   type Scene,
 } from "@babylonjs/core";
 import { blastScorch, dot, puff, scorch, shockRing } from "./textures";
+import { glowActive, glowEpoch, glowOnlySource } from "./glow";
 
 // Short-lived particle bursts and ground decals. Each kind of burst has one
 // pooled particle system. Bursts queue so that several in one frame each get
@@ -791,9 +792,37 @@ export function createEffects(scene: Scene) {
     glow.isPickable = false;
     glow.setEnabled(false);
   }
+  // Medium has no HDR bloom: the blast's light goes into its glow layer
+  // instead, as a ball drawn into the glow map alone (src/glow.ts) that
+  // swells and fades with the fireball. Invisible in the frame itself.
+  const flareColour = new Color4(0, 0, 0, 1);
+  const flare = MeshBuilder.CreateSphere(
+    "blastFlare",
+    { diameter: 1, segments: 4 },
+    scene,
+  );
+  {
+    const material = new StandardMaterial("blastFlare", scene);
+    material.disableLighting = true;
+    material.alpha = 0;
+    material.alphaMode = 1; // Additive.
+    material.disableDepthWrite = true;
+    flare.material = material;
+    flare.isPickable = false;
+    flare.applyFog = false;
+    glowOnlySource(flare, flareColour);
+    flare.setEnabled(false);
+  }
+  let flareAge = Infinity,
+    flareSize = 1,
+    // Frames left of drawing it unseen in front of the eye, so the glow
+    // layer builds its shader before the first blast.
+    flareWarm = 0,
+    flareEpoch = -1;
   // Build the shaders of the meshes that start hidden now, not on the
   // first blast.
-  for (const m of [wave, glow, craters[0].m]) m.material?.forceCompilation(m);
+  for (const m of [wave, glow, flare, craters[0].m])
+    m.material?.forceCompilation(m);
   let flashAge = Infinity,
     flashPeak = 0;
   // Debris that is drawn as solid lumps: one mesh, a thin instance per
@@ -879,6 +908,13 @@ export function createEffects(scene: Scene) {
       glow.position.set(at.x, floor + 0.04, at.z);
       glow.scaling.set(radius * 3.5, 1, radius * 3.5);
       glow.setEnabled(ground);
+      if (glowActive()) {
+        flare.position.set(at.x, at.y + 0.5, at.z);
+        flareSize = radius;
+        flareAge = 0;
+        flareWarm = 0;
+        flare.setEnabled(true);
+      }
       burst("core", at, 3);
       burst("fireball", { ...at, y: at.y + 0.25 }, n(56));
       burst("char", at, n(26), 0.05);
@@ -988,6 +1024,37 @@ export function createEffects(scene: Scene) {
         if (flashAge >= 0.25) {
           flash.setEnabled(false);
           glow.setEnabled(false);
+        }
+      }
+      if (glowActive() && flareEpoch !== glowEpoch()) {
+        flareEpoch = glowEpoch();
+        flareWarm = 3;
+      }
+      if (flareAge < 0.6) {
+        // Up with the flash, then the fireball's slower glow.
+        flareAge += seconds;
+        const k =
+          0.75 * Math.exp(-flareAge / 0.05) + 0.4 * Math.exp(-flareAge / 0.22);
+        const s = flareSize * (0.4 + 0.5 * Math.min(1, flareAge / 0.2));
+        flare.scaling.set(s, s, s);
+        flareColour.set(Math.min(1, k), Math.min(1, 0.66 * k), 0.34 * k, 1);
+        if (flareAge >= 0.6 || !glowActive()) {
+          flareAge = Infinity;
+          flare.setEnabled(false);
+        }
+      } else if (flareWarm > 0) {
+        const eye = scene.activeCamera;
+        flareColour.set(0, 0, 0, 0);
+        if (eye && glowActive() && --flareWarm > 0) {
+          const ahead = eye.getForwardRay(4).direction;
+          flare.position
+            .copyFrom(eye.globalPosition)
+            .addInPlace(ahead.scale(4));
+          flare.scaling.setAll(0.2);
+          flare.setEnabled(true);
+        } else {
+          flareWarm = 0;
+          flare.setEnabled(false);
         }
       }
       if (waveAge < 0.32) {

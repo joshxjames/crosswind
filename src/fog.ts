@@ -43,7 +43,10 @@ export function fogLayers(s: Sky, rain: number, haze: number): FogLayers {
   // settles in the evening and lies through the night.
   const dawn = Math.exp(-(((hour - 6.4) / 1.5) ** 2)),
     evening = Math.exp(-(((hour - 19) / 2) ** 2));
-  const mist = 0.017 * dawn + 0.005 * evening + 0.004 * s.night + 0.008 * rain;
+  // At its thickest the dawn mist with the haze swallows nine tenths of the
+  // light by about 240 m at the camera's height (noon: about 700 m), under half
+  // across a 64 m street, so the far side of a square stays readable.
+  const mist = 0.009 * dawn + 0.005 * evening + 0.004 * s.night + 0.008 * rain;
   const low = 1 - smooth(Math.abs(s.sun[1]) / 0.42);
   return {
     haze,

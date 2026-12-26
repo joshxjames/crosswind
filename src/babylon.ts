@@ -9,6 +9,7 @@ import {
   Color3,
   Color4,
   DefaultRenderingPipeline,
+  type Effect,
   SSAO2RenderingPipeline,
   ColorCurves,
   EngineInstrumentation,
@@ -121,11 +122,12 @@ import { bots, burning, crates, fuseTicks, type LitBomb } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
 import { cell } from "./pool";
-import { breakables, gate, pushables, shifting } from "./props";
+import { barrels, breakables, gate, pushables, shifting } from "./props";
 import { loadAssets } from "./assets";
 import { createMaterials, faceUVs, finishOf, shade } from "./materials";
 import { createAtmosphere } from "./atmosphere";
 import { createBlobShadows } from "./blobShadows";
+import { createContactSplats } from "./contactSplats";
 import { prepareSurfaces } from "./surfaces";
 import { createEffects } from "./effects";
 import { createSpellVisuals } from "./spellVisuals";
@@ -152,6 +154,9 @@ import {
   type Shapes,
 } from "./debugShapes";
 
+// How far from the player a shader warm-up looks (view.warm): the streets
+// about them, not the far side of the world.
+const warmReach = 120;
 export async function create(
   canvas: HTMLCanvasElement,
   report: (fraction: number, step: string) => void = () => {},
@@ -183,6 +188,8 @@ export async function create(
     atmosphere = createAtmosphere(scene),
     // Soft discs under figures where there is no shadow map (Low).
     blobs = createBlobShadows(scene),
+    // Contact occlusion under built pieces and loose props.
+    splats = createContactSplats(scene),
     effects = createEffects(scene),
     // Black magic's smoke, motes and marks (src/spellVisuals.ts).
     spellVisuals = createSpellVisuals(scene);
@@ -606,6 +613,7 @@ export async function create(
     effects.detail(!q.shadows && !q.grass ? 0.5 : 1);
     materials.relief(q.relief);
     materials.weathering(q.weathering, q.post && q.ssao);
+    splats.quality(q.weathering, q.post && q.ssao);
     // Low runs without image lighting; its figures skip the fine relief too.
     characterDetail(q.environment > 0);
     // Light through skin, leaves and cloth, and the rim on figures.
@@ -677,8 +685,32 @@ export async function create(
       pipeline.imageProcessing.vignetteColor = new Color4(0.06, 0.03, 0.02, 0);
     }
     // --- end bloom and tone mapping ---
+    if (imaging.applyByPostProcess) settleImaging();
+  }
+  // Meshes drawn before under a preset that tone maps in the material keep
+  // its vignette and colour grading switches once a post process does it
+  // instead. There they do nothing, but they would make each of those
+  // programs differ from a new mesh's alike in all else, and so compile
+  // twice (src/warmup.ts).
+  function settleImaging() {
+    for (const m of scene.meshes)
+      for (const sub of m.subMeshes ?? [])
+        for (const w of sub._drawWrappers)
+          if (
+            w?.defines &&
+            typeof w.defines === "object" &&
+            "SAMPLER3DBGRMAP" in w.defines
+          )
+            Object.assign(w.defines, {
+              VIGNETTEBLENDMODEMULTIPLY: false,
+              SAMPLER3DGREENDEPTH: false,
+              SAMPLER3DBGRMAP: false,
+            });
   }
   quality(presets.medium);
+  // Set by warm() while programs link: the next frame is not drawn.
+  let withheld = false;
+  const warmAt = new Vector3();
   // Development builds expose the scene for inspection in the console.
   if (import.meta.env.DEV) Object.assign(window, { scene });
   // Software renderers cannot afford shadows.
@@ -721,6 +753,54 @@ export async function create(
       [ranger, rangerf, peasant, peasantf].filter(Boolean).length +
       " figures",
     quality,
+    // What the scene would draw checked as if drawn, in view or not: the
+    // materials of every shown mesh with their instanced and shadow
+    // variants, the water's mirror, the post processes and glow, each
+    // started compiling if it is not (src/warmup.ts). Hidden meshes wait
+    // for their turn, as they would have. The links run in parallel, off
+    // the page, as long as nothing is drawn: a draw builds its programs
+    // again on the GPU's own thread, and every query waits behind that. So
+    // the scene is not drawn until all are linked, and the page keeps
+    // answering meanwhile.
+    warm(p) {
+      stream(p);
+      let ready = water.warm();
+      warmAt.set(p.x, p.y, p.z);
+      for (const m of scene.meshes)
+        // Not the debug lines either: they are made anew each frame, so
+        // one would always be found not ready.
+        if (
+          m.subMeshes?.length &&
+          m.isEnabled() &&
+          m.isVisible &&
+          !debugLines.includes(m as Mesh)
+        ) {
+          // Not the far parts of the world: they wait for the walk there.
+          const sphere = m.getBoundingInfo().boundingSphere;
+          if (
+            !m.infiniteDistance &&
+            Vector3.Distance(sphere.centerWorld, warmAt) - sphere.radiusWorld >
+              warmReach
+          )
+            continue;
+          if (!m.isReady(true)) ready = false;
+        }
+      if (scene.activeCamera && !scene.activeCamera.isReady(true))
+        ready = false;
+      for (const layer of scene.effectLayers ?? [])
+        if (!layer.isLayerReady()) ready = false;
+      // Programs the draws made, and any that failed, count too.
+      const effects = Object.values(
+          (engine as unknown as { _compiledEffects: Record<string, Effect> })
+            ._compiledEffects,
+        ),
+        done = effects.filter(
+          (e) => e.isReady() || !!e.getCompilationError(),
+        ).length;
+      ready &&= done === effects.length;
+      withheld = !ready;
+      return { ready, done, total: effects.length };
+    },
     scale: (level) => engine.setHardwareScalingLevel(level),
     muzzle: () => muzzle,
     // One line mesh per debug layer, rebuilt on each call.
@@ -1078,7 +1158,18 @@ export async function create(
           effects.burst("fuse", hand.match.to, 1);
       }
       buildings.draw(combat.build);
-      scene.render();
+      splats.update(
+        [
+          ...combat.build.pieces.flatMap((s) => s.bodies),
+          ...[...crates, ...barrels, ...pushables].filter((b) =>
+            solids.includes(b),
+          ),
+        ],
+        solids,
+      );
+      // Not while programs link behind the loading screen (warm above).
+      if (withheld) withheld = false;
+      else scene.render();
     },
     dispose() {
       engine.dispose();

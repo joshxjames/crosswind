@@ -1,6 +1,7 @@
 import {
   Color3,
   Constants,
+  InstancedMesh,
   MaterialPluginBase,
   Mesh,
   MeshBuilder,
@@ -667,22 +668,62 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
       }
       if (!want) shared.mirrorWeight = 0;
       // The nearby meshes, refreshed now and then.
-      if (want && frame % 30 === 1) {
-        tmp.set(w.x, w.surface, w.z);
-        mirror.renderList = scene.meshes.filter((m) => {
-          if (watery.has(m) || !m.isEnabled() || !m.isVisible) return false;
-          if (m.infiniteDistance) return true;
-          const bounds = m.getBoundingInfo(),
-            sphere = bounds.boundingSphere;
-          if (bounds.boundingBox.maximumWorld.y < w.surface) return false;
-          const gap =
-            Vector3.Distance(sphere.centerWorld, tmp) - sphere.radiusWorld;
-          return (
-            gap < (sphere.radiusWorld < smallSize ? smallReach : mirrorReach)
-          );
-        });
+      if (want && frame % 30 === 1) mirror.renderList = reflected(w);
+    },
+    // Whether the mirror's own shader variants (clip plane, mirrored) are
+    // compiled for what it would reflect now, starting any that are not,
+    // whether or not the tank is in view (src/warmup.ts). Only the
+    // materials: the mirror draws no shadows of its own.
+    warm() {
+      const target = planar[0],
+        camera = scene.activeCamera;
+      if (!mirror || !target || !camera) return true;
+      const engine = scene.getEngine(),
+        pass = engine.currentRenderPassId,
+        clip = scene.clipPlane,
+        eye = scene._mirroredCameraPosition;
+      engine.currentRenderPassId = mirror.renderPassId;
+      scene.clipPlane = mirror.mirrorPlane;
+      scene._mirroredCameraPosition = camera.globalPosition;
+      let ready = true;
+      try {
+        for (const m of reflected(target.water)) {
+          const source = m instanceof InstancedMesh ? m.sourceMesh : m,
+            many =
+              m !== source ||
+              (source instanceof Mesh &&
+                (source.hasThinInstances || source.instances.length > 0));
+          for (const sub of m.subMeshes ?? []) {
+            const mat = sub.getMaterial();
+            if (
+              mat &&
+              !(mat._storeEffectOnSubMeshes
+                ? mat.isReadyForSubMesh(source, sub, many)
+                : mat.isReady(source, many))
+            )
+              ready = false;
+          }
+        }
+      } finally {
+        engine.currentRenderPassId = pass;
+        scene.clipPlane = clip;
+        scene._mirroredCameraPosition = eye;
       }
+      return ready;
     },
   };
+  function reflected(w: Water) {
+    tmp.set(w.x, w.surface, w.z);
+    return scene.meshes.filter((m) => {
+      if (watery.has(m) || !m.isEnabled() || !m.isVisible) return false;
+      if (m.infiniteDistance) return true;
+      const bounds = m.getBoundingInfo(),
+        sphere = bounds.boundingSphere;
+      if (bounds.boundingBox.maximumWorld.y < w.surface) return false;
+      const gap =
+        Vector3.Distance(sphere.centerWorld, tmp) - sphere.radiusWorld;
+      return gap < (sphere.radiusWorld < smallSize ? smallReach : mirrorReach);
+    });
+  }
 }
 export type WaterView = ReturnType<typeof createWater>;

@@ -68,6 +68,27 @@ it("pools mist low at dawn and in rain, thinning with height", () => {
   expect(night.cool).toBeLessThan(0.02);
 });
 
+it("keeps the far side of a square readable through the dawn mist", () => {
+  // Where a level view from the camera's height loses nine tenths of the
+  // light, and how much fog lies across a 64 m street (the fog starts 6 m
+  // out, src/sky.ts).
+  const ninety = (f: ReturnType<typeof layersAt>) => {
+    let L = 0;
+    while (opticalDepth(f, 3, 0, L) < Math.log(10)) L += 0.5;
+    return L + 6;
+  };
+  const across = (f: ReturnType<typeof layersAt>) =>
+    1 - Math.exp(-opticalDepth(f, 3, 0, 58));
+  const dawn = layersAt(6.4),
+    noon = layersAt(12);
+  expect(ninety(dawn)).toBeGreaterThan(200);
+  expect(ninety(dawn)).toBeLessThan(300);
+  expect(ninety(noon)).toBeGreaterThan(ninety(dawn) * 2.5);
+  // Clearly misty, yet the street's far end shows through.
+  expect(across(dawn)).toBeLessThan(0.5);
+  expect(across(dawn)).toBeGreaterThan(across(noon) * 2);
+});
+
 it("integrates the fog along a ray exactly", () => {
   const f = layersAt(6.6);
   // Numerical integration agrees with the closed form, level, rising and

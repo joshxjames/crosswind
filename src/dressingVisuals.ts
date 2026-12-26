@@ -27,7 +27,8 @@ import { createFires } from "./effects";
 import { dot } from "./textures";
 import { hdrMaterial, lightSource } from "./glow";
 import { weather } from "./weathering";
-import { scatter } from "./scatter";
+import { createFogHalos } from "./fogHaloVisuals";
+import { lanternGlass, scatter } from "./scatter";
 
 // Draws the town dressing laid out by dressing.ts. Static pieces are baked
 // into two meshes (wood and cloth, and metal) for each 64 m square of the town, so the whole
@@ -281,6 +282,7 @@ export function dressingVisuals(
     const m = base.clone("dressing " + (metal ? "metal" : "matte"));
     // Clones leave plugins behind: the grain of the models' own finish.
     weather(m, { macro: 0.5, relief: metal ? 1.2 : 2.5 });
+    scatter(m, "surface");
     m.albedoColor = Color3.White();
     if (metal) {
       m.metallic = 0.55;
@@ -468,6 +470,9 @@ export function dressingVisuals(
   const glass = hdrMaterial(new StandardMaterial("lantern light", scene));
   glass.disableLighting = true;
   glass.emissiveColor = new Color3(1.9, 1, 0.3);
+  // Lit from the flame inside: brightest looking through at it, with a
+  // faint edge where the glass turns away (src/scatterShading.ts).
+  lanternGlass(glass);
   const pane = MeshBuilder.CreateBox(
     "lantern light",
     { width: 0.09, height: 0.13, depth: 0.09 },
@@ -536,6 +541,8 @@ export function dressingVisuals(
   glowDisc.thinInstanceSetBuffer("matrix", discData, 16, true);
   glowDisc.thinInstanceRefreshBoundingInfo(false);
   const burning = createFires(scene, 6);
+  // Halos round every lamp and lit window, on Medium (src/fogHaloVisuals.ts).
+  const fogHalos = createFogHalos(scene, fires);
   // Real lights, from the lighting's budget, for the nearest few fires.
   // Off by default: moving a light changes which lights each mesh takes,
   // and every new combination compiles a shader, which hitches play.
@@ -624,6 +631,7 @@ export function dressingVisuals(
       near.sort((a, b) => a.d - b.d);
       const closest = near.slice(0, 6).map((e) => e.f);
       burning.update(closest, 1, seconds);
+      fogHalos.update(night, (f) => f.kind === "brazier" || dusk > 0, clock);
       if (frame++ % 12 === 0)
         lamps.forEach((l, i) => {
           const f = closest[i];
