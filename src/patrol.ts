@@ -5,7 +5,13 @@ import { Navigation, type Node } from "./navigation";
 import { staggerTicks } from "./archery";
 import { guardCue, impactCue, playerMaterial } from "./impacts";
 
-import { barks, cityWatch, watchTuning, yardWatch } from "./watch";
+import {
+  alarmTuning,
+  barks,
+  cityWatch,
+  watchTuning,
+  yardWatch,
+} from "./watch";
 
 type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite" | "Watchman";
 type State =
@@ -44,6 +50,8 @@ export class Agent {
   state: State = "Idle";
   age = 0;
   yaw = 0;
+  // Which way it faced as it began to search.
+  ahead = 0;
   waypoint = 1;
   pos: Node;
   last: Point;
@@ -190,6 +198,16 @@ export class Patrol {
   sight = new SightGrid();
   frame = 0;
   lure = 0;
+  // Ticks the guards stay on alert after the last alarm (src/watch.ts).
+  alarm = 0;
+  raiseAlarm() {
+    if (!this.alarm) this.combat.notify("The guards are on alert");
+    this.alarm = alarmTuning.ticks;
+  }
+  // How much further an agent sees and hears than usual.
+  keen(a: Agent) {
+    return this.alarm && a.role !== "Civilian" ? alarmTuning.sense : 1;
+  }
   // Black magic (src/spells.ts): smoke that sight cannot pass, and how far
   // the cloaked player is seen at, as a fraction.
   magic?: { veiled(from: Point, to: Point): boolean; sight(p: Player): number };
@@ -290,6 +308,7 @@ export class Patrol {
       const hurt = a.seen >= 0 && a.target.hp < a.seen;
       a.seen = a.target.hp;
       if (!hurt) continue;
+      if (!a.target.hp) this.takedowns.fell(a);
       if (a.role === "Civilian") {
         a.harmed = true;
         this.crime(a, p);
@@ -339,7 +358,7 @@ export class Patrol {
         a.target.hp &&
         !a.inside &&
         !(footfall && a.lawful && !a.hostile) &&
-        dist(a.pos, source) <= range
+        dist(a.pos, source) <= range * this.keen(a)
       )
         a.noise = copy(source);
   }
@@ -347,7 +366,10 @@ export class Patrol {
     const distance = dist(a.pos, p);
     if (cone && distance > 1.25 && coverStatus(p) === "Concealed") return false;
     const view =
-      viewOf(a) * this.combat.conditions.sight * (this.magic?.sight(p) ?? 1);
+      viewOf(a) *
+      this.combat.conditions.sight *
+      this.keen(a) *
+      (this.magic?.sight(p) ?? 1);
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
@@ -453,6 +475,7 @@ export class Patrol {
               ? 1
               : (p.height < 1.5 ? 0.075 : 0.15) *
                 (Math.hypot(p.vx, p.vz) > 3.1 ? 1.35 : 1) *
+                (this.alarm ? alarmTuning.sure : 1) *
                 // A drawn weapon is noticed sooner than a sheathed one.
                 (drawn ? watchTuning.drawn : 1)),
         );
@@ -517,6 +540,7 @@ export class Patrol {
           dist(a.pos, b.pos) <= 14 * this.combat.conditions.hearing
         )
           b.noise = copy(a.last);
+      this.raiseAlarm();
       this.combat.notify(a.role + " raises the alarm");
       this.combat.cue("alarm", a.pos);
     }
@@ -579,12 +603,15 @@ export class Patrol {
         this.plan(a, a.last);
         break;
       case "Investigate":
-        if (dist(a.pos, a.last) < 1.25 || a.age > 240) a.enter("Search");
-        else this.plan(a, a.last);
+        if (dist(a.pos, a.last) < 1.25 || a.age > 240) {
+          a.ahead = a.yaw;
+          a.enter("Search");
+        } else this.plan(a, a.last);
         break;
       case "Search":
-        a.yaw += 0.21;
-        if (a.age > 180) {
+        // Looks to one side, then the other, over four seconds.
+        a.yaw = a.ahead + 1.2 * Math.sin((a.age / 240) * 2 * Math.PI);
+        if (a.age > 180 * (this.alarm ? alarmTuning.search : 1)) {
           a.enter("Return");
           // One of the law's who has lost the player keeps the peace again.
           if (a.lawful) {
@@ -884,6 +911,7 @@ export class Patrol {
     if (first) {
       this.bark(first, p, barks.hostile, 0.8);
       this.combat.notify("The watch turns on you");
+      this.raiseAlarm();
       this.combat.cue("alarm", first.pos, 0.6);
     }
   }
@@ -1144,6 +1172,7 @@ export class Patrol {
     if (this.frozen) return;
     this.frame++;
     if (this.lure) this.lure--;
+    if (this.alarm) this.alarm--;
     if (this.lull) this.lull--;
     const dirty = this.nav.sync(this.combat.build.revision);
     this.sight.sync();

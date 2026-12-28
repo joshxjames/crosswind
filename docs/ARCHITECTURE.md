@@ -97,7 +97,7 @@ src/props.ts defines the vault, glass, barrels, the pushable crate, the pressure
 
 Glass and barrels are combat targets of kind prop, listed after the bots and crates. Their order is fixed because the renderer and checkpoints address fixed targets by index. Combat.explode damages every target within a radius with linear falloff and records a blast, which hurts the player on its first tick. A barrel's destroy callback calls explode, so barrels chain. Bombs explode where they lie when their fuse runs out, not on contact.
 
-src/weather.ts is a tick-counted cycle. The main loop copies its conditions onto Combat.conditions in the patrol and city areas only. Patrol sight range and every heard radius are multiplied by them. The renderer reads the rain amount for fog, sky and a pool of recycled streaks around the camera.
+src/weather.ts keeps the weather clear unless the developer tools hold the rain at an amount (its fading in and out stalled slower machines). The main loop copies its conditions onto Combat.conditions in the patrol and city areas only. Patrol sight range and every heard radius are multiplied by them. The renderer reads the rain amount for fog, sky and a pool of recycled streaks around the camera.
 
 Alarm calls and charges live in Patrol.decide and Patrol.walk, driven by three per-agent timers.
 

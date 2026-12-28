@@ -192,7 +192,7 @@ A locked vault stands north-west of the yard. Walk into the wooden crate to push
 
 # Weather
 
-In the patrol district and the city, rain arrives after about seventy seconds and lasts about fifty. The stealth line says when it is raining. Enemies see about a third less far and sounds carry about half as far.
+The weather stays clear. Bodies stay where they fall. A guard who comes across one looks into it and raises the alarm; a townsperson runs, crying out to any guard near enough to hear. An alarm, from a body, a cry or a guard joining a fight, puts every guard on alert for a minute: they see and hear about a third further, grow sure of you faster and search twice as long. The stealth line counts it down.
 
 # Enemy abilities
 

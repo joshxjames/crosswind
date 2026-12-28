@@ -63,6 +63,11 @@ export const watchTuning = {
   chase: 900,
 };
 
+// After an alarm (a body found, a cry, a guard engaging) every guard is on
+// alert for `ticks`: they see and hear `sense` times as far, grow sure of
+// what they see `sure` times as fast, and search `search` times as long.
+export const alarmTuning = { ticks: 3600, sense: 1.3, sure: 1.6, search: 2 };
+
 export const barks = {
   warn: [
     "Put that away!",

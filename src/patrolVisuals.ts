@@ -112,7 +112,8 @@ const crowdDyes: (Dye | undefined)[] = [
   { hue: 0.02, saturation: 0.8, value: 1.1 },
 ];
 const crowdHeights = [0.94, 1, 1.05];
-// Seconds a defeated figure stays on the ground before it is removed.
+// Bodies stay where they fall (src/takedown.ts). Seconds before one that
+// left no body, down before a checkpoint was restored, is cleared away.
 const linger = 2.6;
 // How a populated city's people are drawn by distance from the camera, in
 // metres: the nearest `near` (within `close`) as full figures posed every
@@ -288,7 +289,9 @@ export function patrolVisuals(
       animator = new Animator(rig),
       driver = new AgentDriver(),
       load: TransformNode | undefined,
-      pending = 0;
+      pending = 0,
+      // Frames a body has lain posed: once settled it is left as it is.
+      still = 0;
     root.setEnabled(false);
     return {
       id,
@@ -300,6 +303,7 @@ export function patrolVisuals(
         animator = new Animator(rig);
         driver = new AgentDriver();
         pending = 1 / 60;
+        still = 0;
         if (a.carry) {
           load = library.spawn(a.carry);
           load.parent = chest;
@@ -329,7 +333,8 @@ export function patrolVisuals(
         // figures are always drawn; further out they are culled by them.
         figure.mesh.alwaysSelectAsActiveMesh = near;
         pending += seconds;
-        if (animate) {
+        still = lying(a) ? still + 1 : 0;
+        if (animate && still < 90) {
           const pose = animator.update(pending, driver.motion(pending, a));
           pending = 0;
           // Held in a takedown, the hands go to the player's arm.
@@ -432,10 +437,12 @@ export function patrolVisuals(
       // Fleeing townsfolk are not: a crowd of them would crowd out the guards.
       if (
         (a.role !== "Civilian" && a.group !== "Routine") ||
-        lying(a) ||
         patrol.takedowns.holds(a)
       )
         d = 0;
+      // Bodies come ahead of passers-by but behind the living in a fight,
+      // and have no stand-ins.
+      else if (lying(a)) d = d < figureTiers.mid ? d * 0.5 : Infinity;
       // Those already in full keep it a little longer, so nobody flickers
       // between the two at the edge.
       else if (bound.has(a)) d -= 5;
@@ -448,7 +455,7 @@ export function patrolVisuals(
         wanted.add(a);
       } else if (wanted.size < figureTiers.skinned && d < figureTiers.mid)
         wanted.add(a);
-      else distant.push(a);
+      else if (a.target.hp) distant.push(a);
   }
   return (patrol: Patrol | undefined, seconds: number) => {
     if (patrol !== current) reset(patrol);
@@ -482,7 +489,8 @@ export function patrolVisuals(
     const waiting: Agent[] = [];
     for (const a of wanted) if (!bound.has(a) && !acquire(a)) waiting.push(a);
     for (const [a, s] of bound) {
-      const near = nearSet.has(a);
+      // A body lies outside its standing bounds, so never cull it by them.
+      const near = nearSet.has(a) || lying(a);
       s.update(
         seconds,
         fallen.get(a) ?? 0,

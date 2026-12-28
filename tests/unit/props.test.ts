@@ -27,7 +27,7 @@ import {
   sites,
 } from "../../src/inventory";
 import { solids } from "../../src/world";
-import { Weather, clearSeconds, rainSeconds } from "../../src/weather";
+import { Weather } from "../../src/weather";
 import { mission, Tracker } from "../../src/missions";
 import { capture, restore } from "../../src/checkpoint";
 import { blank, parse, VERSION } from "../../src/save";
@@ -458,19 +458,18 @@ it("pays the side objective for breaking a prop", () => {
   expect(t.status).toBe("complete");
   expect(t.reward).toBe(240);
 });
-it("turns rain on a fixed cycle and dulls enemy senses with it", () => {
+it("stays clear unless the developer tools hold the rain, which dulls sight and sound", () => {
   const w = new Weather();
-  for (let i = 0; i < clearSeconds * 60; i++) w.step();
-  expect(w.rain).toBe(0);
+  for (let i = 0; i < 180 * 60; i++) w.step();
   expect(w.conditions).toEqual({ sight: 1, hearing: 1, rain: 0 });
   expect(w.label).toBe("");
-  for (let i = 0; i < 3 * 60; i++) w.step();
-  expect(w.rain).toBeCloseTo(0.5);
-  for (let i = 0; i < 20 * 60; i++) w.step();
-  expect(w.conditions).toEqual({ sight: 0.7, hearing: 0.55, rain: 1 });
-  expect(w.label).toMatch(/harder to see and hear/);
-  for (let i = 0; i < (rainSeconds - 23) * 60; i++) w.step();
-  expect(w.rain).toBe(0);
+  w.force = 1;
+  w.step();
+  expect(w.conditions.sight).toBeLessThan(0.8);
+  expect(w.conditions.hearing).toBeLessThan(0.6);
+  expect(w.label).toMatch(/^Rain/);
+  w.force = undefined;
+  expect(w.step().rain).toBe(0);
   // Sight: a guard notices a standing player 14 m ahead only in clear weather.
   const c = new Combat(),
     patrol = (c.patrol = new Patrol(c)),

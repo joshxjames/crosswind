@@ -1,23 +1,14 @@
-// Weather on a fixed cycle, counted in simulation ticks so that it pauses
-// with the game and repeats exactly. Rain shortens how far enemies see and
-// how far sound carries.
-export const clearSeconds = 70,
-  rainSeconds = 50,
-  fadeSeconds = 6;
+// The weather stays clear: rain coming and going changed every surface in
+// view many times a second and stalled slower machines. The developer tools
+// can still hold it at one amount. Rain shortens how far enemies see and how
+// far sound carries.
 export class Weather {
-  clock = 0;
   // 0 is clear, 1 is full rain.
   rain = 0;
   // Set by the developer tools to hold the rain at one amount.
   force?: number;
   step() {
-    this.clock++;
-    const t = ((this.clock / 60) % (clearSeconds + rainSeconds)) - clearSeconds;
-    this.rain =
-      this.force ??
-      (t < 0
-        ? 0
-        : Math.min(1, t / fadeSeconds, (rainSeconds - t) / fadeSeconds));
+    this.rain = this.force ?? 0;
     return this.conditions;
   }
   get conditions() {

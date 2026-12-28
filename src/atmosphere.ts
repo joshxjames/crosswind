@@ -262,6 +262,15 @@ export function createAtmosphere(scene: Scene) {
     );
     frame = 0;
   }
+  // Exposure is a uniform, sent with every draw. Babylon's setter also has
+  // every material check its shaders again, a hitch several times a second
+  // at dawn and dusk; that is needed only to or from exactly 1, where the
+  // shaders leave it out.
+  function expose(value: number) {
+    const imaging = scene.imageProcessingConfiguration;
+    if (value === 1 || imaging.exposure === 1) imaging.exposure = value;
+    else (imaging as unknown as { _exposure: number })._exposure = value;
+  }
   // Torches: point lights the props can ask for, within the budget.
   const torches: {
     light: PointLight;
@@ -373,7 +382,7 @@ export function createAtmosphere(scene: Scene) {
       if (Math.abs(adapt - adapted) > 0.004) {
         adapted = adapt;
         exposure = gain0 * adapt;
-        scene.imageProcessingConfiguration.exposure = exposure;
+        expose(exposure);
         setLook(output, 0);
       }
       // Lamps: the sun or moon, and a sky fill that gives way to the

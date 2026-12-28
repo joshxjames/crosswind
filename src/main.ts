@@ -1926,6 +1926,9 @@ async function launch() {
       );
       guide.textContent = [
         spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
+        patrol.alarm
+          ? "Guards on alert " + Math.ceil(patrol.alarm / 60) + "s"
+          : "",
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : keymap.label("distract") + " Distract",

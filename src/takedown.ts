@@ -192,7 +192,7 @@ export const witnessRate = { rate: 0.16, reach: 0.6 };
 export function attention(patrol: Patrol, b: Agent, victim: Agent) {
   if (b === victim || !b.target.hp || !sees(patrol, b, victim.pos, victim))
     return 0;
-  const view = viewOf(b) * patrol.combat.conditions.sight,
+  const view = viewOf(b) * patrol.combat.conditions.sight * patrol.keen(b),
     reach = b.group === "Routine" ? view * witnessRate.reach : view,
     d = Math.hypot(b.pos.x - victim.pos.x, b.pos.z - victim.pos.z);
   return Math.max(0, witnessRate.rate * (1 - d / reach));
@@ -273,8 +273,11 @@ export type Body = {
   a: Agent;
   style: Style;
   lethal: boolean;
-  // Agents that have come across it.
+  // Agents that have come across it, the frame before which nobody else
+  // cries out at it, and whether a guard has called it in.
   found: Set<Agent>;
+  quiet?: number;
+  reported?: boolean;
 };
 // Presentation state per agent, read by the NPC motion driver.
 const paired = new WeakMap<Agent, { clip: string; step: number }>();
@@ -410,7 +413,7 @@ export class Takedowns {
     for (const b of this.bodies) {
       const s = paired.get(b.a);
       if (!s || s.step >= 1 || this.holds(b.a)) continue;
-      const ticks = s.clip === "defeat" ? 51 : specs[b.style].ticks;
+      const ticks = s.clip === "Defeat" ? 51 : specs[b.style].ticks;
       s.step = Math.min(1, s.step + 1 / ticks);
     }
     if (this.frame % 6 === 0) this.search(patrol, p);
@@ -486,11 +489,17 @@ export class Takedowns {
     this.bodies.push({ a, style: t.style, lethal: t.lethal, found: new Set() });
     patrol.hear(a.pos, t.spec.hear);
   }
+  // Anyone felled in the open: the body stays where it drops, to be found.
+  fell(a: Agent) {
+    if (this.holds(a) || this.bodies.some((b) => b.a === a)) return;
+    paired.set(a, { clip: "Defeat", step: 0 });
+    this.bodies.push({ a, style: "aerial", lethal: true, found: new Set() });
+  }
   // Ledge takedowns stay quick: the target is pulled over and falls.
   instant(patrol: Patrol, a: Agent, kind: Kind) {
     const c = patrol.combat;
     c.damage({ target: a.target, amount: a.target.hp, quiet: true });
-    paired.set(a, { clip: "defeat", step: 0 });
+    paired.set(a, { clip: "Defeat", step: 0 });
     this.bodies.push({ a, style: "aerial", lethal: true, found: new Set() });
     c.events.push({ type: "takedown", method: kind });
     c.notify(a.role + " " + kind.toLowerCase() + " assassination");
@@ -523,6 +532,7 @@ export class Takedowns {
       b.last = pt(p.x, p.y, p.z);
       b.enter("Pursue");
       c.notify(b.role + " saw the takedown");
+      patrol.raiseAlarm();
     }
   }
   // Bodies are found by whoever sees them, and the alarm spreads.
@@ -541,13 +551,21 @@ export class Takedowns {
         )
           continue;
         body.found.add(b);
+        // In a busy street many come by: until a guard calls it in, one in a
+        // while cries out. The rest only react, so the alarm can die down.
         if (b.role === "Civilian") {
-          scream(patrol, b, body.a.pos);
+          if (!body.reported && this.frame >= (body.quiet ?? 0)) {
+            body.quiet = this.frame + 600;
+            scream(patrol, b, body.a.pos);
+          } else b.enter("Retreat");
           continue;
         }
         b.noise = pt(body.a.pos.x, body.a.pos.y, body.a.pos.z);
         b.alert = Math.max(b.alert, 0.6);
+        if (body.reported) continue;
+        body.reported = true;
         patrol.combat.notify(b.role + " found a body");
+        patrol.raiseAlarm();
         patrol.combat.cue("td.alarm", b.pos, 0.7);
       }
   }
@@ -567,8 +585,10 @@ function scream(patrol: Patrol, b: Agent, at: Point) {
       !o.inside &&
       o.role !== "Civilian" &&
       dist(o.pos, b.pos) <= reach
-    )
+    ) {
       o.noise = pt(at.x, at.y, at.z);
+      patrol.raiseAlarm();
+    }
 }
 // Whether agent `b` can see the spot `at` where `victim` stands (or lies):
 // the same view cone and range as for the player, and a clear line from
@@ -584,7 +604,10 @@ export function sees(
   if (b.inside) return false;
   const d = Math.hypot(b.pos.x - at.x, b.pos.z - at.z);
   const view =
-    viewOf(b) * patrol.combat.conditions.sight * (lyingDown ? 0.55 : 1);
+    viewOf(b) *
+    patrol.combat.conditions.sight *
+    patrol.keen(b) *
+    (lyingDown ? 0.55 : 1);
   if (d > view) return false;
   if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw) < 0.48) return false;
   const origin = pt(b.pos.x, b.pos.y + 1.52, b.pos.z);
