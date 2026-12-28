@@ -49,6 +49,8 @@ export class Profiler {
     Section,
     Meter
   >;
+  // Milliseconds of work in the last frame closed.
+  work = 0;
   private started = 0;
   private spent: Partial<Record<Section, number>> = {};
   constructor(private clock: () => number = () => performance.now()) {}
@@ -67,6 +69,7 @@ export class Profiler {
   // Close the frame: record its sections and the gap since the last frame.
   commit(interval: number) {
     this.meters.frame.add(interval);
+    this.work = Object.values(this.spent).reduce((a, b) => a + b, 0);
     for (const s of sections)
       if (s !== "frame") this.meters[s].add(this.spent[s] ?? 0);
     this.spent = {};
@@ -124,6 +127,11 @@ export class Governor {
     readonly target = 1000 / 60,
   ) {
     this.scale = base;
+  }
+  // Nothing more to gain for now: at the limit, or the last step down did
+  // not help.
+  get spent() {
+    return this.scale >= this.limit || this.hold > 0;
   }
   // Feed one frame interval in milliseconds. Returns true when the scale
   // changed. A change needs about a second of agreement, so one hitch or a

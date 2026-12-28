@@ -139,7 +139,9 @@ src/hud.ts holds the notice stack, the resource counters and the list of control
 
 src/profile.ts is pure. Meter keeps a ring of recent samples. Profiler charges the time between marks to the simulation, drawing or interface work of a frame and records the gap between frames. Governor decides the render scale for adaptive resolution: about a second of slow frames lowers it one step, a longer run of fast frames restores it, a step that does not shorten frames is undone and followed by a wait, and each time sharpening makes frames slow again the next attempt waits twice as long.
 
-src/quality.ts is pure. It holds the four presets and resolves the saved graphics level, the Custom options and whether the renderer is software into the settings the renderer applies.
+src/quality.ts is pure. It holds the four presets and resolves the saved graphics level, the Custom options and whether the renderer is software into the settings the renderer applies. It also holds the tiers Auto moves between.
+
+src/fit.ts is pure. Fitter picks Auto's tier from three-second averages of frame time. When work on the main thread fills most of a slow frame, fewer pixels would not help, so it drops a tier at once; otherwise it waits until Governor has nothing more to give. A drop that does not shorten mostly idle frames (a 30 Hz display) is undone. The tier is kept in localStorage under crosswind.fit with the renderer's name, outside the save.
 
 In src/babylon.ts, batch builds the meshes for a list of static boxes, merges those that share a material within one 32 metre cell, freezes their transforms and, when asked, adds every box as a child shape of one static physics body. The yard, the decoration and each city chunk go through it. Moving and breakable boxes keep their own meshes. View.stats reports draw calls, mesh counts, loaded chunks, render scale and GPU time where the browser exposes it.
 

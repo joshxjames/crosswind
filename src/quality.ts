@@ -192,6 +192,33 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     bloom: 2,
   },
 };
+// What Auto moves between, cheapest first (src/fit.ts). Minimal and light
+// are its own: below Low for machines that cannot hold it, and Medium
+// without the passes that draw the scene's meshes again.
+export const tiers = ["minimal", "low", "light", "medium"] as const;
+export type Tier = (typeof tiers)[number];
+export const tierQuality: Record<Tier, Quality> = {
+  minimal: {
+    ...presets.low,
+    foliage: 0,
+    trees: 0.15,
+    weathering: 0,
+    scale: 1.5,
+  },
+  low: presets.low,
+  light: {
+    ...presets.medium,
+    shadows: 0,
+    foliage: 0.5,
+    trees: 0.35,
+    clouds: 3,
+    caustics: false,
+    translucency: 0,
+    weathering: 1,
+    bloom: 0,
+  },
+  medium: presets.medium,
+};
 export const shadowChoices = ["off", "low", "medium", "high"] as const;
 // Size, cascades and soft contact for each shadow choice.
 const shadowSetting = {
@@ -216,15 +243,15 @@ export const defaultCustom = (): Custom => ({
   resolution: 100,
   adaptive: true,
 });
-// Auto picks Medium, or Low on a software renderer, and lets the
-// resolution adapt.
+// Auto takes the tier fitted to the machine (src/fit.ts), or without one
+// Medium, or Low on a software renderer, and lets the resolution adapt.
 export function resolve(
   level: Graphics,
   custom: Custom,
   software: boolean,
+  tier: Tier = software ? "low" : "medium",
 ): Quality {
-  if (level === "auto")
-    return { ...presets[software ? "low" : "medium"], adaptive: true };
+  if (level === "auto") return { ...tierQuality[tier], adaptive: true };
   if (level === "custom") {
     const [shadows, cascades, contact] = shadowSetting[custom.shadows];
     return {
@@ -262,5 +289,8 @@ export function resolve(
   }
   return { ...presets[level] };
 }
-export const label = (level: Graphics, software: boolean) =>
-  level === "auto" ? (software ? "low" : "medium") : level;
+export const label = (
+  level: Graphics,
+  software: boolean,
+  tier: Tier = software ? "low" : "medium",
+) => (level === "auto" ? tier : level);

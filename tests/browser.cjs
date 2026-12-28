@@ -131,7 +131,7 @@ async function run() {
       /ASSETS {2}48 models \/ 57 files \/ 4 figures/,
     );
     // The graphics preset and the time of day are on the telemetry panel.
-    assert.match(await status(), /GFX {2}(low|medium) {3}\/ {3}09:[0-5]\d/);
+    assert.match(await status(), /GFX {2}(minimal|low|light|medium) {3}\/ {3}09:[0-5]\d/);
     console.log(
       await status(),
       "locked",

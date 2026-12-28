@@ -19,6 +19,7 @@ import {
   type Custom,
   type Graphics,
 } from "./quality";
+import { Fitter, recall, remember as keepTier, startTier } from "./fit";
 import { createAudio } from "./audio";
 import { installInteriors } from "./interiors";
 import { createTrade } from "./trade";
@@ -354,8 +355,30 @@ async function launch() {
   const magic = new Grimoire();
   const view = await create(canvas, report);
   // Graphics: a preset, or the player's own mix under Custom. Auto and
-  // adaptive Custom lower the resolution when frames run long.
-  const level = () => presetName(vault.save.settings.graphics, !!view.software);
+  // adaptive Custom lower the resolution when frames run long, and Auto also
+  // draws less or more to suit the machine (src/fit.ts).
+  const renderer = view.stats?.(false).renderer ?? "",
+    firstTier = () => startTier(renderer, !!view.software);
+  let kept: Storage | undefined;
+  try {
+    kept = localStorage;
+  } catch {
+    // Storage is blocked: measure on every visit.
+  }
+  let fitter = new Fitter((kept && recall(kept, renderer)) ?? firstTier());
+  const auto = () => vault.save.settings.graphics === "auto";
+  const level = () =>
+    presetName(vault.save.settings.graphics, !!view.software, fitter.tier);
+  const fitNote = document.querySelector<HTMLElement>("#fitNote")!;
+  function describeFit() {
+    fitNote.hidden = !auto();
+    fitNote.textContent =
+      "Fitted to this computer: " +
+      level() +
+      " detail, " +
+      Math.round(100 / governor.scale) +
+      "% resolution";
+  }
   let governor = new Governor(),
     adaptive = false;
   const customBox = document.querySelector<HTMLElement>("#customGraphics")!;
@@ -366,13 +389,24 @@ async function launch() {
     postPick = option<HTMLInputElement>("gfxPost"),
     resolutionPick = option<HTMLInputElement>("gfxResolution"),
     adaptivePick = option<HTMLInputElement>("gfxAdaptive");
+  // A tier chosen in play waits for a calm moment (see frame), as its
+  // shaders compile behind the loading screen.
+  let refitDue = false,
+    stillFor = 0;
   function applyGraphics() {
+    refitDue = false;
     const s = vault.save.settings,
-      q = resolve(s.graphics, s.custom, !!view.software);
+      q = resolve(s.graphics, s.custom, !!view.software, fitter.tier);
     view.quality?.(q);
     governor = new Governor(q.scale, Math.max(2, q.scale));
     adaptive = q.adaptive;
     customBox.hidden = s.graphics !== "custom";
+    describeFit();
+  }
+  // Auto moved to another tier: apply it and keep it for the next visit.
+  function refit() {
+    applyGraphics();
+    if (kept) keepTier(kept, renderer, fitter.tier);
   }
   {
     const c = vault.save.settings.custom;
@@ -390,6 +424,9 @@ async function launch() {
     resolutionPick.onchange =
     adaptivePick.onchange =
       () => {
+        // Choosing Auto measures the machine afresh.
+        if (graphics.value === "auto" && !auto())
+          fitter = new Fitter(firstTier());
         vault.save.settings = {
           ...vault.save.settings,
           graphics: graphics.value as Graphics,
@@ -533,6 +570,8 @@ async function launch() {
     menu.hidden = true;
     hud.hidden = false;
     readout.hidden = false;
+    if (auto() && (refitDue || fitter.climb())) refit();
+    fitter.restart();
     previous = performance.now();
     if (view.warm && warmable) warmup.begin(previous);
     cursor = -1;
@@ -1385,8 +1424,43 @@ async function launch() {
   function frame(now: number) {
     if (active) profiler.commit(now - previous);
     ticks = 0;
-    if (active && adaptive && governor.step(now - previous))
-      view.scale?.(governor.scale);
+    if (active && !warmup.active) {
+      const interval = now - previous;
+      if (
+        auto() &&
+        !refitDue &&
+        fitter.step(interval, profiler.work, governor.spent)
+      )
+        refitDue = true;
+      // Never mid-leap or in a fight: the player stands still, unwatched.
+      stillFor =
+        refitDue &&
+        p.grounded &&
+        Math.hypot(p.vx, p.vz) < 0.3 &&
+        !p.tr.action &&
+        !p.tr.grip &&
+        !p.tr.ride &&
+        !keys.size &&
+        !combat.aiming &&
+        !combat.pulling &&
+        !combat.patrol?.agents.some(
+          (a) => a.target.hp && a.group === "Engaged",
+        )
+          ? stillFor + interval
+          : 0;
+      if (stillFor > 600) {
+        stillFor = 0;
+        refit();
+        fitter.restart();
+        if (view.warm && warmable) warmup.begin(now);
+      } else if (adaptive && !(auto() && fitter.processor)) {
+        // Fewer pixels do nothing for a busy processor.
+        if (governor.step(interval)) {
+          view.scale?.(governor.scale);
+          describeFit();
+        }
+      }
+    }
     profiler.begin();
     const elapsed = Math.min(0.15, Math.max(0, (now - previous) / 1000));
     if (active) debt += elapsed;

@@ -120,9 +120,14 @@ export function createAtmosphere(scene: Scene) {
     probe = undefined;
     scene.environmentTexture = null;
     if (!size) return;
-    probe = new ReflectionProbe("sky probe", size, scene, true, true, true);
+    // Not the probe's own linear mode: that flips the scene's tone mapping
+    // switch round every capture, and each flip has every material in the
+    // world check its shaders again, a long hitch every few seconds. The sky
+    // is all it draws, and that writes linear light here by itself.
+    probe = new ReflectionProbe("sky probe", size, scene, true, true, false);
     probe.renderList!.push(dome);
     const cube = probe.cubeTexture;
+    cube.gammaSpace = false;
     cube.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     // Linear sky without the sun disc: the sun lamp lights directly.
     cube.onBeforeRenderObservable.add(() => setLook(0, 1));

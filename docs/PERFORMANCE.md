@@ -1,5 +1,19 @@
 # Performance
 
+## Auto fitted to the machine
+
+Measured on 28 December 2026 on a Ryzen 7 6800HS laptop on battery, in Windows' Silent power mode, with other programs using about half the processor. Installed Chrome in a visible window, 1920 by 1080, frame cap on, running through the city for six seconds. One run each unless noted; repeats of the old build ranged from 20 to 24 frames a second.
+
+| Build and level | Frames a second | Frame ms | 99th percentile ms |
+|---|---|---|---|
+| Before, Medium (what Auto was) | 20 | 51.2 | 499.8 |
+| After, Medium | 26 | 38.9 | 66.7 |
+| After, Auto, once settled on Minimal (two runs) | 32 to 36 | 28.1 to 31.1 | 48.5 to 49.9 |
+
+- The processor was the limit. Before the change, half resolution gave 22 frames a second, and the laptop's RTX 3060 in place of its integrated graphics gave 17, so lowering the resolution could not help.
+- The half-second hitches came from the sky probe. Its linear mode flipped the scene's tone mapping switch round each capture, and each flip marked every material dirty. The probe no longer uses that mode.
+- Not measured: the same laptop on mains power, and a stretch longer than half a minute.
+
 ## Phase 16 benchmark
 
 Run it with `npm run build`, then `npm run bench`. In PowerShell set `$env:CHANNEL='chrome'` first to use installed Chrome. The script serves the production build, plays five fixed scenarios on each preset and prints frame timings read from the game's own profiler. `PRESETS=low,medium` limits the presets and `CAPPED=1` keeps the display's frame cap.
