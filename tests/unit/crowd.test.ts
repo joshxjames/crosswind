@@ -235,7 +235,7 @@ it("lets a roof sentry see down into the street, further than a guard", () => {
   expect(patrol.canSee(sentry, p)).toBe(false);
 });
 
-it("warns a trespasser off the roofs, then shoots", () => {
+it("warns a trespasser off the roofs, but does not shoot", () => {
   const { patrol, p, run } = city();
   const a = sentries(patrol).find((s) => s.role === "Archer")!;
   const r = a.roof!;
@@ -254,8 +254,8 @@ it("warns a trespasser off the roofs, then shoots", () => {
     a.age = Math.min(a.age, 0);
   });
   expect(notes.some((n) => /roof/i.test(n))).toBe(true);
-  expect(a.hostile).toBe(true);
-  expect(p.health).toBeLessThan(100);
+  expect(a.hostile).toBe(false);
+  expect(p.health).toBe(100);
   // It never left its roof.
   expect(withinRoof(r, a.pos)).toBe(true);
 });

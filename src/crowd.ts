@@ -454,7 +454,7 @@ export class Crowd {
       ]);
       a.roof = r;
       a.hostile = false;
-      a.civic = true;
+      a.civic = a.lawful = true;
       a.dwell = 150;
       a.spite = Infinity;
       patrol.watchmen.push(a);

@@ -11,8 +11,8 @@ export const watchTuning = {
   // Closer than this it unsettles faster.
   close: 4,
   // Unease a drawn weapon adds per decision, close and further off, and the
-  // factor while it is being swung or drawn: hostile in about four seconds
-  // up close, five or six across the street, at once if it is used.
+  // factor while it is being swung or drawn. It brings a warning and a
+  // stand-off, never an attack: only a crime does that (Patrol.crime).
   near: 0.026,
   far: 0.016,
   swing: 4,
@@ -25,10 +25,9 @@ export const watchTuning = {
   approach: 0.4,
   standoff: 2.6,
   settle: 0.04,
-  // Watchmen this near one who turns on the player join in: further when it
-  // was struck than when it lost patience with a drawn weapon.
+  // Guards this near a townsperson the player hurts hear of it and attack,
+  // as does any who sees the player then.
   rally: 14,
-  join: 8,
   // A barked line is shown only to a player this close.
   earshot: 20,
   // How far, compared with a sheathed one, a drawn weapon in view speeds a
@@ -70,7 +69,7 @@ export const barks = {
     "Sheathe it, or I'll take it off you.",
     "No blades drawn in the street!",
   ],
-  hostile: ["You were warned!", "Seize that one!", "Watch, to me!"],
+  hostile: ["Murderous dog!", "Seize that one!", "Watch, to me!"],
   harass: [
     "Out of my way, peasant!",
     "Pay your toll!",

@@ -67,8 +67,12 @@ export class Agent {
   staggered = 0;
   // Ticks spent waiting for another agent to move out of the way.
   blocked = 0;
-  // Whether it fights the player. The watch keeps the peace until provoked.
+  // Whether it fights the player.
   hostile: boolean;
+  // Whether it keeps the city's law: at peace until the player commits a
+  // crime (see Patrol.crime), and again once it has lost them. The watch,
+  // the roof sentries and the city's patrol; not a mission's hostiles.
+  lawful: boolean;
   // A watchman's unease at a drawn weapon, 0 to 1, and whether it has
   // shouted a warning (patrol guards bark too).
   wary = 0;
@@ -78,8 +82,8 @@ export class Agent {
   victim?: Agent;
   blows = 0;
   spite = 0;
-  // A townsperson: what it is backing away from, whether anyone but the
-  // watch has hurt it, and its HP when last looked at.
+  // What a townsperson is backing away from, whether anyone but the watch
+  // has hurt it, and anyone's HP when last looked at.
   threat?: Point;
   harmed = false;
   seen = -1;
@@ -127,7 +131,7 @@ export class Agent {
     readonly points: Point[],
   ) {
     this.hostile = role !== "Civilian" && role !== "Watchman";
-    this.civic = role === "Watchman";
+    this.civic = this.lawful = role === "Watchman";
     this.pos = copy(points[0]);
     this.last = copy(this.pos);
     this.yaw = facing(this.pos, points[1]);
@@ -221,6 +225,14 @@ export class Patrol {
             patrolRoutes[i].map(([x, z, y]) => pt(x, z, y)),
           ),
       );
+    // In the city the patrol answers to its law too, but does not bully.
+    if (cityMode)
+      for (const a of this.agents)
+        if (a.role !== "Civilian") {
+          a.lawful = true;
+          a.hostile = false;
+          a.spite = Infinity;
+        }
     if (training) {
       this.agents[4] = new Agent("Elite", [pt(11, 6, 4), pt(11, 9, 4)]);
       // The exercise opens quietly. The first guard pauses with its back to
@@ -269,21 +281,66 @@ export class Patrol {
   get civilianHurt() {
     return this.agents.some((a) => a.harmed);
   }
-  // Townsfolk whose HP has dropped since the last tick by something other
-  // than the watch (whose blows move `seen` with them). The first look takes
-  // the HP as it is, so a checkpoint restored with a bruised townsperson
-  // does not count as harm.
-  private inspect() {
+  // Townsfolk and guards whose HP has dropped since the last tick by
+  // something other than the watch (whose blows move `seen` with them): the
+  // player's doing, and a crime. The first look takes the HP as it is, so a
+  // checkpoint restored with a bruised townsperson does not count as harm.
+  private inspect(p: Player) {
     for (const a of this.agents) {
-      if (a.role !== "Civilian") continue;
-      if (a.seen >= 0 && a.target.hp < a.seen) a.harmed = true;
+      const hurt = a.seen >= 0 && a.target.hp < a.seen;
       a.seen = a.target.hp;
+      if (!hurt) continue;
+      if (a.role === "Civilian") {
+        a.harmed = true;
+        this.crime(a, p);
+        // Who sees a guard taken down is for the takedown to judge.
+      } else if (a.lawful && !this.takedowns.holds(a)) this.crime(a, p);
     }
   }
-  hear(source: Point, radius: number) {
+  // The player has hurt `victim`. A guard still standing defends itself, and
+  // any other who sees the player attack it joins in. For a townsperson,
+  // guards near enough to hear come as well.
+  private crime(victim: Agent, p: Player) {
+    const reach =
+      victim.role === "Civilian"
+        ? watchTuning.rally * this.combat.conditions.hearing
+        : 0;
+    this.provoke(
+      p,
+      this.agents.filter(
+        (b) =>
+          b.lawful &&
+          !b.hostile &&
+          b.target.hp > 0 &&
+          !b.inside &&
+          (b === victim ||
+            dist(b.pos, victim.pos) < reach ||
+            this.canSee(b, p)),
+      ),
+    );
+    // Guards within earshot who saw nothing come to look.
+    for (const b of this.agents)
+      if (
+        b !== victim &&
+        b.lawful &&
+        !b.hostile &&
+        b.target.hp > 0 &&
+        !b.inside &&
+        dist(b.pos, victim.pos) <
+          watchTuning.rally * this.combat.conditions.hearing
+      )
+        b.noise = copy(victim.pos);
+  }
+  // `footfall` is only someone running, which is no business of the law's.
+  hear(source: Point, radius: number, footfall = false) {
     const range = radius * this.combat.conditions.hearing;
     for (const a of this.agents)
-      if (a.target.hp && !a.inside && dist(a.pos, source) <= range)
+      if (
+        a.target.hp &&
+        !a.inside &&
+        !(footfall && a.lawful && !a.hostile) &&
+        dist(a.pos, source) <= range
+      )
         a.noise = copy(source);
   }
   canSee(a: Agent, p: Player, cone = true) {
@@ -382,14 +439,9 @@ export class Patrol {
       c = this.combat,
       // A weapon drawn in view within reach of notice.
       drawn = sight && c.armed && distance < watchTuning.notice;
-    // A watchman struck, or one drawn into a fight by what it saw (a
-    // takedown it witnessed), turns on the player with the watch near it.
-    if (
-      a.civic &&
-      !a.hostile &&
-      (hit || a.state === "Pursue" || a.state === "Attack")
-    )
-      this.provoke(a, p, watchTuning.rally);
+    // One of the law's drawn into a fight by what it saw (a takedown it
+    // witnessed) turns on the player.
+    if (a.lawful && !a.hostile && a.state === "Pursue") this.provoke(p, [a]);
     if (sight || hit) {
       a.last = copy(p);
       a.lost = 0;
@@ -534,8 +586,8 @@ export class Patrol {
         a.yaw += 0.21;
         if (a.age > 180) {
           a.enter("Return");
-          // A watchman who has lost the player goes back to keeping the peace.
-          if (a.civic) {
+          // One of the law's who has lost the player keeps the peace again.
+          if (a.lawful) {
             a.hostile = false;
             a.wary = 0;
             a.alert = 0;
@@ -641,10 +693,9 @@ export class Patrol {
         return;
       }
   }
-  // A watchman at peace with the player: uneasy at a weapon drawn in view,
-  // warning, then coming over, and turning on the player if it stays out
-  // (or is used); settling again once it is put away. Otherwise on its
-  // rounds, looking into noises and now and then picking on a townsperson.
+  // A guard at peace with the player: uneasy at a weapon drawn in view,
+  // warning, then coming over to stand off while it stays out; settling
+  // again once it is put away. Otherwise on its rounds, looking into noises and now and then picking on a townsperson.
   private watch(
     a: Agent,
     p: Player,
@@ -666,11 +717,6 @@ export class Patrol {
       );
     else a.wary = Math.max(0, a.wary - t.calm);
     a.alert = Math.max(a.alert, a.wary);
-    if (a.wary >= 1) {
-      this.provoke(a, p, t.join);
-      this.bark(a, p, barks.hostile, 0.8);
-      return;
-    }
     if (drawn && a.wary >= t.bark) {
       if (a.victim) this.release(a);
       if (!a.warned) {
@@ -824,24 +870,21 @@ export class Patrol {
     }
     if (a.state === "Harass") a.enter("Return");
   }
-  // A watchman turns on the player, and the watch within `radius` with it.
-  provoke(a: Agent, p: Player, radius: number) {
-    const reach = radius * this.combat.conditions.hearing;
-    let turned = false;
-    for (const b of this.watchmen) {
-      if (!b.target.hp || b.hostile || (b !== a && dist(a.pos, b.pos) > reach))
-        continue;
+  // Guards of the law turn on the player.
+  private provoke(p: Player, guards: Agent[]) {
+    for (const b of guards) {
       if (b.victim) this.release(b);
       b.hostile = true;
       b.wary = b.alert = 1;
       b.last = copy(p);
       b.lost = 0;
       b.enter("Pursue");
-      turned = true;
     }
-    if (turned) {
+    const [first] = guards;
+    if (first) {
+      this.bark(first, p, barks.hostile, 0.8);
       this.combat.notify("The watch turns on you");
-      this.combat.cue("alarm", a.pos, 0.6);
+      this.combat.cue("alarm", first.pos, 0.6);
     }
   }
   private strike(a: Agent, p: Player, yaw: number) {
@@ -1096,7 +1139,7 @@ export class Patrol {
   // Set by the developer tools to hold every agent still.
   frozen = false;
   step(p: Player, yaw: number) {
-    this.inspect();
+    this.inspect(p);
     this.takedowns.step(this, p);
     if (this.frozen) return;
     this.frame++;
@@ -1105,7 +1148,11 @@ export class Patrol {
     const dirty = this.nav.sync(this.combat.build.revision);
     this.sight.sync();
     if (this.frame % 18 === 0 && p.grounded && Math.hypot(p.vx, p.vz) > 3.1)
-      this.hear(p, (p.state === "Sprint" ? 10 : 5) * this.combat.perks.noise);
+      this.hear(
+        p,
+        (p.state === "Sprint" ? 10 : 5) * this.combat.perks.noise,
+        true,
+      );
     this.crowd?.tick(p, this.combat.conditions.hour);
     for (const [i, a] of this.agents.entries()) {
       if (!a.target.hp || a.inside || this.takedowns.holds(a)) continue;

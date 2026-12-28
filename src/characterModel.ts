@@ -270,6 +270,10 @@ export function createModelCharacter(
     // Curl the fingers: 0 relaxed, 1 closed round a handle.
     grip,
     dispose() {
+      // Every figure of the model shares its geometry, which Babylon would
+      // dispose with the last mesh that has it: all later figures would then
+      // be invisible. Let go of it first.
+      mesh.geometry?.releaseForMesh(mesh, false);
       root.dispose();
       skeleton.dispose();
       multi.dispose(false, false);

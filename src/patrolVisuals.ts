@@ -384,11 +384,14 @@ export function patrolVisuals(
     current = patrol;
     standIn?.clear();
   }
+  const fighting = (a: Agent) =>
+    a.role !== "Civilian" && a.group === "Engaged" && a.target.hp > 0;
   function acquire(a: Agent) {
     const v = variants.get(a)!;
     let s = free.get(v.key)?.pop();
     if (!s) {
-      if (made >= budget) return false;
+      // A guard in a fight does not wait its turn.
+      if (made >= budget && !fighting(a)) return false;
       s = build(v, a.civic, a.profile.colour);
       slots.push(s);
     }
@@ -426,7 +429,13 @@ export function patrolVisuals(
       let d = Math.hypot(a.pos.x - eye.x, a.pos.y - eye.y, a.pos.z - eye.z);
       if (d > figureTiers.far) continue;
       // Anyone fighting, held or lying from a takedown is drawn in full.
-      if (a.group !== "Routine" || lying(a) || patrol.takedowns.holds(a)) d = 0;
+      // Fleeing townsfolk are not: a crowd of them would crowd out the guards.
+      if (
+        (a.role !== "Civilian" && a.group !== "Routine") ||
+        lying(a) ||
+        patrol.takedowns.holds(a)
+      )
+        d = 0;
       // Those already in full keep it a little longer, so nobody flickers
       // between the two at the edge.
       else if (bound.has(a)) d -= 5;
@@ -451,7 +460,20 @@ export function patrolVisuals(
       if (!variants.has(a)) variants.set(a, variantOf(a, n));
       fallen.set(a, a.target.hp > 0 ? 0 : (fallen.get(a) ?? 0) + seconds);
     }
-    if (!patrol.crowd || frame % figureTiers.sort === 1) sortOut(patrol);
+    // At once when a guard drawn as a stand-in joins a fight near by.
+    const eye = scene.activeCamera?.globalPosition;
+    if (
+      !patrol.crowd ||
+      frame % figureTiers.sort === 1 ||
+      patrol.agents.some(
+        (a) =>
+          fighting(a) &&
+          !wanted.has(a) &&
+          !!eye &&
+          Math.hypot(a.pos.x - eye.x, a.pos.z - eye.z) < figureTiers.mid,
+      )
+    )
+      sortOut(patrol);
     // Figures of those no longer drawn in full go back to the pool; the
     // newly near take theirs, with a few new ones made a frame. Whoever
     // is still waiting is drawn as a stand-in meanwhile.
