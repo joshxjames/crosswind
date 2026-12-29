@@ -3,7 +3,9 @@ import type { Patrol, Agent } from "./patrol";
 import { box, decor, solids } from "./world";
 import { attention, label, specs, styleFor, type Kind } from "./takedown";
 
-const cover = [
+// Shrubs to hide in: about the yard, the patrol's streets, and in quiet
+// corners all over the city, so there is one to run for in any chase.
+export const cover = [
   [0, -7.25],
   [-3, -18],
   [12, -12],
@@ -14,6 +16,24 @@ const cover = [
   [72, 38],
   [-67, 60],
   [-61, 69],
+  [-114, -110],
+  [66, -118],
+  [-118, -16],
+  [28, 118],
+  [-24, -104],
+  [90, -52],
+  [118, 84],
+  [2, 62],
+  [26, -70],
+  [-30, 118],
+  [-112, 96],
+  [118, -2],
+  [-112, 40],
+  [76, 110],
+  [-104, -62],
+  [-70, -94],
+  [-28, -58],
+  [-32, 32],
 ];
 export function plantCover() {
   for (const [x, z] of cover) {

@@ -29,6 +29,8 @@ import { drawnProud } from "./drawnRelief";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
 import { slingUpper } from "./sling";
 import { victimMotion } from "./takedown";
+import { gripOf } from "./scaling";
+import { guardCuts, guardStyle } from "./guardMotions";
 import {
   descent,
   footing,
@@ -80,22 +82,8 @@ export class PlayerDriver {
     // or a short reach to a hold close above. Reaching for a caught hold
     // looks like hanging.
     const move = p.tr.grip?.move;
-    if (move) {
-      const right = move.leg > 0;
-      m.state =
-        move.kind === "mantle"
-          ? right
-            ? "MantleRight"
-            : "Mantle"
-          : (move.kind === "up"
-              ? gapOf(move) < storeyGap
-                ? "Climb"
-                : "Leap"
-              : move.kind === "shimmy"
-                ? "Shimmy"
-                : "ClimbDown") + (right ? "Right" : "Left");
-      m.step = move.tick / move.ticks;
-    } else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
+    if (move) Object.assign(m, climbing(move));
+    else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
       m.state = "LedgeHang";
     if (p.tr.carry && !p.tr.grip && !p.tr.action) {
       m.upper = "carry";
@@ -164,6 +152,39 @@ export class PlayerDriver {
     return m;
   }
 }
+function climbing(move: Move) {
+  const right = move.leg > 0;
+  return {
+    state:
+      move.kind === "mantle"
+        ? right
+          ? "MantleRight"
+          : "Mantle"
+        : (move.kind === "up"
+            ? gapOf(move) < storeyGap
+              ? "Climb"
+              : "Leap"
+            : move.kind === "shimmy"
+              ? "Shimmy"
+              : "ClimbDown") + (right ? "Right" : "Left"),
+    step: move.tick / move.ticks,
+  };
+}
+// A guard on a wall as the player would be there, for `gripHands`.
+export function climber(a: Agent) {
+  const grip = a.climb && gripOf(a.climb);
+  if (!grip) return;
+  return {
+    ...a.pos,
+    facing: a.yaw,
+    state: !grip.move
+      ? "LedgeHang"
+      : grip.move.kind === "mantle"
+        ? "Mantle"
+        : "Climb",
+    tr: { grip, ride: null },
+  } as unknown as Player;
+}
 // A flying kick takes the legs over from the stride it starts in through
 // its planted take-off, and once the feet are down again hands them back
 // to the run over a few ticks instead of holding its own landing.
@@ -177,11 +198,21 @@ function carriedLegs(c: Combat, move: NonNullable<Combat["move"]>) {
     c.touchdown < 0 ? 1 : 1 - smooth(Math.min(1, (at - c.touchdown) / 6));
   return Math.min(into, out);
 }
+const swordsman = (a: Agent) =>
+  guardStyle.on && a.role !== "Civilian" && a.role !== "Archer";
+// Seconds a guard's blow carries on after it lands.
+const followThrough = (a: Agent) =>
+  swordsman(a) && a.state !== "Harass" ? 0.75 : 0.22;
 export class AgentDriver {
   private travelled = 0;
   private windup = 0;
   private follow = 0;
   private speed = 0;
+  private yaw = 0;
+  // Which blow a guard is on, and seconds left of flinching from a hit.
+  private cut = 0;
+  private flinch = 0;
+  private flash = 0;
   motion(dt: number, a: Agent): Motion {
     const t = a.target;
     if (dt > 0) {
@@ -192,10 +223,28 @@ export class AgentDriver {
     // Held in a takedown, or lying where one left it (src/takedown.ts).
     const paired = victimMotion(a);
     if (paired) return paired;
+    if (a.climb) {
+      const { move, phase } = a.climb;
+      return move
+        ? { speed: 0, ...climbing(move) }
+        : {
+            speed: 0,
+            state:
+              phase === "leap"
+                ? "Jump"
+                : phase === "drop"
+                  ? "Fall"
+                  : "LedgeHang",
+          };
+    }
     // A wind-up that reaches zero has struck: play the follow-through.
     if (this.windup && !t.windup && t.hp && a.role !== "Archer")
-      this.follow = 0.22;
+      this.follow = followThrough(a);
+    if (t.windup && !this.windup) this.cut++;
     this.windup = t.windup;
+    if (t.flash > this.flash) this.flinch = 0.33;
+    this.flash = t.flash;
+    this.flinch = Math.max(0, this.flinch - dt);
     this.follow = Math.max(0, this.follow - dt);
     const moving = this.speed > 0.3;
     const m: Motion = {
@@ -211,14 +260,37 @@ export class AgentDriver {
       speed: this.speed,
     };
     if (!t.hp) return m;
-    const ranged = a.role === "Archer";
+    if (a.gaze) m.look = a.gaze;
+    // Turning round on the spot in a search, it steps round.
+    const turned = Math.abs(a.yaw - this.yaw);
+    this.yaw = a.yaw;
+    if (a.state === "Search" && !moving && dt > 0 && turned / dt > 0.5) {
+      m.state = "Walk";
+      m.speed = 0.7;
+    }
+    const ranged = a.role === "Archer",
+      sword = swordsman(a),
+      cut = guardCuts[this.cut % guardCuts.length];
+    m.guard = guardStyle.on && a.role !== "Civilian";
+    m.ready = sword && a.group === "Engaged";
     if (a.staggered) {
       // Parried or bashed: thrown off balance, then recovering.
       m.upper = "stagger";
       m.scrub = 1 - a.staggered / Math.max(a.staggered, staggerTicks);
+    } else if (sword && this.flinch && !t.windup) {
+      m.upper = "guardHit";
+      m.scrub = 1 - this.flinch / 0.33;
     } else if (t.flash || t.stun) {
       m.upper = "hurt";
       m.scrub = t.flash ? 1 - t.flash / 8 : 0.5;
+    } else if (sword && (t.windup || this.follow) && a.state !== "Harass") {
+      // The blow lands as the wind-up ends, then swings through. The whole
+      // body goes with it unless the guard is on the move.
+      m.upper = cut.clip;
+      m.legs = moving ? 0 : 1;
+      m.scrub = t.windup
+        ? cut.contact * (1 - Math.min(1, t.windup / 30))
+        : 1 - (1 - cut.contact) * (this.follow / followThrough(a));
     } else if (t.windup) {
       m.upper = ranged ? "aim" : "heavy";
       if (!ranged) m.scrub = 0.55 * (1 - t.windup / 30);

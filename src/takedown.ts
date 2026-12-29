@@ -1,3 +1,4 @@
+import { guardStyle } from "./guardMotions";
 import type { Agent, Patrol } from "./patrol";
 import type { Player, Point } from "./controller";
 import type { Motion } from "./animator";
@@ -285,6 +286,8 @@ export function victimMotion(a: Agent): Motion | undefined {
   const s = paired.get(a);
   return s && { state: s.clip, speed: 0, step: s.step };
 }
+// Ticks each way of going down takes, other than a takedown's own.
+const falls: { [clip: string]: number } = { Defeat: 51, Fallen: 144 };
 // Bodies stay on the ground rather than being cleared away.
 export const lying = (a: Agent) => paired.get(a)?.step === 1 && !a.target.hp;
 
@@ -413,7 +416,7 @@ export class Takedowns {
     for (const b of this.bodies) {
       const s = paired.get(b.a);
       if (!s || s.step >= 1 || this.holds(b.a)) continue;
-      const ticks = s.clip === "Defeat" ? 51 : specs[b.style].ticks;
+      const ticks = falls[s.clip] ?? specs[b.style].ticks;
       s.step = Math.min(1, s.step + 1 / ticks);
     }
     if (this.frame % 6 === 0) this.search(patrol, p);
@@ -492,7 +495,8 @@ export class Takedowns {
   // Anyone felled in the open: the body stays where it drops, to be found.
   fell(a: Agent) {
     if (this.holds(a) || this.bodies.some((b) => b.a === a)) return;
-    paired.set(a, { clip: "Defeat", step: 0 });
+    const clip = guardStyle.on ? "Fallen" : "Defeat";
+    paired.set(a, { clip, step: 0 });
     this.bodies.push({ a, style: "aerial", lethal: true, found: new Set() });
   }
   // Ledge takedowns stay quick: the target is pulled over and falls.
@@ -609,7 +613,7 @@ export function sees(
     patrol.keen(b) *
     (lyingDown ? 0.55 : 1);
   if (d > view) return false;
-  if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw) < 0.48) return false;
+  if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw - b.gaze) < 0.48) return false;
   const origin = pt(b.pos.x, b.pos.y + 1.52, b.pos.z);
   const aim = pt(at.x, at.y + (lyingDown ? 0.3 : 1.1), at.z);
   const length = dist(origin, aim) || 0.001;

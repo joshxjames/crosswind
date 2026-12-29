@@ -216,7 +216,7 @@ export function collect(on: ReadonlySet<Layer>, input: DebugInput): Shapes {
       .flatMap((a) =>
         cone(
           a.pos,
-          a.yaw,
+          a.yaw + a.gaze,
           (a.role === "Elite" ? 20 : 16) * sight * (crouched ? 0.62 : 1),
         ),
       );

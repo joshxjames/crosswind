@@ -251,6 +251,8 @@ function register(manifest: Manifest) {
     "",
     villageCredit(manifest),
     "",
+    "The guards' running and fighting (src/guardMotions.json) are baked from Quaternius's Universal Animation Library (https://quaternius.com/packs/universalanimationlibrary.html) and Universal Animation Library 2 (https://quaternius.com/packs/universalanimationlibrary2.html), Standard editions, both released under CC0 1.0 Universal: no rights reserved, no attribution required, credited here anyway. tools/asset-pipeline/motions.ts converts them from the downloads (kept out of the repository under vendor/).",
+    "",
   ].join("\n");
 }
 const root = resolve(import.meta.dirname, "../..");

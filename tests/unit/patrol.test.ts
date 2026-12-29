@@ -64,7 +64,7 @@ it("investigates sound behind cover, searches and resumes patrol", () => {
   p.z = 30;
   run(180);
   expect(agent.state).toBe("Search");
-  run(150);
+  run(300);
   expect(["Return", "Idle", "Patrol"]).toContain(agent.state);
 });
 it("reroutes around a constructed wall and restores the short route after destruction", () => {

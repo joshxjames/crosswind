@@ -1136,7 +1136,7 @@ export async function create(
         { x: p.x, y: p.y, z: p.z, ground: stood, width: 0.95 },
         ...(combat.patrol?.agents ?? []).map((a) => ({
           ...a.pos,
-          ground: a.pos.y,
+          ground: a.climb ? a.climb.spot.foot.y : a.pos.y,
           width: 0.95,
         })),
       ]);

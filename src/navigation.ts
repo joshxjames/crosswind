@@ -2,15 +2,18 @@ import type { Point } from "./controller";
 import { solids, type Box } from "./world";
 import { shifting } from "./props";
 import { movers } from "./rides";
+import type { Ascent } from "./scaling";
 
 // Boxes that move: the vault gate, the pushable crates and the platforms.
 // Their clearance is tested live like built pieces, never cached.
 const moving = new Set<Box>([...shifting, ...movers.map((m) => m.box)]);
 const live = (b: Box) => b.built || moving.has(b);
 
-export type Node = Point & { link?: "Vault" | "Stairs" };
+// `climb` is a wall to climb once there (src/scaling.ts).
+export type Node = Point & { link?: "Vault" | "Stairs"; climb?: Ascent };
 const key = (x: number, z: number) => x * 512 + z;
-const eastRoof = (x: number, z: number) =>
+// The terrace reached by the yard stairs.
+export const eastRoof = (x: number, z: number) =>
   x >= 7 && x <= 11 && z >= 3 && z <= 11;
 function cell(x: number, z: number): Node {
   const stairs = x === 9 && z >= -3 && z <= 2;
@@ -91,6 +94,23 @@ class Heap {
 export class Navigation {
   private fixed = solids.filter((b) => !live(b));
   private nearby = new Map<number, Box[]>();
+  // The boxes that never move and were not built.
+  get still(): readonly Box[] {
+    return this.fixed;
+  }
+  // Whether anything is in the way of a body at `p`, from y0 up to y1.
+  column(p: Point, y0: number, y1: number) {
+    const hit = (o: Box) => {
+      const h = o.h + Math.abs(Math.sin(o.angle)) * o.d;
+      return (
+        o.y - h / 2 < y1 &&
+        o.y + h / 2 > y0 &&
+        Math.abs(o.x - p.x) < (o.cross ? o.d : o.w) / 2 + 0.3 &&
+        Math.abs(o.z - p.z) < (o.cross ? o.w : o.d) / 2 + 0.3
+      );
+    };
+    return this.local(p).some(hit) || this.runtime.some(hit);
+  }
   private local(a: Node) {
     const x = Math.floor(a.x / 8) * 8 + 4,
       z = Math.floor(a.z / 8) * 8 + 4,

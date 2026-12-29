@@ -1,3 +1,4 @@
+import { guardCuts } from "../../src/guardMotions";
 import { afterEach, expect, it } from "vitest";
 import {
   euler,
@@ -557,14 +558,15 @@ it("drives NPC figures from patrol state", () => {
   expect(d.motion(1 / 60, guard).state).toBe("Idle");
   guard.target.windup = 15;
   const wind = d.motion(1 / 60, guard);
-  expect(wind.upper).toBe("heavy");
-  expect(wind.scrub).toBeLessThan(0.55);
+  // A guard's own blows (src/guardMotions.ts).
+  const cut = guardCuts.find((g) => g.clip === wind.upper)!;
+  expect(wind.scrub).toBeLessThan(cut.contact);
   guard.target.windup = 0;
   const strike = d.motion(1 / 60, guard);
-  expect(strike.upper).toBe("heavy");
-  expect(strike.scrub).toBeGreaterThanOrEqual(0.55);
+  expect(strike.upper).toBe(cut.clip);
+  expect(strike.scrub).toBeGreaterThanOrEqual(cut.contact);
   guard.target.flash = 8;
-  expect(d.motion(1 / 60, guard).upper).toBe("hurt");
+  expect(d.motion(1 / 60, guard).upper).toBe("guardHit");
   guard.target.hp = 0;
   expect(d.motion(1 / 60, guard)).toEqual({
     state: "Defeat",

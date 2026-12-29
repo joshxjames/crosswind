@@ -1,3 +1,4 @@
+import { guardClips } from "./guardMotions";
 import { clips, compile, type Clip } from "./clips";
 import { smoothSample } from "./moves/smooth";
 import { pairedStates } from "./moves/takedown";
@@ -47,6 +48,12 @@ export type Motion = {
   // How much of the hips, legs and root the upper clip owns, 0 to 1, for
   // authored melee moves that step, kick or lunge. Left out: none.
   legs?: number;
+  // Radians the head is turned to the side, shared down the neck to the
+  // chest.
+  look?: number;
+  // Moves as a guard does (src/guardMotions.ts), and stands ready to fight.
+  guard?: boolean;
+  ready?: boolean;
 };
 const table: { [state: string]: string } = {
   Idle: "idle",
@@ -106,21 +113,41 @@ const table: { [state: string]: string } = {
   Underwater: "swim",
   Tread: "tread",
   Defeat: "defeat",
+  Fallen: "guardDeath",
   // Paired takedowns (src/takedown.ts) name their clips as their states.
   ...pairedStates,
 };
+// How a look to the side is shared between the joints.
+const lookShare: [number, number][] = [
+  [index.Chest, 0.2],
+  [index.Neck, 0.35],
+  [index.Head, 0.45],
+];
 // Below this ground speed a run is a jog: a shorter, slower stride rather
 // than the run's full stride played slowly.
 export const jogBelow = 4.8;
 export function baseClip(m: Motion) {
   if (m.strafe && (m.state === "Walk" || m.state === "Run")) return "strafe";
   if (m.state === "Balance" && m.speed < 0.3) return "idle";
+  if (m.guard && m.state === "Walk") return "guardWalk";
+  if (m.guard && m.state === "Run")
+    return m.speed < jogBelow ? "guardRun" : "guardSprint";
+  if (m.ready && m.state === "Idle") return "guardStance";
   if (m.state === "Run" && m.speed < jogBelow) return "jog";
   return table[m.state] ?? "idle";
 }
 // The gaits share one phase, left foot down at a quarter of the cycle, so
 // changing between them carries on the stride instead of restarting it.
-const gaits = new Set(["walk", "jog", "run", "sprint", "crouchWalk"]);
+const gaits = new Set([
+  "walk",
+  "jog",
+  "run",
+  "sprint",
+  "crouchWalk",
+  "guardWalk",
+  "guardRun",
+  "guardSprint",
+]);
 // Walk, jog, run, sprint and the crouch placed for a figure's own
 // proportions, so its feet stay planted. Only the hips and legs shape them, and clips store
 // angles and root offsets for the reference height, so figures of one build
@@ -233,7 +260,8 @@ const fadeFor = (clip: string) => fades[clip] ?? 0.16;
 // much of the legs they own tick by tick, so that is followed as given.
 const flying = (clip: string) => /(Flying|Air)Kick$/.test(clip);
 // Seconds an authored melee move's weight takes to come in over nothing.
-const weighIn = (clip: string) => (flying(clip) ? 0.1 : 0.04);
+const weighIn = (clip: string) =>
+  flying(clip) || clip.startsWith("guard") ? 0.1 : 0.04;
 // How much of each joint the upper-body layer owns.
 export const upperMask = names.map((name) =>
   name === "Hips" || name.includes("Leg") || name.includes("Foot")
@@ -302,6 +330,7 @@ export class Animator {
   private topWeight = 0;
   private legWeight = 0;
   private work = restPose();
+  private turned = restPose();
   // Leg length against the reference figure's. Paced clips are written for
   // it, and longer legs cover more ground with each stride.
   private stride: number;
@@ -363,7 +392,7 @@ export class Animator {
     const rig = this.rig;
     // Base layer: whole-body movement, paced to the ground speed.
     const name = baseClip(m),
-      base = this.own[name] ?? clips[name];
+      base = this.own[name] ?? clips[name] ?? guardClips[name];
     const rate =
       base.pace > 0
         ? Math.min(1.7, Math.max(0.45, m.speed / (base.pace * this.stride)))
@@ -398,7 +427,7 @@ export class Animator {
       }
     }
     // Upper layer: combat actions over the top of any movement.
-    const upper = m.upper ? clips[m.upper] : undefined;
+    const upper = m.upper ? (clips[m.upper] ?? guardClips[m.upper]) : undefined;
     // A finished action keeps its last pose while its weight fades out.
     if (upper) {
       this.advance(this.top, upper, this.topPose, dt, 1, m.scrub);
@@ -449,7 +478,15 @@ export class Animator {
         : root;
     }
     copyPose(this.work, this.pose);
-    return this.pose;
+    if (!m.look) return this.pose;
+    // On a copy, so that a blend from this pose does not turn it twice.
+    copyPose(this.pose, this.turned);
+    for (const [bone, share] of lookShare)
+      this.turned.q[bone] = multiply(
+        euler(0, ((m.look * 180) / Math.PI) * share),
+        this.turned.q[bone],
+      );
+    return this.turned;
   }
 }
 // Total rotation carried by a joint chain, used to check poses in tests.

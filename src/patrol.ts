@@ -1,17 +1,19 @@
 import type { Combat, Target } from "./combat";
 import type { Player, Point } from "./controller";
 import { box, type Box } from "./world";
-import { Navigation, type Node } from "./navigation";
+import { eastRoof, Navigation, type Node } from "./navigation";
+import {
+  begin,
+  climb,
+  Scaling,
+  scalingTuning,
+  type Climb,
+  type Spot,
+} from "./scaling";
 import { staggerTicks } from "./archery";
 import { guardCue, impactCue, playerMaterial } from "./impacts";
 
-import {
-  alarmTuning,
-  barks,
-  cityWatch,
-  watchTuning,
-  yardWatch,
-} from "./watch";
+import { alarmTuning, barks, cityWatch, watchTuning, yardWatch } from "./watch";
 
 type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite" | "Watchman";
 type State =
@@ -50,8 +52,10 @@ export class Agent {
   state: State = "Idle";
   age = 0;
   yaw = 0;
-  // Which way it faced as it began to search.
+  // Which way it faced as it began to search, and how far its head is
+  // turned from its body, which its sight follows.
   ahead = 0;
+  gaze = 0;
   waypoint = 1;
   pos: Node;
   last: Point;
@@ -60,10 +64,23 @@ export class Agent {
   target: Target;
   path: Node[] = [];
   retry = 0;
+  // Searches for a way that have failed in a row.
+  fails = 0;
   // Ability timers: alarm call, charge and the rest between charges.
   shout = 0;
   burst = 0;
   rest = 0;
+  // Running flat out after a player who has got ahead (see chaseTuning).
+  sprint = false;
+  // Whether it had to sprint for where it is going, for its patience.
+  distant = false;
+  // The wall it is climbing, the top it has climbed onto (none on the
+  // ground) and the one it climbed from, and how many ways up have failed.
+  climb?: Climb;
+  perch?: Box;
+  below?: Box;
+  tries = 0;
+  falling = 0;
   destination?: Point;
   cooldown = 0;
   noise?: Point;
@@ -158,6 +175,9 @@ export class Agent {
     if (state === this.state) return;
     this.age = 0;
     this.state = state;
+    this.gaze = 0;
+    this.distant = false;
+    if (state === "Search") this.ahead = this.yaw;
     if (state !== "Attack") this.target.windup = 0;
     if (state !== "Retreat" && state !== "Avoid" && state !== "Cower")
       this.threat = undefined;
@@ -176,13 +196,64 @@ import {
 } from "./crowd";
 import { patrolRoutes } from "./district";
 import { keepers, shopFolk } from "./interiors";
-import { Takedowns } from "./takedown";
+import { along, Takedowns } from "./takedown";
 import { SightGrid } from "./sightGrid";
 // Stealth training: where the player starts, in the foliage behind the first
 // guard, and the ticks the guards hold still when it opens.
 export const trainingStart = pt(0, -7.25);
+// A search on the spot, in ticks: the head turns to one side and the other,
+// then the body turns round and the head does the same behind. A longer
+// search goes round again. Radians from the way it first faced (`turn`), and
+// the head from the body (`gaze`).
+export const searchTicks = 300;
+const side = 1.13;
+const glances: [number, number][] = [
+  [0, 0],
+  [30, -side],
+  [55, -side],
+  [95, side],
+  [120, side],
+  [140, 0],
+  [175, 0],
+  [205, -side],
+  [225, -side],
+  [260, side],
+  [280, side],
+  [300, 0],
+];
+export function lookAbout(age: number) {
+  const round = Math.floor(age / searchTicks),
+    t = age - round * searchTicks;
+  const half: [number, number][] = [
+    [130, 0],
+    [175, Math.PI],
+  ];
+  return { turn: round * Math.PI + along(half, t), gaze: along(glances, t) };
+}
+// The city's guards after the player (the yard's patrol and a mission's
+// hostiles keep to the pace those were set for, and to the ground): they break into a sprint once this far behind and
+// ease off this close, in metres, at a speed just short of the player's run
+// (6 m/s). So running keeps the player ahead, but only getting out of sight,
+// hiding or climbing loses them. A climb takes longer than a walk to where
+// the player was last seen, so they keep at it for `climb` ticks, not `walk`,
+// and for `run` ticks when they have far to sprint.
+export const chaseTuning = {
+  from: 8,
+  to: 4,
+  speed: 5.6,
+  walk: 240,
+  run: 600,
+  climb: 900,
+};
 // The cosine of half the angle an agent sees across.
 export const sightCone = 0.48;
+// Ticks spent making for where the player was last known to be.
+const patience = (a: Agent) =>
+  a.perch || a.path.at(-1)?.climb
+    ? chaseTuning.climb
+    : a.distant
+      ? chaseTuning.run
+      : chaseTuning.walk;
 const firstGuardPause = 420,
   openingHold = 600;
 export class Patrol {
@@ -194,6 +265,7 @@ export class Patrol {
     new Agent("Elite", [pt(7, -11), pt(9, 5, 4), pt(10, 9, 4)]),
   ];
   nav = new Navigation();
+  scaling = new Scaling(this.nav);
   // Lines of sight through the city's solids, filed for speed.
   sight = new SightGrid();
   frame = 0;
@@ -373,7 +445,8 @@ export class Patrol {
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
-        (distance > 1.4 && Math.cos(facing(a.pos, p) - a.yaw) < sightCone))
+        (distance > 1.4 &&
+          Math.cos(facing(a.pos, p) - a.yaw - a.gaze) < sightCone))
     )
       return false;
     const origin = pt(a.pos.x, a.pos.z, a.pos.y + 1.52);
@@ -421,6 +494,8 @@ export class Patrol {
       a.retry = 0;
       return;
     }
+    if ((a.perch || goal.y >= scalingTuning.low) && this.clamber(a, goal))
+      return;
     // Near by in plain view it walks straight there.
     if (
       a.lod &&
@@ -433,15 +508,135 @@ export class Patrol {
       a.retry = 0;
       return;
     }
+    const path = this.way(a, goal);
+    if (!path) return;
+    a.destination = copy(goal);
+    a.path = path;
+    // A search that finds nothing looks through the whole city: each time
+    // one fails the next waits longer, up to eight seconds.
+    a.retry = path.length ? 0 : a.lod ? Math.min(480, 30 << a.fails) : 30;
+    a.fails = path.length ? 0 : Math.min(4, a.fails + 1);
+  }
+  // The way along the ground, or nothing while others are planning theirs.
+  private way(a: Agent, goal: Point) {
     if (a.lod && this.crowd) {
       if (this.crowd.budget <= 0) return;
       this.crowd.budget--;
     }
-    a.destination = copy(goal);
-    a.path = a.lod
+    return a.lod
       ? (this.crowd?.route(a.pos, goal) ?? this.nav.far(a.pos, goal))
       : this.nav.route(a.pos, goal, a.role === "Elite");
-    a.retry = a.path.length ? 0 : 30;
+  }
+  // Plans by way of the walls: after the player onto a building, about on
+  // top of it, and down again. False leaves it to the ground routes.
+  private clamber(a: Agent, goal: Point) {
+    if (!a.lawful) return false;
+    // The elite know the stairs to the yard's terrace.
+    if (
+      a.role === "Elite" &&
+      !a.perch &&
+      (a.pos.y > 0 || eastRoof(goal.x, goal.z))
+    )
+      return false;
+    const s = this.scaling,
+      chasing = a.state === "Pursue" || a.state === "Investigate",
+      // Fighting on a top, it keeps to it.
+      on = chasing
+        ? s.under(goal)
+        : a.group === "Engaged"
+          ? a.perch
+          : undefined;
+    if (on === a.perch) {
+      if (!on) return false;
+      a.destination = copy(goal);
+      a.path = s.across(on, a.pos, goal);
+      a.retry = a.path.length ? 0 : 30;
+      return true;
+    }
+    // Up onto the player's building, from the ground or from this top;
+    // otherwise down, onto a lower top beside this one or to the ground.
+    let up = true,
+      next = on,
+      spots: Spot[] = on ? s.spots(on, a.perch) : [];
+    if (!spots.length && a.perch) {
+      up = false;
+      for (next of [on, undefined, a.below]) {
+        spots = s.spots(a.perch, next);
+        if (spots.length) break;
+      }
+    }
+    if (!spots.length) return !!a.perch;
+    // It keeps to the wall it was making for.
+    const heading = a.path.at(-1)?.climb;
+    if (heading && heading.up === up && spots.includes(heading.spot)) {
+      a.destination = copy(goal);
+      return true;
+    }
+    const start = (q: Spot) => (up ? q.foot : q.land),
+      score = (q: Spot) =>
+        flat(a.pos, start(q)) +
+        0.6 * flat(q.land, goal) +
+        (this.agents.some((b) => {
+          const w = b !== a && (b.climb ?? b.path.at(-1)?.climb);
+          return w && flat(w.spot.foot, q.foot) < scalingTuning.apart;
+        })
+          ? 8
+          : 0);
+    const best = spots
+      .map((q) => ({ q, d: score(q) }))
+      .sort((m, n) => m.d - n.d);
+    // The nearest, or another one some way off when that could not be
+    // reached.
+    const spot = best[(a.tries * 5) % best.length].q,
+      at = start(spot);
+    const path = a.perch ? s.across(a.perch, a.pos, at) : this.way(a, at);
+    if (!path) return true;
+    const end = path.at(-1) ?? a.pos;
+    a.destination = copy(goal);
+    if (flat(end, at) > 1.6) {
+      a.path = [];
+      a.tries++;
+      a.retry = 30;
+      return true;
+    }
+    if (path.length && flat(end, at) < 0.05) path.pop();
+    path.push({ ...at, climb: { spot, up, on: next } });
+    a.path = path;
+    a.retry = 0;
+    return true;
+  }
+  // A tick on the wall, slower than the player climbs.
+  private scale(a: Agent) {
+    const c = a.climb!,
+      at = climb(
+        c,
+        a.role === "Elite" ? scalingTuning.elite : scalingTuning.slow,
+      );
+    a.yaw = Math.atan2(c.spot.x, c.spot.z);
+    a.pos = at ?? copy(c.up ? c.spot.land : c.spot.foot);
+    Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
+    if (at) return;
+    a.below = c.up ? a.perch : undefined;
+    a.perch = c.on;
+    a.climb = undefined;
+    a.traversing = "";
+    a.path = [];
+    a.destination = undefined;
+    a.tries = 0;
+    a.age = 0;
+  }
+  // Killed on the wall it drops to the foot of it, clear of the wall.
+  private tumble(a: Agent) {
+    const { spot: s } = a.climb!;
+    a.falling += 22 / 3600;
+    a.pos.y = Math.max(s.foot.y, a.pos.y - a.falling);
+    const out = { x: s.foot.x - s.x * 0.4, z: s.foot.z - s.z * 0.4 };
+    a.pos.x += (out.x - a.pos.x) * 0.08;
+    a.pos.z += (out.z - a.pos.z) * 0.08;
+    Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
+    if (a.pos.y > s.foot.y) return;
+    a.climb = undefined;
+    a.traversing = "";
   }
   private decide(a: Agent, p: Player) {
     const was = a.group;
@@ -603,21 +798,25 @@ export class Patrol {
         this.plan(a, a.last);
         break;
       case "Investigate":
-        if (dist(a.pos, a.last) < 1.25 || a.age > 240) {
-          a.ahead = a.yaw;
+        if (dist(a.pos, a.last) < 1.25 || a.age > patience(a)) {
           a.enter("Search");
         } else this.plan(a, a.last);
         break;
       case "Search":
-        // Looks to one side, then the other, over four seconds.
-        a.yaw = a.ahead + 1.2 * Math.sin((a.age / 240) * 2 * Math.PI);
-        if (a.age > 180 * (this.alarm ? alarmTuning.search : 1)) {
+        // Looks about meanwhile (see lookAbout and step).
+        if (a.age > searchTicks * (this.alarm ? alarmTuning.search : 1)) {
           a.enter("Return");
           // One of the law's who has lost the player keeps the peace again.
           if (a.lawful) {
+            const chased = a.hostile;
             a.hostile = false;
             a.wary = 0;
             a.alert = 0;
+            if (
+              chased &&
+              !this.agents.some((b) => b.lawful && b.hostile && b.target.hp)
+            )
+              this.combat.notify("You have lost the guards");
           }
         }
         break;
@@ -1014,10 +1213,22 @@ export class Patrol {
     const n = a.path[0];
     if (!n) return;
     const o = a.pos;
+    const behind = flat(o, a.last);
+    a.sprint =
+      a.hostile &&
+      a.lawful &&
+      (a.sprint
+        ? behind > chaseTuning.to &&
+          (a.state === "Pursue" || a.state === "Investigate")
+        : behind > chaseTuning.from && a.state === "Pursue");
+    if (a.sprint) a.distant = true;
     const step =
       ((a.group === "Routine"
         ? 1.65 * a.pace
-        : a.profile.speed * (a.burst ? 1.6 : 1)) /
+        : Math.max(
+            a.profile.speed * (a.burst ? 1.6 : 1),
+            a.sprint ? chaseTuning.speed : 0,
+          )) /
         60) *
       ticks;
     const length = Math.hypot(n.x - o.x, n.z - o.z);
@@ -1087,7 +1298,24 @@ export class Patrol {
     a.yaw = a.state === "Defend" ? facing(a.pos, a.last) : facing(o, n);
     a.pos = next;
     a.travelled += step;
-    if (fraction === 1) {
+    if (fraction === 1 && n.climb) {
+      // At the wall: up it, or over the edge, once nobody else is on it.
+      const { foot } = n.climb.spot;
+      a.pos = { x: n.x, y: n.y, z: n.z };
+      if (
+        !this.agents.some(
+          (b) =>
+            b !== a &&
+            b.climb &&
+            b.target.hp &&
+            flat(b.climb.spot.foot, foot) < scalingTuning.apart,
+        )
+      ) {
+        a.climb = begin(n.climb, a.pos);
+        a.traversing = "Climb";
+        a.path = [];
+      }
+    } else if (fraction === 1) {
       a.pos = { ...n, link: n.link === "Vault" ? undefined : n.link };
       a.path.shift();
       a.traversing = "";
@@ -1175,6 +1403,7 @@ export class Patrol {
     if (this.alarm) this.alarm--;
     if (this.lull) this.lull--;
     const dirty = this.nav.sync(this.combat.build.revision);
+    if (dirty) this.scaling.clear();
     this.sight.sync();
     if (this.frame % 18 === 0 && p.grounded && Math.hypot(p.vx, p.vz) > 3.1)
       this.hear(
@@ -1184,6 +1413,7 @@ export class Patrol {
       );
     this.crowd?.tick(p, this.combat.conditions.hour);
     for (const [i, a] of this.agents.entries()) {
+      if (!a.target.hp && a.climb) this.tumble(a);
       if (!a.target.hp || a.inside || this.takedowns.holds(a)) continue;
       if (a.target.flash === 7) a.injured = true;
       if (a.staggered) a.staggered--;
@@ -1198,12 +1428,21 @@ export class Patrol {
       if (a.burst) a.burst--;
       if (a.rest) a.rest--;
       if (a.spite) a.spite--;
+      if (a.climb) {
+        this.scale(a);
+        continue;
+      }
       if (dirty && !a.traversing) {
         a.path = [];
         a.destination = undefined;
       }
       if ((this.frame + i) % crowdTuning.decide[a.tier] === 0)
         this.decide(a, p);
+      if (a.state === "Search") {
+        const look = lookAbout(a.age);
+        a.yaw = a.ahead + look.turn;
+        a.gaze = look.gaze;
+      }
       if (a.target.windup && !--a.target.windup) {
         if (a.state === "Harass") this.shove(a);
         else this.strike(a, p, yaw);

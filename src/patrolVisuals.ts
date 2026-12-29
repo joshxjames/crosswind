@@ -12,7 +12,7 @@ import { box, type Box } from "./world";
 import { createCharacter } from "./character";
 import { outfits, townsfolk } from "./figure";
 import { Animator } from "./animator";
-import { AgentDriver } from "./characterMotion";
+import { AgentDriver, climber, gripHands } from "./characterMotion";
 import {
   index as boneIndex,
   makeRig,
@@ -114,7 +114,7 @@ const crowdDyes: (Dye | undefined)[] = [
 const crowdHeights = [0.94, 1, 1.05];
 // Bodies stay where they fall (src/takedown.ts). Seconds before one that
 // left no body, down before a checkpoint was restored, is cleared away.
-const linger = 2.6;
+const linger = 5;
 // How a populated city's people are drawn by distance from the camera, in
 // metres: the nearest `near` (within `close`) as full figures posed every
 // frame; up to `skinned` within `mid` as full figures posed every other
@@ -339,6 +339,9 @@ export function patrolVisuals(
           pending = 0;
           // Held in a takedown, the hands go to the player's arm.
           victimHands(rig, pose, a, current);
+          // On a wall, hands and feet go on its holds as the player's do.
+          const wall = alive && climber(a);
+          if (wall) gripHands(rig, pose, wall);
           figure.apply(pose);
           // Weapon hands close round their grips; the others hang loose.
           if ("grip" in figure)
@@ -490,7 +493,7 @@ export function patrolVisuals(
     for (const a of wanted) if (!bound.has(a) && !acquire(a)) waiting.push(a);
     for (const [a, s] of bound) {
       // A body lies outside its standing bounds, so never cull it by them.
-      const near = nearSet.has(a) || lying(a);
+      const near = nearSet.has(a) || !a.target.hp;
       s.update(
         seconds,
         fallen.get(a) ?? 0,
