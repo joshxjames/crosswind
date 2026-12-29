@@ -69,7 +69,7 @@ export const actions: Action[] = [
       "ControlLeft",
     ),
     // Not T: that is the Sheathe key.
-    spare: ["KeyC", "KeyO"],
+    spare: ["KeyC", "Digit9"],
   },
   act(
     "Movement",
@@ -102,7 +102,20 @@ export const actions: Action[] = [
       undefined,
       "KeyT",
     ),
-    spare: ["KeyO", "Backquote", "Mouse3"],
+    spare: ["Backquote", "Mouse3"],
+  },
+  {
+    // Up to hide the face, and down again (src/hood.ts).
+    ...act(
+      "Combat",
+      "play",
+      "hood",
+      "Pull the hood up or down",
+      "Hood",
+      undefined,
+      "KeyO",
+    ),
+    spare: ["Digit7", "Digit8", "Mouse4"],
   },
   // Black magic, taught by the witch (src/spells.ts). 5 and 6 are free in
   // every layout: the weapons stop at 4.
@@ -128,7 +141,7 @@ export const actions: Action[] = [
     "Gear and world",
     "play",
     "collect",
-    "Collect or open",
+    "Collect, open, pick a pocket, or mount a horse",
     "KeyG",
     "Collect",
   ),
@@ -226,6 +239,7 @@ export const roadmapLayout = (): Bindings => ({
   dive: "KeyX",
   walk: "KeyZ",
   reset: "KeyO",
+  hood: "Digit7",
 });
 // Right-hand modifiers count as the left ones.
 export const normalise = (code: string) =>

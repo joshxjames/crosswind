@@ -1,3 +1,5 @@
+import { createHood } from "./hoodVisual";
+import { createHorses, sitting } from "./horseVisuals";
 import { bodyPitch } from "./camera";
 import {
   Mesh,
@@ -543,8 +545,11 @@ export async function create(
   const hit = new PhysicsRaycastResult();
   const rig = ranger ? modelRig(ranger.model) : makeRig();
   const hero = ranger
-    ? createModelCharacter(scene, rig, ranger, { wear: ["hood"] })
+    ? createModelCharacter(scene, rig, ranger, { wear: ["hair"] })
     : { ...createCharacter(scene, rig, outfits.hero), grip() {} };
+  // The hood, about the shoulders until it is pulled up (src/hood.ts).
+  const hood =
+    ranger && "wear" in hero ? createHood(scene, hero, ranger) : undefined;
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding(),
@@ -556,6 +561,8 @@ export async function create(
   const bowForm = new BowForm();
   const twoHands = new TwoHands();
   atmosphere.cast(hero.mesh);
+  if (hood) atmosphere.cast(hood.mesh);
+  const renderHorses = createHorses(scene, (m) => atmosphere.cast(m));
   water.wade(hero.mesh);
   // The sheaths fitted to the hero's own body, and the sword's baldric laid
   // on it (src/holster.ts, src/baldric.ts).
@@ -1041,6 +1048,11 @@ export async function create(
         Math.max(0, mount.weight + (swing ? 1 : -1) * seconds * 8),
       );
       const m = mount.weight * mount.weight * (3 - 2 * mount.weight);
+      // Horses first, for the saddle the figure sits in.
+      renderHorses(combat.horses, v, seconds);
+      const horse = combat.horses?.mine,
+        saddle = horse && sitting(horse, combat.horses!.lift),
+        tilt = saddle ? saddle.tilt : mount.tilt * m;
       // In a blink the figure grows out of the core where it arrived.
       const figure = blinkFigure(blinkAge);
       const origin = {
@@ -1048,8 +1060,14 @@ export async function create(
         y: p.y + mount.y * m + blinkCore * (1 - figure.tall),
         z: p.z + mount.z * m,
       };
+      if (saddle) {
+        origin.x += Math.sin(p.facing) * saddle.ahead;
+        origin.y += saddle.y;
+        origin.z += Math.cos(p.facing) * saddle.ahead;
+      }
       hero.root.position.set(origin.x, origin.y, origin.z);
-      hero.root.rotation.set(mount.tilt * m, p.facing, 0);
+      hero.root.rotation.set(tilt, p.facing, 0);
+      hood?.update(combat.hood.pos);
       hero.root.scaling.set(figure.wide, figure.tall, figure.wide);
       // Hidden while it is a speck in a blink, and when the camera is
       // pressed up against the figure.
@@ -1093,12 +1111,15 @@ export async function create(
       // The left closes on the hilt with the right when both hold it.
       const both = fist ? twoHands.weight : 0;
       hero.grip(
-        Math.max(holding, 0.15, both, lighting ? 0.85 : 0),
-        fist ? 1 : Math.max(holding, 0.15, plucked),
+        Math.max(holding, 0.15, both, lighting || saddle ? 0.85 : 0),
+        fist ? 1 : Math.max(holding, 0.15, plucked, saddle ? 0.85 : 0),
       );
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
-        facing = euler(0, (p.facing * 180) / Math.PI),
+        facing = euler(
+          saddle ? (tilt * 180) / Math.PI : 0,
+          (p.facing * 180) / Math.PI,
+        ),
         turn = multiply(facing, solved.turn[index.RightHand]),
         palm = rotate(facing, solved.at[index.RightHand]),
         grip = rotate(turn, [0, -0.07, 0.02]);
@@ -1138,6 +1159,11 @@ export async function create(
           ...a.pos,
           ground: a.climb ? a.climb.spot.foot.y : a.pos.y,
           width: 0.95,
+        })),
+        ...(combat.horses?.list ?? []).map((h) => ({
+          ...h.pos,
+          ground: h.pos.y,
+          width: 2.1,
         })),
       ]);
       muzzle = renderCombat(p, combat, t, hand);

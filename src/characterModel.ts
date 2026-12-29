@@ -222,10 +222,15 @@ export function createModelCharacter(
   });
   const mesh = new Mesh("figure", scene);
   loaded.geometry.applyToMesh(mesh);
-  mesh.subMeshes = [];
-  for (const r of loaded.ranges)
-    if (r.group === "body" || look.wear?.includes(r.group))
-      new SubMesh(r.material, r.start, r.vertices, r.first, r.count, mesh);
+  // The optional pieces it shows, changed as it goes (the hero's hair goes
+  // under the hood).
+  const wear = (groups: string[]) => {
+    mesh.subMeshes = [];
+    for (const r of loaded.ranges)
+      if (r.group === "body" || groups.includes(r.group))
+        new SubMesh(r.material, r.start, r.vertices, r.first, r.count, mesh);
+  };
+  wear(look.wear ?? []);
   const multi = new MultiMaterial("figure", scene);
   multi.subMaterials = lookMaterials(loaded, look);
   mesh.material = multi;
@@ -248,6 +253,7 @@ export function createModelCharacter(
   return {
     root,
     mesh,
+    wear,
     // Attachment point that follows a joint, for gear and markers.
     socket(bone: BoneName, x = 0, y = 0, z = 0) {
       const node = new TransformNode(bone + " socket", scene);

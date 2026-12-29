@@ -1,3 +1,4 @@
+import { Horses } from "./horses";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
 import { Survey, districtSpawn, landmarks } from "./district";
@@ -511,6 +512,7 @@ async function launch() {
       arm(15, 0);
       // The busy city: crowds, the watch and roof sentries (src/crowd.ts).
       combat.patrol = new Patrol(combat, true).populate(districtSpawn);
+      combat.horses = new Horses(combat).populate(districtSpawn);
     }
     if (stealthStart) {
       p.x = trainingStart.x;
@@ -642,12 +644,16 @@ async function launch() {
     // The yard lends practice bombs; anywhere else takes back what is left.
     if (mode === "workshop") combat.pack.lend(ids.bomb, 3);
     else if (mode !== "range") combat.pack.settle();
+    combat.horses?.release(p);
+    combat.horses = undefined;
     combat.patrol =
       mode === "stealth"
         ? new Patrol(combat, false, true)
         : mode === "city"
           ? new Patrol(combat, true).populate(districtSpawn)
           : undefined;
+    if (mode === "city")
+      combat.horses = new Horses(combat).populate(districtSpawn);
     survey = new Survey();
   }
   function remember(done = !!vault.save.tutorial?.done) {
@@ -678,6 +684,7 @@ async function launch() {
     const goal = tutor.praise ? undefined : tutor.step.goal;
     if (goal) {
       const y = goal.y ?? 0;
+      combat.horses?.release(p);
       Object.assign(p, { x: goal.x, y, z: goal.z, vx: 0, vy: 0, vz: 0 });
       p.grounded = y < 0.05;
       p.tr = traversal();
@@ -1114,7 +1121,7 @@ async function launch() {
     }
     // E at a counter on Shop Row talks to whoever serves, and is not also
     // a climb (src/trade.ts). G is the challenges'.
-    if (code === "KeyE" && trade.use(p)) return;
+    if (code === "KeyE" && !combat.horses?.mine && trade.use(p)) return;
     if (code === "KeyQ") rig.shoulder *= -1;
     if (code === "KeyB") {
       if (tutor) return combat.notify("Finish or skip the tutorial first");
@@ -1152,6 +1159,7 @@ async function launch() {
         "Digit3",
         "Digit4",
         "Cast",
+        "Hood",
       ].includes(code)
     )
       taps.add(code);
@@ -1294,6 +1302,7 @@ async function launch() {
       day,
       weather: () => weather,
       teleport(at) {
+        combat.horses?.release(p);
         Object.assign(p, { ...at, vx: 0, vy: 0, vz: 0, grounded: false });
         p.tr = traversal();
         rig = new Rig();
@@ -1443,9 +1452,7 @@ async function launch() {
         !keys.size &&
         !combat.aiming &&
         !combat.pulling &&
-        !combat.patrol?.agents.some(
-          (a) => a.target.hp && a.group === "Engaged",
-        )
+        !combat.patrol?.agents.some((a) => a.target.hp && a.group === "Engaged")
           ? stillFor + interval
           : 0;
       if (stillFor > 600) {
@@ -1521,13 +1528,30 @@ async function launch() {
       // A takedown under way holds the player (src/takedown.ts), and so
       // does pulling an arrow out (src/combat.ts stepPluck).
       const held = combat.patrol?.takedowns;
-      move(
-        p,
-        combat.holdStill(held?.filter(input) ?? input),
-        yaw,
-        jump && !held?.busy && !combat.pluck,
-        view.ground,
-      );
+      // In the saddle the horse does the moving (src/horses.ts). A purse or
+      // a challenge at hand has the interact key first.
+      const horses = combat.horses,
+        use =
+          taps.has("KeyG") &&
+          !!horses &&
+          (horses.mounted ||
+            (!held?.busy &&
+              !deeds.prompt(p, tracker) &&
+              !combat.pockets.opening(combat.patrol!, p, yaw))),
+        riding = horses?.step(p, input, yaw, jump, use);
+      if (use && riding) {
+        input.delete("KeyG");
+        keys.delete("KeyG");
+        taps.delete("KeyG");
+      }
+      if (!riding)
+        move(
+          p,
+          combat.holdStill(held?.filter(input) ?? input),
+          yaw,
+          jump && !held?.busy && !combat.pluck && !combat.pockets.job,
+          view.ground,
+        );
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;
       ticks++;
@@ -1553,6 +1577,12 @@ async function launch() {
         keys.delete("KeyG");
       }
       combat.step(p, input, aimYaw, aimPitch, lastEye);
+      // Thefts that were seen are remembered.
+      if (combat.infamy) {
+        adjust(profile(), 0, combat.infamy);
+        combat.infamy = 0;
+        vault.commit();
+      }
       // Black magic: the witch's spells, cast with their key.
       magic.learn(known(profile()));
       magic.step({ p, combat });
@@ -1863,6 +1893,9 @@ async function launch() {
                   ? "#c58fb8"
                   : "#ffb44a",
         });
+      for (const h of combat.horses?.list ?? [])
+        if (!h.rider && h !== combat.horses!.mine)
+          blips.push({ x: h.pos.x, z: h.pos.z, colour: "#b98a5a" });
       const goal = tracker?.mission.objectives.find(
         (o, i) => o.on === "reach" && tracker!.live(i),
       );
@@ -1925,13 +1958,15 @@ async function launch() {
         (a) => a.target.hp && a.hostile && a.visible,
       );
       guide.textContent = [
-        spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight",
+        (spotted ? "Seen" : keymap.relabel(coverStatus(p)) || "Out of sight") +
+          (combat.hood.up ? ", hooded" : ""),
         patrol.alarm
           ? "Guards on alert " + Math.ceil(patrol.alarm / 60) + "s"
           : "",
         patrol.lure
           ? "Lure " + Math.ceil(patrol.lure / 60) + "s"
           : keymap.label("distract") + " Distract",
+        combat.hood.up ? "" : keymap.label("hood") + " Hood up",
         patrolStart || cityStart ? weather.label : "",
         patrolStart || cityStart ? skyLabel(sky(day.hour)) : "",
       ]
@@ -1979,10 +2014,23 @@ async function launch() {
       patrol && active && !build.active && !p.tr.carry && pack.root.hidden
         ? opportunity(patrol, p, yaw)
         : undefined;
+    // A purse in reach is offered beside it, or on its own.
+    const purse =
+        patrol && active && pack.root.hidden
+          ? combat.pockets.opening(patrol, p, yaw)?.prompt
+          : "",
+      saddle = combat.horses?.prompt(p, yaw);
     const ask = opening
-      ? promptText(keymap.label("takedown"), opening.label)
+      ? promptText(keymap.label("takedown"), opening.label) +
+        (purse ? "   /   " + keymap.relabel(purse) : "")
       : keymap.relabel(
-          fixture || (cityStart ? deeds.prompt(p, tracker) : "") || drop || "",
+          (combat.horses?.mine ? saddle || " " : "") ||
+            fixture ||
+            (cityStart ? deeds.prompt(p, tracker) : "") ||
+            purse ||
+            saddle ||
+            drop ||
+            "",
         );
     prompt.classList.toggle("takedown", !!opening);
     prompt.hidden = !active || !ask || !pack.root.hidden;

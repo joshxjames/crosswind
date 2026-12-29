@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1357900,
-      "sha256": "5e39c992ab19319d941baede4ce1bf1543c15f39c747fa8dc4cb7be17787b7cc",
+      "bytes": 1432136,
+      "sha256": "cbb7cd28251caeffdc0a3f460304f2cb408383b24909b6acd458a3eb33e2d447",
       "collision": null,
       "materials": [
         "vertex"
@@ -820,7 +820,17 @@
         "pluckLow",
         "pluckMid",
         "pluckHigh",
-        "cast"
+        "cast",
+        "hoodUp",
+        "pickpocket",
+        "ride",
+        "rideTrot",
+        "rideGallop",
+        "mountLeft",
+        "mountRight",
+        "dismountLeft",
+        "dismountRight",
+        "thrown"
       ],
       "skeleton": "crosswind-humanoid-17",
       "licence": "Original work made for Crosswind. No third-party content.",

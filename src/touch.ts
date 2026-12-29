@@ -52,6 +52,7 @@ const top: Button[] = [
   { id: "map", token: "KeyM", text: "Map" },
   { id: "pack", token: "KeyI", text: "Pack" },
   { id: "sheathe", token: "Sheathe", text: "Sheathe" },
+  { id: "hood", token: "Hood", text: "Hood" },
   { id: "heal", token: "KeyY", text: "Heal" },
   { id: "build", token: "KeyZ", text: "Build" },
 ];

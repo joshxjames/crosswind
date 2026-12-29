@@ -1,3 +1,5 @@
+import { sitting } from "./horseVisuals";
+import { seat } from "./horses";
 import {
   Mesh,
   SubMesh,
@@ -328,7 +330,15 @@ export function patrolVisuals(
         // A takedown leaves its body lying where it fell.
         root.setEnabled(alive || fallen < linger || lying(a));
         root.position.set(a.pos.x, a.pos.y, a.pos.z);
-        root.rotation.y = a.yaw;
+        root.rotation.set(0, a.yaw, 0);
+        if (a.mount) {
+          // In the saddle, going with the horse.
+          const s = sitting(a.mount);
+          root.position.x += Math.sin(a.yaw) * s.ahead;
+          root.position.y += s.y;
+          root.position.z += Math.cos(a.yaw) * s.ahead;
+          root.rotation.x = s.tilt;
+        }
         // The bind-pose bounds do not follow rolls and dives, so near
         // figures are always drawn; further out they are culled by them.
         figure.mesh.alwaysSelectAsActiveMesh = near;
@@ -646,7 +656,7 @@ function standIns(
         m[o + 10] = c;
         m[o + 11] = 0;
         m[o + 12] = a.pos.x;
-        m[o + 13] = a.pos.y;
+        m[o + 13] = a.pos.y + (a.mount ? seat : 0);
         m[o + 14] = a.pos.z;
         m[o + 15] = 1;
       }

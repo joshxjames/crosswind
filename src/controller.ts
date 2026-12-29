@@ -104,6 +104,9 @@ function blocked(p: Player, y: number, h = p.height) {
     return span && y > span.low + 0.00001 && y < span.high - 0.00001;
   });
 }
+// Whether someone could stand at a point, clear of everything solid.
+export const clearAt = (at: Point, height = 1.81) =>
+  !blocked({ ...at, height } as Player, at.y);
 function slide(p: Player, axis: "x" | "z", amount: number) {
   const old = p[axis];
   p[axis] += amount;

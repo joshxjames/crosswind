@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Combat } from "../../src/combat";
-import { chaseTuning, Patrol } from "../../src/patrol";
+import { chaseTuning, Patrol, type Agent } from "../../src/patrol";
 import { spawn, type Player, type Point } from "../../src/controller";
 import { districtSpawn, installCity } from "../../src/district";
 import { installSites } from "../../src/inventory";
@@ -233,4 +233,66 @@ it("loses the player in the shrubs once out of sight, but not in plain view", ()
     expect(caught).toBe(seen);
     if (!seen) expect(a.hostile).toBe(false);
   }
+});
+
+it("stands at the edge of a roof above the player rather than running there", () => {
+  const { patrol, a, p, set, after, run } = chase(),
+    // How far it says it has gone against how far it went, second by second.
+    onTheSpot = (b: Agent) => {
+      let from = { ...b.pos },
+        walked = b.travelled,
+        most = 0,
+        idle = 0;
+      run(1200, () => {
+        if (patrol.frame % 60) return false;
+        const net = flat(b.pos, from);
+        if (b.travelled - walked > 1 && net < 0.2 && !b.climb) idle++;
+        most = Math.max(most, idle);
+        from = { ...b.pos };
+        walked = b.travelled;
+        return false;
+      });
+      return most;
+    };
+  // A guard that has climbed up, the player gone where it cannot follow.
+  const [b] = roofs(patrol, 4);
+  set({ x: b.x, y: top(b), z: b.z });
+  after(patrol.scaling.spots(b)[0].foot);
+  run(2400, () => a.perch === b);
+  expect(onTheSpot(a)).toBeLessThan(2);
+  // A sentry kept to its roof, the player in the street below.
+  const sentry = patrol.recruit("Guard", [
+    { x: b.x - 1, y: top(b), z: b.z },
+    { x: b.x + 1, y: top(b), z: b.z },
+  ]);
+  sentry.roof = {
+    x0: b.x - 1.5,
+    x1: b.x + 1.5,
+    z0: b.z - 1.5,
+    z1: b.z + 1.5,
+    y: top(b),
+    streets: 9,
+  };
+  sentry.lawful = sentry.hostile = true;
+  set(patrol.scaling.spots(b)[0].foot);
+  sentry.last = { x: p.x, y: p.y, z: p.z };
+  sentry.alert = 1;
+  sentry.enter("Pursue");
+  let faced = 0;
+  run(120, () => {
+    sentry.lost = 0;
+    sentry.last = { x: p.x, y: p.y, z: p.z };
+    faced = Math.cos(
+      sentry.yaw - Math.atan2(p.x - sentry.pos.x, p.z - sentry.pos.z),
+    );
+    return false;
+  });
+  expect(sentry.state).toBe("Pursue");
+  expect(faced).toBeGreaterThan(0.99);
+  const still = sentry.travelled;
+  run(60, () => {
+    sentry.lost = 0;
+    return false;
+  });
+  expect(sentry.travelled - still).toBeLessThan(0.05);
 });

@@ -3,6 +3,8 @@ import { spellTuning } from "./spells";
 import type { Combat } from "./combat";
 import { bombTuning, fuseTip, inHand, palmBall } from "./bombThrow";
 import { pluckTuning } from "./stuckArrows";
+import { pocketTuning } from "./pickpocket";
+import { riderMotion, playerRide, thrownTicks } from "./horses";
 import { radius, type Player } from "./controller";
 import type { Agent } from "./patrol";
 import {
@@ -69,6 +71,14 @@ export class PlayerDriver {
     // A takedown under way plays its own clip (src/takedown.ts).
     const paired = c.patrol?.takedowns.playerMotion();
     if (paired) return { ...paired, pitch };
+    const ridden = playerRide(c.horses);
+    if (ridden) {
+      if (c.hood.moving && ridden.state.startsWith("Ride")) {
+        ridden.upper = "hoodUp";
+        ridden.scrub = c.hood.pos;
+      }
+      return { ...ridden, pitch };
+    }
     const lateral = p.vx * Math.cos(p.facing) - p.vz * Math.sin(p.facing);
     const forward = p.vx * Math.sin(p.facing) + p.vz * Math.cos(p.facing);
     const m: Motion = {
@@ -108,6 +118,12 @@ export class PlayerDriver {
       m.upper = "pluck" + band[0].toUpperCase() + band.slice(1);
       m.scrub = Math.min(1, c.pluck.tick / pluckTuning.ticks);
       m.legs = 1;
+    } else if (c.pockets.job) {
+      m.upper = "pickpocket";
+      m.scrub = c.pockets.job.tick / pocketTuning.ticks;
+    } else if (c.hood.moving) {
+      m.upper = "hoodUp";
+      m.scrub = c.hood.pos;
     } else if (c.lob || c.lit) {
       // A bomb lit at the chest, then held drawn back, then the throw
       // (src/moves/bomb.ts). Standing, the throw steps and turns the hips;
@@ -223,6 +239,9 @@ export class AgentDriver {
     // Held in a takedown, or lying where one left it (src/takedown.ts).
     const paired = victimMotion(a);
     if (paired) return paired;
+    if (a.mount && t.hp) return riderMotion(a.mount);
+    if (a.thrown && t.hp)
+      return { state: "Thrown", speed: 0, step: 1 - a.thrown / thrownTicks };
     if (a.climb) {
       const { move, phase } = a.climb;
       return move

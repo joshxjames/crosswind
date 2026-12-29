@@ -130,6 +130,8 @@ export function opportunity(patrol: Patrol, p: Player, yaw: number) {
     if (!kind) continue;
     // Townsfolk are not pulled off ledges.
     if (kind === "Ledge" && a.role === "Civilian") continue;
+    // Nor is anyone taken down out of the saddle.
+    if (a.mount || a.thrown) continue;
     const from = {
       x: p.x,
       z: p.z,

@@ -13,6 +13,9 @@ import { takedown } from "./takedown";
 import { bomb } from "./bomb";
 import { pluck } from "./pluck";
 import { spell } from "./spell";
+import { hood } from "./hood";
+import { pickpocket } from "./pickpocket";
+import { riding } from "./riding";
 
 export const moves: { [name: string]: Source } = {
   ...sword,
@@ -27,4 +30,7 @@ export const moves: { [name: string]: Source } = {
   ...bomb,
   ...pluck,
   ...spell,
+  ...hood,
+  ...pickpocket,
+  ...riding,
 };

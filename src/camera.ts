@@ -143,6 +143,8 @@ export class Rig {
   offset = 0.45;
   restingOffset = 0.45;
   field = 65;
+  // How far into the saddle the player is: the view rises and draws back.
+  riding = 0;
   lag = { x: 0, y: 0, z: 0 };
   // Camera shake from blasts: a sharp kick that dies away. `jolt` is the
   // turn it adds to the view this frame, in radians.
@@ -185,20 +187,32 @@ export class Rig {
     // it anyway, do not leave it pressed against the back of the head.
     const room = roomAt(p),
       reach = room ? Math.min(this.distance, indoorDistance) : this.distance;
+    this.riding += (+(p.tr.action === "Ride") - this.riding) * blend * 0.3;
+    const galloping = p.state === "Ride" && Math.hypot(p.vx, p.vz) > 10 ? 1 : 0;
     this.zoom +=
-      ((aim ? 2.45 : reach + (p.state === "Sprint" && !room ? 0.65 : 0)) -
+      ((aim
+        ? 2.45
+        : reach +
+          (p.state === "Sprint" && !room ? 0.65 : 0) +
+          (room ? 0 : this.riding * 1.5 + galloping * 0.6)) -
         this.zoom) *
       blend;
     this.offset +=
       (this.shoulder * (aim ? 0.75 : this.restingOffset) - this.offset) * blend;
     this.field +=
-      (fov + (aim ? -18 : p.state === "Sprint" ? 6 : 0) - this.field) * blend;
+      (fov +
+        (aim ? -18 : p.state === "Sprint" ? 6 : galloping * 9) -
+        this.field) *
+      blend;
     this.lag.x += (-p.vx * 0.04 - this.lag.x) * blend;
     this.lag.z += (-p.vz * 0.04 - this.lag.z) * blend;
     this.lag.y +=
       (Math.max(-0.35, Math.min(0.35, -p.vy * 0.04)) - this.lag.y) * blend;
     const bob = this.quake(seconds),
-      eye = camera(p, yaw, pitch, this.zoom, this.offset, this.lag);
+      eye = camera(p, yaw, pitch, this.zoom, this.offset, {
+        ...this.lag,
+        y: this.lag.y + this.riding * 0.75,
+      });
     eye.y += bob;
     return eye;
   }

@@ -131,6 +131,10 @@ export class Agent {
   carry = "";
   look = -1;
   inside = false;
+  // The horse it rides, and ticks left on the ground after being pulled
+  // off it (src/horses.ts).
+  mount?: import("./horses").Horse;
+  thrown = 0;
   get profile() {
     return roles[this.role];
   }
@@ -422,6 +426,43 @@ export class Patrol {
       )
         b.noise = copy(victim.pos);
   }
+  // Those who keep the law and would see the player rob `victim`.
+  witnesses(victim: Agent, p: Player) {
+    return this.agents.filter(
+      (b) =>
+        b !== victim &&
+        b.role !== "Civilian" &&
+        b.target.hp > 0 &&
+        !b.inside &&
+        dist(b.pos, p) < 40 &&
+        this.canSee(b, p),
+    );
+  }
+  // A theft that was seen, or that its victim knows who to blame for.
+  theft(victim: Agent, p: Player, known: boolean) {
+    const near = watchTuning.rally * this.combat.conditions.hearing;
+    this.provoke(
+      p,
+      this.agents.filter(
+        (b) =>
+          b.lawful &&
+          !b.hostile &&
+          b.target.hp > 0 &&
+          !b.inside &&
+          ((b === victim && known) ||
+            (known && dist(b.pos, victim.pos) < near) ||
+            this.canSee(b, p)),
+      ),
+    );
+    if (victim.role === "Civilian" && known && !victim.mount) {
+      victim.threat = copy(p);
+      victim.enter("Retreat");
+    }
+  }
+  // Someone calls out, and the player reads it if near enough.
+  cry(a: Agent, p: Player, line: string) {
+    this.bark(a, p, [line], 0.7);
+  }
   // `footfall` is only someone running, which is no business of the law's.
   hear(source: Point, radius: number, footfall = false) {
     const range = radius * this.combat.conditions.hearing;
@@ -441,11 +482,13 @@ export class Patrol {
       viewOf(a) *
       this.combat.conditions.sight *
       this.keen(a) *
+      // A hood hides the face from anyone not already after the player.
+      (a.group === "Engaged" ? 1 : this.combat.hood.sight) *
       (this.magic?.sight(p) ?? 1);
     if (
       cone &&
       (distance > view * (p.height < 0.8 ? 0.4 : p.height < 1.5 ? 0.62 : 1) ||
-        (distance > 1.4 &&
+        (distance > this.sense(a, p) &&
           Math.cos(facing(a.pos, p) - a.yaw - a.gaze) < sightCone))
     )
       return false;
@@ -459,6 +502,16 @@ export class Patrol {
       (aim.y - origin.y) / length,
     );
     return !this.look(origin, d, length, a.target.body).body;
+  }
+  // Someone right behind it is felt there, but not by people at peace with
+  // the player going about their day: a guard one creeping up, or
+  // townsfolk one with no weapon out.
+  private sense(a: Agent, p: Player) {
+    return !a.hostile &&
+      a.group === "Routine" &&
+      (p.height < 1.5 || (a.role === "Civilian" && !this.combat.armed))
+      ? 0
+      : 1.4;
   }
   // What a line from an agent's eyes runs into first: the same as
   // Combat.cast, faster.
@@ -1232,6 +1285,21 @@ export class Patrol {
         60) *
       ticks;
     const length = Math.hypot(n.x - o.x, n.z - o.z);
+    // Already there, as at the edge of a roof above the player: it stands,
+    // facing them, rather than running on the spot. Off a stair or a vault
+    // it still has that to finish, below.
+    if (
+      length < 0.03 &&
+      Math.abs(n.y - o.y) < 0.03 &&
+      !n.climb &&
+      !n.link &&
+      !a.traversing
+    ) {
+      a.path.shift();
+      a.sprint = false;
+      if (a.hostile && flat(o, a.last) > 0.1) a.yaw = facing(o, a.last);
+      return;
+    }
     const fraction = Math.min(1, step / Math.max(0.0001, length));
     const next: Node = {
       x: o.x + (n.x - o.x) * fraction,
@@ -1324,6 +1392,7 @@ export class Patrol {
   }
   // Someone in the way of a step from `o` to `next`: closer to it after.
   private blocking(a: Agent, o: Point, next: Point) {
+    if (this.combat.horses?.blocking(o, next)) return true;
     for (const list of this.crowd ? this.crowd.around(next) : [this.agents])
       for (const b of list)
         if (
@@ -1415,6 +1484,12 @@ export class Patrol {
     for (const [i, a] of this.agents.entries()) {
       if (!a.target.hp && a.climb) this.tumble(a);
       if (!a.target.hp || a.inside || this.takedowns.holds(a)) continue;
+      // In the saddle its horse carries it (src/horses.ts).
+      if (a.mount) continue;
+      if (a.thrown) {
+        a.thrown--;
+        continue;
+      }
       if (a.target.flash === 7) a.injured = true;
       if (a.staggered) a.staggered--;
       if (a.target.stun) {

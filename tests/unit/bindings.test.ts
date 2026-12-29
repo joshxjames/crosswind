@@ -25,7 +25,8 @@ it("maps the default keys to the tokens gameplay reads", () => {
   expect(tokens(map, "Mouse0")).toEqual(["Fire"]);
   expect(tokens(map, "Mouse2")).toEqual(["Aim"]);
   expect(tokens(map, "ShiftRight")).toEqual(["ShiftLeft"]);
-  expect(tokens(map, "KeyO")).toEqual([]);
+  expect(tokens(map, "KeyO")).toEqual(["Hood"]);
+  expect(tokens(map, "Digit9")).toEqual([]);
   // Walk is bound, so the controller's walk key is reachable.
   expect(tokens(map, "KeyX")).toEqual(["KeyX"]);
   expect(normalise("ControlRight")).toBe("ControlLeft");
@@ -50,20 +51,20 @@ it("lets build mode take over its own keys and no others", () => {
   expect(map.tokens("KeyU", true)).toEqual([{ token: "KeyU", build: false }]);
 });
 it("follows a rebinding and frees the old key", () => {
-  const map = new Keymap({ ...defaults(), jump: "KeyO", attack: "Numpad5" });
-  expect(tokens(map, "KeyO")).toEqual(["Space"]);
+  const map = new Keymap({ ...defaults(), jump: "Digit9", attack: "Numpad5" });
+  expect(tokens(map, "Digit9")).toEqual(["Space"]);
   expect(tokens(map, "Space")).toEqual([]);
   expect(tokens(map, "Numpad5")).toEqual(["Fire"]);
   expect(tokens(map, "Mouse0")).toEqual([]);
-  expect(map.label("jump")).toBe("O");
+  expect(map.label("jump")).toBe("9");
   // A weapon moved to a letter does not pick a piece in build mode.
-  const armed = new Keymap({ ...defaults(), weapon1: "KeyO" });
+  const armed = new Keymap({ ...defaults(), weapon1: "KeyO", hood: "Digit9" });
   expect(armed.tokens("KeyO", true)).toEqual([
     { token: "Digit1", build: false },
   ]);
   // Releasing a key releases every token it could have pressed.
   expect(new Keymap().held("KeyQ").sort()).toEqual(["KeyQ", "KeyQ"]);
-  expect(map.held("KeyO")).toEqual(["Space"]);
+  expect(map.held("Digit9")).toEqual(["Space"]);
 });
 it("allows a shared key and reports it", () => {
   const map = new Keymap({ ...defaults(), collect: "KeyE" });
@@ -118,7 +119,7 @@ it("binds diving prone to Ctrl, and finds it a free key in older saves", () => {
   ]);
   const crowded = sanitise({ ...old, dive: "ControlLeft" });
   // T is the Sheathe key, so the next spare.
-  expect(crowded.prone).toBe("KeyO");
+  expect(crowded.prone).toBe("Digit9");
   // A stored binding always wins over the spare logic.
   expect(sanitise({ ...defaults(), dive: "ControlLeft" }).prone).toBe(
     "ControlLeft",

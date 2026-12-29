@@ -114,6 +114,15 @@ const table: { [state: string]: string } = {
   Tread: "tread",
   Defeat: "defeat",
   Fallen: "guardDeath",
+  // On horseback, and getting there (src/horses.ts).
+  Ride: "ride",
+  RideTrot: "rideTrot",
+  RideGallop: "rideGallop",
+  MountLeft: "mountLeft",
+  MountRight: "mountRight",
+  DismountLeft: "dismountLeft",
+  DismountRight: "dismountRight",
+  Thrown: "thrown",
   // Paired takedowns (src/takedown.ts) name their clips as their states.
   ...pairedStates,
 };

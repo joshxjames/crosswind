@@ -302,6 +302,36 @@ export const recipes: { [name: string]: Recipe } = {
     layers: [noise(1300, 500, 0.22, 0.8, "bandpass", 1, { attack: 0.01 })],
     reach: 30,
   },
+  // A shod hoof on the cobbles: a hollow knock with a ring of iron.
+  hoof: {
+    layers: [
+      noise(1500, 620, 0.05, 1, "bandpass", 3, { vary: 0.12 }),
+      tone("sine", 260, 130, 0.07, 0.4, { vary: 0.1 }),
+      tone("triangle", 1900, 1700, 0.04, 0.05),
+    ],
+    reach: 45,
+  },
+  // A blown breath through the nose.
+  snort: {
+    layers: [
+      noise(620, 300, 0.32, 0.9, "bandpass", 1.4, { attack: 0.03 }),
+      tone("sawtooth", 62, 48, 0.28, 0.12, { attack: 0.03 }),
+    ],
+    reach: 26,
+    gap: 0.6,
+  },
+  // A whinny, high and falling in shakes.
+  neigh: {
+    layers: [
+      tone("sawtooth", 1050, 760, 0.2, 0.13, { attack: 0.04 }),
+      tone("sawtooth", 980, 640, 0.2, 0.13, { attack: 0.03, delay: 0.16 }),
+      tone("sawtooth", 860, 520, 0.22, 0.12, { attack: 0.03, delay: 0.32 }),
+      tone("sawtooth", 700, 380, 0.34, 0.1, { attack: 0.03, delay: 0.5 }),
+      noise(1800, 900, 0.7, 0.25, "bandpass", 1.5, { attack: 0.05 }),
+    ],
+    reach: 60,
+    gap: 1.2,
+  },
   jump: {
     layers: [noise(500, 1400, 0.12, 0.9, "bandpass", 1.5, { attack: 0.02 })],
   },

@@ -307,6 +307,8 @@ export function intersect(a: Point, d: Point, b: Box) {
 }
 import { Builder } from "./building";
 import { Sling, carried as putAway, slingTuning } from "./sling";
+import { Hood } from "./hood";
+import { Pockets } from "./pickpocket";
 import { onMover } from "./rides";
 // Putting a drawn weapon away by itself: after `idle` ticks unused with
 // nobody engaging the player, or `sprint` ticks into a sprint. Engaging
@@ -432,6 +434,13 @@ export class Combat {
   // (src/sling.ts). The weapon must be back in hand before the string can
   // be drawn or the blade swung.
   sling = new Sling();
+  // The hood, down until it is pulled up (src/hood.ts), the hand in someone's
+  // purse (src/pickpocket.ts) and the city's horses (src/horses.ts).
+  hood = new Hood();
+  pockets = new Pockets();
+  horses?: import("./horses").Horses;
+  // Infamy earned since it was last taken into the profile (src/main.ts).
+  infamy = 0;
   // A blow pressed with the blade sheathed, waiting for it to be drawn,
   // and ticks it waits; a guard pressed the same way, and the ticks a
   // guard so waited for stays up once the blade is out.
@@ -1252,7 +1261,9 @@ export class Combat {
   }
   // Movement keys held while pulling an arrow: none but the crouch.
   holdStill(keys: Set<string>) {
-    return this.pluck ? new Set([...keys].filter((k) => k === "KeyC")) : keys;
+    return this.pluck
+      ? new Set([...keys].filter((k) => k === "KeyC"))
+      : this.pockets.hold(keys);
   }
   // The bomb key takes a bomb in the hand and lights it: the match goes
   // to the fuse, and once it catches (bombTuning.catchTick) it is drawn
@@ -1619,7 +1630,7 @@ export class Combat {
     // A lit bomb in the hand, or the throw of one, leaves no hand free to
     // strike, guard or draw a bow.
     const pressed = keys;
-    if (this.pluck)
+    if (this.pluck || this.pockets.job)
       keys = new Set(
         [...keys].filter(
           (k) => !busyPluck.includes(k) && !k.startsWith("Digit"),
@@ -1681,6 +1692,13 @@ export class Combat {
       !p.tr.action &&
       !p.tr.swim &&
       !p.tr.carry;
+    // The hood goes up or down with the hands free, or in the saddle.
+    if (tap("Hood") && (free || this.horses?.mounted) && !this.hood.moving) {
+      this.hood.toggle();
+      this.cue("scuff", p);
+    }
+    this.hood.step();
+    if (this.patrol) this.pockets.step(this, p, free);
     if (this.patrol && !this.build.active && !p.tr.carry && tap("KeyJ")) {
       takedown(this.patrol, p, yaw);
       // A takedown with a blade has it in hand from the start, ringing out
@@ -1705,7 +1723,15 @@ export class Combat {
       this.pluck = undefined;
     } else {
       this.land(p, yaw);
-      if (tap("KeyG")) {
+      if (
+        tap("KeyG") &&
+        this.patrol &&
+        !this.lit &&
+        !this.lob &&
+        this.pockets.start(this.patrol, p, yaw)
+      ) {
+        this.swing = this.guard = 0;
+      } else if (tap("KeyG")) {
         const result = this.pack.collect(p);
         if (result.slot !== undefined) this.equip(result.slot);
         for (const g of result.gained ?? [])

@@ -19,7 +19,7 @@ Choose Patrol district. The goal is to defeat four hostiles. You start with the 
 | Red    | Melee    | Pursues quickly and strikes at close range                                            |
 | Blue   | Archer   | Draws a bow and looses arrows from a distance, and tries to back away when approached |
 | Purple | Elite    | Uses the low hurdles and east staircase to reach the roof                             |
-| Murrey | Watchman | City watch. Not hostile until you commit a crime; bullies townsfolk              |
+| Murrey | Watchman | City watch. Not hostile until you commit a crime; bullies townsfolk                   |
 
 The upper-left display shows the nearest hostile's state and alert level. A gold diamond means the character has become alert. A gold chest flash warns of an imminent strike. Press F to roll, or guard with right mouse while holding a melee weapon. Guards can be parried. Break line of sight to avoid arrows: the archer's draw takes most of a second, and a gold bar over its head shows it.
 
@@ -107,6 +107,25 @@ Head straight through Spice Market, under the bridge and into Exchange Hall. Ret
 ### The city watch
 
 Watchmen in murrey tabards and kettle helms keep the city: a pair walks the Spice Market lanes and one does the rounds of Bell Court, and two more keep the start line in Patrol district. They leave you alone, but every half minute or so one picks on a townsperson nearby, walks up and shoves or cuffs them a few times. The townsperson cowers, staggers, loses a little health (never below about half) and may be knocked down, then runs off. Townsfolk step out of the watch's way. Guards in the city (the watch, the roof sentries and the market patrol) attack only over a crime. Strike a guard and it fights back, with every guard who sees you do it; others within about fourteen metres come to look. Hurt a townsperson and every guard within about fourteen metres, or who sees you, attacks. Running about, trespassing on roofs or a guard killed unseen brings no attack. The townsperson a watchman was bullying runs when it turns on you. Harming or killing watchmen does not count as harming civilians, nor towards defeating hostiles, and a watchman who loses you goes back to keeping the peace. A weapon drawn and in hand (not holstered, and not fists) draws their attention within about twelve metres in view: they turn to watch, shout a warning such as "Put that away!", and come over to stand off a few metres away, but do not attack for it. Put it away (T) and they settle back to their rounds after a few seconds. Patrol guards also notice a drawn weapon in view about one and a half times as fast as a holstered one, in Patrol district, the city and Stealth training, and townsfolk back away from one within seven metres instead of four.
+
+### Pickpocketing
+
+Stand close behind someone who is not looking your way, at a walk or slower, and the prompt reads Pick pocket. Press G, the collect key: a hand goes to their belt and comes back with silver, and sometimes a few arrows or a bandage. Each person can be robbed once. The mark may keep walking and you can follow while the hand is out, but if they get away from you or turn round first you get nothing. Crouched, you are never felt. Standing, they miss the purse a couple of seconds later and cry thief if you are still nearby in view. The prompt adds (watched) when someone else would see it. Guards who see a theft attack, and being seen adds infamy.
+
+### Horses
+
+Horses stand tied about the city with their owners beside them, and a few are ridden round the main roads. Brown dots on the minimap mark the ones with nobody up.
+
+- Stand at a horse's side, face it and press G to mount. On a ridden one this pulls the rider off. They are not hurt, and run once they are up.
+- Taking someone's horse is theft. An owner or guard who sees it raises the alarm, as with any crime, and it adds infamy. Unseen, nothing happens. After that the horse is yours to leave and take again.
+- W, A, S and D ride where the camera points. It trots by default, canters with the run on, gallops while Shift is held and walks with X. The gallop tires you: when the stamina bar is empty it drops to a canter until you have some back.
+- Space jumps, at a trot or faster.
+- G reins it in and gets you down. You need clear ground on one side.
+- People ahead are pushed aside, guards stagger from a horse at speed, and walls and other horses stop it. You cannot use weapons from the saddle.
+
+### The hood
+
+Your hood starts down. O pulls it up or puts it down, on foot with your hands free or on horseback. With it up, guards and townsfolk who are not already after you see you from three quarters of the usual distance. The stealth hints show the key while you are hiding with it down.
 
 ## Stealth training
 
@@ -244,7 +263,7 @@ Sound starts with the first click or key press, because browsers do not allow it
 
 # The screen during play
 
-- Top right: the minimap. The way the camera looks is up, and N marks north. Grey blocks are buildings, brown blocks are your own structures. Orange dots are enemies and range bots, red dots are enemies that have seen you, pale dots are civilians, mauve dots are the city watch while it is at peace with you, blue dots are supplies. A gold diamond is the live mission waypoint and stays on the rim when it is out of range. The map covers 38 metres around you.
+- Top right: the minimap. The way the camera looks is up, and N marks north. Grey blocks are buildings, brown blocks are your own structures. Orange dots are enemies and range bots, red dots are enemies that have seen you, pale dots are civilians, brown dots are horses, mauve dots are the city watch while it is at peace with you, blue dots are supplies. A gold diamond is the live mission waypoint and stays on the rim when it is out of range. The map covers 38 metres around you.
 - Below it: the mission tracker, when a mission is running, or the tutorial's instruction.
 - Bottom centre: the controls bar, the list of keys, shows only while Tab (the Show controls key) is held, and hides again when it is let go. For the first minute of play, and all through the tutorial, a faint line there reads Hold Tab for controls. Prompts, notices and the build mode panel show as before.
 - Top centre: notices. Up to four stack, each for about two and a half seconds.
@@ -264,7 +283,7 @@ The Controls tab lists every action. Click the key beside one and press the key 
 - Roadmap layout is the scheme from the project specification: Ctrl crouch, C dive prone, Alt roll, E for both interact and pick up, F takedown, Q build mode, R rotate, Tab field pack and V camera shoulder. Dive moves to X, walk to Z and restart to O. The specification's reload on R has gone with the guns.
 - Hold to show the controls bar is Tab by default. Tab does not move the focus while playing. The Roadmap layout keeps Tab for the field pack and moves the controls bar to the backquote key; a saved set of keys from before the controls bar existed that already uses Tab gets backquote, or backslash.
 - Escape, F3, the function keys, the number keys in build mode and the arrow keys in build mode are fixed. Mouse look and the wheel are fixed.
-- By default Ctrl is the Dive prone key, which is also a crouch key whenever you are too slow to dive. Bind Dive prone to another key and Ctrl goes back to being a plain second crouch key, sliding when tapped at a sprint, as long as no action uses it. A saved set of keys from before Dive prone existed gives it Ctrl, or, if one of your actions already uses Ctrl, the first of C, T and O that is free.
+- By default Ctrl is the Dive prone key, which is also a crouch key whenever you are too slow to dive. Bind Dive prone to another key and Ctrl goes back to being a plain second crouch key, sliding when tapped at a sprint, as long as no action uses it. A saved set of keys from before Dive prone existed gives it Ctrl, or, if one of your actions already uses Ctrl, the first of C and 9 that is free.
 - Browsers keep some shortcuts whatever is bound. Ctrl with W closes the tab, so pressing W while Ctrl is held (crouching or prone) is risky. Pressing Ctrl while W is already held, as in a running dive, is safe. Alt can open the browser menu on some systems.
 
 # Developer mode
@@ -290,7 +309,7 @@ On a touch screen (a phone or iPad; `?touch` forces it on, `?touch=0` off) the g
 - **Move**: put a thumb down anywhere on the left of the screen and push. A light push walks, most of the way runs, right to the edge sprints.
 - **Attack stick** (bottom right): press to attack, hold to draw the bow, drag to aim, let go to loose. A drag anywhere else on the right looks round.
 - **Round the attack stick**: Jump, Climb (hold, as E; also talks at a shop counter), Crouch (tap on, tap off), Block (hold), Roll, Heavy, Takedown, Use (collect or take up a challenge) and Bomb (hold to aim, let go to throw).
-- **Along the top**: Pause, Map, Pack, Sheathe, Heal, Build, and Skip during the tutorial. Tap a slot on the weapon bar to take up that weapon.
+- **Along the top**: Pause, Map, Pack, Sheathe, Hood, Heal, Build, and Skip during the tutorial. Tap a slot on the weapon bar to take up that weapon.
 - **Black magic**: once the witch has taught a spell, a violet button below the far arc casts the chosen spell (it shows its name and cooldown) and Next beside it chooses another. The essence bar sits under stamina.
 
 The HUD shrinks to the status bars at the top left, the map at the top right and the weapon bar at the bottom (on the left edge when the phone is upright). The tutorial names the touch controls instead of keys.
