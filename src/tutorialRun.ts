@@ -108,13 +108,15 @@ export function lessonPanel(root: HTMLElement) {
     else if (s.goal && at)
       body +=
         "  " + Math.round(Math.hypot(s.goal.x - at.x, s.goal.z - at.z)) + " m";
-    // A touch screen has a Skip button instead of the footer.
+    // A touch screen has a Skip button instead of the footer's first line.
+    // Either way the menu ends the tutorial.
+    const end = label("pause") + "  Menu, to end the tutorial";
     const text = [
       t.heading(),
       body,
       ...(touch
-        ? []
-        : ["Enter  Skip step   /   " + label("reset") + "  Restart here"]),
+        ? [end]
+        : ["Enter  Skip step   /   " + label("reset") + "  Restart here", end]),
     ].join("\n");
     if (text !== shown) root.textContent = shown = text;
     root.classList.toggle("praised", t.praise > 0);

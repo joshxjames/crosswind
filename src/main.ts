@@ -852,6 +852,8 @@ async function launch() {
         ? "Continue tutorial"
         : "Tutorial";
     skipButton.hidden = !tutor && (started || !!taught?.done);
+    // In the tutorial it ends it, wherever it has got to; before, it skips.
+    skipButton.textContent = tutor ? "End tutorial" : "Skip tutorial";
     const spare = points(profile());
     careerLine.textContent = [
       standing(profile()) +
@@ -1124,7 +1126,10 @@ async function launch() {
     if (code === "KeyE" && !combat.horses?.mine && trade.use(p)) return;
     if (code === "KeyQ") rig.shoulder *= -1;
     if (code === "KeyB") {
-      if (tutor) return combat.notify("Finish or skip the tutorial first");
+      if (tutor)
+        return combat.notify(
+          "Finish the tutorial first, or end it from the menu",
+        );
       abandon();
       choose(arena ? "yard" : "range");
       reset();

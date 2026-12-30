@@ -121,7 +121,7 @@ async function run() {
     await page.keyboard.press("p");
     await page.getByText("Paused").waitFor();
     await page.locator("#minimap").waitFor({ state: "hidden" });
-    assert.ok(await page.locator("#skipTutorial").isVisible());
+    assert.equal(await text("#skipTutorial"), "End tutorial");
     assert.equal(await text("#tutorial"), "Restart tutorial");
     await page.locator("#yard").click();
     await page.locator("#lesson").waitFor({ state: "hidden" });

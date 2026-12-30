@@ -798,10 +798,14 @@ export async function create(
               warmReach
           )
             continue;
-          if (!m.isReady(true)) ready = false;
+          // Asked so that it starts building any program it lacks; its
+          // answer is not waited on. Figures, hoods and horses that have just
+          // come into the crowd say no until they are first drawn, and the
+          // screen draws nothing until all say yes: it waited out the whole
+          // limit (40 s) on entering the city and on every return to play.
+          m.isReady(true);
         }
-      if (scene.activeCamera && !scene.activeCamera.isReady(true))
-        ready = false;
+      scene.activeCamera?.isReady(true);
       for (const layer of scene.effectLayers ?? [])
         if (!layer.isLayerReady()) ready = false;
       // Programs the draws made, and any that failed, count too.
@@ -812,6 +816,8 @@ export async function create(
         done = effects.filter(
           (e) => e.isReady() || !!e.getCompilationError(),
         ).length;
+      // Ready when every program is built: a check that starts one adds it
+      // here unbuilt.
       ready &&= done === effects.length;
       withheld = !ready;
       return { ready, done, total: effects.length };
