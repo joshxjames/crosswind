@@ -39,8 +39,9 @@ export const budgets = {
   // The village kit: every house-front module in one file.
   buildings: 512 * 1024,
   // Almost all of it the clips; the gaits are keyed densely around each
-  // footfall so the feet stay planted.
-  character: 1408 * 1024,
+  // footfall so the feet stay planted. 1.37 MiB in use; the rest is room
+  // for new clips.
+  character: 1792 * 1024,
 };
 export const budgetFor = (
   entry: Pick<Entry, "skeleton" | "licence"> & { category?: string },
