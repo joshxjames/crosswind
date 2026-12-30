@@ -37,7 +37,8 @@ it("sprint vault carries forward momentum", () => {
   const p = { ...spawn(), x: 7, z: -5.7, vz: 8 };
   move(p, new Set(["KeyE"]), 0, false);
   expect(p.state).toBe("SprintVault");
-  for (let i = 0; i < 20 && p.tr.grip; i++) move(p, new Set(), 0, false);
+  // The vault runs on to the landing beyond the hurdle (src/parkourWarp.ts).
+  for (let i = 0; i < 40 && p.tr.grip; i++) move(p, new Set(), 0, false);
   expect(p.vz).toBe(8);
 });
 

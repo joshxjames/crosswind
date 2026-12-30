@@ -1465,7 +1465,12 @@ async function launch() {
         stillFor = 0;
         refit();
         fitter.restart();
-        if (view.warm && warmable) warmup.begin(now);
+        // No loading screen for this: it came up unasked in play. A note
+        // says why the world pauses a moment, if it does.
+        if (view.warm && warmable) {
+          warmup.begin(now, true);
+          combat.notify("Adjusting graphics");
+        }
       } else if (adaptive && !(auto() && fitter.processor)) {
         // Fewer pixels do nothing for a busy processor.
         if (governor.step(interval)) {
@@ -1822,7 +1827,9 @@ async function launch() {
     if (warmup.active && view.warm) {
       const w = view.warm(p);
       if (warmup.step(now, w)) {
-        if (warmup.shown) loading.hidden = true;
+        if (warmup.shown && !warmup.quiet) loading.hidden = true;
+      } else if (warmup.shown && warmup.quiet) {
+        if (!loading.hidden) loading.hidden = true;
       } else if (warmup.shown) {
         const { ready, made, fraction } = warmup.progress(w);
         report(

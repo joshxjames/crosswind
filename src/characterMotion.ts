@@ -34,6 +34,7 @@ import { slingUpper } from "./sling";
 import { victimMotion } from "./takedown";
 import { gripOf } from "./scaling";
 import { guardCuts, guardStyle } from "./guardMotions";
+import { parkourStep } from "./parkourWarp";
 import {
   descent,
   footing,
@@ -87,6 +88,8 @@ export class PlayerDriver {
       speed: Math.hypot(p.vx, p.vz),
       strafe: (c.aiming || !!c.lit) && Math.abs(lateral) > Math.abs(forward),
       pitch,
+      // For the lean into turns (src/stride.ts).
+      facing: p.facing,
     };
     // A climbing move plays its own clip, led by the side the move names,
     // at the progress of the move, by the stepping leg: a step up a storey,
@@ -96,6 +99,10 @@ export class PlayerDriver {
     if (move) Object.assign(m, climbing(move));
     else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
       m.state = "LedgeHang";
+    // Vaults and mantles from a run play their clip at the warped progress
+    // of the move, an aerial at the progress of the turn (src/parkourWarp.ts).
+    const warped = parkourStep(p);
+    if (warped !== undefined) m.step = warped;
     // Winding up the grapple and throwing it, at the progress of the
     // throw: standing, the whole body; on the move or falling the legs
     // keep to the gait or the fall (src/grapple.ts).
@@ -293,6 +300,8 @@ export class AgentDriver {
               : "Run"
             : "Idle",
       speed: this.speed,
+      // For the lean into turns (src/stride.ts).
+      facing: a.yaw,
     };
     if (!t.hp) return m;
     if (a.gaze) m.look = a.gaze;

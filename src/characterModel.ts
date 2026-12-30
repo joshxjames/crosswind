@@ -16,6 +16,7 @@ import {
 } from "@babylonjs/core";
 import { fingerTurns, parseModel, type Model } from "./characterRig";
 import { ClothTint, type Dye } from "./clothTint";
+import { clothLayout, type ClothBone } from "./cloth";
 import { scatter } from "./scatter";
 import type { ScatterKind } from "./scatterShading";
 import { index, names, type BoneName, type Pose, type Rig } from "./skeleton";
@@ -47,6 +48,9 @@ export type LoadedModel = {
   materials: PBRMaterial[];
   // Re-dyed and re-tinted copies of the materials, by look.
   looks: Map<string, PBRMaterial[]>;
+  // Extra bones the clothes hang from (src/cloth.ts), after the model's.
+  // (Missing in models made up for tests: no cloth bones then.)
+  cloth?: ClothBone[];
 };
 // How a figure wears a model: the optional pieces it shows (the body is
 // always shown), a dye for the green cloth, and a hair colour.
@@ -84,7 +88,10 @@ async function load(scene: Scene, name: string): Promise<LoadedModel> {
     weights: number[] = [],
     indices: number[] = [];
   const ranges: LoadedModel["ranges"] = [];
-  for (const p of model.primitives) {
+  // Skirt hems, long hair and the hood swing on bones of their own
+  // (src/cloth.ts): their vertices are weighted to them here, once.
+  const cloth = clothLayout(model);
+  for (const [n, p] of model.primitives.entries()) {
     const base = positions.length / 3;
     ranges.push({
       material: p.material,
@@ -97,8 +104,8 @@ async function load(scene: Scene, name: string): Promise<LoadedModel> {
     positions.push(...p.positions);
     normals.push(...p.normals);
     uvs.push(...p.uvs);
-    joints.push(...p.joints);
-    weights.push(...p.weights);
+    joints.push(...cloth.joints[n]);
+    weights.push(...cloth.weights[n]);
     for (const i of p.indices) indices.push(i + base);
   }
   const data = new VertexData();
@@ -144,7 +151,14 @@ async function load(scene: Scene, name: string): Promise<LoadedModel> {
     if (kind) scatter(material, kind);
     return material;
   });
-  return { model, geometry, ranges, materials, looks: new Map() };
+  return {
+    model,
+    geometry,
+    ranges,
+    materials,
+    looks: new Map(),
+    cloth: cloth.bones,
+  };
 }
 // How light passes through each of a model's materials: skin glows through
 // at the ears and fingers, hair at its edges, and the rest takes the rim.
@@ -220,6 +234,31 @@ export function createModelCharacter(
     bone.linkTransformNode(node);
     bones.push(bone);
   });
+  // The cloth bones (src/cloth.ts): each at its pivot on its parent, bound
+  // as the parent is, so at rest they skin just as it does.
+  const clothBones = loaded.cloth ?? [];
+  const clothNodes = clothBones.map((c, j) => {
+    const [x, y, z] = c.local.map((v) => v * k);
+    const node = new TransformNode(c.name, scene);
+    node.parent = nodes[c.parent];
+    node.position.set(x, y, z);
+    node.rotationQuaternion = Quaternion.Identity();
+    const bind = Matrix.FromArray(model.inverse[c.parent])
+      .multiply(Matrix.Scaling(k, k, k))
+      .multiply(Matrix.Translation(-x, -y, -z))
+      .invert();
+    const bone = new Bone(
+      c.name,
+      skeleton,
+      bones[c.parent],
+      Matrix.Translation(x, y, z),
+      null,
+      bind.multiply(binds[c.parent].clone().invert()),
+      model.names.length + j,
+    );
+    bone.linkTransformNode(node);
+    return node;
+  });
   const mesh = new Mesh("figure", scene);
   loaded.geometry.applyToMesh(mesh);
   // The optional pieces it shows, changed as it goes (the hero's hair goes
@@ -275,6 +314,16 @@ export function createModelCharacter(
     },
     // Curl the fingers: 0 relaxed, 1 closed round a handle.
     grip,
+    // The cloth bones' turns in their parents' frames (src/clothVisuals.ts).
+    cloth: {
+      bones: clothBones,
+      first: model.names.length,
+      set(q: readonly (readonly number[])[]) {
+        q.forEach((r, j) =>
+          clothNodes[j]?.rotationQuaternion!.set(r[0], r[1], r[2], r[3]),
+        );
+      },
+    },
     dispose() {
       // Every figure of the model shares its geometry, which Babylon would
       // dispose with the last mesh that has it: all later figures would then

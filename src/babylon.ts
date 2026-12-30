@@ -1,4 +1,5 @@
 import { createHood } from "./hoodVisual";
+import { figureCloth } from "./clothVisuals";
 import { createHorses, sitting } from "./horseVisuals";
 import { bodyPitch } from "./camera";
 import {
@@ -139,8 +140,13 @@ import { dressingVisuals } from "./dressingVisuals";
 import { interiorVisuals } from "./interiorVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
+import { FootLock, lockable } from "./footLock";
+import { bodyReaction, restoreBody } from "./ragdollVisuals";
+import { playerRide } from "./horses";
 import { WorldFit, fitOptions, fitting } from "./worldFit";
 import { LadderLimbs, ladderPhase } from "./ladderLimbs";
+import { ParkourPose } from "./parkourPose";
+import { JumpPose, playerCue } from "./jumpPose";
 import { createNature } from "./natureVisuals";
 import { createWater } from "./waterVisuals";
 import { presets, type Quality } from "./quality";
@@ -557,11 +563,19 @@ export async function create(
   // The hood, about the shoulders until it is pulled up (src/hood.ts).
   const hood =
     ranger && "wear" in hero ? createHood(scene, hero, ranger) : undefined;
+  // Overlapping action: the skirt, the hood laid back and the hair trail
+  // the body (src/clothVisuals.ts). Imported models only.
+  const heroCloth = figureCloth(hero, rig, ranger, !!hood);
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding(),
+    footLock = new FootLock(),
     ladderLimbs = new LadderLimbs(),
-    worldFit = new WorldFit();
+    worldFit = new WorldFit(),
+    parkourPose = new ParkourPose(),
+    // The crouch before a jump, the float at its top, the knees taking the
+    // landing (src/jumpPose.ts).
+    jumpPose = new JumpPose();
   // The bomb whose fuse was last seen catch, for the spit of sparks.
   let caught: LitBomb | undefined;
   // The archer's form over the bow clips: pitched to the aim, the string
@@ -942,6 +956,8 @@ export async function create(
       // On a ladder the clip follows the height up the rungs, not the clock.
       motion.step ??= ladderPhase(p);
       const pose = animator.update(seconds, motion);
+      jumpPose.update(seconds, playerCue(p));
+      jumpPose.apply(rig, pose);
       bowForm.apply(rig, pose, seconds, motion.upper, lean, bowString(combat));
       // The longsword's heavy blows and guard take the left hand to the hilt.
       twoHands.update(seconds, motion.upper, motion.scrub);
@@ -1049,6 +1065,15 @@ export async function create(
           p.state,
           p.grounded && !p.tr.action,
         );
+      // Foot locking: a foot that comes to rest stays where it landed in
+      // the world through starts, stops and turns (src/footLock.ts).
+      footLock.apply(
+        rig,
+        pose,
+        seconds,
+        p,
+        !gripping && p.grounded && !p.tr.action && lockable.has(p.state),
+      );
       // Limbs bent back out of walls and props (src/worldFit.ts).
       worldFit.apply(
         rig,
@@ -1058,6 +1083,11 @@ export async function create(
         fitting(p) && !gripping,
         fitOptions(combat, motion.upper, p, fits),
       );
+      // Parkour (src/parkourPose.ts): the hands planted on a vaulted edge,
+      // the lean out from a wall run, the hands clear of the ground in a
+      // flip. It places the figure: an offset and a roll about its forward
+      // axis. The camera follows the player, so it never rolls with it.
+      const parkour = parkourPose.apply(rig, pose, p, seconds);
       // Hang the figure from a swing bar, easing in and out of the mount.
       const swing = swingMount(p, rig);
       if (swing) Object.assign(mount, swing);
@@ -1074,9 +1104,9 @@ export async function create(
       // In a blink the figure grows out of the core where it arrived.
       const figure = blinkFigure(blinkAge);
       const origin = {
-        x: p.x + mount.x * m,
-        y: p.y + mount.y * m + blinkCore * (1 - figure.tall),
-        z: p.z + mount.z * m,
+        x: p.x + mount.x * m + parkour.x,
+        y: p.y + mount.y * m + blinkCore * (1 - figure.tall) + parkour.y,
+        z: p.z + mount.z * m + parkour.z,
       };
       if (saddle) {
         origin.x += Math.sin(p.facing) * saddle.ahead;
@@ -1084,7 +1114,7 @@ export async function create(
         origin.z += Math.cos(p.facing) * saddle.ahead;
       }
       hero.root.position.set(origin.x, origin.y, origin.z);
-      hero.root.rotation.set(tilt, p.facing, 0);
+      hero.root.rotation.set(tilt, p.facing, parkour.roll);
       hood?.update(combat.hood.pos);
       hero.root.scaling.set(figure.wide, figure.tall, figure.wide);
       // Hidden while it is a speck in a blink, and when the camera is
@@ -1112,7 +1142,35 @@ export async function create(
       );
       const lighting = lightHands(rig, pose, combat);
       worldFit.elbows(rig, pose);
+      // Active ragdoll (src/ragdollVisuals.ts): the body folds round a blow
+      // taken, unless held on a wall, a horse or in a takedown.
+      bodyReaction(
+        p,
+        rig,
+        seconds,
+        { x: p.x, y: p.y, z: p.z, facing: p.facing },
+        pose,
+        {
+          alive: true,
+          held:
+            !!p.tr.grip ||
+            !!p.tr.ride ||
+            !!combat.patrol?.takedowns.busy ||
+            !!playerRide(combat.horses),
+          fall: false,
+        },
+      );
       hero.apply(pose);
+      // The clothes follow late, from where the root was just put.
+      heroCloth?.update(
+        seconds,
+        pose,
+        origin.x,
+        origin.y,
+        origin.z,
+        p.facing,
+        tilt,
+      );
       // Fingers close round a held weapon and a handhold, and rest loosely
       // otherwise.
       const armed =
@@ -1137,6 +1195,7 @@ export async function create(
         facing = euler(
           saddle ? (tilt * 180) / Math.PI : 0,
           (p.facing * 180) / Math.PI,
+          (parkour.roll * 180) / Math.PI,
         ),
         turn = multiply(facing, solved.turn[index.RightHand]),
         palm = rotate(facing, solved.at[index.RightHand]),
@@ -1168,6 +1227,7 @@ export async function create(
             : undefined,
       };
       // The animator blends on from the pose without the fit.
+      restoreBody(p, pose);
       worldFit.restore(pose);
       renderAgents(combat.patrol, seconds);
       if (p.grounded) stood = p.y;

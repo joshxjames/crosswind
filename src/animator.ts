@@ -1,7 +1,18 @@
 import { guardClips } from "./guardMotions";
 import { clips, compile, type Clip } from "./clips";
 import { smoothSample } from "./moves/smooth";
+import { Inertia, copyInto } from "./inertialize";
+import { chainPlan, chainSample, driveHips } from "./kineticChain";
 import { pairedStates } from "./moves/takedown";
+// Stride warping and the lean into turns (src/stride.ts).
+import {
+  Lean,
+  applyLean,
+  strideFor,
+  warpStride,
+  warped,
+  type Sole,
+} from "./stride";
 import {
   crouchSource,
   gaits as gaitTable,
@@ -54,6 +65,9 @@ export type Motion = {
   // Moves as a guard does (src/guardMotions.ts), and stands ready to fight.
   guard?: boolean;
   ready?: boolean;
+  // Radians the figure faces, increasing as it turns right, for the lean
+  // into turns (src/stride.ts). Left out: no lean into turns.
+  facing?: number;
 };
 const table: { [state: string]: string } = {
   Idle: "idle",
@@ -83,8 +97,13 @@ const table: { [state: string]: string } = {
   Vault: "vault",
   StepOver: "vault",
   LowVault: "vault",
-  HighVault: "vault",
-  SprintVault: "vault",
+  // Parkour moves warped onto the obstacle (src/parkourWarp.ts), and the
+  // aerial, a cartwheel with no hands.
+  HighVault: "kongVault",
+  SprintVault: "kongVault",
+  RunMantle: "runMantle",
+  Aerial: "aerial",
+  AerialRight: "aerialRight",
   Mantle: "mantle",
   MantleRight: "mantleRight",
   Climb: "climb",
@@ -139,25 +158,15 @@ export const jogBelow = 4.8;
 export function baseClip(m: Motion) {
   if (m.strafe && (m.state === "Walk" || m.state === "Run")) return "strafe";
   if (m.state === "Balance" && m.speed < 0.3) return "idle";
-  if (m.guard && m.state === "Walk") return "guardWalk";
-  if (m.guard && m.state === "Run")
-    return m.speed < jogBelow ? "guardRun" : "guardSprint";
+  // Guards walk and run on the same procedural gaits as everyone else,
+  // fitted to their own rig (their baked clips are kept for fighting).
   if (m.ready && m.state === "Idle") return "guardStance";
   if (m.state === "Run" && m.speed < jogBelow) return "jog";
   return table[m.state] ?? "idle";
 }
 // The gaits share one phase, left foot down at a quarter of the cycle, so
 // changing between them carries on the stride instead of restarting it.
-const gaits = new Set([
-  "walk",
-  "jog",
-  "run",
-  "sprint",
-  "crouchWalk",
-  "guardWalk",
-  "guardRun",
-  "guardSprint",
-]);
+const gaits = new Set(["walk", "jog", "run", "sprint", "crouchWalk"]);
 // Walk, jog, run, sprint and the crouch placed for a figure's own
 // proportions, so its feet stay planted. Only the hips and legs shape them, and clips store
 // angles and root offsets for the reference height, so figures of one build
@@ -183,6 +192,18 @@ function gaitClips(rig: Rig) {
 }
 // Fades into or out of the crouch, from or to a clip with the feet on the
 // ground, keep the feet on the ground (see update).
+// Clips on the feet that the lean into turns applies to.
+const grounded = new Set([
+  "idle",
+  "walk",
+  "jog",
+  "run",
+  "sprint",
+  "crouch",
+  "crouchWalk",
+  "strafe",
+  "guardStance",
+]);
 const crouching = new Set(["crouch", "crouchWalk"]),
   standing = new Set(["idle", "walk", "jog", "run", "sprint", "strafe"]);
 const footed = (a: string, b: string) =>
@@ -205,6 +226,10 @@ const fades: { [clip: string]: number } = {
   proneRise: 0.1,
   jump: 0.08,
   vault: 0.08,
+  kongVault: 0.08,
+  runMantle: 0.08,
+  aerial: 0.08,
+  aerialRight: 0.08,
   mantle: 0.1,
   mantleRight: 0.1,
   climbLeft: 0.1,
@@ -320,16 +345,24 @@ type Layer = {
   // The clip faded from.
   last?: string;
   phase: number;
-  // The pose at the moment the clip changed, faded out over `fade` seconds.
+  // The pose at the moment the clip changed. The new clip plays in full at
+  // once and the difference from this pose decays over `fade` seconds
+  // (src/inertialize.ts).
   from: Pose;
   fade: number;
-  left: number;
+  // Inertialized blending: set on the update the clip changed, with the
+  // phase the new clip started from.
+  switched: boolean;
+  start: number;
+  inertia: Inertia;
 };
 const layer = (): Layer => ({
   phase: 0,
   from: restPose(),
   fade: 0,
-  left: 0,
+  switched: false,
+  start: 0,
+  inertia: new Inertia(),
 });
 export class Animator {
   pose = restPose();
@@ -342,17 +375,38 @@ export class Animator {
   private legWeight = 0;
   private work = restPose();
   private turned = restPose();
+  // Inertialization: the pose shown the update before last and the seconds
+  // between it and the last (the old motion's velocity at a switch), the
+  // same for the upper layer, and the new clip sampled where it started.
+  private prior = restPose();
+  private priorDt = 0;
+  private topPrior = restPose();
+  private topPriorDt = 0;
+  private topSpare = restPose();
+  private atSwitch = restPose();
   // Leg length against the reference figure's. Paced clips are written for
   // it, and longer legs cover more ground with each stride.
   private stride: number;
   private own: { [name: string]: Clip };
   // Height of the ankle over the sole.
   private ankle: number;
+  // Stride warping: the stretch of the gait clip's steps this update, and
+  // the figure's sole; the lean into turns, applied on a copy of the pose.
+  // Off for figures far from the camera: their gaits play as before,
+  // paced to the ground speed, with no stretch of the steps or lean.
+  detail = true;
+  private stretch = 1;
+  private centre = 0;
+  private sole: Sole;
+  private lean = new Lean();
+  private leaned = restPose();
   constructor(readonly rig: Rig) {
     this.base.clip = clips.idle;
     this.stride = legLength(rig) / referenceLeg;
     this.ankle = solve(rig, restPose()).at[index.LeftFoot][1];
     this.own = gaitClips(rig);
+    const k = legLength(rig) / referenceLeg;
+    this.sole = { depth: this.ankle, heel: 0.07 * k, ball: 0.155 * k };
   }
   get label() {
     return (
@@ -384,9 +438,11 @@ export class Animator {
         gaits.has(l.clip?.name ?? "") && gaits.has(next?.name ?? "");
       l.clip = next;
       l.phase = Math.min(1, Math.max(0, scrub ?? (carry ? l.phase : 0)));
-      l.fade = l.left = next ? fadeFor(next.name) : 0.16;
+      l.fade = next ? fadeFor(next.name) : 0.16;
+      l.switched = true;
+      l.start = l.phase;
       if (next && !carry) this.fire(next, -1, l.phase);
-    }
+    } else l.switched = false;
     const clip = l.clip;
     if (!clip) return;
     const before = l.phase;
@@ -396,7 +452,24 @@ export class Animator {
       l.phase = clip.loop ? l.phase % 1 : Math.min(1, l.phase);
     }
     if (l.phase !== before) this.fire(clip, before, l.phase);
-    l.left = Math.max(0, l.left - dt);
+  }
+  // Inertialized blending: on the update a layer's clip changed, `target`
+  // holds the new clip sampled now; the offset from the old pose (with its
+  // velocity, from `older`, and the new clip's, from where it started) is
+  // recorded to decay over the layer's fade time.
+  private inertialize(
+    l: Layer,
+    target: Pose,
+    older: Pose,
+    olderDt: number,
+    dt: number,
+  ) {
+    if (!l.switched || !l.clip) return;
+    sample(l.clip, l.start, this.rig, this.atSwitch);
+    // Stride warping: the new clip as it is shown, warped (src/stride.ts).
+    if (l === this.base && this.stretch !== 1)
+      warpStride(this.rig, this.atSwitch, this.stretch, this.sole, this.centre);
+    l.inertia.start(l.fade, l.from, this.atSwitch, older, olderDt, target, dt);
   }
   update(dt: number, m: Motion) {
     this.events.length = 0;
@@ -404,36 +477,71 @@ export class Animator {
     // Base layer: whole-body movement, paced to the ground speed.
     const name = baseClip(m),
       base = this.own[name] ?? clips[name] ?? guardClips[name];
-    const rate =
-      base.pace > 0
+    // Stride warping (src/stride.ts): a procedural gait plays at its
+    // family's cadence for the speed with its steps stretched to cover the
+    // rest; other paced clips play faster or slower.
+    const stride =
+      this.detail && this.own[name] && warped(name) && m.step === undefined
+        ? strideFor(name, m.speed, this.stride)
+        : undefined;
+    this.stretch = stride?.stretch ?? 1;
+    this.centre = stride?.centre ?? 0;
+    const rate = stride
+      ? stride.rate
+      : base.pace > 0
         ? Math.min(1.7, Math.max(0.45, m.speed / (base.pace * this.stride)))
         : 1;
     this.advance(this.base, base, this.pose, dt, rate, m.step);
     sample(base, this.base.phase, rig, this.work);
-    if (this.base.left > 0) {
-      const w = ease(1 - this.base.left / this.base.fade);
+    if (this.stretch !== 1)
+      warpStride(rig, this.work, this.stretch, this.sole, this.centre);
+    this.inertialize(this.base, this.work, this.prior, this.priorDt, dt);
+    if (this.base.inertia.active) {
       const ends = footed(base.name, this.base.last ?? "")
         ? [solve(rig, this.base.from).at, solve(rig, this.work).at]
         : undefined;
-      blend(this.base.from, this.work, w, this.work);
+      // The new clip in full, under what is left of the old pose's offset.
+      this.base.inertia.apply(dt, this.work);
+      const w = ease(this.base.inertia.progress);
       // Into and out of the crouch the joints alone, blended, would sink
       // the feet into the ground half way down, the hips dropping faster
       // than the bending legs shorten: the feet go from where they were to
       // where they will be instead, and the knees bend for them.
       if (ends) {
-        const turn = solve(rig, this.work).turn;
+        const { at, turn } = solve(rig, this.work);
         for (const foot of [index.LeftFoot, index.RightFoot]) {
-          const goal = ends[0][foot].map(
+          // The knee keeps the hinge it has (inertialized, a blend cut
+          // short part way can have it turned out), so the leg does not
+          // twist round as the IK takes hold: the pole is square to the
+          // thigh-to-ankle line and the knee's axis.
+          const knee = rotate(turn[parents[foot]], [1, 0, 0]),
+            hip = at[parents[parents[foot]]],
+            line = at[foot].map((v, i) => v - hip[i]);
+          const pole: Vec = [
+            line[1] * knee[2] - line[2] * knee[1],
+            line[2] * knee[0] - line[0] * knee[2],
+            line[0] * knee[1] - line[1] * knee[0],
+          ];
+          // Across the ground, from where the blend has the foot towards
+          // that line, so the feet leave with the old pose's velocity; in
+          // height never below the line, so they do not sink.
+          const line0 = ends[0][foot].map(
             (v, i) => v + (ends[1][foot][i] - v) * w,
           ) as Vec;
-          // Neither heel nor ball through the ground as the foot turns.
+          const goal = line0.map(
+            (v, i) => at[foot][i] + (v - at[foot][i]) * w,
+          ) as Vec;
+          goal[1] = Math.max(goal[1], line0[1]);
+          // Neither heel nor ball through the ground as the foot turns,
+          // taken up as the blend goes, so the first instant is still the
+          // old pose wherever its feet were.
           const under = Math.min(
             ...[-0.07, 0.155].map(
               (z) => rotate(turn[foot], [0, -this.ankle, z * this.stride])[1],
             ),
           );
-          goal[1] = Math.max(goal[1], -under);
-          reach(rig, this.work, foot, goal, [0, 0.1, 1]);
+          goal[1] += Math.max(0, -under - goal[1]) * w;
+          reach(rig, this.work, foot, goal, pole);
         }
       }
     }
@@ -442,7 +550,11 @@ export class Animator {
     // A finished action keeps its last pose while its weight fades out.
     if (upper) {
       this.advance(this.top, upper, this.topPose, dt, 1, m.scrub);
-      if (this.topWeight <= 0) this.top.left = 0;
+      // Coming in over nothing, the weight fades it in instead.
+      if (this.topWeight <= 0) {
+        this.top.inertia.clear();
+        this.top.switched = false;
+      }
     } else if (this.topWeight <= 0) this.top.clip = undefined;
     // Authored melee moves (those that say how much of the legs they own)
     // come in fast enough to be in full by their first blow.
@@ -457,14 +569,34 @@ export class Animator {
       Math.max(0, this.topWeight + (upper ? step : -step)),
     );
     if (this.top.clip && this.topWeight > 0) {
-      sample(this.top.clip, this.top.phase, rig, this.topPose);
-      if (this.top.left > 0 && this.top.fade > 0)
-        blend(
-          this.top.from,
+      // Last update's upper pose becomes the one before last for the next.
+      const last = this.topSpare;
+      copyInto(this.topPose, last);
+      // Kinetic chain (src/kineticChain.ts): a blow's joints each play at
+      // their own time, feet and hips first and the hand last.
+      const plan = chainPlan(this.top.clip, sample, rig);
+      if (plan)
+        chainSample(
+          plan,
+          this.top.clip,
+          this.top.phase,
+          rig,
           this.topPose,
-          ease(1 - this.top.left / this.top.fade),
-          this.topPose,
+          sample,
         );
+      else sample(this.top.clip, this.top.phase, rig, this.topPose);
+      this.inertialize(
+        this.top,
+        this.topPose,
+        this.topPrior,
+        this.topPriorDt,
+        dt,
+      );
+      this.top.switched = false;
+      this.topSpare = this.topPrior;
+      this.topPrior = last;
+      this.topPriorDt = dt;
+      if (this.top.inertia.active) this.top.inertia.apply(dt, this.topPose);
       if (aiming.has(this.top.clip.name) && m.pitch) {
         const lift = euler(((m.pitch * 180) / Math.PI) * 0.5);
         for (const bone of [
@@ -487,11 +619,31 @@ export class Animator {
       this.work.root = legs
         ? (root.map((r, i) => r + (this.topPose.root[i] - r) * legs) as Vec)
         : root;
+      // Kinetic chain: the hips, the clip's or the gait's, turn into the
+      // blow ahead of the shoulders.
+      if (plan) driveHips(this.work, 0.6 * w, plan.kick);
     }
+    copyInto(this.pose, this.prior);
+    this.priorDt = dt;
     copyPose(this.work, this.pose);
-    if (!m.look) return this.pose;
+    // The lean into turns and with speeding up or braking (src/stride.ts),
+    // on a copy like the look, so fades start from the unleaned pose; it
+    // settles away when the figure leaves its feet or a move owns the legs.
+    this.lean.update(
+      dt,
+      m.facing,
+      m.speed,
+      grounded.has(name) && this.legWeight * this.topWeight < 0.5,
+    );
+    let out = this.pose;
+    if (this.lean.active && this.detail) {
+      copyPose(this.pose, this.leaned);
+      applyLean(rig, this.leaned, this.lean.bank, this.lean.pitch);
+      out = this.leaned;
+    }
+    if (!m.look) return out;
     // On a copy, so that a blend from this pose does not turn it twice.
-    copyPose(this.pose, this.turned);
+    copyPose(out, this.turned);
     for (const [bone, share] of lookShare)
       this.turned.q[bone] = multiply(
         euler(0, ((m.look * 180) / Math.PI) * share),

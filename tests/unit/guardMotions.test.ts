@@ -31,14 +31,13 @@ it("keeps a moving guard's feet from sliding or sinking", () => {
     }
   }
 });
-it("has a guard walk, run, sprint, stand ready and strike with the new moves, and nobody else", () => {
+it("has a guard walk and run as everyone does, stand ready and strike with the new moves, and nobody else", () => {
   const run = { state: "Run", speed: 3.4 };
   expect(baseClip(run)).toBe("jog");
-  expect(baseClip({ ...run, guard: true })).toBe("guardRun");
-  expect(baseClip({ ...run, speed: 6, guard: true })).toBe("guardSprint");
-  expect(baseClip({ state: "Walk", speed: 1.6, guard: true })).toBe(
-    "guardWalk",
-  );
+  // Guards walk and run on the player's procedural gaits (src/stride.ts).
+  expect(baseClip({ ...run, guard: true })).toBe("jog");
+  expect(baseClip({ ...run, speed: 6, guard: true })).toBe("run");
+  expect(baseClip({ state: "Walk", speed: 1.6, guard: true })).toBe("walk");
   const route = [
     { x: 0, y: 0, z: 0 },
     { x: 0, y: 0, z: 5 },

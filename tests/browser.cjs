@@ -268,7 +268,8 @@ async function run() {
             };
             const seen = new Set();
             const start = performance.now();
-            let stage = 0;
+            let stage = 0,
+              retapped = false;
             // The route is run: a tap of Shift turns running on.
             tap("ShiftLeft");
             emit("KeyW", true);
@@ -285,6 +286,12 @@ async function run() {
                 .querySelector("aside output")
                 .textContent.split(" / ")[1];
               seen.add(state);
+              // A tap toggles the run, so whether it runs depends on what came
+              // before: tap again if it walks.
+              if (stage === 0 && state === "Walk" && !retapped) {
+                tap("ShiftLeft");
+                retapped = true;
+              }
               if (stage === 0 && z >= 6.3) {
                 emit("KeyE", false);
                 tap("Space");
@@ -327,8 +334,12 @@ async function run() {
       );
     const route = await circuit();
     console.log(route);
+    // Climbing onto the steps from a run is a RunMantle (src/parkourWarp.ts).
     for (const name of ["Mantle", "Swing", "Balance", "Dive", "SoftLanding"])
-      assert.ok(route.seen.includes(name), name);
+      assert.ok(
+        route.seen.some((s) => s === name || s === "Run" + name),
+        name,
+      );
 
     await page.keyboard.press("b");
     const hud = async (text) =>

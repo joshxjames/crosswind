@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1441684,
-      "sha256": "cc16a5aea7901e3dbec56d7a4af9d7e28bfd3cfb47b5c0f9e2c7093441457789",
+      "bytes": 1473996,
+      "sha256": "bcdbb1b6beaef75e6faff97a5c7f76c5ab6a54169bb2b26735d8143bed55f4cc",
       "collision": null,
       "materials": [
         "vertex"
@@ -794,6 +794,10 @@
         "riposteDagger",
         "riposteFists",
         "stagger",
+        "kongVault",
+        "runMantle",
+        "aerial",
+        "aerialRight",
         "diveProne",
         "proneLand",
         "prone",

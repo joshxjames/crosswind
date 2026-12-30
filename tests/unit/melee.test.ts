@@ -1,3 +1,4 @@
+import { gravity } from "../../src/jumpArc";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   aerialSpeed,
@@ -574,13 +575,17 @@ it.each([
     expect(kick.carry).toBe(true);
     // The jump's own arc: gravity alone on the way down, no slam, the speed
     // across held, until the feet are down.
+    // That gravity is the jump's own, lighter at the top (src/jumpArc.ts).
     let vy = p.vy,
+      y = p.y,
       ticks = 0;
     while (!p.grounded) {
       expect(Math.hypot(p.vx, p.vz)).toBeGreaterThanOrEqual(pace * 0.8);
+      const g = gravity(p.arc, vy, y, p.arcFrom);
       tick(new Set());
-      if (!p.grounded) expect(p.vy).toBeCloseTo(vy - 20 / 60, 5);
+      if (!p.grounded) expect(p.vy).toBeCloseTo(vy - g / 60, 5);
       vy = p.vy;
+      y = p.y;
       expect(++ticks).toBeLessThan(60);
     }
     expect(bot.hp).toBe(100 - Math.round(weapons[slot].damage * kick.damage));

@@ -38,6 +38,10 @@ export class Warmup {
   active = false;
   // Whether the loading screen is up.
   shown = false;
+  // A quiet warm-up (the graphics refitted in play) shows no loading
+  // screen and does not turn the view to draw all round: play only holds
+  // while the programs build, the player standing still.
+  quiet = false;
   // Linking, with nothing drawn; else drawing.
   linking = true;
   // The view to draw, in quarter turns from where the player looks.
@@ -49,7 +53,8 @@ export class Warmup {
   private steps = 0;
   private drawn = 0;
   private drewAt = 0;
-  begin(now: number) {
+  begin(now: number, quiet = false) {
+    this.quiet = quiet;
     this.active = this.linking = true;
     this.shown = false;
     this.start = this.last = now;
@@ -78,6 +83,7 @@ export class Warmup {
       this.calm = 0;
     }
     // Draw each way once, then wait for the frames to come at pace.
+    if (this.quiet) this.drawn = views;
     if (this.drawn < views) {
       this.turn = this.drawn++;
       this.drewAt = now;

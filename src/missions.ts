@@ -105,7 +105,11 @@ export const missions: Mission[] = [
     seconds: 150,
     xp: 150,
     objectives: [
-      { on: "state", states: ["Mantle"], text: "Mantle onto the roof steps" },
+      {
+        on: "state",
+        states: ["Mantle", "RunMantle"],
+        text: "Mantle onto the roof steps",
+      },
       {
         on: "state",
         states: ["Swing", "LedgeSwing"],

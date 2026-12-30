@@ -7,6 +7,7 @@ import {
 } from "@babylonjs/core";
 import type { createModelCharacter, LoadedModel } from "./characterModel";
 import { foldHood, hoodTuning } from "./hood";
+import { hoodDownWeights } from "./cloth";
 import { index } from "./skeleton";
 
 // The hero's hood as a mesh of its own on the hero's skeleton, reshaped
@@ -24,10 +25,26 @@ export function createHood(
     data = new VertexData(),
     positions = new Float32Array(part.positions),
     normals = new Float32Array(part.normals);
-  // Down, it lies on the shoulders and does not turn with the head.
-  const resting = part.joints.map((j) =>
-    j === index.Head || j === index.Neck ? index.Chest : j,
-  );
+  // Down, it lies on the shoulders and does not turn with the head; the
+  // cowl between the shoulders hangs from the hood's cloth bone, which
+  // swings it late (src/cloth.ts), when the figure has one.
+  const hoodBone = figure.cloth.bones.findIndex((b) => b.kind === "hood");
+  const down =
+    hoodBone >= 0
+      ? hoodDownWeights(
+          part.positions,
+          part.normals,
+          part.joints,
+          part.weights,
+          index.Chest,
+          figure.cloth.first + hoodBone,
+        )
+      : undefined;
+  const resting =
+    down?.joints ??
+    part.joints.map((j) =>
+      j === index.Head || j === index.Neck ? index.Chest : j,
+    );
   data.positions = positions;
   data.normals = normals;
   data.uvs = part.uvs;
@@ -72,6 +89,12 @@ export function createHood(
           on ? part.joints : resting,
           true,
         );
+        if (down)
+          mesh.setVerticesData(
+            VertexBuffer.MatricesWeightsKind,
+            on ? part.weights : down.weights,
+            true,
+          );
       }
       const covered = pos >= hoodTuning.covers;
       if (covered === hair) {

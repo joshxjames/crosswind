@@ -1,6 +1,7 @@
 import type { Point } from "./controller";
 import type { Navigation, Node } from "./navigation";
 import { holds, jumpReach } from "./holds";
+import { leapRise } from "./jumpArc";
 import {
   along,
   hangAt,
@@ -254,10 +255,10 @@ export function climb(c: Climb, slow: number): Point | undefined {
     T = scalingTuning;
   c.tick++;
   if (c.phase === "leap") {
-    // Up off the ground to the first hold, slowing as it nears it.
-    const k = Math.min(1, c.tick / T.leap),
-      to = hang(c, 0),
-      r = 1 - (1 - k) * (1 - k);
+    // Up off the ground to the first hold, slowing as it nears it, after a
+    // short crouch at the foot of the wall (src/jumpArc.ts).
+    const { k, rise: r } = leapRise(c.tick, T.leap),
+      to = hang(c, 0);
     if (k === 1) rest(c);
     return {
       x: c.from.x + (to.x - c.from.x) * k,

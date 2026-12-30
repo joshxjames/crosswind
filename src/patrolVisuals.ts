@@ -15,6 +15,7 @@ import { createCharacter } from "./character";
 import { outfits, townsfolk } from "./figure";
 import { Animator } from "./animator";
 import { AgentDriver, climber, gripHands } from "./characterMotion";
+import { FootLock, lockable } from "./footLock";
 import {
   index as boneIndex,
   makeRig,
@@ -32,9 +33,12 @@ import {
 import { modelRig } from "./characterRig";
 import { dyes, type Dye } from "./clothTint";
 import { wearHelm, type Helm } from "./armour";
-import { lying } from "./takedown";
+import { lying, victimMotion } from "./takedown";
 import { rigs, victimHands } from "./takedownPose";
+import { bodyFalling, bodyReaction, restoreBody } from "./ragdollVisuals";
 import { figureJoints } from "./figureJoints";
+import { figureCloth } from "./clothVisuals";
+import { AgentJumps, JumpPose } from "./jumpPose";
 
 // Every role shares the player's clips. Only the proportions differ.
 const builds = {
@@ -224,6 +228,8 @@ export function patrolVisuals(
   // A full figure for a look, handed between agents who share it.
   function build(v: Variant, civic: boolean, colour: string) {
     const { rig, figure, helm } = figureFor(v, civic);
+    // Overlapping action (src/clothVisuals.ts): skirts and hair trail.
+    const cloth = figureCloth(figure, rig, models[v.dress.model]);
     const id = made++;
     const gold = "#ffbc38";
     const root = figure.root;
@@ -290,6 +296,10 @@ export function patrolVisuals(
     let agent: Agent | undefined,
       animator = new Animator(rig),
       driver = new AgentDriver(),
+      footLock = new FootLock(),
+      // The crouch before a leap and the bent knees after a drop.
+      jumps = new AgentJumps(),
+      jumpPose = new JumpPose(),
       load: TransformNode | undefined,
       pending = 0,
       // Frames a body has lain posed: once settled it is left as it is.
@@ -304,8 +314,12 @@ export function patrolVisuals(
         figureJoints.set(a, joints);
         animator = new Animator(rig);
         driver = new AgentDriver();
+        footLock = new FootLock();
+        jumps = new AgentJumps();
+        jumpPose = new JumpPose();
         pending = 1 / 60;
         still = 0;
+        cloth?.reset();
         if (a.carry) {
           load = library.spawn(a.carry);
           load.parent = chest;
@@ -344,15 +358,66 @@ export function patrolVisuals(
         figure.mesh.alwaysSelectAsActiveMesh = near;
         pending += seconds;
         still = lying(a) ? still + 1 : 0;
-        if (animate && still < 90) {
-          const pose = animator.update(pending, driver.motion(pending, a));
+        // A body still falling limp is posed until it comes to rest.
+        if (animate && (still < 90 || bodyFalling(t))) {
+          // Stride warping and the lean into turns only close by
+          // (src/stride.ts).
+          animator.detail = near;
+          const motion = driver.motion(pending, a),
+            pose = animator.update(pending, motion);
+          const dt = pending;
           pending = 0;
+          // Jumping (src/jumpPose.ts): a crouch before a leap for a wall,
+          // a landing on bent knees after a drop from it.
+          jumpPose.update(dt, jumps.cue(dt, a));
+          jumpPose.apply(rig, pose);
           // Held in a takedown, the hands go to the player's arm.
           victimHands(rig, pose, a, current);
           // On a wall, hands and feet go on its holds as the player's do.
           const wall = alive && climber(a);
           if (wall) gripHands(rig, pose, wall);
+          // Foot locking (src/footLock.ts), for the figures posed every
+          // frame only: further out the feet slide unseen.
+          if (near && alive)
+            footLock.apply(
+              rig,
+              pose,
+              dt,
+              { x: a.pos.x, y: a.pos.y, z: a.pos.z, facing: a.yaw },
+              !wall &&
+                !a.mount &&
+                !a.thrown &&
+                !victimMotion(a) &&
+                lockable.has(motion.state),
+            );
+          else footLock.clear();
+          // Active ragdoll (src/ragdollVisuals.ts): the body folds round a
+          // blow, or falls limp from a killing one; undone after drawing.
+          const ragdolled = bodyReaction(
+            t,
+            rig,
+            dt,
+            { x: a.pos.x, y: a.pos.y, z: a.pos.z, facing: a.yaw },
+            pose,
+            {
+              alive,
+              held: !!wall || (alive && !!victimMotion(a)),
+              fall: !a.mount,
+            },
+          );
           figure.apply(pose);
+          // The clothes follow late, posed as drawn: every frame near,
+          // every other frame (two sub-steps) further out.
+          cloth?.update(
+            dt,
+            pose,
+            root.position.x,
+            root.position.y,
+            root.position.z,
+            a.yaw,
+            root.rotation.x,
+          );
+          if (ragdolled) restoreBody(t, pose);
           // Weapon hands close round their grips; the others hang loose.
           if ("grip" in figure)
             figure.grip(0.2, a.role === "Civilian" ? 0.2 : 1);

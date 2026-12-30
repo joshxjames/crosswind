@@ -178,8 +178,10 @@ it("blinks forward once per jump on a second press in mid-air", () => {
   expect(held.tr.warps).toBe(0);
   expect(held.vy).toBeLessThan(-5);
   // A jump, then a press while still in the air: five metres on, at once.
+  // (A standing jump crouches a moment first: src/jumpArc.ts.)
   const hop = at(0, 0, -20);
   step(hop, [], north, true);
+  for (let i = 0; i < 20 && hop.grounded; i++) step(hop, [], north);
   for (let i = 0; i < 5; i++) step(hop, [], north);
   const before = { z: hop.z, stamina: hop.stamina };
   step(hop, [], north, true);
@@ -195,6 +197,7 @@ it("blinks forward once per jump on a second press in mid-air", () => {
   until(hop, [], north, () => hop.grounded);
   // Landing gives it back.
   step(hop, [], north, true);
+  for (let i = 0; i < 20 && hop.grounded; i++) step(hop, [], north);
   for (let i = 0; i < 5; i++) step(hop, [], north);
   step(hop, [], north, true);
   expect(hop.tr.warps).toBe(2);

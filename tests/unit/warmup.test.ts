@@ -109,3 +109,21 @@ describe("the wait for frames to come at pace", () => {
     expect(t).toBeLessThan(paceLimit + 16 + 250 * (views + 4));
   });
 });
+
+describe("a quiet warm-up, for a refit in play", () => {
+  it("never turns the view and goes on once the programs are built", () => {
+    const w = new Warmup();
+    w.begin(0, true);
+    let t = 0;
+    w.step((t += 16), { ready: false, done: 0, total: 2 });
+    const ready = { ready: true, done: 2, total: 2 };
+    let goes = false,
+      turned = false;
+    for (let i = 0; i < 20 && !goes; i++) {
+      goes = w.step((t += 16), ready);
+      turned ||= w.turn !== 0;
+    }
+    expect(goes).toBe(true);
+    expect(turned).toBe(false);
+  });
+});

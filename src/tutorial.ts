@@ -143,7 +143,8 @@ export const climbStates = [
   "ShimmyLeft",
   "ShimmyRight",
 ];
-const mantles = ["Mantle", "MantleRight"];
+// Climbing onto a deep top from a run is a RunMantle (src/parkourWarp.ts).
+const mantles = ["Mantle", "MantleRight", "RunMantle"];
 const vaults = ["Vault", "StepOver", "LowVault", "HighVault", "SprintVault"];
 // The stations, in the order the walk visits them.
 export const spots = {

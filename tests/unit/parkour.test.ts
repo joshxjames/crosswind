@@ -21,7 +21,8 @@ function until(p: Player, buttons: string, done: () => boolean, limit = 200) {
 }
 it("links four roofs via mantle, jump, bar and beam without landing on the ground", () => {
   const p = spawn();
-  until(p, "W E", () => p.state === "Mantle");
+  // A top too low to hang from is mantled straight out of the run.
+  until(p, "W E", () => p.state === "RunMantle");
   until(p, "W", () => p.grounded && p.z > 6.3);
   step(p, "W", true);
   until(p, "W", () => p.grounded);

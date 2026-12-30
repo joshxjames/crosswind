@@ -327,7 +327,9 @@ it("paces locomotion to ground speed and reports alternating footsteps", () => {
   expect(normal.length).toBe(6);
   normal.forEach((e, i) => i && expect(e).not.toBe(normal[i - 1]));
   expect(steps(8.4).length).toBeGreaterThan(normal.length);
-  expect(steps(3.6).length).toBeLessThan(normal.length);
+  // Slower, the steps come less often, though the cadence falls less than
+  // the speed: the steps shorten too (src/stride.ts).
+  expect(steps(3).length).toBeLessThan(normal.length);
   expect(run(new Animator(rig), { state: "Idle", speed: 0 }, 2)).toEqual([]);
 });
 it("fires each event of a scrubbed attack exactly once", () => {
@@ -571,6 +573,7 @@ it("drives NPC figures from patrol state", () => {
   expect(d.motion(1 / 60, guard)).toEqual({
     state: "Defeat",
     speed: expect.any(Number),
+    facing: guard.yaw,
   });
 });
 it("keeps the hands on the ledge while pulling up", () => {

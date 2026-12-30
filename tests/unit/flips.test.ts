@@ -326,6 +326,9 @@ it("front flips when the roll key is pressed in a sprint jump", () => {
   // A standing jump has too little speed for it.
   const still = spawn();
   step(still, "", true);
+  // It crouches first (src/jumpArc.ts): F once the feet have left.
+  for (let i = 0; i < 20 && still.grounded; i++) step(still, "");
+  expect(still.grounded).toBe(false);
   step(still, "KeyF");
   expect(run(still, "")).not.toContain("Flip");
 });

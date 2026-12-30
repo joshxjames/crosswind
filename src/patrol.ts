@@ -1,4 +1,5 @@
 import type { Combat, Target } from "./combat";
+import { blowStrength, noteBlow } from "./ragdoll";
 import type { Player, Point } from "./controller";
 import { box, type Box } from "./world";
 import { eastRoof, Navigation, type Node } from "./navigation";
@@ -1116,6 +1117,13 @@ export class Patrol {
     const amount = Math.min(t.damage, Math.max(0, v.target.hp - t.floor));
     v.target.hp -= amount;
     v.seen = v.target.hp;
+    // The shove rocks the body (src/ragdoll.ts).
+    noteBlow(v.target, {
+      from: { x: a.pos.x, y: a.pos.y + 1.2, z: a.pos.z },
+      strength: 0.45,
+      source: "melee",
+      killed: false,
+    });
     v.staggered = Math.max(v.staggered, staggerTicks);
     if (!a.blows && this.rand() < t.knockdown) v.target.stun = t.down;
     v.yaw = facing(v.pos, a.pos);
@@ -1245,6 +1253,14 @@ export class Patrol {
     }
     const damage = blocked ? 3 : a.profile.damage;
     p.health = Math.max(0, p.health - damage);
+    // Active ragdoll: the player's body folds round the blow (src/ragdoll.ts).
+    if (!blocked)
+      noteBlow(p, {
+        from: { x: a.pos.x, y: a.pos.y + 1.3, z: a.pos.z },
+        strength: blowStrength(damage, a.role === "Archer" ? "shot" : "melee"),
+        source: a.role === "Archer" ? "shot" : "melee",
+        killed: false,
+      });
     // A sword met by the guard rings by what met it; one that gets through
     // cuts the jerkin as well as hurting.
     const sword = a.role !== "Archer";

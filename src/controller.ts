@@ -1,6 +1,7 @@
 import { solids, waters, type Box, type Water } from "./world";
 import { tick, traversal, surface, timed, rollTuning } from "./traversal";
 import { powers } from "./powers";
+import { anticipation, gravity, jumpTuning, ticksTo } from "./jumpArc";
 export { camera } from "./camera";
 export const dt = 1 / 60;
 // The capsule's radius. Its round foot rests on the corner of a top it has
@@ -36,8 +37,22 @@ export const spawn = () => ({
   flip: 0,
   flipTicks: 0,
   flipped: false,
+  // The flip is an aerial, a cartwheel with no hands, turning this way: 1
+  // to the right, -1 to the left, 0 for a front flip.
+  aerial: 0,
   // Ticks into the belly skid after diving prone.
   lie: 0,
+  // Jumping (src/jumpArc.ts): ticks left of the crouch before take-off, how
+  // many it had, and whether it is the walk key's short jump; the arc of the
+  // jump in the air ("" for a plain fall) and the height it left from; how
+  // hard the feet last came down, m/s, and ticks since (src/jumpPose.ts).
+  windup: 0,
+  windupTicks: 0,
+  windupPrecise: false,
+  arc: "" as "" | "jump" | "precise",
+  arcFrom: 0,
+  impact: 0,
+  landed: 600,
   // A flying attack holds the speed it was carried at through the air: the
   // steering leaves it be until the feet are down.
   coast: false,
@@ -306,6 +321,9 @@ export const flipTuning = {
   least: 24,
   lead: 3,
   airSpeed: 5,
+  // The roll key in the air with a sidestep key held is an aerial instead,
+  // from this ground speed up.
+  aerialSpeed: 2,
 };
 // Diving prone: the prone key (Ctrl) tapped while running on the ground.
 // A low hop forwards keeping the run's speed plus `boost`, up to `top`, and
@@ -348,7 +366,8 @@ function floorUnder(
 }
 // Back on the ground, holding on or swimming: the next airtime starts afresh.
 function settle(p: Player) {
-  p.air = p.flip = 0;
+  p.arc = "";
+  p.air = p.flip = p.aerial = 0;
   p.flipped = false;
 }
 export function move(
@@ -360,6 +379,7 @@ export function move(
 ) {
   if (p.tr.blink) p.tr.blink--;
   if (p.flip > 0) p.flip--;
+  if (p.landed < 600) p.landed++;
   const wasGrounded = p.grounded;
   // Read the taps before the traversal tick records this tick's keys.
   const tap = (k: string) => keys.has(k) && !p.tr.pressed.has(k);
@@ -380,6 +400,7 @@ export function move(
   if (wasSliding && p.tr.action !== "Slide") p.slideCool = slideTuning.cooldown;
   if (held) {
     p.coast = false;
+    p.windup = 0;
     endSlide(p);
     settle(p);
     // Holding on or riding gives the blink back for the next jump.
@@ -401,6 +422,7 @@ export function move(
   );
   if (pool) {
     p.coast = false;
+    p.windup = 0;
     endSlide(p);
     settle(p);
     if (prone(p)) t.action = "";
@@ -414,10 +436,17 @@ export function move(
     p.coast = false;
     const warps = t.warps;
     blink(p, yaw);
-    if (t.warps !== warps) p.flip = 0;
+    if (t.warps !== warps) {
+      p.flip = 0;
+      // Out of the mist the body falls plainly, with no float to come.
+      p.arc = "";
+    }
   }
   // The roll key in the air, moving fast enough, front flips. It is only
   // for show, like the flip off a high edge, and shares its one an airtime.
+  // With A or D held it is an aerial to that side, a cartwheel turned in
+  // the air with the hands kept clear of the ground (src/parkourPose.ts).
+  const sidestep = +keys.has("KeyD") - +keys.has("KeyA");
   if (
     rollTap &&
     !p.grounded &&
@@ -426,10 +455,12 @@ export function move(
     !t.dive &&
     !t.carry &&
     !t.blinked &&
-    Math.hypot(p.vx, p.vz) >= flipTuning.airSpeed
+    Math.hypot(p.vx, p.vz) >=
+      (sidestep ? flipTuning.aerialSpeed : flipTuning.airSpeed)
   ) {
     p.flip = p.flipTicks = flipTuning.ticks;
     p.flipped = true;
+    p.aerial = sidestep;
   }
   const side = +keys.has("KeyD") - +keys.has("KeyA");
   const forward = +keys.has("KeyW") - +keys.has("KeyS");
@@ -571,8 +602,9 @@ export function move(
   } else if (rising) {
     p.vx *= 0.8;
     p.vz *= 0.8;
-  } else if (!flatDive && !(p.coast && !p.grounded)) {
+  } else if (!flatDive && !(p.coast && !p.grounded) && !p.windup) {
     // A prone dive keeps its line through the air, as does a flying attack.
+    // Crouching to jump, the feet stay planted at the pace they had.
     p.vx += dx * rate;
     p.vz += dz * rate;
   }
@@ -591,20 +623,48 @@ export function move(
     p.vx = 6 * Math.sin(p.facing);
     p.vz = 6 * Math.cos(p.facing);
   }
-  const canJump = !t.action && jump && p.grounded && !crouch && p.stamina >= 10;
+  // A jump press crouches first (src/jumpArc.ts): a moment standing, less
+  // walking, none from a run. The press is kept through the crouch, and if
+  // the ground goes from under the feet meanwhile they still push off.
+  const press = !t.action && jump && p.grounded && !crouch && p.stamina >= 10;
+  let canJump = false;
+  if (p.windup > 0) {
+    // Something else took over, or the crouch gave way to a real one.
+    if (t.action || t.grip || t.ride || crouch || p.stamina < 10) p.windup = 0;
+    else if (--p.windup <= 0 || !p.grounded) {
+      p.windup = 0;
+      canJump = true;
+    }
+  } else if (press) {
+    const ticks = anticipation(carried);
+    if (ticks) {
+      p.windup = p.windupTicks = ticks;
+      p.windupPrecise = precise;
+    } else {
+      p.windupTicks = 0;
+      p.windupPrecise = precise;
+      canJump = true;
+    }
+  }
+  const A = jumpTuning.arcs;
   // Jumping out of a slide keeps its speed, given room to stand.
   const slideJump =
     sliding && jump && p.grounded && p.stamina >= 10 && !blocked(p, p.y, 1.81);
   if (slideJump) {
     endSlide(p);
     p.height = 1.81;
-    p.vy = 8;
+    p.vy = A.jump.speed;
+    p.arc = "jump";
+    p.arcFrom = p.y;
     p.grounded = false;
     p.stamina -= 10;
   }
   if (canJump) {
-    p.vy = precise ? 6.8 : 8;
-    if (precise && moving) {
+    const short = p.windupPrecise;
+    p.arc = short ? "precise" : "jump";
+    p.arcFrom = p.y;
+    p.vy = A[p.arc].speed;
+    if (short && moving) {
       p.vx = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw));
       p.vz = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw));
     }
@@ -634,7 +694,8 @@ export function move(
   } else if ((p.recovery -= dt) <= 0)
     p.stamina = Math.min(100, p.stamina + 17 * dt);
 
-  p.vy -= 20 * dt;
+  // Plain gravity, or a jump's arc with its float at the top.
+  p.vy -= gravity(p.arc, p.vy, p.y, p.arcFrom) * dt;
   let next = p.y + p.vy * dt;
   let floor = ground?.(p) ?? -Infinity;
   for (const b of solids) {
@@ -651,6 +712,11 @@ export function move(
   if (p.grounded) {
     const impact = -p.vy;
     p.y = floor;
+    // Every landing is taken on bent knees, as deep as it was hard.
+    if (!wasGrounded) {
+      p.impact = impact;
+      p.landed = 0;
+    }
     // Still turning over in a flip when the feet land: roll out of it,
     // from any height a running landing roll takes.
     const flipRoll =
@@ -742,7 +808,9 @@ export function move(
       if (low(below) && low(landing)) {
         // Seconds until the feet reach the higher of the two floors.
         const d = Math.max(0, p.y - Math.max(below, landing)),
-          left = (p.vy + Math.sqrt(p.vy * p.vy + 40 * d)) / 20;
+          left = p.arc
+            ? ticksTo(p.arc, p.vy, p.y, p.arcFrom, p.y - d) / 60
+            : (p.vy + Math.sqrt(p.vy * p.vy + 40 * d)) / 20;
         p.flip = p.flipTicks = Math.round(
           Math.min(F.ticks, Math.max(F.least, left * 60 - F.lead)),
         );
@@ -797,7 +865,8 @@ export function move(
   else if (t.action) p.state = t.action;
   else if (t.dive) p.state = "Dive";
   else if (t.blink) p.state = "Blink";
-  else if (p.flip > 0 && !p.grounded) p.state = "Flip";
+  else if (p.flip > 0 && !p.grounded)
+    p.state = p.aerial ? (p.aerial > 0 ? "AerialRight" : "Aerial") : "Flip";
   else if (beam && p.grounded) p.state = "Balance";
   else if (!p.grounded && p.vy > 0 && precise) p.state = "PrecisionJump";
   if (!p.health || p.y < -15)

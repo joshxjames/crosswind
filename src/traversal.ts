@@ -2,6 +2,15 @@ import type { Player, Point } from "./controller";
 import { solids, type Box } from "./world";
 import { candidate, rideTick, type Ride } from "./rides";
 import { climbGap, hangDrop, holds, reachUp, standoff } from "./holds";
+import {
+  body,
+  facingAt,
+  plan,
+  runWall,
+  wallRunTuning,
+  type Warp,
+  type WarpKind,
+} from "./parkourWarp";
 // `hold` is the height of the ledge in the hands: the box top when unset.
 type Face = { b: Box; x: number; z: number; hold?: number };
 // A timed move from one hold to the next: a step up to the next ledge, one
@@ -42,6 +51,12 @@ type Grip = Face & {
   queue?: number;
   // Ticks since the hold was caught, for drawing the hands reaching it.
   age?: number;
+  // A vault, step over or mantle from a run, warped onto the obstacle
+  // (src/parkourWarp.ts).
+  warp?: Warp;
+  // A wall run started with a jump: the way along the wall, as `side`.
+  // It carries on while any movement key is held, with no grab key.
+  runSide?: number;
 };
 // Ticks for each move: 3.1 s stepping up a storey, walking the feet up
 // the wall in three steps, a slow, hard push up onto the ledge on one leg,
@@ -731,6 +746,30 @@ export function tick(
       }
     }
   }
+  // Jump pressed running at a shallow angle into a wall beside the path
+  // runs along it (src/parkourWarp.ts runWall), no grab key needed.
+  if (
+    jump &&
+    !t.grip &&
+    !t.lock &&
+    !t.dive &&
+    !t.action &&
+    !t.carry &&
+    p.stamina > 4 &&
+    p.height > 1.7 &&
+    (p.grounded || p.vy > 0)
+  ) {
+    const run = runWall(p);
+    if (run) {
+      const g = attach({ b: run.b, x: run.x, z: run.z }, "wall");
+      g.runSide = run.side;
+      g.reach = speed;
+      p.facing = Math.atan2(run.z * run.side, -run.x * run.side);
+      p.state = "WallRun";
+      // The jump that started the run is not also a kick off it.
+      return true;
+    }
+  }
   if (
     !t.grip &&
     hold &&
@@ -763,23 +802,36 @@ export function tick(
           rise = h - p.y,
           depth = Math.abs(x * b.w + z * b.d);
         const vault = p.grounded && rise <= 1.55 && depth < 1.25;
+        // A deep top too low to hang from is climbed onto from the run.
+        const mantle =
+          p.grounded &&
+          depth >= 1.25 &&
+          rise >= 0.7 &&
+          rise < hangDrop &&
+          f.hold !== undefined &&
+          Math.abs(f.hold - h) < 0.01;
+        const facing = p.facing;
         const g = attach(f, "wall");
-        if (vault) {
+        if (vault || mantle) {
+          // Warped onto this obstacle: the hands plant on its edge and the
+          // feet land beyond it, or on it (src/parkourWarp.ts).
           g.kind = "path";
-          const span = (b.x - p.x) * x + (b.z - p.z) * z + depth / 2 + 0.44;
-          g.path = [
-            point(p, 0, h + 0.06, 0),
-            point(p, x * span, h + 0.06, z * span),
-          ];
-          p.state =
-            speed > 7
+          const kind: WarpKind = mantle
+            ? "RunMantle"
+            : speed > 7
               ? "SprintVault"
               : rise < 0.55
                 ? "StepOver"
                 : rise < 1.1
                   ? "LowVault"
                   : "HighVault";
-        } else if (wallRun && rise > 1.8) p.state = "WallRun";
+          g.warp = plan(kind, p, facing, b, x, z, speed);
+          p.facing = facing;
+          p.state = kind;
+        } else if (wallRun && rise > 1.8) {
+          g.reach = speed;
+          p.state = "WallRun";
+        }
         // Reach up to the hold, in against the wall, then hang a moment.
         else if (f.hold !== undefined && f.hold - hangDrop > p.y + 0.01) {
           g.path = [hangAt(p, b, x, z, f.hold)];
@@ -882,6 +934,16 @@ export function tick(
       if (m.kind !== "shimmy") return true;
       p.state = "LedgeHang";
     }
+    // A warped vault or mantle runs along its plan to the end.
+    const w = g.warp;
+    if (w) {
+      const k = ++w.tick / w.ticks;
+      p.facing = facingAt(w, k);
+      if (advance(body(w, k)) < 0) return release();
+      if (w.tick < w.ticks) return true;
+      p.facing = Math.atan2(x, z);
+      return release(x * w.exit, 0, z * w.exit);
+    }
     if (g.path.length) {
       const status = advance(
         g.path[0],
@@ -896,10 +958,13 @@ export function tick(
     // A caught ledge is held with no key down: only C, S at the lowest
     // hold, a jump or an empty stamina bar lets go. Running along a blank
     // wall still needs the grab key held.
-    if (!hold && (p.state === "WallRun" || g.hold === undefined))
+    // A run started with a jump needs only a movement key held.
+    const holding = g.runSide ? !!(forward || side) : hold;
+    if (!holding && (p.state === "WallRun" || g.hold === undefined))
       return release();
+    const dir = g.runSide ?? side;
     if (jump) {
-      const lateral = side * 5;
+      const lateral = (p.state === "WallRun" ? dir : side) * 5;
       return release(-x * 5 + z * lateral, 8, -z * 5 - x * lateral);
     }
     const h = g.hold ?? top(b),
@@ -939,19 +1004,37 @@ export function tick(
       p.state =
         kind === "mantle" ? "Mantle" : kind === "shimmy" ? "Shimmy" : "Climb";
     }
-    if (p.state === "WallRun" && side && g.angle++ < 40) {
-      if (advance(point(p, z * side * 0.11, p.y + 0.035, -x * side * 0.11)) < 0)
+    if (p.state === "WallRun" && dir && g.angle++ < 40) {
+      // Facing the way along the wall, drawn in to a set distance from its
+      // face for the feet to reach it (src/parkourPose.ts leans the body).
+      p.facing = Math.atan2(z * dir, -x * dir);
+      const wall =
+          (b.x - p.x) * x + (b.z - p.z) * z - Math.abs(x * b.w + z * b.d) / 2,
+        pull = Math.max(-0.03, Math.min(0.03, wall - wallRunTuning.standoff));
+      if (
+        advance(
+          point(
+            p,
+            z * dir * 0.11 + x * pull,
+            p.y + 0.035,
+            -x * dir * 0.11 + z * pull,
+          ),
+        ) < 0
+      )
         return release();
       if (
         Math.abs((p.x - b.x) * z - (p.z - b.z) * x) >
         Math.abs(z * b.w + x * b.d) / 2
       ) {
-        const next = continuing(b, p, x, z, side, top(b));
-        if (!next) return release(z * side * 6, 2, -x * side * 6);
+        const next = continuing(b, p, x, z, dir, top(b));
+        if (!next) return release(z * dir * 6, 2, -x * dir * 6);
         g.b = next;
       }
       return true;
     }
+    // The run over, the body turns back to the wall to catch a hold.
+    if (p.state === "WallRun" && (hold || g.hold !== undefined))
+      p.facing = Math.atan2(x, z);
     // Below the hold, after a wall run for instance: catch one in reach or
     // fall.
     if (p.y < hang - 0.01) {

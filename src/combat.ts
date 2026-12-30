@@ -109,6 +109,10 @@ type Damage = {
   source?: Source;
   at?: Point;
   quiet?: boolean;
+  // Where the blow came from, and whether it was a heavy one: how the body
+  // struck folds round it (src/ragdoll.ts).
+  from?: Point;
+  heavy?: boolean;
 };
 // One authored melee move. A weapon with a move set plays these in place of
 // the shared light and heavy swings: its combo in order, a heavy, a heavy
@@ -310,6 +314,7 @@ import { Sling, carried as putAway, slingTuning } from "./sling";
 import { Hood } from "./hood";
 import { Pockets } from "./pickpocket";
 import { onMover } from "./rides";
+import { blowStrength, noteBlow } from "./ragdoll";
 // Putting a drawn weapon away by itself: after `idle` ticks unused with
 // nobody engaging the player, or `sprint` ticks into a sprint. Engaging
 // means a training bot within `bot` metres (or winding up) or a patrol
@@ -617,12 +622,22 @@ export class Combat {
       ),
     };
   }
-  damage({ target: t, amount, source, at, quiet }: Damage) {
+  damage({ target: t, amount, source, at, quiet, from, heavy }: Damage) {
     if (!t.hp) return;
     if (t.kind === "structure" && source)
       amount = Math.max(1, Math.round(amount * structureDamage[source]));
     if (this.magic) amount = this.magic.empower(t, amount, source);
     t.hp = Math.max(0, t.hp - amount);
+    // Active ragdoll: the blow, for the struck body to fold round. Only
+    // blows with a source: a takedown's own kill stays authored.
+    if (t.kind === "npc" && source)
+      noteBlow(t, {
+        at,
+        from,
+        strength: blowStrength(amount, source, heavy),
+        source,
+        killed: !t.hp,
+      });
     // Dust where a built piece was struck, coloured by its material.
     if (t.kind === "structure" && this.build.chips.length < 32) {
       const s = this.build.pieces.find((x) => x.target === t);
@@ -801,7 +816,12 @@ export class Combat {
     this.cooldown = bash.cooldown;
     this.patrol?.hear(p, 5);
     this.cue("bash", best.body);
-    this.damage({ target: best, amount: bash.damage, source: "melee" });
+    this.damage({
+      target: best,
+      amount: bash.damage,
+      source: "melee",
+      from: { x: p.x, y: p.y + 1.2, z: p.z },
+    });
     this.stagger(best, bash.stun);
     this.notify("Bow bash");
     return true;
@@ -1062,6 +1082,9 @@ export class Combat {
           source: "melee",
           at: hit.point,
           quiet: true,
+          // For the ragdoll: from the attacker's chest, heavy or not.
+          from: start,
+          heavy: heavyBlow(this.move?.clip, this.heavy || riposte),
         });
         struck = true;
       }
@@ -1125,6 +1148,7 @@ export class Combat {
             Math.round(power * (1 - Math.max(0, d) / radius)),
           ),
           source: "blast",
+          from: at,
         });
     }
   }
@@ -1616,6 +1640,12 @@ export class Combat {
           at: hit.point,
           // The arrow sounds by what it struck, above.
           quiet: true,
+          // For the ragdoll: along its flight.
+          from: {
+            x: hit.point.x - dir.x,
+            y: hit.point.y - dir.y,
+            z: hit.point.z - dir.z,
+          },
         });
       a.origin = hit.point;
       v.y -= 9.81 / 60;
@@ -1670,6 +1700,13 @@ export class Combat {
         if (hurt > 0) {
           this.cue("hurt", p);
           p.health = Math.max(0, p.health - hurt);
+          // The body thrown about by it (src/ragdoll.ts).
+          noteBlow(p, {
+            from: b,
+            strength: blowStrength(hurt, "blast"),
+            source: "blast",
+            killed: false,
+          });
           this.notify("Blast  -" + hurt + " HP");
         }
       }
@@ -2022,6 +2059,14 @@ export class Combat {
       }
       const damage = guard ? 4 : 20;
       p.health = Math.max(0, p.health - damage);
+      // A cuff that gets through rocks the body (src/ragdoll.ts).
+      if (!guard)
+        noteBlow(p, {
+          from: t.body,
+          strength: blowStrength(damage),
+          source: "melee",
+          killed: false,
+        });
       // A dummy's straw arm meeting the guard, or a cuff on the jerkin.
       if (guard) this.cue(guardCue(this.weapon.name, false, "straw"), p);
       else {
