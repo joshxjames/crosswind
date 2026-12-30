@@ -613,7 +613,8 @@ export function sees(
     patrol.keen(b) *
     (lyingDown ? 0.55 : 1);
   if (d > view) return false;
-  if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw - b.gaze) < 0.48) return false;
+  if (d > 1.4 && Math.cos(facing(b.pos, at) - b.yaw - b.gaze) < 0.48)
+    return false;
   const origin = pt(b.pos.x, b.pos.y + 1.52, b.pos.z);
   const aim = pt(at.x, at.y + (lyingDown ? 0.3 : 1.1), at.z);
   const length = dist(origin, aim) || 0.001;

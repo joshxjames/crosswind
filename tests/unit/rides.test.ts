@@ -87,9 +87,11 @@ it("climbs the ladder to the roof without spending stamina", () => {
   use(p, east);
   expect(p.state).toBe("Ladder");
   expect(p.tr.action).toBe("Ladder");
+  // A rung at a time at a climber's pace (src/ladder.ts), then the step
+  // off through the rails.
   const ticks = until(p, ["KeyW"], east, () => p.grounded && p.y > 7.9);
-  expect(ticks).toBeGreaterThan(60);
-  expect(ticks).toBeLessThan(260);
+  expect(ticks).toBeGreaterThan(360);
+  expect(ticks).toBeLessThan(520);
   expect(p.y).toBeCloseTo(8);
   expect(p.x).toBeGreaterThan(25.3);
   expect(p.stamina).toBe(100);
@@ -153,10 +155,11 @@ it("rides the zip line down and lands unhurt", () => {
 it("grapples up to the perch and stands on it", () => {
   const p = at(27, 0, 24);
   use(p, south);
-  expect(p.state).toBe("Grapple");
+  // The hook is swung round and thrown first, then the pull.
+  expect(p.state).toBe("GrappleWind");
   const ticks = until(p, [], south, () => !p.tr.ride && p.grounded, 300);
-  expect(ticks).toBeGreaterThan(20);
-  expect(ticks).toBeLessThan(120);
+  expect(ticks).toBeGreaterThan(60);
+  expect(ticks).toBeLessThan(160);
   expect(p.y).toBeCloseTo(5.2);
   expect(
     Math.hypot(p.x - anchors[0].land.x, p.z - anchors[0].land.z),
@@ -391,7 +394,7 @@ it("can complete the gadget course from start to finish", () => {
   // Turn back towards the ring and grapple.
   const ring = face(anchors[0].x, anchors[0].z);
   go([], ring, () => Math.hypot(p.vx, p.vz) < 0.1);
-  go(["KeyE"], ring, () => p.state === "Grapple", 3);
+  go(["KeyE"], ring, () => p.state === "GrappleWind", 3);
   go([], ring, () => !p.tr.ride && p.grounded);
   expect(t.done(2)).toBe(true);
   expect(p.y).toBeCloseTo(5.2);

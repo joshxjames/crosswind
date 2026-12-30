@@ -323,19 +323,21 @@ export function open(f: Face, u: number, b: Box, near: Box[]) {
 }
 // The door bay of a face: the middle one, or left of middle.
 const doorway = (posts: number[]) => Math.floor((posts.length - 1) / 2);
+// Where along a face its doorway would stand, were it the front.
+export function doorwayU(f: Face) {
+  const p = bays(f.length, 2.2),
+    m = doorway(p);
+  return (p[m] + p[m + 1]) / 2;
+}
 // The face a house's door goes on, picked by hash among the long ones whose
 // doorway opens onto a clear street, and where along it the door stands.
 export function doorAt(b: Box, near: Box[]) {
-  const long = faces(b).filter((f) => {
-    const p = bays(f.length, 2.2),
-      m = doorway(p);
-    return f.length >= 4 && open(f, (p[m] + p[m + 1]) / 2, b, near);
-  });
+  const long = faces(b).filter(
+    (f) => f.length >= 4 && open(f, doorwayU(f), b, near),
+  );
   const face = long[Math.floor(hash(b, 1) * long.length)];
   if (!face) return;
-  const p = bays(face.length, 2.2),
-    m = doorway(p);
-  return { face, u: (p[m] + p[m + 1]) / 2 };
+  return { face, u: doorwayU(face) };
 }
 // A house: a stone ground storey with a door, windows and quoins, and
 // timber-framed storeys above with posts, braces, rails and jetty joists.

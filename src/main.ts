@@ -7,7 +7,7 @@ import { installProps, resetProps, stepProps } from "./props";
 import { Weather } from "./weather";
 import { DayCycle, clock, sky, skyLabel, startHour } from "./daylight";
 import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
-import { anchors, installRides, resetMovers, stepMovers } from "./rides";
+import { installRides, resetMovers, stepMovers } from "./rides";
 import type { GameEvent } from "./catalog";
 import { Governor, Profiler } from "./profile";
 import { climbable, collect, count, type Layer } from "./debugShapes";
@@ -1301,9 +1301,10 @@ async function launch() {
       combat: () => combat,
       day,
       weather: () => weather,
-      teleport(at) {
+      teleport(at, facing) {
         combat.horses?.release(p);
         Object.assign(p, { ...at, vx: 0, vy: 0, vz: 0, grounded: false });
+        if (facing !== undefined) yaw = p.facing = facing;
         p.tr = traversal();
         rig = new Rig();
       },
@@ -1609,13 +1610,6 @@ async function launch() {
       ))
         audio.play(cue);
       for (const cue of combat.cues.splice(0)) audio.play(cue);
-      // Draw the grapple rope while it reels the player in.
-      if (p.tr.ride?.kind === "grapple")
-        combat.traces.push({
-          from: { x: p.x, y: p.y + 1.4, z: p.z },
-          to: anchors[p.tr.ride.index],
-          life: 2,
-        });
       if (cityStart && survey.update(p)) combat.pack.stock[0] += 30;
       view.sync?.(combat.build);
       if (combat.build.ticks) combat.build.ticks--;

@@ -42,12 +42,11 @@ it("keeps a model's geometry when its last figure is disposed", () => {
           count: part.indices.length,
         },
       ],
-      materials: [
-        new StandardMaterial("m", scene) as unknown as PBRMaterial,
-      ],
+      materials: [new StandardMaterial("m", scene) as unknown as PBRMaterial],
       looks: new Map(),
     } as unknown as Parameters<typeof createModelCharacter>[2],
-    figure = () => createModelCharacter(scene, modelRig(model, 1.76), loaded, {});
+    figure = () =>
+      createModelCharacter(scene, modelRig(model, 1.76), loaded, {});
   const first = figure();
   expect(first.mesh.getTotalVertices()).toBe(vertices);
   first.dispose();

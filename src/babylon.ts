@@ -123,6 +123,7 @@ import { bombTuning, fuseTip, gripBall, inHand } from "./bombThrow";
 import { bots, burning, crates, fuseTicks, type LitBomb } from "./combat";
 import { dt, type View } from "./controller";
 import { hangHeight, movers, ropes } from "./rides";
+import { createGrappleVisuals } from "./grappleVisuals";
 import { cell } from "./pool";
 import { barrels, breakables, gate, pushables, shifting } from "./props";
 import { loadAssets } from "./assets";
@@ -139,6 +140,7 @@ import { interiorVisuals } from "./interiorVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { WorldFit, fitOptions, fitting } from "./worldFit";
+import { LadderLimbs, ladderPhase } from "./ladderLimbs";
 import { createNature } from "./natureVisuals";
 import { createWater } from "./waterVisuals";
 import { presets, type Quality } from "./quality";
@@ -542,6 +544,11 @@ export async function create(
   const heart = flare(box(0, 0, 0, 0.306, 0.362, 0.306, "#ffcf70"));
   heart.parent = cellMesh;
   const lines = ropes.map(() => mesh(box(0, 0, 0, 0.05, 1, 0.05, "#cfa66b")));
+  // The grapple's hook and rope, and the glints on the anchors
+  // (src/grappleVisuals.ts).
+  const grappling = createGrappleVisuals(scene, paint, (kind, at, n) =>
+    effects.burst(kind, at, n),
+  );
   const hit = new PhysicsRaycastResult();
   const rig = ranger ? modelRig(ranger.model) : makeRig();
   const hero = ranger
@@ -553,6 +560,7 @@ export async function create(
   const animator = new Animator(rig),
     driver = new PlayerDriver(),
     grounding = new Grounding(),
+    ladderLimbs = new LadderLimbs(),
     worldFit = new WorldFit();
   // The bomb whose fuse was last seen catch, for the spit of sparks.
   let caught: LitBomb | undefined;
@@ -925,6 +933,8 @@ export async function create(
       // A flip is timed to the fall it is in, so it plays at its progress.
       if (motion.state === "Flip" && p.flipTicks)
         motion.step = 1 - p.flip / p.flipTicks;
+      // On a ladder the clip follows the height up the rungs, not the clock.
+      motion.step ??= ladderPhase(p);
       const pose = animator.update(seconds, motion);
       bowForm.apply(rig, pose, seconds, motion.upper, lean, bowString(combat));
       // The longsword's heavy blows and guard take the left hand to the hilt.
@@ -1021,7 +1031,9 @@ export async function create(
       wasSwimming = p.tr.swim;
       effects.update(seconds);
       spellVisuals.update(combat, p, seconds);
-      const gripping = gripHands(rig, pose, p);
+      // On a ladder the hands and feet go on its rungs (src/ladderLimbs.ts).
+      const gripping =
+        gripHands(rig, pose, p) || ladderLimbs.apply(rig, pose, p, seconds);
       if (!gripping)
         grounding.apply(
           rig,
@@ -1167,6 +1179,17 @@ export async function create(
         })),
       ]);
       muzzle = renderCombat(p, combat, t, hand);
+      grappling.update(
+        p,
+        hand.at,
+        v,
+        {
+          x: Math.sin(y) * Math.cos(t),
+          y: -Math.sin(t),
+          z: Math.cos(y) * Math.cos(t),
+        },
+        seconds,
+      );
       renderArc(combat.arc, combat.landing);
       // The fuse of a bomb lit in the hand spits sparks too, and as it
       // catches off the match it flares; till then the match smoulders.

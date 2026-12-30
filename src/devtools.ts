@@ -3,7 +3,8 @@ import type { Combat } from "./combat";
 import type { DayCycle } from "./daylight";
 import type { Weather } from "./weather";
 import { layerNames, layers, type Layer } from "./debugShapes";
-import { landmarks } from "./district";
+import { landmarks, town } from "./district";
+import { cityAnchors } from "./anchors";
 import { weapons } from "./catalog";
 import { bombCap, ids } from "./inventory";
 import { powers } from "./powers";
@@ -16,20 +17,39 @@ export type DevState = {
   stamina: boolean;
   layers: Set<Layer>;
 };
-export const places: { name: string; at: Point }[] = [
+export const places: { name: string; at: Point; yaw?: number }[] = [
   { name: "Yard start", at: { x: 0, y: 0, z: -2 } },
   { name: "Rooftop course end", at: { x: 0, y: 0, z: 34 } },
   { name: "East roof", at: { x: 10.5, y: 4, z: 9 } },
   { name: "Combat range", at: { x: -19, y: 0, z: -17 } },
   { name: "Construction yard", at: { x: 20, y: 0, z: -18 } },
   { name: "Supply depot", at: { x: 11.05, y: 0, z: -22 } },
-  { name: "Gadget tower ladder", at: { x: 24.2, y: 0, z: 2 } },
+  {
+    name: "Gadget tower ladder",
+    at: { x: 24.2, y: 0, z: 2 },
+    yaw: Math.PI / 2,
+  },
   { name: "Grapple landing", at: { x: 28.9, y: 5.2, z: 14 } },
   { name: "Water tank deck", at: { x: -20.8, y: 2.8, z: 9.5 } },
   { name: "Vault plate", at: { x: -21.5, y: 0, z: 21 } },
   ...landmarks.map((l) => ({
     name: "City: " + l.name,
     at: { x: l.x, y: l.height ?? 0, z: l.z },
+  })),
+  // Below the town's grapple hoists, facing the hook (src/anchors.ts).
+  // Every tenth of them, from the towers down to the low roofs.
+  ...cityAnchors
+    .filter((_, i) => i % 10 === 0)
+    .map((a, i) => ({
+      name: "Grapple hoist " + (i * 10 + 1),
+      at: a.from!,
+      yaw: Math.atan2(a.x - a.from!.x, a.z - a.from!.z),
+    })),
+  // At the foot of some of the town's ladders, facing them (src/town.ts).
+  ...town.ladders.slice(0, 6).map((l, i) => ({
+    name: "Town ladder " + (i + 1),
+    at: { x: l.x - l.nx * 0.5, y: 0, z: l.z - l.nz * 0.5 },
+    yaw: Math.atan2(l.nx, l.nz),
   })),
 ];
 export type DevHooks = {
@@ -38,7 +58,7 @@ export type DevHooks = {
   combat: () => Combat;
   day: DayCycle;
   weather: () => Weather;
-  teleport: (at: Point) => void;
+  teleport: (at: Point, yaw?: number) => void;
   // The point the camera is looking at, if any.
   aim: () => Point | undefined;
   close: () => void;
@@ -88,7 +108,7 @@ export function devTools(h: DevHooks) {
     add(pick, "option", place.name).value = String(i);
   button(move, "Go", () => {
     const place = places[Number(pick.value)];
-    h.teleport(place.at);
+    h.teleport(place.at, place.yaw);
     return "Teleported to " + place.name;
   }).id = "devGo";
   const coords = add(move, "div");

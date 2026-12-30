@@ -2,6 +2,8 @@ import type { Player, Point } from "./controller";
 import { waters, type Box } from "./world";
 import { materials } from "./catalog";
 import { lawns } from "./district";
+import { turnsMade } from "./grapple";
+import { ladderShape } from "./ladder";
 import {
   impactMaterials,
   impactRecipes,
@@ -75,6 +77,9 @@ export class Cues {
       state: p.state,
       grip: !!t.grip,
       ride: t.ride?.kind ?? "",
+      hook: t.ride?.hook?.phase ?? "",
+      turns: t.ride?.hook ? turnsMade(t.ride.hook) : 0,
+      anchor: t.ride?.hook?.anchor,
       action: t.action,
       roll: t.roll > 0,
       dive: t.dive,
@@ -124,22 +129,24 @@ export class Cues {
     }
     if (now.grip || now.ride === "ladder") {
       this.climbed += moved;
-      if (this.climbed >= 0.55) {
+      // On a ladder, one knock for each rung climbed.
+      if (this.climbed >= (now.grip ? 0.55 : ladderShape.gap - 0.01)) {
         this.climbed = 0;
         out.push({ name: "climb", at });
       }
     }
     if (now.grip && !was.grip) out.push({ name: "grab", at });
-    if (now.ride && !was.ride)
-      out.push({
-        name:
-          now.ride === "zip"
-            ? "zip"
-            : now.ride === "grapple"
-              ? "grapple"
-              : "grab",
-        at,
-      });
+    // The grapple sounds its own wind-up, throw and catch (below).
+    if (now.ride && !was.ride && now.ride !== "grapple")
+      out.push({ name: now.ride === "zip" ? "zip" : "grab", at });
+    // A whoosh each time the hook comes round, rising as it quickens; the
+    // throw; and the clink of the hook biting.
+    if (now.hook === "wind" && was.hook === "wind" && now.turns > was.turns)
+      out.push({ name: "grapple.spin", at, pitch: 1 + 0.08 * now.turns });
+    if (now.hook === "cast" && was.hook === "wind")
+      out.push({ name: "grapple", at });
+    if (was.hook === "cast" && (now.hook === "swing" || now.hook === "pull"))
+      out.push({ name: "grapple.catch", at: now.anchor ?? at });
     if (was.grounded && !now.grounded && now.vy > 2 && !hanging)
       out.push({ name: "jump", at });
     if (!was.grounded && now.grounded && !was.swim && !now.swim) {
@@ -768,6 +775,21 @@ export const recipes: { [name: string]: Recipe } = {
       noise(2500, 2300, 0.05, 0.5, "bandpass", 6),
       tone("sine", 900, 300, 0.2, 0.2),
     ],
+  },
+  // The hook whirled round on its rope: a short swish of air.
+  "grapple.spin": {
+    layers: [noise(500, 1500, 0.14, 0.55, "bandpass", 2.2, { attack: 0.05 })],
+    gap: 0.05,
+  },
+  // Iron biting on iron and timber: a bright clink, a ring, a knock.
+  "grapple.catch": {
+    layers: [
+      tone("triangle", 2350, 2280, 0.12, 0.28),
+      tone("sine", 3720, 3600, 0.18, 0.1, { delay: 0.005 }),
+      noise(4200, 3000, 0.03, 0.6, "bandpass", 5),
+      tone("sine", 260, 150, 0.08, 0.25),
+    ],
+    reach: 40,
   },
   "ui.click": { layers: [tone("sine", 880, 880, 0.04, 0.2)], gap: 0.02 },
   "ui.open": { layers: [tone("sine", 520, 780, 0.09, 0.2)] },

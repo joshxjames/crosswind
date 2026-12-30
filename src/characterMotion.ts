@@ -3,6 +3,7 @@ import { spellTuning } from "./spells";
 import type { Combat } from "./combat";
 import { bombTuning, fuseTip, inHand, palmBall } from "./bombThrow";
 import { pluckTuning } from "./stuckArrows";
+import { windProgress } from "./grapple";
 import { pocketTuning } from "./pickpocket";
 import { riderMotion, playerRide, thrownTicks } from "./horses";
 import { radius, type Player } from "./controller";
@@ -95,6 +96,21 @@ export class PlayerDriver {
     if (move) Object.assign(m, climbing(move));
     else if (p.tr.grip?.kind === "wall" && p.state === "Climb")
       m.state = "LedgeHang";
+    // Winding up the grapple and throwing it, at the progress of the
+    // throw: standing, the whole body; on the move or falling the legs
+    // keep to the gait or the fall (src/grapple.ts).
+    const hook = p.tr.ride?.kind === "grapple" ? p.tr.ride.hook : undefined;
+    if (hook && p.state === "GrappleWind") {
+      const k = windProgress(hook),
+        moving = Math.hypot(hook.v.x, hook.v.z);
+      if (!p.grounded || moving > 0.6) {
+        m.state = p.grounded ? "Run" : "Fall";
+        m.speed = p.grounded ? moving : 0;
+        m.upper = "grappleWind";
+        m.scrub = k;
+      } else m.step = k;
+      return m;
+    }
     if (p.tr.carry && !p.tr.grip && !p.tr.action) {
       m.upper = "carry";
       return m;

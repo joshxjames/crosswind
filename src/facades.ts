@@ -1,6 +1,7 @@
 import {
   bounds,
   doorAt,
+  doorwayU,
   faces,
   gripAbove,
   gripBelow,
@@ -8,6 +9,7 @@ import {
   hash,
   open,
   relief,
+  type Face,
 } from "./architecture";
 import { holds } from "./holds";
 import type { Box } from "./world";
@@ -393,19 +395,7 @@ export class Facades {
             e = 0.004;
           return [q.x0 - e, q.y0 - e, q.z0 - e, q.x1 + e, q.y1 + e, q.z1 + e];
         });
-    const pick = <T>(list: readonly T[], k: number) =>
-      list[Math.floor(hash(b, k) * list.length) % list.length];
-    // The house's character, the same every load.
-    const stone = hash(b, 201) < 0.55,
-      round = hash(b, 202) < 0.5,
-      lower: Opening = round
-        ? pick(["wideRound", "thinRound"], 203)
-        : "wideFlat",
-      upper: Opening = round
-        ? pick(["wideRound", "thinRound"], 204)
-        : "wideFlat",
-      timber = hash(b, 205) < 0.55,
-      shuttered = 0.25 + 0.6 * hash(b, 206),
+    const { stone, round, lower, upper, timber } = character(b),
       tint = limewash(b.colour, 0.9 + 0.1 * hash(b, 207));
     const door = doorAt(b, near);
     // Lays one module: the bay's centre on the face, its outward normal and
@@ -495,32 +485,20 @@ export class Facades {
       }
     };
     for (const [k, f] of faces(b).entries()) {
-      const count = Math.max(1, Math.round(f.length / bay)),
+      const count = bayCount(f.length),
         stretch = f.length / (count * bay),
         normal: [number, number] = f.axis === "x" ? [f.sign, 0] : [0, f.sign],
         along: [number, number] = [normal[1], -normal[0]];
       // Which bay of this face takes the door, if it is the front.
       let doorBay = -1;
       if (door && door.face.axis === f.axis && door.face.sign === f.sign) {
-        const i = Math.min(
-          count - 1,
-          Math.floor((door.u + f.length / 2) / (bay * stretch)),
-        );
+        const i = doorBayOf(f, door.u);
         const u = -f.length / 2 + (i + 0.5) * bay * stretch;
         if (open(f, u, b, near)) doorBay = i;
       }
-      const columns = Array.from(
-        { length: count },
-        (_, i) => hash(b, 300 + k * 37 + i) < 0.62,
-      );
+      const plan = faceBays(b, k, f.length, doorBay);
       for (let s = 0; s < storeys; s++) {
-        const gap = levels[s + 1] - levels[s],
-          ground = s === 0;
-        const windowed = Array.from({ length: count }, (_, i) =>
-          ground
-            ? i !== doorBay && hash(b, 400 + k * 37 + i) < 0.5
-            : columns[i],
-        );
+        const ground = s === 0;
         for (let i = 0; i < count; i++) {
           // The foot of the bay's centre line on the face.
           const u = -f.length / 2 + (i + 0.5) * bay * stretch,
@@ -541,8 +519,8 @@ export class Facades {
             // Above the ground storey the plaster walls lose their stone
             // base course.
             swap = ground ? undefined : plasterOnly;
-          // A door needs a storey tall enough to walk through.
-          if (ground && i === doorBay && gap >= 2.75) {
+          const fill = plan.fill[s][i];
+          if (fill === "door") {
             const shape = round ? "Round" : "Flat";
             place(`Wall_${family}_Door_${shape}`, "wall");
             place(`DoorFrame_${shape}_WoodDark`, "piece");
@@ -550,24 +528,16 @@ export class Facades {
             stats.doors++;
             continue;
           }
-          if (windowed[i]) {
-            const o = ground ? lower : upper,
-              names = openings[o];
+          if (fill !== "blank") {
+            const names = openings[ground ? lower : upper];
             place(`Wall_${family}_Window_${names.wall}`, "wall", swap);
             place(names.glazing, "piece");
             stats.windows++;
-            const key = 500 + s * 97 + k * 37 + i;
-            if (hash(b, key) < shuttered) {
-              // Open shutters swing wider than a bay on wide windows: only
-              // where the bays either side are blank and on the same face.
-              const roomy =
-                o === "thinRound" ||
-                (i > 0 &&
-                  i < count - 1 &&
-                  !windowed[i - 1] &&
-                  !windowed[i + 1]);
-              const opened = roomy && hash(b, key + 1) < 0.6;
-              place(names.shutters + (opened ? "_Open" : "_Closed"), "piece");
+            if (fill !== "window") {
+              place(
+                names.shutters + (fill === "open" ? "_Open" : "_Closed"),
+                "piece",
+              );
               stats.shutters++;
             }
             continue;
@@ -601,6 +571,119 @@ export class Facades {
           );
     return { sets: out, stats };
   }
+}
+// A house's character, the same every load: a stone or plastered ground
+// storey, round or flat openings, timber framing, how many windows are
+// shuttered.
+function character(b: Box) {
+  const pick = <T>(list: readonly T[], k: number) =>
+    list[Math.floor(hash(b, k) * list.length) % list.length];
+  const round = hash(b, 202) < 0.5;
+  return {
+    stone: hash(b, 201) < 0.55,
+    round,
+    lower: (round
+      ? pick(["wideRound", "thinRound"], 203)
+      : "wideFlat") as Opening,
+    upper: (round
+      ? pick(["wideRound", "thinRound"], 204)
+      : "wideFlat") as Opening,
+    timber: hash(b, 205) < 0.55,
+    shuttered: 0.25 + 0.6 * hash(b, 206),
+  };
+}
+// Whole bays along a face of this length.
+export const bayCount = (length: number) =>
+  Math.max(1, Math.round(length / bay));
+// The bay of a face a door at `u` along it falls in.
+export function doorBayOf(f: Face, u: number) {
+  const count = bayCount(f.length),
+    stretch = f.length / (count * bay);
+  return Math.min(count - 1, Math.floor((u + f.length / 2) / (bay * stretch)));
+}
+// What fills each bay of face k of a house, storey by storey: the door (in
+// bay `doorBay`, -1 for none), a window with its shutters closed, open or
+// left off, or plain wall. Open shutters swing wider than their bay, over
+// the plain bays either side. Depends on the house alone, so the town can
+// keep its ladders to plain wall (src/town.ts).
+export type BayFill = "door" | "window" | "shut" | "open" | "blank";
+export function faceBays(b: Box, k: number, length: number, doorBay: number) {
+  const levels = [b.y - b.h / 2, ...holds(b)],
+    count = bayCount(length),
+    { lower, upper, shuttered } = character(b);
+  const columns = Array.from(
+    { length: count },
+    (_, i) => hash(b, 300 + k * 37 + i) < 0.62,
+  );
+  const fill: BayFill[][] = [];
+  for (let s = 0; s + 1 < levels.length; s++) {
+    const gap = levels[s + 1] - levels[s],
+      ground = s === 0;
+    const windowed = Array.from({ length: count }, (_, i) =>
+      ground ? i !== doorBay && hash(b, 400 + k * 37 + i) < 0.5 : columns[i],
+    );
+    fill.push(
+      windowed.map((w, i): BayFill => {
+        // A door needs a storey tall enough to walk through.
+        if (ground && i === doorBay && gap >= 2.75) return "door";
+        if (!w) return "blank";
+        const key = 500 + s * 97 + k * 37 + i;
+        if (hash(b, key) >= shuttered) return "window";
+        // Open shutters swing wider than a bay on wide windows: only where
+        // the bays either side are blank and on the same face.
+        const o = ground ? lower : upper,
+          roomy =
+            o === "thinRound" ||
+            (i > 0 && i < count - 1 && !windowed[i - 1] && !windowed[i + 1]);
+        return roomy && hash(b, key + 1) < 0.6 ? "open" : "shut";
+      }),
+    );
+  }
+  // An authored ladder keeps its bay plain, and the shutters beside it shut.
+  const f = faces(b)[k],
+    width = length / count;
+  for (const spot of plainSpots) {
+    const off = f.axis === "x" ? spot.x : spot.z,
+      along = (f.axis === "x" ? spot.z : spot.x) - f.centre;
+    if (Math.abs(off - f.plane) > 0.8 || Math.abs(along) > length / 2) continue;
+    const i = Math.min(count - 1, Math.floor((along + length / 2) / width));
+    for (const row of fill) {
+      row[i] = "blank";
+      for (const j of [i - 1, i + 1]) if (row[j] === "open") row[j] = "shut";
+    }
+  }
+  return { count, stretch: length / (count * bay), fill };
+}
+// Spots on the faces of buildings kept to plain wall whatever the house's
+// character: where the authored ladders stand (src/rides.ts). The town
+// places its own ladders on plain bays instead (src/town.ts).
+export const plainSpots: { x: number; z: number }[] = [];
+// Bays of a house's faces with plain wall from the ground to the roof: no
+// door, window or open shutter on any storey, nor the door this face would
+// take if it were the front. Each with its face, the face's index and the
+// bay's centre along it.
+export function plainBays(b: Box) {
+  const out: { face: Face; k: number; i: number; u: number; count: number }[] =
+    [];
+  for (const [k, f] of faces(b).entries()) {
+    const front = f.length >= 4 ? doorBayOf(f, doorwayU(f)) : -1,
+      plan = faceBays(b, k, f.length, front);
+    for (let i = 0; i < plan.count; i++) {
+      const swung = (j: number) =>
+        j >= 0 && j < plan.count && plan.fill.some((row) => row[j] === "open");
+      if (i === front || plan.fill.some((row) => row[i] !== "blank")) continue;
+      // A wide window's open shutters cover the bays beside it.
+      if (swung(i - 1) || swung(i + 1)) continue;
+      out.push({
+        face: f,
+        k,
+        i,
+        u: -f.length / 2 + (i + 0.5) * bay * plan.stretch,
+        count: plan.count,
+      });
+    }
+  }
+  return out;
 }
 // Glazing becomes one pane behind the opening: the kit divides it into
 // many small lights, which the frame's glazing bars already draw. The pane

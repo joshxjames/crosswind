@@ -672,8 +672,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1432136,
-      "sha256": "cbb7cd28251caeffdc0a3f460304f2cb408383b24909b6acd458a3eb33e2d447",
+      "bytes": 1441684,
+      "sha256": "cc16a5aea7901e3dbec56d7a4af9d7e28bfd3cfb47b5c0f9e2c7093441457789",
       "collision": null,
       "materials": [
         "vertex"
@@ -719,6 +719,7 @@
         "carry",
         "push",
         "grapple",
+        "grappleWind",
         "glide",
         "defeat",
         "light1",

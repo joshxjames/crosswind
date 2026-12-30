@@ -1,6 +1,24 @@
 import type { Player, Point } from "./controller";
 import { box, decor, solids, type Box } from "./world";
+import { cityAnchors, hoist, type Anchor } from "./anchors";
+import {
+  grappleTick,
+  sightClear,
+  startHook,
+  throwLine,
+  wallAhead,
+  type Hook,
+} from "./grapple";
 import { town } from "./district";
+import { plainSpots } from "./facades";
+import {
+  ladderShape,
+  ladderTick,
+  pathPace,
+  rungHeights,
+  stepOff,
+  stepOn,
+} from "./ladder";
 
 // Authored traversal fixtures: ladders, zip lines, grapple anchors and moving
 // platforms. All are data. The course stands on the open strip east of the yard.
@@ -17,24 +35,36 @@ const ladderWood = "#8a6440",
 // A ladder is a vertical line the climber follows, facing (nx, nz).
 // The first is the gadget course's; the rest go up to the town's flat
 // roofs (src/town.ts).
-export const ladders = [
-  { x: 24.66, z: 2, base: 0, top: 8, nx: 1, nz: 0 },
-  ...town.ladders,
-];
+const towerLadder = {
+  x: 25 - ladderShape.stand,
+  z: 2,
+  base: 0,
+  top: 8,
+  nx: 1,
+  nz: 0,
+};
+export const ladders = [towerLadder, ...town.ladders];
+// The tower's front behind its ladder is plain wall.
+plainSpots.push({ x: towerLadder.x, z: towerLadder.z });
 // A zip line runs downhill from `from` to `to`. Riders hang beneath it.
 export const zips = [
   { from: { x: 27, y: 10.3, z: 3.4 }, to: { x: 27, y: 2.7, z: 27 } },
 ];
 // A grapple anchor pulls the player to `via`, a point in clear air beside
-// the surface, then across to the standing point `land`.
-export const anchors = [
+// the surface, then across to the standing point `land`. The first is the
+// gadget course's; the rest are hoists on the town's roofs (src/anchors.ts).
+export const anchors: Anchor[] = [
   {
     x: 28.1,
     y: 7.4,
     z: 14,
     via: { x: 27.1, y: 5.7, z: 14 },
     land: { x: 28.9, y: 5.2, z: 14 },
+    nx: -1,
+    nz: 0,
+    kind: "gallows",
   },
+  ...cityAnchors,
 ];
 // A rope hangs from an anchor. The swinger's feet are the bob of a pendulum.
 export const ropes = [{ x: -26, y: 9.5, z: 6.5, length: 4 }];
@@ -72,30 +102,33 @@ const fixtures = [
 ];
 const trim: Box[] = [];
 for (const l of ladders) {
+  // Rails from the ground to a metre past the roof edge, rungs between them
+  // up to the last below the roof (src/ladder.ts).
   const along = { x: -l.nz, z: l.nx };
-  const wallX = l.x + l.nx * 0.3,
-    wallZ = l.z + l.nz * 0.3;
+  const wallX = l.x + l.nx * ladderShape.out,
+    wallZ = l.z + l.nz * ladderShape.out,
+    high = l.top + ladderShape.above;
   for (const side of [-1, 1])
     trim.push(
       box(
-        wallX + along.x * side * 0.28,
-        (l.base + l.top) / 2,
-        wallZ + along.z * side * 0.28,
+        wallX + along.x * side * ladderShape.half,
+        (l.base + high) / 2,
+        wallZ + along.z * side * ladderShape.half,
         0.07,
-        l.top - l.base,
+        high - l.base,
         0.07,
         ladderWood,
       ),
     );
-  for (let y = l.base + 0.35; y < l.top; y += 0.4)
+  for (const y of rungHeights(l))
     trim.push(
       box(
         wallX,
         y,
         wallZ,
-        l.nx ? 0.05 : 0.56,
-        0.05,
-        l.nx ? 0.56 : 0.05,
+        l.nx ? ladderShape.bar : ladderShape.half * 2,
+        ladderShape.bar,
+        l.nx ? ladderShape.half * 2 : ladderShape.bar,
         ladderWood,
       ),
     );
@@ -131,6 +164,39 @@ for (const { from, to } of zips) {
   }
 }
 for (const a of anchors) {
+  if (a.kind === "hoist") {
+    // A timber post on the roof carrying a beam out over the street, the
+    // iron hook and its gilt ring hanging from the end.
+    const T = a.land.y,
+      tx = a.nz,
+      tz = a.nx,
+      ex = a.x - a.nx * hoist.out,
+      ez = a.z - a.nz * hoist.out,
+      top = T + hoist.beam,
+      at = (out: number, side: number) => ({
+        x: ex + a.nx * out + tx * side,
+        z: ez + a.nz * out + tz * side,
+      }),
+      along = (length: number, thick: number) =>
+        a.nx ? { w: length, d: thick } : { w: thick, d: length },
+      across = (length: number, thick: number) =>
+        a.nx ? { w: thick, d: length } : { w: length, d: thick };
+    const foot = at(-hoist.postIn, hoist.postSide),
+      head = at(-hoist.postIn, hoist.postSide / 2),
+      beam = at((hoist.out + 0.15 - hoist.postIn - 0.07) / 2, 0),
+      b = along(hoist.out + 0.22 + hoist.postIn, 0.14),
+      h = across(hoist.postSide + 0.14, 0.14),
+      ring = across(0.28, 0.05);
+    trim.push(
+      box(foot.x, T + hoist.beam / 2, foot.z, 0.14, hoist.beam, 0.14, post),
+      box(head.x, top, head.z, h.w, 0.14, h.d, post),
+      box(beam.x, top, beam.z, b.w, 0.14, b.d, post),
+      box(a.x, top, a.z, 0.18, 0.18, 0.18, iron),
+      box(a.x, (top + a.y) / 2, a.z, 0.05, top - a.y, 0.05, iron),
+      box(a.x, a.y, a.z, ring.w, 0.28, ring.d, gold),
+    );
+    continue;
+  }
   trim.push(
     box(a.x, a.y, a.z, 0.34, 0.34, 0.08, gold),
     box(a.x + 0.7, a.y + 0.1, a.z, 1.5, 0.08, 0.08, iron),
@@ -238,6 +304,8 @@ export type Ride = {
   omega: number;
   heading: number;
   reach: number;
+  // The grapple's throw, swing and pull (src/grapple.ts).
+  hook?: Hook;
 };
 const hang = 1.93;
 const names = {
@@ -292,16 +360,22 @@ export function candidate(p: Player, yaw: number) {
     )
       return { kind: "rope" as const, index, prompt: prompts.rope };
   }
+  // The anchor in range nearest the line of sight, with a clear throw.
+  const inRange: { index: number; facing: number }[] = [];
   for (const [index, a] of anchors.entries()) {
     const dx = a.x - p.x,
       dz = a.z - p.z,
       d = Math.hypot(dx, dz);
-    if (
-      d > 4 &&
-      d < 18 &&
-      p.y < a.land.y - 1 &&
-      (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d > 0.82
-    )
+    const facing = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
+    if (d > 4 && d < 18 && p.y < a.land.y - 1 && facing > 0.82)
+      inRange.push({ index, facing });
+  }
+  inRange.sort((a, b) => b.facing - a.facing);
+  // A wall just ahead is for climbing: E grabs it, not the hook.
+  if (inRange.length && wallAhead(p, yaw)) return;
+  for (const { index } of inRange) {
+    const line = throwLine(p, anchors[index]);
+    if (sightClear(line.from, line.to))
       return { kind: "grapple" as const, index, prompt: prompts.grapple };
   }
 }
@@ -342,12 +416,10 @@ export function rideTick(p: Player, c: Controls) {
     };
     if (found.kind === "ladder") {
       const l = ladders[found.index];
-      // From the roof, step out over the edge before climbing down.
-      const y = Math.abs(p.y - l.top) < 0.3 ? l.top + 0.02 : p.y;
-      ride.path = [
-        { x: l.x, y, z: l.z },
-        ...(y > l.top ? [{ x: l.x, y: l.top - 0.4, z: l.z }] : []),
-      ];
+      // From the roof, step back over the edge onto the top tread; at the
+      // foot, onto the stand line.
+      ride.path =
+        Math.abs(p.y - l.top) < 0.3 ? stepOn(l) : [{ x: l.x, y: p.y, z: l.z }];
       p.facing = Math.atan2(l.nx, l.nz);
     } else if (found.kind === "rope") {
       // Swing in the direction faced, keeping the speed carried in.
@@ -367,8 +439,9 @@ export function rideTick(p: Player, c: Controls) {
       const z = zips[found.index];
       p.facing = Math.atan2(z.to.x - z.from.x, z.to.z - z.from.z);
     } else {
+      // The wind-up first; the path is set once the hook catches.
       const a = anchors[found.index];
-      ride.path = [{ ...a.via }, { ...a.land, y: a.land.y + 0.02 }];
+      ride.hook = startHook(p, a);
       p.facing = Math.atan2(a.x - p.x, a.z - p.z);
     }
     t.ride = ride;
@@ -379,6 +452,21 @@ export function rideTick(p: Player, c: Controls) {
   }
   const r = t.ride;
   p.state = names[r.kind];
+  if (r.kind === "grapple" && r.hook)
+    return grappleTick(
+      p,
+      r.hook,
+      anchors[r.index],
+      c,
+      began,
+      end,
+      () => {
+        t.ride = null;
+        t.action = "";
+        t.lock = 6;
+      },
+      r.path,
+    );
   if (r.kind === "rope") {
     const rope = ropes[r.index],
       dx = Math.sin(r.heading),
@@ -432,7 +520,14 @@ export function rideTick(p: Player, c: Controls) {
     return true;
   }
   if (r.path.length) {
-    const status = c.advance(r.path[0], r.kind === "grapple" ? 0.27 : 0.09);
+    const status = c.advance(
+      r.path[0],
+      r.kind === "grapple"
+        ? 0.27
+        : r.kind === "ladder"
+          ? pathPace(ladders[r.index], r.path[0])
+          : 0.09,
+    );
     if (status < 0) return end();
     if (status === 1) r.path.shift();
     if (r.kind === "ladder" && !r.path.length && r.along) {
@@ -451,27 +546,26 @@ export function rideTick(p: Player, c: Controls) {
     }
     return true;
   }
-  // On the ladder itself.
+  // On the ladder itself, a rung at a time (src/ladder.ts). The ride's
+  // speed keeps the way the step under way is going.
   const l = ladders[r.index];
   if (c.jump) return end(-l.nx * 4, 5, -l.nz * 4);
   if (c.use) return end();
-  if (c.forward > 0 && p.y >= l.top - 1.58) {
+  const want = Math.abs(c.forward) > 0.2 ? Math.sign(c.forward) : 0;
+  const next = ladderTick(l, p.y, want, r.speed);
+  r.speed = next.dir;
+  if (next.off === "top") {
     r.along = 1;
-    r.path = [
-      { x: l.x, y: l.top + 0.02, z: l.z },
-      { x: l.x + l.nx * 0.9, y: l.top + 0.02, z: l.z + l.nz * 0.9 },
-    ];
+    r.path = stepOff(l);
     return true;
   }
-  if (c.forward < 0 && p.y <= l.base + 0.03) {
+  if (next.off === "bottom") {
     t.ride = null;
     t.action = "";
     p.grounded = true;
     return true;
   }
-  if (c.forward) {
-    const y = Math.max(l.base, p.y + (c.forward * 3.2) / 60);
-    if (c.advance({ x: l.x, y, z: l.z }) < 0) return end();
-  }
+  if (next.y !== p.y && c.advance({ x: l.x, y: next.y, z: l.z }) < 0)
+    return end();
   return true;
 }

@@ -1,4 +1,7 @@
 import type { Box } from "./world";
+import { doorAt, hash } from "./architecture";
+import { plainBays } from "./facades";
+import { ladderShape } from "./ladder";
 
 // The walled town around the yard: quarters, streets and the terraced
 // houses that line them. Generated from a seed with src/district.ts, which
@@ -214,6 +217,9 @@ export type Ladder = {
   nx: number;
   nz: number;
 };
+// About how many ladders the town has, and how far apart they keep.
+export const ladderTarget = 22,
+  ladderApart = 14;
 export type Town = {
   houses: House[];
   streets: Rect[];
@@ -659,6 +665,10 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
     }
   }
   const links: Link[] = [];
+  // What lies on the flat roofs by their edges, and what hangs across the
+  // streets, for keeping ladders clear of them.
+  const onRoof: Rect[] = [],
+    overhead: Rect[] = [];
   // Planks between flat roofs across the alleys, a storey apart at most.
   for (const p of pairs) {
     if (p.a.pitched || p.b.pitched) continue;
@@ -678,6 +688,11 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
         ? add(centre, y + 0.06, mid, length, 0.12, 0.5, DECK)
         : add(mid, y + 0.06, centre, 0.5, 0.12, length, DECK);
     plank.feature = "beam";
+    onRoof.push(
+      p.axis === "x"
+        ? rect(from, to, mid - 0.25, mid + 0.25)
+        : rect(mid - 0.25, mid + 0.25, from, to),
+    );
     const end = (at: number, yy: number) =>
       p.axis === "x" ? { x: at, y: yy, z: mid } : { x: mid, y: yy, z: at };
     links.push({
@@ -708,6 +723,11 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
           ? paint(c, yy, along, w, h, 0.03, colour)
           : paint(along, yy, c, 0.03, h, w, colour);
     line(centre, mid, gap, 0.025, y, "#a88a5c");
+    overhead.push(
+      p.axis === "x"
+        ? rect(p.from, p.to, mid - 0.3, mid + 0.3)
+        : rect(mid - 0.3, mid + 0.3, p.from, p.to),
+    );
     for (let u = p.from + 0.5; u < p.to - 0.6; u += 0.6 + random() * 0.5) {
       if (random() < 0.3) continue;
       const w = 0.35 + random() * 0.35,
@@ -778,6 +798,9 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       : rect(u0, u1, Math.min(a, c), Math.max(a, c));
   };
   let stairs = 0;
+  // Houses with stairs up, and those that drew a ladder.
+  const stepped = new Set<House>(),
+    wanted: House[] = [];
   for (const hs of houses) {
     if (hs.pitched) continue;
     const b = hs.box,
@@ -810,6 +833,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
         if (!clearOf(zone, ahead)) continue;
         extras.push(strip(b, axis, s, u0 - 1, u1 + 1, 0, wide + 1));
         stairs++;
+        stepped.add(hs);
         const c = face + (s * wide) / 2;
         for (let i = 0; i < steps; i++) {
           const y = (i + 1) / 4,
@@ -858,25 +882,105 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
         });
         continue;
       }
-      if (ladders.length < 60 && top >= 6 && length >= 3 && random() < 0.25) {
-        const at = centre + (random() - 0.5) * (length - 2);
-        const zone = strip(b, axis, s, at - 0.5, at + 0.5, 0, 1),
-          ahead = strip(b, axis, s, at - 0.6, at + 0.6, 0, 3);
-        if (!clearOf(zone, ahead)) continue;
-        extras.push(zone);
-        const stand = face + s * 0.34;
-        const l =
-          axis === "x"
-            ? { x: stand, z: at, base: 0, top, nx: -s, nz: 0 }
-            : { x: at, z: stand, base: 0, top, nx: 0, nz: -s };
-        ladders.push(l);
-        links.push({
-          kind: "ladder",
-          a: { x: l.x, y: 0, z: l.z },
-          b: { x: l.x + l.nx * 0.9, y: top, z: l.z + l.nz * 0.9 },
-        });
+      // A house that draws a ladder here is first in line for one, placed
+      // after this pass where a ladder would really stand. The second draw
+      // keeps the stream as it was, so the stairs keep their places.
+      if (top >= 6 && length >= 3 && random() < 0.25) {
+        random();
+        if (!wanted.includes(hs)) wanted.push(hs);
       }
     }
+  }
+  // Ladders, one to a house at most and none where it has stairs: against
+  // plain wall from the ground to the roof, clear of doors, windows and
+  // open shutters (src/facades.ts), under no balcony or washing line, with
+  // open ground at the foot and a clear step off onto the roof at the top.
+  // A corner bay is better than one mid-face, a side, back or alley wall
+  // better than the street front with the door.
+  const around = (b: Box) =>
+    houses
+      .map((h) => h.box)
+      .filter(
+        (o) => o !== b && Math.abs(o.x - b.x) < 24 && Math.abs(o.z - b.z) < 24,
+      );
+  // The houses that drew one first, then others in a fixed order of their
+  // own, until there are about as many as the town has always had, none
+  // within sight of another.
+  const pool = [
+    ...wanted,
+    ...houses
+      .filter((h) => !wanted.includes(h))
+      .sort((a, b) => hash(a.box, 911) - hash(b.box, 911)),
+  ];
+  for (const hs of pool) {
+    if (ladders.length >= ladderTarget) break;
+    const b = hs.box,
+      top = b.y + b.h / 2;
+    if (hs.pitched || top < 6 || stepped.has(hs)) continue;
+    const front = doorAt(b, around(b))?.face;
+    let best: { score: number; l: Ladder } | undefined;
+    for (const bayAt of plainBays(b)) {
+      const f = bayAt.face,
+        { axis, sign: s } = f,
+        at = f.centre + bayAt.u,
+        reach = ladderShape.half + 0.17;
+      const zone = strip(b, axis, s, at - reach, at + reach, 0, 0.8),
+        ahead = strip(b, axis, s, at - 0.6, at + 0.6, 0, 1.8),
+        over = strip(b, axis, s, at - 0.8, at + 0.8, 0, 1.4),
+        landing = strip(b, axis, s, at - 0.7, at + 0.7, -1.4, 1.4);
+      if (!clearOf(zone, ahead)) continue;
+      if (overhead.some((o) => overlap(o, over))) continue;
+      if (onRoof.some((o) => overlap(o, landing))) continue;
+      // How much better this spot is than another.
+      const corner = bayAt.i === 0 || bayAt.i === bayAt.count - 1,
+        side = f.length < 4,
+        main = front && front.axis === axis && front.sign === s,
+        alley = pairs.some(
+          (p) =>
+            p.axis === axis &&
+            ((s > 0 && p.a === hs) || (s < 0 && p.b === hs)) &&
+            at > p.lo &&
+            at < p.hi,
+        );
+      const score =
+        (corner ? 2 : 0) + (side ? 2 : main ? 0 : 1) + (alley ? 1 : 0);
+      if (best && best.score >= score) continue;
+      if (
+        ladders.some(
+          (o) =>
+            Math.hypot(
+              o.x - (axis === "x" ? f.plane : at),
+              o.z - (axis === "x" ? at : f.plane),
+            ) < ladderApart,
+        )
+      )
+        continue;
+      const stand = f.plane + s * ladderShape.stand;
+      best = {
+        score,
+        l:
+          axis === "x"
+            ? { x: stand, z: at, base: 0, top, nx: -s, nz: 0 }
+            : { x: at, z: stand, base: 0, top, nx: 0, nz: -s },
+      };
+    }
+    if (!best) continue;
+    const l = best.l;
+    extras.push(
+      l.nx
+        ? strip(b, "x", -l.nx as 1 | -1, l.z - 1, l.z + 1, 0, 2)
+        : strip(b, "z", -l.nz as 1 | -1, l.x - 1, l.x + 1, 0, 2),
+    );
+    ladders.push(l);
+    links.push({
+      kind: "ladder",
+      a: { x: l.x, y: 0, z: l.z },
+      b: {
+        x: l.x + l.nx * ladderShape.landing,
+        y: top,
+        z: l.z + l.nz * ladderShape.landing,
+      },
+    });
   }
   return {
     houses,
