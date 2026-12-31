@@ -161,6 +161,8 @@ import { WorldFit, fitOptions, fitting } from "./worldFit";
 import { LadderLimbs, ladderPhase } from "./ladderLimbs";
 import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
+import { treeNear } from "./nature";
+import { terrainAt } from "./terrain";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createRocks } from "./rockVisuals";
@@ -773,12 +775,54 @@ export async function create(
     });
   let treeLife = 1,
     // Nothing in the trees minds the player, for the picture tour.
-    tame = false;
+    tame = false,
+    // One to be pictured close by, and the side it is seen from.
+    filmed: { kind: string; on?: string; off: number } | undefined,
+    side: number | undefined;
   const birds = createBirds(
     scene,
     () => birdCountry(country.perches),
     woodBirds,
   );
+  // Puts the camera by the lowest of a kind, for the picture tour.
+  function film(o: { kind: string; on?: string; off: number }) {
+    const seen = [
+        ...squirrels.list.map((q) => ({
+          kind: "squirrel",
+          on: q.place.on as string,
+          x: q.pose.at[0],
+          y: q.pose.at[1] + 0.12,
+          z: q.pose.at[2],
+        })),
+        ...woodBirds.list.map((l) => ({
+          kind: l.kind as string,
+          on: l.from ? "air" : (l.seat.on as string),
+          x: l.bird.pos.x,
+          y: l.bird.pos.y + 0.08,
+          z: l.bird.pos.z,
+        })),
+      ].filter((a) => a.kind === o.kind),
+      f = seen.find((a) => a.on === o.on) ?? seen[0];
+    if (!f) return;
+    if (side === undefined) {
+      let least = Infinity;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        let n = 0;
+        for (let d = 0.6; d < o.off + 0.6; d += 0.3)
+          if (treeNear(f.x - Math.sin(a) * d, f.z - Math.cos(a) * d, 0.6)) n++;
+        if (n < least) {
+          least = n;
+          side = a;
+        }
+      }
+    }
+    const x = f.x - Math.sin(side!) * o.off,
+      z = f.z - Math.cos(side!) * o.off;
+    camera.position.set(x, Math.max(f.y + 0.25, terrainAt(x, z) + 0.45), z);
+    camera.setTarget(new Vector3(f.x, f.y, f.z));
+    camera.fov = 0.62;
+  }
   // Deer, boar, foxes and rabbits (src/animals.ts).
   const animals = createAnimals(scene, wildLand, (m) => atmosphere.cast(m));
   chores.add("animals", animals.begin());
@@ -1174,24 +1218,32 @@ export async function create(
     },
     software,
     animals: animals.show,
-    treeLife(calm) {
+    treeLife(calm, close) {
       tame = calm;
+      filmed = close;
+      side = undefined;
       return [
         ...squirrels.list.map((q) => ({
           kind: "squirrel",
           on: q.place.on as string,
           doing: q.doing as string,
-          x: q.pose.at[0],
-          y: q.pose.at[1],
-          z: q.pose.at[2],
+          at: { x: q.pose.at[0], y: q.pose.at[1], z: q.pose.at[2] },
         })),
         ...woodBirds.list.map((l) => ({
           kind: l.kind as string,
           on: l.from ? "air" : l.seat.on,
           doing: l.bird.doing as string,
-          ...l.bird.pos,
+          at: { ...l.bird.pos },
         })),
-      ];
+      ]
+        .map((o) => ({
+          ...o.at,
+          kind: o.kind,
+          on: o.on,
+          doing: o.doing,
+          up: o.at.y - terrainAt(o.at.x, o.at.z),
+        }))
+        .sort((a, b) => a.up - b.up);
     },
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
@@ -1255,6 +1307,7 @@ export async function create(
       // A full draw held too long wavers, and the view with it, so the
       // middle of the screen stays where the arrow would go.
       camera.rotation.set(t + combat.sway.pitch, y + combat.sway.yaw, 0);
+      if (filmed) film(filmed);
       for (const { b, m } of platforms) m.position.set(b.x, b.y, b.z);
       const wet = combat.conditions.rain;
       rain(wet, v, seconds);

@@ -272,7 +272,7 @@ export function createWoodland(
       n = 0;
       const sun = shared.sun,
         aslant = 0.55 + 0.45 * Math.min(1, Math.max(0, (0.95 - toSun.y) / 0.5)),
-        power = dry * aslant * (sky.night > 0.5 ? 0.9 : 0.34) * (marched ? 0.7 : 1);
+        power = dry * aslant * (sky.night > 0.5 ? 1.1 : 1.6) * (marched ? 0.7 : 1);
       for (const b of beams.list) {
         const lit = b.shown * power * (0.7 + 0.6 * b.seed);
         // A ray in dusty air is most seen looking towards the light.
@@ -298,7 +298,7 @@ export function createWoodland(
               b.z + toSun.z * f + b.r * 0.7 * Math.cos(t * 1.1 + g * 2),
               0.018,
               0,
-              lit * 1.6,
+              lit * 0.5,
               0,
               false,
               [sun.x, sun.y * 0.95, sun.z * 0.7],
@@ -318,7 +318,7 @@ export function createWoodland(
       light.setVector3("eye", new Vector3(eye.x, eye.y, eye.z));
       light.setVector4("sun", new Vector4(toSun.x, toSun.y, toSun.z, 0));
       // Into linear light where the picture is finished afterwards.
-      light.setVector4("state", new Vector4(shared.time, linear ? 0.55 : 1, 0, 0));
+      light.setVector4("state", new Vector4(shared.time, linear ? 0.3 : 1, 0, 0));
     },
     get beams() {
       return beams.list.length;

@@ -49,14 +49,18 @@
   { "name": "50-wood-ferns", "x": -65, "z": 285, "face": 250, "tilt": 0.02, "plain": true, "frames": 16 },
   { "name": "51-wood-trail", "x": -205, "z": 180, "face": 20, "tilt": 0.03, "plain": true, "frames": 16 },
   { "name": "52-birches", "x": 404, "z": 901, "face": 200, "tilt": 0.0, "plain": true, "frames": 16 },
-  { "name": "53-firs", "x": -79, "z": 1076, "face": 90, "tilt": 0.0, "plain": true, "frames": 16 },
+  { "name": "53-firs", "x": -79, "z": 1076, "face": 87, "tilt": 0.0, "plain": true, "frames": 16 },
   { "name": "54-wood-edge", "x": -20, "z": 265, "face": -70, "tilt": 0.0, "plain": true, "frames": 16 },
   { "name": "55-into-the-crowns", "x": -205, "z": 180, "face": 150, "tilt": -0.55, "plain": true, "frames": 16 },
-  { "name": "56-wood-dusk", "x": -65, "z": 285, "face": 270, "tilt": 0.0, "hour": 17.2, "plain": true, "frames": 16 },
+  { "name": "56-wood-dusk", "x": -65, "z": 285, "face": 266, "tilt": 0.0, "hour": 17.2, "plain": true, "frames": 16 },
   { "name": "57-wood-night", "x": -205, "z": 180, "face": 20, "tilt": 0.03, "hour": 22.5, "plain": true, "frames": 16 },
   { "name": "58-fallen-tree", "x": 313, "z": 852, "face": 0, "tilt": 0.12, "plain": true, "frames": 16 },
   { "name": "59-wood-morning", "x": -205, "z": 180, "face": 95, "tilt": 0.0, "hour": 7.6, "plain": true, "frames": 16 },
-  { "name": "60-squirrel", "x": -65, "z": 285, "face": 250, "tilt": 0.0, "life": { "kind": "squirrel", "off": 1.6 }, "plain": true, "frames": 3 },
-  { "name": "61-tits", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "life": { "kind": "tit", "on": "twig", "off": 2 }, "plain": true, "frames": 3 },
-  { "name": "62-owl", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "hour": 21, "life": { "kind": "owl", "off": 2 }, "plain": true, "frames": 3 }
+  { "name": "60-squirrel", "x": -65, "z": 285, "face": 250, "tilt": 0.0, "life": { "kind": "squirrel", "on": "ground", "off": 1.7 }, "plain": true, "frames": 3 },
+  { "name": "61-tits", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "life": { "kind": "tit", "on": "twig", "off": 1.5 }, "plain": true, "frames": 3 },
+  { "name": "62-owl", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "hour": 21, "life": { "kind": "owl", "off": 2.2 }, "plain": true, "frames": 3 },
+  { "name": "63-squirrel-climbing", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "life": { "kind": "squirrel", "on": "stem", "off": 2.2 }, "plain": true, "frames": 3 },
+  { "name": "64-robin", "x": -65, "z": 285, "face": 20, "tilt": 0.0, "life": { "kind": "robin", "on": "ground", "off": 1.4 }, "plain": true, "frames": 3 },
+  { "name": "65-woodpecker", "x": -65, "z": 285, "face": 20, "tilt": 0.0, "life": { "kind": "woodpecker", "on": "stem", "off": 1.8 }, "plain": true, "frames": 3 },
+  { "name": "66-sunbeams", "x": -205, "z": 180, "face": 150, "tilt": -0.12, "hour": 9.5, "plain": true, "frames": 5 }
 ]

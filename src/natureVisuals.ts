@@ -675,8 +675,8 @@ ${stoneSkin}
 #ifdef NATURE_SHADE
  // Little of the sky gets in under the leaves, and what does is green. The
  // sun is given back what this takes from it (shadeLight).
- surfaceAlbedo*=mix(vec3(1.),vec3(.50,.56,.44),natShut);
- natSun*=mix(1.,1.75,natShut);
+ surfaceAlbedo*=mix(vec3(1.),vec3(.43,.48,.38),natShut);
+ natSun*=mix(1.,2.7,natShut);
 #endif
 }
 #endif`,
