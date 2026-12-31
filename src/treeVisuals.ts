@@ -1,0 +1,365 @@
+import {
+  Mesh,
+  PBRMaterial,
+  RawTexture,
+  Texture,
+  VertexData,
+  type AbstractMesh,
+  type Scene,
+} from "@babylonjs/core";
+import { chores } from "./chores";
+import { atlasSize, paintFoliage } from "./foliage";
+import { frame, paintImpostors } from "./impostors";
+import { InView } from "./inView";
+import { parkTrees, shapeOf, stretchOf, type Tree } from "./nature";
+import { compose, plantMaterial, shared, type PlantMode, type Rgb } from "./natureVisuals";
+import type { Quality } from "./quality";
+import { scatter } from "./scatter";
+import {
+  growTree,
+  parkTrunk,
+  shapesOf,
+  treeKinds,
+  type Tree as Model,
+  type TreeGeo,
+} from "./treeModels";
+
+// Drawing the trees: those close by in full, further ones the same with fewer
+// and larger sprays of leaves, and from a hundred metres or so out as pictures
+// of themselves (src/impostors.ts). One size gives way to the next over a few
+// metres, pixel by pixel, so nothing is seen to change. Grown, painted and
+// pictured in small steps while the menu is up (src/chores.ts); until then
+// the hills stand bare.
+
+// Something to stand: a tree of the country, or one of the towns' own.
+export type Standing = {
+  kind: string;
+  shape: number;
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  tall: number;
+  turn: number;
+  tint: Rgb;
+};
+export const standing = (t: Tree): Standing => {
+  // Some crowns run yellower or darker; a few turn early.
+  const pick = (t.rank * 97.3) % 1;
+  return {
+    kind: t.kind,
+    shape: shapeOf(t, shapesOf(t.kind)),
+    x: t.x,
+    y: t.y - 0.1,
+    z: t.z,
+    scale: t.scale,
+    tall: t.scale * stretchOf(t),
+    turn: t.turn,
+    tint:
+      t.kind !== "pine" && pick > 0.95
+        ? [1.45, 1.02, 0.5]
+        : pick > 0.6
+          ? [1.1, 1.06, 0.86]
+          : pick < 0.25
+            ? [0.82, 0.9, 0.86]
+            : [1, 1, 1],
+  };
+};
+// Out to where trees stand in full, and out to where they are modelled at all.
+export const treeRanges = (q: Quality): [number, number] =>
+  q.trees <= 0.35
+    ? [26, 72]
+    : q.trees <= 0.6
+      ? [40, 105]
+      : q.trees <= 0.9
+        ? [50, 125]
+        : [62, 150];
+// Metres over which one size gives way to the next.
+const change = 6;
+// How far they sway: metres for each unit of the model's bend.
+export const treeWind = 0.35;
+
+export function geometryOf(m: Mesh, g: TreeGeo) {
+  const vd = new VertexData();
+  vd.positions = g.p;
+  vd.normals = g.n;
+  vd.colors = g.c;
+  vd.uvs = g.uv;
+  vd.indices = g.i;
+  vd.applyToMesh(m);
+  m.setVerticesData("nature", new Float32Array(g.a), false, 2);
+  return m;
+}
+// Leaves have ragged edges, which crawl when each pixel is in or out. Where
+// the picture is drawn with several samples a pixel, a pixel part covered
+// takes a share of them instead (alpha to coverage). It has no effect where
+// there is one sample. What is behind the page must not show through, so the
+// picture's own transparency is left as it was.
+function covered(scene: Scene, meshes: Mesh[]) {
+  const gl = (scene.getEngine() as unknown as { _gl?: WebGL2RenderingContext })
+    ._gl;
+  if (!gl?.SAMPLE_ALPHA_TO_COVERAGE) return;
+  const off = () => {
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.colorMask(true, true, true, true);
+  };
+  for (const m of meshes) {
+    m.onBeforeRenderObservable.add(() => {
+      gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      gl.colorMask(true, true, true, false);
+    });
+    m.onAfterRenderObservable.add(off);
+  }
+  // A mesh whose shader is still being built says only the first.
+  scene.onAfterRenderObservable.add(off);
+}
+export function createTrees(
+  scene: Scene,
+  options: { cast?: (m: AbstractMesh) => void; grown?: () => void } = {},
+) {
+  const forest = new InView(),
+    all: Mesh[] = [],
+    models = new Map<string, Model>(),
+    meshes = new Map<string, [Mesh, Mesh]>(),
+    rows = new Map<string, number>(),
+    named = treeKinds.flatMap((kind) =>
+      Array.from({ length: shapesOf(kind) }, (_, i) => kind + i),
+    );
+  // A shrub is lost to sight before it would need a picture.
+  const pictured = named.filter((n) => !n.startsWith("shrub"));
+  const bands: { near: PlantMode; mid: PlantMode; far: PlantMode } = {
+    near: { wind: treeWind, leaf: true, card: true, haze: true, far: true },
+    mid: { wind: treeWind, leaf: true, card: true, haze: true, far: true },
+    far: { sprite: { rows: pictured.length }, haze: true, far: true },
+  };
+  let ranges: [number, number] = [0, 0],
+    far: Mesh | undefined,
+    ready = false;
+  function range(q: Quality) {
+    const next = treeRanges(q);
+    if (next[0] === ranges[0] && next[1] === ranges[1]) return false;
+    ranges = next;
+    const [a, b] = next;
+    bands.near.fade = [a - change, a];
+    bands.mid.rise = [a - change, a];
+    bands.mid.fade = [b - change, b];
+    bands.far.rise = [b - change, b];
+    bands.far.fade = [1e5, 1e5 + 1];
+    return true;
+  }
+  range({ trees: 0.6 } as Quality);
+  const add = (m: Mesh, material: PBRMaterial) => {
+    m.isPickable = false;
+    m.material = material;
+    m.alwaysSelectAsActiveMesh = true;
+    m.setEnabled(false);
+    all.push(m);
+    return m;
+  };
+  function cutOut(name: string, mode: PlantMode, picture: RawTexture) {
+    const m = plantMaterial(scene, name, mode, 0.8);
+    m.albedoTexture = picture;
+    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    // The shader works the edge out for itself (src/natureVisuals.ts); this
+    // is for the shadows, and only leaves out what is plainly clear.
+    m.alphaCutOff = 0.18;
+    m.backFaceCulling = false;
+    return m;
+  }
+  function* make() {
+    const atlas = yield* paintFoliage(),
+      picture = RawTexture.CreateRGBATexture(
+        atlas,
+        atlasSize,
+        atlasSize,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+    picture.name = "nature.foliage";
+    picture.hasAlpha = true;
+    picture.anisotropicFilteringLevel = 4;
+    yield;
+    const near = cutOut("nature.trees", bands.near, picture),
+      mid = cutOut("nature.trees.mid", bands.mid, picture);
+    // Sun through the leaves.
+    scatter(near, "leaf");
+    scatter(mid, "leaf");
+    for (const name of named) {
+      const model = growTree(name.slice(0, -1), Number(name.at(-1)));
+      models.set(name, model);
+      yield;
+      const pair: [Mesh, Mesh] = [
+        add(geometryOf(new Mesh("nature." + name, scene), model.near), near),
+        add(geometryOf(new Mesh("nature." + name + ".mid", scene), model.mid), mid),
+      ];
+      pair[0].receiveShadows = true;
+      options.cast?.(pair[0]);
+      meshes.set(name, pair);
+      yield;
+    }
+    pictured.forEach((name, i) => rows.set(name, i));
+    const sheet = yield* paintImpostors(
+      pictured.map((n) => models.get(n)!),
+      atlas,
+    );
+    const paint = (data: Uint8Array) => {
+      const t = RawTexture.CreateRGBATexture(
+        data,
+        sheet.width,
+        sheet.height,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
+      return t;
+    };
+    const colour = paint(sheet.colour);
+    colour.name = "nature.farTrees";
+    colour.hasAlpha = true;
+    bands.far.sprite!.normal = paint(sheet.normal);
+    yield;
+    const material = cutOut("nature.trees.far", bands.far, colour);
+    scatter(material, "leaf", { from: 2 });
+    // Two triangles, a metre square, standing on the ground.
+    far = new Mesh("nature.farTrees", scene);
+    const vd = new VertexData();
+    vd.positions = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0];
+    vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    vd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+    vd.indices = [0, 1, 2, 0, 2, 3];
+    vd.applyToMesh(far);
+    add(far, material);
+    covered(scene, all);
+    ready = true;
+    options.grown?.();
+  }
+  chores.add("trees", make());
+  // The trees of the towns' squares, their trunks as tall as the posts that
+  // the player walks round and climbs.
+  const parks: Standing[] = parkTrees().map((t, i) => ({
+    kind: "park",
+    shape: i % shapesOf("park"),
+    x: t.x,
+    y: 0,
+    z: t.z,
+    scale: 1,
+    tall: t.trunk / parkTrunk,
+    turn: (i * 2.4) % 6.28,
+    tint: i % 3 ? [1, 1, 1] : [1.08, 1.05, 0.88],
+  }));
+  let shrubs: Standing[] = [];
+  function copies(list: Standing[], size = (_: Standing) => [1, 1]) {
+    const matrices = new Float32Array(list.length * 16),
+      colours = new Float32Array(list.length * 4);
+    list.forEach((t, i) => {
+      const [w, h] = size(t);
+      compose(matrices, i, t.x, t.y, t.z, t.scale * w, t.tall * h, t.turn);
+      colours.set([...t.tint, 1], i * 4);
+    });
+    return { matrices, colours };
+  }
+  const sorted = new Map<string, Standing[]>();
+  return {
+    get ready() {
+      return ready;
+    },
+    // Where a bird can sit in a tree, in the model's own metres.
+    perches: (t: Tree) =>
+      models
+        .get(t.kind + shapeOf(t, shapesOf(t.kind)))
+        ?.perches.map((p) => ({ x: p.x, y: p.y, z: p.z, sway: p.bend * treeWind })) ??
+      [],
+    // Sets out the trees about a place, a kind at a time: `list` is all of
+    // that kind that could be seen until the next time, wherever in some
+    // `slack` metres the eye goes.
+    plant(
+      kind: string,
+      list: Standing[],
+      centre: { x: number; z: number },
+      slack: number,
+    ) {
+      if (!ready) return;
+      const [a, b] = ranges;
+      for (let shape = 0; shape < shapesOf(kind); shape++) {
+        const name = kind + shape,
+          model = models.get(name)!,
+          own = list.filter((t) => t.shape === shape),
+          away = (t: Standing) => Math.hypot(t.x - centre.x, t.z - centre.z);
+        const lay = (m: Mesh, from: number, to: number) => {
+          const set = copies(
+            own.filter((t) => {
+              const d = away(t);
+              return d > from - slack && d < to + slack;
+            }),
+          );
+          forest.set(m, set.matrices, set.colours, model.tall, model.wide, [
+            from,
+            to,
+          ]);
+        };
+        lay(meshes.get(name)![0], 0, a);
+        lay(meshes.get(name)![1], a - change, b);
+        if (rows.has(name))
+          sorted.set(
+            name,
+            own.filter((t) => away(t) > b - change - slack),
+          );
+      }
+    },
+    // The far ones of every kind, which are drawn all together.
+    plantFar() {
+      if (!far) return;
+      const list = [...sorted].flatMap(([name, l]) => l.map((t) => ({ name, t }))),
+        size = new Map(
+          [...models].map(([n, m]) => [n, frame(m)] as const),
+        );
+      const set = copies(
+        list.map((o) => o.t),
+        (t) => {
+          const s = size.get(t.kind + t.shape)!;
+          return [s, s];
+        },
+      );
+      // Which row of the pictures it has goes with its colour.
+      list.forEach((o, i) => (set.colours[i * 4 + 3] = rows.get(o.name)!));
+      forest.set(far, set.matrices, set.colours, 1, 0.5, [
+        ranges[1] - change,
+        Infinity,
+      ]);
+    },
+    // Shrubs in the towns' squares (src/nature.ts `townPlanting`).
+    shrubs(list: { x: number; z: number; scale: number; turn: number; tint: number }[]) {
+      shrubs = list.map((s, i) => ({
+        kind: "shrub",
+        shape: i % shapesOf("shrub"),
+        x: s.x,
+        y: 0,
+        z: s.z,
+        scale: s.scale,
+        tall: s.scale,
+        turn: s.turn,
+        tint: s.tint < 0.3 ? [1.12, 1.05, 0.8] : [0.94, 1, 0.94],
+      }));
+    },
+    town: (kind: string) =>
+      kind === "park" ? parks : kind === "shrub" ? shrubs : [],
+    // How far each size reaches. True if that has changed.
+    range,
+    update() {
+      if (ready) forest.update(shared.eye);
+    },
+    clear() {
+      sorted.clear();
+      for (const m of all)
+        forest.set(m, new Float32Array(0), new Float32Array(0), 0, 0);
+    },
+    dispose() {
+      for (const m of all) m.dispose();
+    },
+  };
+}
+export type Trees = ReturnType<typeof createTrees>;

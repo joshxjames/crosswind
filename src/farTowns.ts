@@ -1,6 +1,6 @@
 import { Color3, Mesh, Scene, VertexData } from "@babylonjs/core";
 import type { Box } from "./world";
-import type { Chunk } from "./district";
+import { leafy, type Chunk } from "./district";
 import { finishOf, washFor } from "./materials";
 import { plantMaterial } from "./natureVisuals";
 
@@ -22,8 +22,8 @@ export type Blocks = {
   // Each chunk's run of the index, by its id.
   runs: Map<string, [number, number]>;
 };
-// Worth showing from afar: buildings, their pitched roofs, the crowns of
-// trees and the towers' tops, not stalls, steps and posts.
+// Worth showing from afar: buildings, their pitched roofs and the towers'
+// tops, not stalls, steps and posts, nor trees, which are drawn as such.
 export const showsFar = (b: Box) => {
   const least = Math.min(b.w, b.d),
     most = Math.max(b.w, b.d);
@@ -48,7 +48,7 @@ export function blocksOf(
     tilted = linear(slope);
   for (const c of chunks) {
     const from = g.i.length;
-    for (const b of c.solid) if (showsFar(b)) block(g, b, top, tilted);
+    for (const b of c.solid) if (showsFar(b) && !leafy.has(b)) block(g, b, top, tilted);
     if (g.i.length > from) g.runs.set(c.id, [from, g.i.length]);
   }
   return g;

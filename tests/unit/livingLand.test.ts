@@ -7,6 +7,7 @@ import {
 } from "@babylonjs/core";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { birdCountry } from "../../src/birdCountry";
+import { chores } from "../../src/chores";
 import { createBirds } from "../../src/birdVisuals";
 import { createCountry } from "../../src/countryVisuals";
 import { installCity } from "../../src/district";
@@ -39,6 +40,12 @@ it("puts up the land, plants it round the eye and moves it on", () => {
     meadow.begin(x, z);
   };
   at(60, 334);
+  // The trees are grown behind the menu, and stand as soon as they are.
+  const woods = () =>
+    scene.meshes.filter((m) => /^nature\.(oak|pine|far)/.test(m.name) && m.isEnabled());
+  expect(woods()).toHaveLength(0);
+  chores.finish();
+  expect(woods().length).toBeGreaterThan(4);
   scene.render();
   const grass = () =>
     scene.meshes.filter((m) => m.name === "meadow.grass" && m.isEnabled());

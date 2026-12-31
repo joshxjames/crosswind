@@ -120,6 +120,9 @@ const roads: Rect[] = [
   rect(-38, -32, -32, 32),
   rect(32, 38, -32, 32),
 ];
+// The boxes of the squares' trees: stood on and climbed, but drawn as trees
+// (src/treeVisuals.ts).
+export const leafy = new Set<Box>();
 function plan(seed = 812) {
   let state = seed >>> 0;
   function random() {
@@ -164,9 +167,12 @@ function plan(seed = 812) {
   }
   function tree(x: number, z: number) {
     const h = 2.5 + random();
-    add(x, h / 2, z, 0.55, h, 0.55, "#805a41");
-    add(x, h + 1.1, z, 3.1, 2.5, 3.1, random() > 0.4 ? "#557d64" : "#658f74");
-    paint(x, h + 2.7, z, 2.2, 1.2, 2.2, "#789873");
+    for (const b of [
+      add(x, h / 2, z, 0.55, h, 0.55, "#805a41"),
+      add(x, h + 1.1, z, 3.1, 2.5, 3.1, random() > 0.4 ? "#557d64" : "#658f74"),
+      paint(x, h + 2.7, z, 2.2, 1.2, 2.2, "#789873"),
+    ])
+      leafy.add(b);
   }
   function block(
     x: number,

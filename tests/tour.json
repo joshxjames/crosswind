@@ -26,5 +26,10 @@
   { "name": "25-rooks-feeding", "x": 40, "z": 300, "face": 0, "tilt": 0.12, "birds": { "kind": "rook", "on": "ground", "off": 17 }, "plain": true, "frames": 10 },
   { "name": "26-starlings", "x": 40, "z": 420, "face": 0, "tilt": 0.12, "birds": { "kind": "starling", "on": "ground", "off": 12 }, "plain": true, "frames": 10 },
   { "name": "27-birds-up", "x": 40, "z": 300, "face": 0, "tilt": -0.05, "birds": { "kind": "rook", "on": "ground", "off": 5 }, "keys": ["Space"], "plain": true, "frames": 24 },
-  { "name": "28-roost", "x": 40, "z": 250, "face": 0, "tilt": -0.25, "birds": { "kind": "starling", "on": "tree", "off": 12 }, "plain": true, "frames": 10 }
+  { "name": "28-roost", "x": 40, "z": 250, "face": 0, "tilt": -0.25, "birds": { "kind": "starling", "on": "tree", "off": 12 }, "plain": true, "frames": 10 },
+  { "name": "29-oaks", "x": -44, "z": 208, "face": -30, "tilt": 0.02, "plain": true, "frames": 9 },
+  { "name": "30-under-a-tree", "x": -41, "z": 233, "face": 10, "tilt": -0.2, "plain": true, "frames": 9 },
+  { "name": "31-pines", "x": 6, "z": 176, "face": 12, "tilt": -0.05, "plain": true, "frames": 9 },
+  { "name": "32-park", "x": -64, "z": -88, "face": 0, "tilt": 0.02, "plain": true, "frames": 9 },
+  { "name": "33-wood", "x": 112, "z": 362, "face": 40, "tilt": 0.0, "plain": true, "frames": 9 }
 ]

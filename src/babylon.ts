@@ -36,6 +36,7 @@ import {
   city,
   detail,
   installCity,
+  leafy,
   visibleChunks,
   type Chunk,
 } from "./district";
@@ -282,7 +283,7 @@ export async function create(
   function* batches(solid: Box[], drawn: Box[]): Generator<void, () => void> {
     const made = yield* boxBatches(
       scene,
-      [...solid, ...drawn],
+      [...solid, ...drawn].filter((b) => !leafy.has(b)),
       (colour, finish) => materials.blend(colour, finish),
     );
     // The ground and boundary walls stay apart and cast no shadow.
@@ -535,7 +536,7 @@ export async function create(
       dressed.set(
         c.id,
         architecture(
-          c.solid.filter((b) => !fronted(b)),
+          c.solid.filter((b) => !fronted(b) && !leafy.has(b)),
           standing(c),
         ),
       );
@@ -728,11 +729,12 @@ export async function create(
   // The street props' own, which some of the first things drawn share.
   water.soak([kitMaterial(scene, "atlas"), kitMaterial(scene, "vine")]);
   mark("water");
-  // The castle and the windmill, and grass, flowers, moss and
-  // shrubs in town (src/natureVisuals.ts).
-  const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
+  // The castle and the windmill, and grass, flowers and moss in town
+  // (src/natureVisuals.ts).
+  const nature = createNature(scene, { shrubs: (l) => country.shrubs(l) });
   mark("grass");
-  // The land out there, its road and its trees (src/countryVisuals.ts).
+  // The land out there, its road and its trees, the towns' own among them
+  // (src/countryVisuals.ts, src/treeVisuals.ts).
   const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
   // The grass and the crops standing on it (src/meadowVisuals.ts).
   const meadow = createMeadow(scene);
