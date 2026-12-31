@@ -121,9 +121,13 @@ export function board(
       list: allChallenges().filter((c) => c.quarter === q.name),
     })),
     {
+      name: "Leeward",
+      list: allChallenges().filter((c) => c.town === "leeward"),
+    },
+    {
       name: "Elsewhere",
       list: allChallenges().filter(
-        (c) => !quarters.some((q) => q.name === c.quarter),
+        (c) => !c.town && !quarters.some((q) => q.name === c.quarter),
       ),
     },
     { name: "Training and errands", list: training },
@@ -174,10 +178,10 @@ export function board(
       city.length +
       "   /   " +
       (p.region?.complete
-        ? "Region complete: the road north is open"
+        ? "Region complete: Leeward is open to you"
         : g.open
-          ? "The North Gate is open: leave Crosswind for the next region"
-          : "North Gate: story " +
+          ? "Your writ of passage is sealed: show it at Leeward's Toll Gate"
+          : "Writ of passage: story " +
             g.story +
             "/" +
             g.stories +

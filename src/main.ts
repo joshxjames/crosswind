@@ -1,5 +1,5 @@
 import { Places, spawnOf } from "./place";
-import { crosswind, play as playing } from "./realm";
+import { crosswind, inRealm, play as playing } from "./realm";
 import { riverLife } from "./riverLife";
 import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
@@ -64,7 +64,8 @@ import { gait, stepGait } from "./gait";
 import { Rig, edgePush, lookPitch, mouseDelta } from "./camera";
 import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
 import { challengeVisuals } from "./challengeVisuals";
-import { exit as gateExit, isChallenge } from "./challenges";
+import { isChallenge } from "./challenges";
+import { Entry } from "./wardens";
 import { regionEnd } from "./regionEnd";
 import { Warmup } from "./warmup";
 import { touchControls, touchScreen } from "./touch";
@@ -301,6 +302,13 @@ async function launch() {
     commit: () => void vault.commit(),
     notify: (text) => combat.notify(text),
   });
+  // Leave to walk the next city's streets (src/wardens.ts).
+  const entry = new Entry({
+    profile,
+    sealed: () => gateOpen(profile()).open,
+    commit: () => void vault.commit(),
+    notify: (text) => combat.notify(text),
+  });
   const drawDeeds = challengeVisuals();
   const ending = regionEnd(
     () => play(),
@@ -488,7 +496,9 @@ async function launch() {
     last = previous,
     fps = 0;
   // The towns and the road between them, while the city is being played.
-  let places: Places | undefined;
+  let places: Places | undefined,
+    // Whether the player has been told the hills go nowhere, this time.
+    turned = false;
   function reset() {
     places?.home();
     places = undefined;
@@ -1611,6 +1621,11 @@ async function launch() {
       if (dev.stamina) p.stamina = 100;
       ticks++;
       places?.step(p);
+      // At the end of the world the hills go on and the player does not.
+      if (cityStart && !inRealm(p.x, p.z, 4)) {
+        if (!turned) combat.notify("Only moor for days that way. Turn back");
+        turned = true;
+      } else turned = false;
       if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
       // Weather turns only where there are enemies to notice it.
       const hour = day.step(),
@@ -1628,7 +1643,11 @@ async function launch() {
       const hp = p.health;
       combat.muzzle = view.muzzle?.();
       // The interact key at a challenge is not for combat.
-      if (cityStart && deeds.claim(p, tracker, taps.has("KeyG"))) {
+      if (
+        cityStart &&
+        (deeds.claim(p, tracker, taps.has("KeyG")) ||
+          (!riding && entry.claim(p, taps.has("KeyG"))))
+      ) {
         input.delete("KeyG");
         keys.delete("KeyG");
       }
@@ -1684,7 +1703,8 @@ async function launch() {
           reset();
           // Whoever falls in the other city comes round outside its gate.
           if (places && where !== crosswind) {
-            Object.assign(p, spawnOf(where));
+            const at = spawnOf(where);
+            Object.assign(p, { ...at, y: groundAt(at.x, at.z) });
             places.go(where);
           }
         }
@@ -1711,7 +1731,7 @@ async function launch() {
       if (cityStart) {
         const deed = deeds.step(p, combat, tracker);
         if (deed.start) take(deed.start);
-        if (deed.leave) {
+        if (entry.step(p, combat).writ) {
           ending.show(deeds.leave());
           outcome = { heading: "Region complete", detail: intro };
         }
@@ -1883,7 +1903,7 @@ async function launch() {
       eye,
       tutor ? [] : offered(profile()),
       tutor ? lessonMarks(tutor) : deeds.marks(tracker),
-      !tutor && gateOpen(profile()).open ? gateExit() : undefined,
+      cityStart && !tutor ? deeds.writAt(p) : undefined,
       now / 1000,
     );
     if (warmup.active && view.warm) {
@@ -2092,7 +2112,7 @@ async function launch() {
       : keymap.relabel(
           (combat.horses?.mine ? saddle || " " : "") ||
             fixture ||
-            (cityStart ? deeds.prompt(p, tracker) : "") ||
+            (cityStart ? deeds.prompt(p, tracker) || entry.prompt(p) : "") ||
             purse ||
             saddle ||
             drop ||

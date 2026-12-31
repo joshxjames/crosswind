@@ -3,7 +3,7 @@ import type { Point } from "./controller";
 import { surveying } from "./crowd";
 import { finish, Navigation } from "./navigation";
 import { Horses, type Horse } from "./horses";
-import { leewardSolids, leewardSpawn } from "./leeward";
+import { leewardSolids, leewardSpawn, leewardStreet } from "./leeward";
 import { districtSpawn } from "./district";
 import { Patrol } from "./patrol";
 import {
@@ -16,7 +16,6 @@ import {
 } from "./realm";
 import { solids, type Box } from "./world";
 import { Travellers } from "./travellers";
-import { keepLeeward } from "./wardens";
 
 // Which of the two towns is being played in. Everything that touches or
 // sees the world goes through one list of boxes (`solids`) and one patrol, a
@@ -37,8 +36,12 @@ type Held = {
   // What the player has built there.
   pieces: Combat["build"]["pieces"];
 };
+// Where someone who falls in a town comes round, and a street its people can
+// all reach.
 export const spawnOf = (town: Settlement): Point =>
   town === leeward ? leewardSpawn : districtSpawn;
+const streetOf = (town: Settlement): Point =>
+  town === leeward ? leewardStreet : districtSpawn;
 
 export class Places {
   private held = new Map<Settlement, Held>();
@@ -55,7 +58,7 @@ export class Places {
   begin() {
     const c = this.combat;
     c.patrol = finish(people(c, crosswind));
-    c.horses = new Horses(c).populate(spawnOf(crosswind));
+    c.horses = new Horses(c).populate(streetOf(crosswind));
     this.travellers.begin();
     return this;
   }
@@ -122,7 +125,7 @@ export class Places {
     c.patrol.agents.push(...own);
     c.patrol.nav.boxes = solids;
     horses.list = [...horses.list.filter(roaming), ...next.horses];
-    if (fresh) horses.populate(spawnOf(town));
+    if (fresh) horses.populate(streetOf(town));
     c.build.pieces = next.pieces;
     c.build.revision++;
     this.travellers.moved();
@@ -142,11 +145,10 @@ const remove = <T>(list: T[], gone: readonly T[]) => {
 function* people(c: Combat, town: Settlement): Generator<void, Patrol> {
   if (town === crosswind) return new Patrol(c, true).populate(districtSpawn);
   const nav = new Navigation(leewardSolids);
-  yield* surveying(nav, spawnOf(town));
+  yield* surveying(nav, streetOf(town));
   // Those it adds to the fight wait until the town is in play.
   const put = c.targets.length,
-    patrol = new Patrol(c, true, false, true, nav).populate(spawnOf(town));
-  keepLeeward(patrol);
+    patrol = new Patrol(c, true, false, true, nav).populate(streetOf(town));
   c.targets.splice(put);
   return patrol;
 }

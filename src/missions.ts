@@ -2,6 +2,7 @@ import type { GameEvent } from "./catalog";
 import { districtSpawn, landmarks } from "./district";
 import { ids } from "./inventory";
 import { challenges } from "./challenges";
+import { leewardChallenges } from "./leewardChallenges";
 import { witchMissions } from "./witch";
 
 export type Mode =
@@ -500,7 +501,7 @@ missions.push({
 });
 // The city's challenges follow the yard missions. Other modules append their
 // own the same way (src/challenges.ts explains how).
-missions.push(...challenges, ...witchMissions);
+missions.push(...challenges, ...witchMissions, ...leewardChallenges);
 export const mission = (id: string) => missions.find((m) => m.id === id);
 export type Progress = { progress: number[]; elapsed: number };
 export class Tracker {

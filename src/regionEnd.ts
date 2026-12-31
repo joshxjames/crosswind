@@ -1,6 +1,6 @@
-// The end of a region: shown when the player leaves Crosswind by the
-// unlocked North Gate. The next region does not exist yet, so it closes the
-// story so far with the player's record. Built here, so the page markup is
+// The end of a region: shown when the player hands over Crosswind's writ of
+// passage at Leeward's Toll Gate. It closes Crosswind's story with the
+// player's record and lets them on into the next city. Built here, so the page markup is
 // left alone.
 import type { ChallengeWorld } from "./challengeWorld";
 
@@ -69,7 +69,7 @@ export function regionEnd(keepPlaying: () => void, toMenu: () => void) {
         ["Landmarks", s.found + " discovered"],
       ])
         list.append(el("dt", k), el("dd", v));
-      const stay = el("button", "Keep exploring Crosswind");
+      const stay = el("button", "Into Leeward");
       stay.onclick = () => {
         hide();
         keepPlaying();
@@ -89,13 +89,13 @@ export function regionEnd(keepPlaying: () => void, toMenu: () => void) {
         el("h2", "Region complete", { margin: "6px 0 4px", fontSize: "30px" }),
         el(
           "p",
-          "The writ is sealed and the North Gate swings open. Beyond it the road runs north out of Crosswind, towards the next region - coming soon.",
+          "The toll keeper turns your writ over, looks at the seal, and stands aside. Crosswind is behind you, and Leeward is yours to walk.",
           { color: "#bdece5", margin: "0" },
         ),
         list,
         el(
           "p",
-          "Your progress is saved. The city stays open: finish its other deeds, or come back when the road north is ready.",
+          "Your progress is saved. Both cities stay open and the road runs between them: Leeward has deeds of its own, and Crosswind's are still there to finish.",
           { color: "#9fb6c4", fontSize: "14px", margin: "0" },
         ),
         stay,

@@ -2,6 +2,8 @@ import { materials, weapons } from "./catalog";
 import { plans } from "./building";
 import { capOf, ids, items, retiredSites, sites, supplies } from "./inventory";
 import { landmarks } from "./district";
+import { leewardLandmarks } from "./leewardMarks";
+import { edge } from "./realm";
 import { mission } from "./missions";
 import { fresh, level, maxRank, spent, type Profile } from "./progression";
 import { spellIds } from "./spells";
@@ -182,7 +184,9 @@ const preset = (v: unknown) => {
   return v as Graphics;
 };
 const big = 1e6,
-  world = 130;
+  // As far as the open world goes (src/realm.ts), up and across.
+  world = Math.max(-edge.x0, edge.x1, -edge.z0, edge.z1) + 2,
+  sky = 170;
 function profile(raw: unknown): Profile {
   const r = dict(raw),
     p = fresh();
@@ -204,7 +208,9 @@ function profile(raw: unknown): Profile {
     };
   }
   const names = list(r.found, -1, String);
-  p.found = landmarks.map((l) => l.name).filter((n) => names.includes(n));
+  p.found = [...landmarks, ...leewardLandmarks]
+    .map((l) => l.name)
+    .filter((n) => names.includes(n));
   // The city's challenges (src/challenges.ts): purse, standing, the choices
   // made and the region's end. Absent in older saves, so all optional.
   if (r.silver !== undefined) p.silver = int(r.silver, 0, 1e9);
@@ -225,6 +231,9 @@ function profile(raw: unknown): Profile {
       at: int(done.at ?? 0, 0, 1e15),
     };
   }
+  // Leave to walk Leeward (src/wardens.ts). Absent in older saves.
+  if (r.leave === "writ" || r.leave === "toll" || r.leave === "stamp")
+    p.leave = r.leave;
   // The witch's draught, drunk (src/witch.ts). Absent in older saves.
   if (r.mist === true) p.mist = true;
   // The witch's spells learned since (src/spells.ts). Unknown names are
@@ -268,7 +277,7 @@ function run(raw: unknown): Run {
     elapsed: int(r.elapsed, 0, 1e9),
     player: {
       x: num(player.x, -world, world),
-      y: num(player.y, -1, 60),
+      y: num(player.y, -12, sky),
       z: num(player.z, -world, world),
       health: num(player.health, 1, 100),
       stamina: num(player.stamina, 0, 100),
@@ -289,7 +298,7 @@ function run(raw: unknown): Run {
         id = int(v.id, 0, items.length - 1);
       return {
         x: num(v.x, -world, world),
-        y: num(v.y, -1, 60),
+        y: num(v.y, -12, sky),
         z: num(v.z, -world, world),
         id,
         qty: int(v.qty, 1, big),

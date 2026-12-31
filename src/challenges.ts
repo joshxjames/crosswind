@@ -19,6 +19,9 @@
 import type { Mission, Objective } from "./missions";
 import { city, landmarks } from "./district";
 import { sites } from "./inventory";
+import { leewardSolids } from "./leeward";
+import { leewardLandmarks } from "./leewardMarks";
+import { crosswind, leeward, outOf } from "./realm";
 import { box, solids, type Box } from "./world";
 
 export type Moral = "good" | "bad" | "choice" | "neutral";
@@ -44,6 +47,9 @@ export type Challenge = Mission & {
   infamy?: number;
   actors?: ActorSpec[];
   grant?: string;
+  // Another city's: its actors are put among that town's people, and it does
+  // not count towards Crosswind's writ (src/leewardChallenges.ts).
+  town?: "leeward";
   // Not counted towards the gate nor listed until found (the witch's).
   hidden?: boolean;
 };
@@ -77,7 +83,7 @@ const anchors: { [name: string]: Spot } = {
   "Salt Tower": { x: 0, z: 80 },
 };
 export function anchor(name: string): Spot {
-  const l = landmarks.find((l) => l.name === name) as
+  const l = [...landmarks, ...leewardLandmarks].find((l) => l.name === name) as
     { x: number; z: number; height?: number } | undefined;
   return l ? { x: l.x, z: l.z, y: l.height } : anchors[name];
 }
@@ -93,6 +99,7 @@ function index() {
   const all = new Set<Box>([
     ...solids,
     ...[...city.values()].flatMap((c) => c.solid),
+    ...leewardSolids,
   ]);
   // The loot sites leave their bases in the street.
   for (const s of sites)
@@ -122,7 +129,8 @@ function covers(b: Box, x: number, z: number, r: number) {
     d = (b.cross ? b.w : b.d) / 2 + r;
   return Math.abs(b.x - x) <= w && Math.abs(b.z - z) <= d;
 }
-const inside = (x: number, z: number) => Math.abs(x) < 120 && Math.abs(z) < 120;
+const inside = (x: number, z: number) =>
+  outOf(crosswind, x, z) < -8 || outOf(leeward, x, z) < 0;
 // Clear footing on the street: nothing from ankle to head height within
 // `r` of the point.
 export function clear(x: number, z: number, r = 0.75) {
@@ -185,18 +193,18 @@ export function roof(c: Spot, min = 4, reach = 12): Spot {
   return ground(c, reach);
 }
 // A ground spot by a landmark, or a roof one.
-const at = (name: string, dx = 0, dz = 0) => {
+export const at = (name: string, dx = 0, dz = 0) => {
   const a = anchor(name);
   return ground({ x: a.x + dx, z: a.z + dz });
 };
-const up = (name: string, dx = 0, dz = 0, min = 4) => {
+export const up = (name: string, dx = 0, dz = 0, min = 4) => {
   const a = anchor(name);
   return roof({ x: a.x + dx, z: a.z + dz }, min);
 };
 
 // ---- Building blocks ----
 type More = Partial<Objective>;
-const reach = (s: Spot, text: string, more: More = {}): Objective =>
+export const reach = (s: Spot, text: string, more: More = {}): Objective =>
   ({
     on: "reach",
     x: s.x,
@@ -206,7 +214,7 @@ const reach = (s: Spot, text: string, more: More = {}): Objective =>
     text,
     ...more,
   }) as Objective;
-const use = (s: Spot, verb: string, text: string, more: More = {}) =>
+export const use = (s: Spot, verb: string, text: string, more: More = {}) =>
   ({
     on: "use",
     x: s.x,
@@ -217,9 +225,9 @@ const use = (s: Spot, verb: string, text: string, more: More = {}) =>
     ...more,
   }) as Objective;
 // Use beside an actor: its first route point stands for it on the map.
-const meet = (a: ActorSpec, verb: string, text: string, more: More = {}) =>
+export const meet = (a: ActorSpec, verb: string, text: string, more: More = {}) =>
   use(a.route[0], verb, text, { actor: a.tag, radius: 2.2, ...more });
-const down = (list: ActorSpec[], text: string, more: More = {}) =>
+export const down = (list: ActorSpec[], text: string, more: More = {}) =>
   ({
     on: "down",
     actors: list.map((a) => a.tag),
@@ -227,7 +235,7 @@ const down = (list: ActorSpec[], text: string, more: More = {}) =>
     text,
     ...more,
   }) as Objective;
-const escort = (a: ActorSpec, s: Spot, text: string, more: More = {}) =>
+export const escort = (a: ActorSpec, s: Spot, text: string, more: More = {}) =>
   ({
     on: "escort",
     actor: a.tag,
@@ -240,7 +248,7 @@ const escort = (a: ActorSpec, s: Spot, text: string, more: More = {}) =>
 const wait = (seconds: number, text: string, more: More = {}) =>
   ({ on: "wait", seconds, text, ...more }) as Objective;
 // An actor walking a small round about a spot, or a given route.
-function actor(
+export function actor(
   tag: string,
   name: string,
   role: Role,
@@ -257,9 +265,9 @@ function actor(
     route: route.map(([dx, dz]) => ground({ x: s.x + dx, z: s.z + dz }, 6)),
   };
 }
-const giver = (s: Spot, name: string, line: string) => ({ ...s, name, line });
+export const giver = (s: Spot, name: string, line: string) => ({ ...s, name, line });
 type Draft = Omit<Challenge, "kind" | "mode"> & { kind?: "Main" | "Side" };
-const define = (c: Draft): Challenge => ({
+export const define = (c: Draft): Challenge => ({
   kind: c.story ? "Main" : "Side",
   mode: "city",
   ...c,
@@ -1408,16 +1416,19 @@ export const challenges: Challenge[] = [
 ];
 
 // ---- The way out ----
-// The North Gate opens to the next region once the story is done and
-// enough other deeds are, good or bad.
+// The writ of passage, sealed once the story is done and enough other deeds
+// are, good or bad: shown at Leeward's Toll Gate it is leave to walk its
+// streets (src/wardens.ts). Nothing but the Wardens stands in the way of
+// going without one.
 export const gateRule = { side: 8 };
 export const storyIds = challenges.filter((c) => c.story).map((c) => c.id);
 export function gateProgress(
   done: (id: string) => boolean,
   all: Challenge[] = challenges,
 ) {
-  const story = all.filter((c) => c.story),
-    side = all.filter((c) => !c.story && !c.hidden);
+  const ours = all.filter((c) => !c.town),
+    story = ours.filter((c) => c.story),
+    side = ours.filter((c) => !c.story && !c.hidden);
   const s = story.filter((c) => done(c.id)).length,
     d = side.filter((c) => done(c.id)).length;
   return {
@@ -1428,8 +1439,8 @@ export function gateProgress(
     open: s === story.length && d >= gateRule.side,
   };
 }
-// Where the player passes out of the city when the gate is open: through
-// the North Gate arch, on the street beyond.
+// Where the road out begins, for the map and the pillar of light over it:
+// through the North Gate arch, on the street this side.
 export const exit = () => {
   const g = anchor("North Gate");
   return ground({ x: g.x, z: g.z - 5 }, 6);

@@ -175,8 +175,10 @@ export class Agent {
   // Somebody on the road between the towns, and how far along it they have
   // come (src/travellers.ts): they walk it rather than the town's grid.
   trek?: import("./travellers").Trek;
-  // One of Leeward's Wardens, not Crosswind's watch.
+  // One of Leeward's Wardens, not Crosswind's watch, and the decisions they
+  // have put up with a drawn blade for.
   warden = false;
+  patience = 0;
   get profile() {
     return this.warden && this.role === "Watchman" ? warden : roles[this.role];
   }
@@ -248,6 +250,7 @@ import { patrolRoutes } from "./district";
 import { keepers, shopFolk } from "./interiors";
 import { along, Takedowns } from "./takedown";
 import { SightGrid } from "./sightGrid";
+import { wardenBarks, wardenTuning } from "./wardens";
 import { deckAt } from "./riverside";
 // Up on a bridge or out on a hillside is off the height of the streets, but
 // still walked to.
@@ -1067,11 +1070,22 @@ export class Patrol {
       if (a.victim) this.release(a);
       if (!a.warned) {
         a.warned = true;
-        this.bark(a, p, trespass ? barks.roof : barks.warn);
+        this.bark(
+          a,
+          p,
+          trespass ? barks.roof : a.warden ? wardenBarks.warn : barks.warn,
+        );
+      }
+      // The Wardens do not stand about while it stays out.
+      if (a.warden && !trespass && ++a.patience > wardenTuning.patience / 6) {
+        a.patience = 0;
+        this.seize(p);
+        return;
       }
       a.enter(a.wary >= t.approach ? "Confront" : "Suspicious");
       return;
     }
+    a.patience = 0;
     if (drawn && a.group === "Routine" && a.state !== "Harass") {
       // Turns to watch the weapon before it says anything.
       a.enter("Suspicious");
@@ -1090,6 +1104,7 @@ export class Patrol {
     if (
       a.group === "Routine" &&
       a.state !== "Harass" &&
+      !a.warden &&
       !a.spite &&
       !this.lull &&
       !a.roof &&
@@ -1223,6 +1238,37 @@ export class Patrol {
     }
     if (a.state === "Harass") a.enter("Return");
   }
+  // One of them calls out to the player.
+  hail(a: Agent, p: Player, lines: readonly string[]) {
+    if (a.group === "Routine") a.enter("Suspicious");
+    a.last = copy(p);
+    a.wary = Math.max(a.wary, 0.3);
+    this.bark(a, p, lines, 0.7);
+  }
+  // Every guard of the law who can see the player comes for them.
+  seize(p: Player) {
+    this.provoke(
+      p,
+      this.agents.filter(
+        (b) =>
+          b.lawful &&
+          !b.hostile &&
+          b.target.hp > 0 &&
+          !b.inside &&
+          dist(b.pos, p) < 40 &&
+          this.canSee(b, p),
+      ),
+    );
+  }
+  // And lets them be again, those who are not in the thick of it.
+  pardon() {
+    for (const b of this.agents)
+      if (b.lawful && b.group !== "Engaged") {
+        b.hostile = false;
+        b.wary = b.alert = 0;
+        if (b.target.hp && b.group !== "Routine" && !b.climb) b.enter("Return");
+      }
+  }
   // Guards of the law turn on the player.
   private provoke(p: Player, guards: Agent[]) {
     for (const b of guards) {
@@ -1236,7 +1282,12 @@ export class Patrol {
     }
     const [first] = guards;
     if (first) {
-      this.bark(first, p, barks.hostile, 0.8);
+      this.bark(
+        first,
+        p,
+        first.warden ? wardenBarks.hostile : barks.hostile,
+        0.8,
+      );
       this.combat.notify(
         first.warden ? "The Wardens turn on you" : "The watch turns on you",
       );

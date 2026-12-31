@@ -9,7 +9,10 @@ import { installFurnishing, installInteriors } from "../../src/interiors";
 import { ids, installSites, sites } from "../../src/inventory";
 import { opportunity, plantCover } from "../../src/stealth";
 import { installRides } from "../../src/rides";
-import { solids } from "../../src/world";
+import { solids, type Box } from "../../src/world";
+import { leewardSolids } from "../../src/leeward";
+import { leeward, outOf } from "../../src/realm";
+import { groundAt } from "../../src/terrain";
 
 const before = solids.length;
 beforeAll(() => {
@@ -74,18 +77,27 @@ it("covers every objective style the design calls for", () => {
   expect(missions.some((m) => m.objectives.some((o) => o.side))).toBe(true);
 });
 it("places every waypoint where the player can actually stand", () => {
+  const held = solids.slice();
+  // Leeward's stand in Leeward's streets (src/leeward.ts).
+  const use = (boxes: readonly Box[]) => {
+    solids.length = 0;
+    for (const b of boxes) solids.push(b);
+  };
   for (const m of missions)
     for (const o of m.objectives) {
       if (o.on !== "reach") continue;
-      const p = Object.assign(spawn(), { x: o.x, z: o.z, y: o.y ?? 0 });
+      use(outOf(leeward, o.x, o.z) < 0 ? leewardSolids : held);
+      const y = o.y ?? groundAt(o.x, o.z);
+      const p = Object.assign(spawn(), { x: o.x, z: o.z, y });
       for (let i = 0; i < 30; i++) move(p, new Set(), 0, false);
       expect(p.respawns, o.text).toBe(0);
       expect(Math.hypot(p.x - o.x, p.z - o.z), o.text).toBeLessThan(0.01);
-      expect(p.y, o.text).toBeCloseTo(o.y ?? 0, 1);
+      expect(p.y, o.text).toBeCloseTo(y, 1);
       const t = new Tracker({ ...m, objectives: [{ ...o, stage: 0 }] });
       t.update(facts({ x: p.x, y: p.y, z: p.z, grounded: p.grounded }));
       expect(t.status, o.text).toBe("complete");
     }
+  use(held);
 });
 it("opens required objectives stage by stage and tracks side objectives throughout", () => {
   const t = new Tracker(get("first-run"));

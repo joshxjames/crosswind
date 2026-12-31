@@ -2,7 +2,7 @@
 // the actors each needs put into the patrol when it is taken up, the
 // interact key at their spots, the rewards and standing when one is settled,
 // the standing's effect on the watch and the townsfolk, the purse kept
-// between sessions, and the North Gate out of the region. The challenges
+// between sessions, and the writ of passage they earn. The challenges
 // themselves are in src/challenges.ts and the rules in src/missions.ts.
 // Nothing here draws: src/challengeVisuals.ts and the maps do.
 import type { Combat } from "./combat";
@@ -16,6 +16,8 @@ import {
   type Tracker,
 } from "./missions";
 import { Agent, type Patrol } from "./patrol";
+import { crosswind, outOf } from "./realm";
+import { counter } from "./wardens";
 import { available, completed, type Profile } from "./progression";
 import {
   adjust,
@@ -107,7 +109,7 @@ function enlist(patrol: Patrol, spec: ActorSpec) {
   if (spec.role === "Watchman") patrol.watchmen.push(a);
   return a;
 }
-// The interact reach for a giver and for the gate.
+// The interact reach for a giver.
 const talk = 2.6;
 const base = {
   near: watchTuning.near,
@@ -123,6 +125,9 @@ export type Hooks = {
 export class ChallengeWorld {
   private patrol?: Patrol;
   private cast = new Map<string, Agent>();
+  // The cast of each town's patrol, kept while the other is in play
+  // (src/place.ts).
+  private casts = new WeakMap<Patrol, Map<string, Agent>>();
   private combat?: Combat;
   private pressed = false;
   private seen = false;
@@ -189,7 +194,6 @@ export class ChallengeWorld {
     if (live) return { kind: "use" as const, o: live };
     const g = this.giverNear(p, t);
     if (g) return { kind: "giver" as const, c: g };
-    if (this.atGate(p)) return { kind: "gate" as const };
     return undefined;
   }
   private liveUse(p: Player, t: Tracker | undefined) {
@@ -210,24 +214,23 @@ export class ChallengeWorld {
         Math.abs((c.giver.y ?? 0) - p.y) < 1.6,
     );
   }
-  private atGate(p: Player) {
-    return flat(exit(), p) < talk + 1 && p.y < 1.6;
-  }
-  // After combat steps. Returns a challenge the player took up, or that
-  // they asked to leave the region.
+  // After combat steps. Returns a challenge the player took up.
   step(p: Player, c: Combat, t: Tracker | undefined) {
     this.ticks++;
     this.combat = c;
     const patrol = c.patrol;
     if (patrol !== this.patrol) {
       this.patrol = patrol;
-      this.cast.clear();
+      this.cast = (patrol && this.casts.get(patrol)) ?? new Map();
+      if (patrol) this.casts.set(patrol, this.cast);
     }
     const job =
       t && t.status === "active" && isChallenge(t.mission)
         ? t.mission
         : undefined;
-    if (job && patrol) this.muster(job, t!, patrol);
+    // Only among the people of its own town.
+    if (job && patrol && patrol.town.id === (job.town ?? "crosswind"))
+      this.muster(job, t!, patrol);
     this.actors = {};
     for (const [tag, a] of this.cast)
       this.actors[tag] = {
@@ -249,26 +252,12 @@ export class ChallengeWorld {
     );
     this.temper(p, agents);
     this.greet(p, t);
-    let result: { start?: Challenge; leave?: boolean } = {};
+    let result: { start?: Challenge } = {};
     if (this.pressed) {
       const aim = this.target(p, t);
       if (aim?.kind === "giver") {
         result = { start: aim.c };
         this.tracked = undefined;
-      } else if (aim?.kind === "gate") {
-        const g = gate(this.profile);
-        if (g.open) result = { leave: true };
-        else
-          this.hooks.notify(
-            "The North Gate is barred. Story " +
-              g.story +
-              "/" +
-              g.stories +
-              ", deeds " +
-              g.side +
-              "/" +
-              g.sides,
-          );
       }
     }
     return result;
@@ -427,7 +416,7 @@ export class ChallengeWorld {
     return (
       (parts.length ? "\n" + parts.join("   ") : "") +
       (!before && gate(p).open
-        ? "\nThe North Gate will open for you. Leave Crosswind when ready."
+        ? "\nYour writ of passage is sealed. Show it at Leeward's Toll Gate."
         : "")
     );
   }
@@ -461,27 +450,21 @@ export class ChallengeWorld {
         "G  " + o.verb + (need.length ? "   (" + need.join(", ") + ")" : "")
       );
     }
-    if (aim.kind === "giver") {
-      const c = aim.c;
-      return (
-        "G  Take up: " +
-        c.name +
-        "   /   " +
-        moralName[c.moral] +
-        (t && t.status === "active" ? "   (drops " + t.mission.name + ")" : "")
-      );
-    }
-    const g = gate(this.profile);
-    return g.open
-      ? "G  Leave Crosswind for the next region"
-      : "North Gate barred   /   story " +
-          g.story +
-          "/" +
-          g.stories +
-          "   /   deeds " +
-          g.side +
-          "/" +
-          g.sides;
+    const c = aim.c;
+    return (
+      "G  Take up: " +
+      c.name +
+      "   /   " +
+      moralName[c.moral] +
+      (t && t.status === "active" ? "   (drops " + t.mission.name + ")" : "")
+    );
+  }
+  // Where a sealed writ still to be shown is taken: out by the North Gate,
+  // and once on the road, to the counter at Leeward's.
+  writAt(p?: Point) {
+    const mine = this.profile;
+    if (!gate(mine).open || mine.leave === "writ") return;
+    return p && outOf(crosswind, p.x, p.z) < 0 ? exit() : counter;
   }
   // Minimap blips: givers near by, the live objective and the gate.
   blips(p: Player, t: Tracker | undefined) {
@@ -505,10 +488,8 @@ export class ChallengeWorld {
           edge: true,
         });
     }
-    if (gate(this.profile).open) {
-      const e = exit();
-      out.push({ x: e.x, z: e.z, colour: "#64ffe1", edge: true });
-    }
+    const e = this.writAt(p);
+    if (e) out.push({ x: e.x, z: e.z, colour: "#64ffe1", edge: true });
     return out;
   }
   // The live objectives' spots and actors, for the markers in the world.
@@ -552,8 +533,8 @@ export class ChallengeWorld {
       all.length +
       "   /   " +
       (g.open
-        ? "North Gate open"
-        : "Gate: story " +
+        ? "Writ sealed"
+        : "Writ: story " +
           g.story +
           "/" +
           g.stories +
@@ -610,8 +591,8 @@ export class ChallengeWorld {
     ctx.fillStyle = g.open ? "#64ffe1" : "#ff9186";
     ctx.fillText(
       g.open
-        ? "○ North Gate open: leave Crosswind"
-        : "○ North Gate: story " +
+        ? "○ Writ sealed: show it at Leeward"
+        : "○ Writ of passage: story " +
             g.story +
             "/" +
             g.stories +
@@ -655,7 +636,7 @@ export class ChallengeWorld {
       found: p.found.length,
     };
   }
-  // Mark the region done. The next region does not exist yet.
+  // Mark the region done: the writ has been shown at Leeward's gate.
   leave() {
     const p = this.profile;
     p.region = { complete: true, at: Date.now() };

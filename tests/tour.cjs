@@ -29,6 +29,20 @@ const server = http.createServer((req, res) => {
   );
   fs.createReadStream(file).pipe(res);
 });
+// Waits for `n` frames to be drawn, or two minutes.
+const frames = (page, n) =>
+  page.evaluate(
+    (n) =>
+      new Promise((done) => {
+        const until = performance.now() + 120000;
+        const next = () =>
+          n-- > 0 && performance.now() < until
+            ? requestAnimationFrame(next)
+            : done();
+        next();
+      }),
+    n,
+  );
 const deg = Math.PI / 180;
 // Where to stand, which way to face (degrees round from north), how far to
 // look down, the hour, and a height to stand at in place of the ground's.
@@ -36,6 +50,8 @@ const stops = JSON.parse(
   fs.readFileSync(path.join(__dirname, "tour.json"), "utf8"),
 );
 const only = process.env.ONLY && process.env.ONLY.split(",");
+// PART=2/4 takes every fourth stop from the second, for several at once.
+const [part, parts] = (process.env.PART || "1/1").split("/").map(Number);
 async function run() {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({
@@ -46,7 +62,7 @@ async function run() {
     rows = [];
   try {
     const page = await browser.newPage({
-      viewport: { width: 1280, height: 720 },
+      viewport: { width: 960, height: 540 },
     });
     page.setDefaultTimeout(240000);
     page.on("pageerror", (e) => errors.push(e.message));
@@ -70,8 +86,8 @@ async function run() {
     const entered = Date.now() - pressed;
     console.log("Menu shown after", loaded, "ms; city after", entered, "ms");
     await page.evaluate(() => window.crosswindBench.clear());
-    for (const s of stops) {
-      if (only && !only.includes(s.name)) continue;
+    for (const [i, s] of stops.entries()) {
+      if (only ? !only.includes(s.name) : i % parts !== part - 1) continue;
       await page.evaluate(
         ([s, k]) => {
           window.crosswindBench.hour(s.hour ?? 11);
@@ -80,9 +96,11 @@ async function run() {
         [s, deg],
       );
       for (const k of s.keys ?? []) await page.keyboard.press(k);
-      await page.waitForTimeout(s.wait ?? 9000);
+      // Long enough for what is about there to be brought in, which it is a
+      // little each frame, however slowly the frames come.
+      await frames(page, s.frames ?? 14);
       await page.evaluate(() => window.crosswindBench.reset());
-      await page.waitForTimeout(4000);
+      await frames(page, 3);
       const r = await page.evaluate(() => ({
         ...window.crosswindBench.report(),
         at: window.crosswindBench.at(),
@@ -90,8 +108,16 @@ async function run() {
       await page.screenshot({
         path: path.join(out, s.name + ".jpg"),
         type: "jpeg",
-        quality: 82,
+        quality: 72,
       });
+      // Where the pictures themselves cannot be fetched, the log can be.
+      if (process.env.LOG_PICTURES) {
+        const text = fs
+          .readFileSync(path.join(out, s.name + ".jpg"))
+          .toString("base64");
+        for (let i = 0; i < text.length; i += 3000)
+          console.log("PICTURE " + s.name + " " + text.slice(i, i + 3000));
+      }
       rows.push({
         stop: s.name,
         "frame ms": r.frame.mean,
@@ -106,7 +132,7 @@ async function run() {
     }
     console.table(rows);
     fs.writeFileSync(
-      path.join(out, "tour.json"),
+      path.join(out, "tour-" + part + ".json"),
       JSON.stringify({ loaded, entered, rows, errors }, null, 1),
     );
   } finally {

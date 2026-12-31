@@ -29,19 +29,7 @@ const area = (x0: number, x1: number, z0: number, z1: number): Rect =>
   rect(X + x0, X + x1, Z + z0, Z + z1);
 const at = (x: number, z: number) => ({ x: X + x, z: Z + z });
 
-export const leewardLandmarks = [
-  { name: "Toll Gate", ...at(0, -88), kind: "guard" },
-  { name: "Cross Market", ...at(0, 0), kind: "plaza" },
-  { name: "Warden Hall", ...at(0, 32), kind: "guard" },
-  { name: "The Beacon", ...at(-58, -48), kind: "plaza" },
-  { name: "Lantern Row", ...at(58, -30), kind: "plaza" },
-  { name: "Slate Yard", ...at(57, 53), kind: "plaza" },
-  { name: "Pilgrims' Rest", ...at(-56, 44), kind: "park" },
-];
-export const leewardMark = (name: string) =>
-  leewardLandmarks.find((l) => l.name === name)!;
-// Where someone who falls to the Wardens comes round: outside the gate.
-export const leewardSpawn = { x: X + 5.5, y: 0, z: Z - 91 };
+export * from "./leewardMarks";
 
 const stone = "#9aa3a6",
   dark = "#5d676d",
@@ -142,6 +130,9 @@ function plan() {
   put(13.7, 2.7, -82, 1.9, 0.16, 5, SLATE);
   // And the Wardens' guardroom across the road from it.
   put(-18.5, 3, -83, 8, 6, 9, stone);
+  // Behind it, the desk with the register of who has paid.
+  put(-18.5, 0.45, -78.1, 1.3, 0.9, 0.6, oak);
+  draw(-18.5, 0.94, -78.1, 0.5, 0.06, 0.36, trim);
 
   // ---- Cross Market ----
   draw(0, 0.024, 0, 24, 0.02, 24, "#9fa6a8");

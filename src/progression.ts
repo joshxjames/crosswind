@@ -21,6 +21,8 @@ export type Profile = {
   choices: { [id: string]: "good" | "bad" };
   // Set when the player leaves Crosswind by the unlocked North Gate.
   region?: { complete: boolean; at: number };
+  // How the player came by leave to walk Leeward's streets (src/wardens.ts).
+  leave?: "writ" | "toll" | "stamp";
   // Set once the witch's draught is drunk: the blink is earned (src/witch.ts).
   mist?: boolean;
   // The black magic the witch has taught since (src/spells.ts).
