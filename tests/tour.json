@@ -46,7 +46,7 @@
   { "name": "45-talk-road", "x": 6, "z": 250, "face": 20, "tilt": 0.1, "meet": { "kind": "walker", "say": [] } },
   { "name": "46-talk-carter", "x": 60, "z": 420, "face": 20, "tilt": 0.1, "meet": { "kind": "carter", "say": [1], "off": 5 } },
   { "name": "47-talk-warden", "x": 128, "z": 838, "face": 0, "tilt": 0.1, "meet": { "kind": "warden", "say": [] } },
-  { "name": "60-hunt-aim", "x": 60, "z": 334, "face": 20, "tilt": 0.0, "animals": { "tribe": "deer", "doing": "look", "off": 19, "turned": 1.5 }, "hold": ["aim", "KeyC"], "frames": 10 },
+  { "name": "60-hunt-aim", "x": 60, "z": 334, "face": 20, "tilt": 0.0, "animals": { "tribe": "deer", "doing": "look", "off": 19, "turned": 1.5 }, "hold": ["aim", "KeyC"], "frames": 18 },
   { "name": "61-hunt-tracks", "x": 60, "z": 334, "face": 20, "tilt": 0.32, "animals": { "tribe": "deer", "doing": "look", "off": 5, "turned": 0 }, "wound": 5, "hold": ["KeyC"], "frames": 12 },
   { "name": "62-hunt-down", "x": 60, "z": 334, "face": 20, "tilt": 0.32, "animals": { "tribe": "deer", "doing": "down", "off": 1.7, "side": 0.8, "turned": 1.7 }, "frames": 30 },
   { "name": "63-hunt-boar", "x": 112, "z": 362, "face": 40, "tilt": 0.1, "animals": { "tribe": "boar", "doing": "look", "off": 17, "side": 3, "turned": 2.4 }, "wound": 1.2, "late": true, "frames": 14 },

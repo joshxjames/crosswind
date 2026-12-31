@@ -87,8 +87,6 @@ async function run() {
     const entered = Date.now() - pressed;
     console.log("Menu shown after", loaded, "ms; city after", entered, "ms");
     await page.evaluate(() => window.crosswindBench.clear());
-    // Where a press comes later, so that getting there turns no view.
-    await page.mouse.move(480, 270);
     for (const [i, s] of stops.entries()) {
       if (only && !only.includes(s.name)) continue;
       const turn = only ? only.indexOf(s.name) : i;
@@ -168,16 +166,9 @@ async function run() {
       await frames(page, 2);
       for (const k of s.keys ?? []) await page.keyboard.press(k);
       for (const k of s.hold ?? [])
-        if (k === "aim") await page.mouse.down({ button: "right" });
+        if (k === "aim")
+          await page.evaluate(() => window.crosswindBench.aim(true));
         else await page.keyboard.down(k);
-      // The first press takes the mouse, which can turn the view.
-      if (s.hold?.includes("aim")) {
-        await frames(page, 4);
-        await page.evaluate(
-          ([yaw, tilt]) => window.crosswindBench.look(yaw, tilt),
-          [s.face * deg, s.tilt],
-        );
-      }
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);
@@ -204,7 +195,8 @@ async function run() {
         quality: 72,
       });
       for (const k of s.hold ?? [])
-        if (k === "aim") await page.mouse.up({ button: "right" });
+        if (k === "aim")
+          await page.evaluate(() => window.crosswindBench.aim(false));
         else await page.keyboard.up(k);
       // Where the pictures themselves cannot be fetched, the log can be.
       if (process.env.LOG_PICTURES) {

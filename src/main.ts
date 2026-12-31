@@ -1522,9 +1522,11 @@ async function launch() {
           p.tr = traversal();
           rig = new Rig();
         },
-        look(facing: number, tilt = 0.12) {
-          yaw = facing;
-          pitch = tilt;
+        // Aims for as long as it is told to: a mouse button held by a script
+        // is let go again by the browser's own idea of the mouse.
+        aim(on: boolean) {
+          if (on) keys.add("Aim");
+          else keys.delete("Aim");
         },
         at: () => ({ x: p.x, y: p.y, z: p.z, state: p.state }),
         hour(h: number) {
