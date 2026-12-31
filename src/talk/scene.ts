@@ -136,7 +136,8 @@ export const townName = (t: Town) =>
   t === "crosswind" ? "Crosswind" : "Leeward";
 export const other = (t: Town): Town =>
   t === "crosswind" ? "leeward" : "crosswind";
-export type Part = "dawn" | "morning" | "noon" | "afternoon" | "evening" | "night";
+export type Part =
+  "dawn" | "morning" | "noon" | "afternoon" | "evening" | "night";
 export const partOf = (hour: number): Part =>
   hour < 5 || hour >= 21
     ? "night"

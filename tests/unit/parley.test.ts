@@ -71,7 +71,11 @@ const g = () => {
   return s;
 };
 // Someone of a sort who can be got at and stood in front of.
-function find(s: ReturnType<typeof game>, sort: (a: Agent) => boolean, off = 1.8) {
+function find(
+  s: ReturnType<typeof game>,
+  sort: (a: Agent) => boolean,
+  off = 1.8,
+) {
   for (const a of s.c.patrol!.agents) {
     if (!sort(a) || !a.target.hp || a.inside) continue;
     const yaw = s.face(a, off);
@@ -82,7 +86,11 @@ function find(s: ReturnType<typeof game>, sort: (a: Agent) => boolean, off = 1.8
 
 it("stops somebody, who turns to the player and talks, and lets them go", () => {
   const s = g(),
-    { a, yaw } = find(s, (q) => q.role === "Civilian" && q.crowd && !q.mount && q.state === "Patrol");
+    { a, yaw } = find(
+      s,
+      (q) =>
+        q.role === "Civilian" && q.crowd && !q.mount && q.state === "Patrol",
+    );
   expect(s.parley.prompt(s.p, yaw)).toMatch(/^E {2}Talk to the /);
   const first = s.parley.start(s.p, yaw)!;
   expect(first.line.length).toBeGreaterThan(10);
@@ -150,7 +158,10 @@ it("can be had with every sort of person there is", () => {
   // And over the counters on Shop Row.
   for (const c of counters) {
     const a = s.c.patrol!.agents.find(
-      (q) => q.counter && q.points[0].x === c.keeper[0][0] && q.points[0].z === c.keeper[0][1],
+      (q) =>
+        q.counter &&
+        q.points[0].x === c.keeper[0][0] &&
+        q.points[0].z === c.keeper[0][1],
     );
     if (!a) continue;
     Object.assign(s.p, { x: c.customer.x, y: c.customer.y, z: c.customer.z });

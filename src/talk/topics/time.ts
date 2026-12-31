@@ -36,20 +36,14 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's a fine morning.",
-        [
-          "It is so far. I always say so quickly, before it can hear me.",
-          "It is. {who} will be along to spoil it. {who.He} sings.",
-        ],
-      ),
-      r(
-        "I haven't been to bed.",
-        [
-          "I can see that. You've somebody's roof on your knees.",
-          "Then have some {food}, and call it supper or breakfast. Nobody'll check.",
-        ],
-      ),
+      r("It's a fine morning.", [
+        "It is so far. I always say so quickly, before it can hear me.",
+        "It is. {who} will be along to spoil it. {who.He} sings.",
+      ]),
+      r("I haven't been to bed.", [
+        "I can see that. You've somebody's roof on your knees.",
+        "Then have some {food}, and call it supper or breakfast. Nobody'll check.",
+      ]),
     ],
   },
   {
@@ -91,13 +85,10 @@ export const time: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "I'll leave you to it.",
-        [
-          "They all do. That's how I come to have {many} of them.",
-          "If you see my {thing}, tell it I'm looking.",
-        ],
-      ),
+      r("I'll leave you to it.", [
+        "They all do. That's how I come to have {many} of them.",
+        "If you see my {thing}, tell it I'm looking.",
+      ]),
     ],
   },
   {
@@ -111,13 +102,10 @@ export const time: Topic[] = [
     ],
     thing: "that noon by {here}",
     replies: [
-      r(
-        "What are you having?",
-        [
-          "{food}. Same as yesterday. In fact I think it's the same {food}.",
-          "Whatever {who} doesn't finish. I sit close, and look brave.",
-        ],
-      ),
+      r("What are you having?", [
+        "{food}. Same as yesterday. In fact I think it's the same {food}.",
+        "Whatever {who} doesn't finish. I sit close, and look brave.",
+      ]),
       r(
         "I could eat.",
         [
@@ -131,19 +119,13 @@ export const time: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "What's in it?",
-            "Love, {kin.first} says. I'd say turnip.",
-          ),
+          r("What's in it?", "Love, {kin.first} says. I'd say turnip."),
         ],
       ),
-      r(
-        "I do some of my best work at noon.",
-        [
-          "I'll bear that in mind, when I'm next asked where I was looking.",
-          "Do you? Everybody's at table. You could walk off with {place}. You'd have to put it somewhere, though.",
-        ],
-      ),
+      r("I do some of my best work at noon.", [
+        "I'll bear that in mind, when I'm next asked where I was looking.",
+        "Do you? Everybody's at table. You could walk off with {place}. You'd have to put it somewhere, though.",
+      ]),
     ],
   },
   {
@@ -176,20 +158,14 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Have a nap.",
-        [
-          "I did. I dreamt that I was at work. I got a lot done, and none of it's here.",
-          "I daren't. The last time, somebody put a {thing} on my head and I went about in it till supper.",
-        ],
-      ),
-      r(
-        "It's gone quickly for me.",
-        [
-          "It would. You're up and down things. If you ran up a wall every time you were bored, it'd fly by.",
-          "Then you've had some of mine. Give it back.",
-        ],
-      ),
+      r("Have a nap.", [
+        "I did. I dreamt that I was at work. I got a lot done, and none of it's here.",
+        "I daren't. The last time, somebody put a {thing} on my head and I went about in it till supper.",
+      ]),
+      r("It's gone quickly for me.", [
+        "It would. You're up and down things. If you ran up a wall every time you were bored, it'd fly by.",
+        "Then you've had some of mine. Give it back.",
+      ]),
     ],
   },
   {
@@ -224,20 +200,14 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "The night's when I start.",
-        [
-          "I thought as much. Then good morning. Mind {who}'s cat, it's on the late shift too.",
-          "I'd not have your job. Whatever it is. No, don't tell me, I've {food} waiting.",
-        ],
-      ),
-      r(
-        "You're a watcher.",
-        [
-          "I'm a dawdler. It's watching, but with worse shoes.",
-          "Aren't you? We both noticed that window. You noticed the latch.",
-        ],
-      ),
+      r("The night's when I start.", [
+        "I thought as much. Then good morning. Mind {who}'s cat, it's on the late shift too.",
+        "I'd not have your job. Whatever it is. No, don't tell me, I've {food} waiting.",
+      ]),
+      r("You're a watcher.", [
+        "I'm a dawdler. It's watching, but with worse shoes.",
+        "Aren't you? We both noticed that window. You noticed the latch.",
+      ]),
     ],
   },
   {
@@ -264,26 +234,17 @@ export const time: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "I didn't say what I was looking at.",
-            "No. That's how I knew.",
-          ),
+          r("I didn't say what I was looking at.", "No. That's how I knew."),
         ],
       ),
-      r(
-        "You go first.",
-        [
-          "I'm meeting someone. No. I was meeting someone, {few} years ago, just here, and they were late. I like to give them a chance.",
-          "{kin} snores. You can hear it from {place}. That's not a lie. I only wish that it was. Listen.",
-        ],
-      ),
-      r(
-        "It's not safe out here.",
-        [
-          "It's all right, there's you. Unless it's you. Is it you?",
-          "I've lived here {many2} years. It's never been safe, and I've never been in bed.",
-        ],
-      ),
+      r("You go first.", [
+        "I'm meeting someone. No. I was meeting someone, {few} years ago, just here, and they were late. I like to give them a chance.",
+        "{kin} snores. You can hear it from {place}. That's not a lie. I only wish that it was. Listen.",
+      ]),
+      r("It's not safe out here.", [
+        "It's all right, there's you. Unless it's you. Is it you?",
+        "I've lived here {many2} years. It's never been safe, and I've never been in bed.",
+      ]),
     ],
   },
   {
@@ -316,20 +277,14 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It'll stop soon.",
-        [
-          "It said that yesterday.",
-          "They told {who} that, and {who.he} built a boat. It's in the kitchen. It's very well made.",
-        ],
-      ),
-      r(
-        "You're soaked.",
-        [
-          "I'm past soaked. There's a bit after soaked where you're part of it, and it stops being any of your business.",
-          "I am. If I stand still enough they'll take me for a gutter, and I'll be mended.",
-        ],
-      ),
+      r("It'll stop soon.", [
+        "It said that yesterday.",
+        "They told {who} that, and {who.he} built a boat. It's in the kitchen. It's very well made.",
+      ]),
+      r("You're soaked.", [
+        "I'm past soaked. There's a bit after soaked where you're part of it, and it stops being any of your business.",
+        "I am. If I stand still enough they'll take me for a gutter, and I'll be mended.",
+      ]),
     ],
   },
   {
@@ -351,13 +306,10 @@ export const time: Topic[] = [
     ],
     thing: "the wind",
     replies: [
-      r(
-        "Which way does it come from?",
-        [
-          "Everywhere. That's what the name's for. {who2} has got a weathercock, and it's had a breakdown.",
-          "Off the moor, mostly. When it comes off the river it's polite, it tells you what's for dinner.",
-        ],
-      ),
+      r("Which way does it come from?", [
+        "Everywhere. That's what the name's for. {who2} has got a weathercock, and it's had a breakdown.",
+        "Off the moor, mostly. When it comes off the river it's polite, it tells you what's for dinner.",
+      ]),
       r(
         "Did they get it back?",
         [
@@ -377,13 +329,10 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's only a breeze.",
-        [
-          "You wait till you're up on something. It's a breeze down here. Up there it knows your name.",
-          "That's what {who} said, in {season}. We still find bits of the shed.",
-        ],
-      ),
+      r("It's only a breeze.", [
+        "You wait till you're up on something. It's a breeze down here. Up there it knows your name.",
+        "That's what {who} said, in {season}. We still find bits of the shed.",
+      ]),
     ],
   },
   {
@@ -415,13 +364,10 @@ export const time: Topic[] = [
     ],
     thing: "that sign you told me of",
     replies: [
-      r(
-        "Is it ever wrong?",
-        [
-          "{few} times. But {many} times it's been right, and I've only had to change what I said a little.",
-          "It's never wrong. It's sometimes early. It was once {few} years early, and I said so at the time.",
-        ],
-      ),
+      r("Is it ever wrong?", [
+        "{few} times. But {many} times it's been right, and I've only had to change what I said a little.",
+        "It's never wrong. It's sometimes early. It was once {few} years early, and I said so at the time.",
+      ]),
       r(
         "How do you know these things?",
         [
@@ -441,13 +387,10 @@ export const time: Topic[] = [
           ),
         ],
       ),
-      r(
-        "That's nonsense.",
-        [
-          "Quite possibly. But when it comes, I'll be sitting there with {food} ready, and you'll be surprised.",
-          "Most things are. You find one that you like and keep it warm.",
-        ],
-      ),
+      r("That's nonsense.", [
+        "Quite possibly. But when it comes, I'll be sitting there with {food} ready, and you'll be surprised.",
+        "Most things are. You find one that you like and keep it warm.",
+      ]),
     ],
   },
 ];

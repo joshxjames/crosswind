@@ -25,10 +25,7 @@ export const you: Topic[] = [
             "Do you want to see it?",
             "I've got a shell. You hold it up and there it is. {who} says that it's only my ear, but I've heard my ear, it doesn't have gulls.",
           ),
-          r(
-            "I don't miss it.",
-            "No. You said that very quickly, though.",
-          ),
+          r("I don't miss it.", "No. You said that very quickly, though."),
         ],
         { tell: ["from", "the coast"] },
       ),
@@ -143,20 +140,14 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's a cold morning.",
-        [
-          "It isn't, and it isn't. But I'll go along with it.",
-          "It'll be a cold one for somebody, I dare say.",
-        ],
-      ),
-      r(
-        "You've seen nothing.",
-        [
-          "I never do. My eyes are terrible. Is that a hood? I thought that you were a very short priest.",
-          "You're quite right. I'm talking to myself. I've got {food} on, and I'm talking to myself in the street.",
-        ],
-      ),
+      r("It's a cold morning.", [
+        "It isn't, and it isn't. But I'll go along with it.",
+        "It'll be a cold one for somebody, I dare say.",
+      ]),
+      r("You've seen nothing.", [
+        "I never do. My eyes are terrible. Is that a hood? I thought that you were a very short priest.",
+        "You're quite right. I'm talking to myself. I've got {food} on, and I'm talking to myself in the street.",
+      ]),
     ],
   },
   {
@@ -189,20 +180,14 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I fell.",
-        [
-          "Off what? No. I don't want to know. Up to what, that's what I ought to be asking.",
-          "Did you? Onto somebody's sword, by the look of it. The streets are a disgrace.",
-        ],
-      ),
-      r(
-        "You should see the other one.",
-        [
-          "I'd sooner not. Is he about? Did he see which way you came?",
-          "They all say that. I've always wanted to meet him. He must be in a terrible way, he's been in so many of them.",
-        ],
-      ),
+      r("I fell.", [
+        "Off what? No. I don't want to know. Up to what, that's what I ought to be asking.",
+        "Did you? Onto somebody's sword, by the look of it. The streets are a disgrace.",
+      ]),
+      r("You should see the other one.", [
+        "I'd sooner not. Is he about? Did he see which way you came?",
+        "They all say that. I've always wanted to meet him. He must be in a terrible way, he's been in so many of them.",
+      ]),
     ],
   },
   {
@@ -215,13 +200,10 @@ export const you: Topic[] = [
     ],
     thing: "you being wet through",
     replies: [
-      r(
-        "I fancied a swim.",
-        [
-          "In your boots. Well, I've heard of keenness.",
-          "Did you see it? The big one, under the bridge? It winked at {who}. {who.He}'s not washed since.",
-        ],
-      ),
+      r("I fancied a swim.", [
+        "In your boots. Well, I've heard of keenness.",
+        "Did you see it? The big one, under the bridge? It winked at {who}. {who.He}'s not washed since.",
+      ]),
       r(
         "I was chased.",
         [
@@ -244,10 +226,7 @@ export const you: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "Another time.",
-            "I'll hold you to that. I'll bring a towel.",
-          ),
+          r("Another time.", "I'll hold you to that. I'll bring a towel."),
         ],
       ),
     ],
@@ -263,13 +242,10 @@ export const you: Topic[] = [
     ],
     thing: "that horse you were on",
     replies: [
-      r(
-        "I've only borrowed it.",
-        [
-          "Does it know? It's got a look about it.",
-          "That's what they said about the {thing}. That was {many} years ago. It's still in the family.",
-        ],
-      ),
+      r("I've only borrowed it.", [
+        "Does it know? It's got a look about it.",
+        "That's what they said about the {thing}. That was {many} years ago. It's still in the family.",
+      ]),
       r(
         "What's the news from down there?",
         [
@@ -279,19 +255,17 @@ export const you: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "I'm in a hurry.",
-        [
-          "Then you've stopped in a funny place to do it.",
-          "You are, and it isn't. Look at it. It's found some grass. You're here for the afternoon.",
-        ],
-      ),
+      r("I'm in a hurry.", [
+        "Then you've stopped in a funny place to do it.",
+        "You are, and it isn't. Look at it. It's found some grass. You're here for the afternoon.",
+      ]),
     ],
   },
   {
     id: "u-sword",
     about: "you",
-    when: (s, me) => (s.player.sword || s.player.bow) && !isGuard(me.kind) && 1.5,
+    when: (s, me) =>
+      (s.player.sword || s.player.bow) && !isGuard(me.kind) && 1.5,
     open: [
       "Is that thing sharp? {who} had one over the fireplace. It fell down, on {when}. They've had to get a new fireplace.",
       "You don't see many people about here with that on their back who aren't being paid to have it.",
@@ -299,20 +273,14 @@ export const you: Topic[] = [
     ],
     thing: "what you carry on your back",
     replies: [
-      r(
-        "It's only for show.",
-        [
-          "It's a very good show. I've moved {few} steps back already.",
-          "You want to polish the bit that people see, then. It's the edge that's shiny.",
-        ],
-      ),
-      r(
-        "The roads aren't safe.",
-        [
-          "No, there's people on them with swords.",
-          "That's true. {who} goes over the moor with only {food}. {who.He} says that nobody's ever come back twice.",
-        ],
-      ),
+      r("It's only for show.", [
+        "It's a very good show. I've moved {few} steps back already.",
+        "You want to polish the bit that people see, then. It's the edge that's shiny.",
+      ]),
+      r("The roads aren't safe.", [
+        "No, there's people on them with swords.",
+        "That's true. {who} goes over the moor with only {food}. {who.He} says that nobody's ever come back twice.",
+      ]),
       r(
         "I hope I never need it.",
         [
@@ -326,10 +294,7 @@ export const you: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "What happened to the fellow?",
-            "He met another one.",
-          ),
+          r("What happened to the fellow?", "He met another one."),
         ],
       ),
     ],
@@ -337,7 +302,8 @@ export const you: Topic[] = [
   {
     id: "u-hero",
     about: "you",
-    when: (s) => s.player.renown >= 20 && s.player.renown > s.player.infamy && 3,
+    when: (s) =>
+      s.player.renown >= 20 && s.player.renown > s.player.infamy && 3,
     open: [
       "You're the one they talk about. I'd thought that you'd be louder. {who} does you, at {place}, with a broom.",
       "I've got a {kin.rel} who'll never believe that I met you. Stand there. No, there. Now if anyone asks, you said something wise.",
@@ -352,10 +318,7 @@ export const you: Topic[] = [
           "That's just what you'd say, {who} says. {who.He} said you'd say it with that face, too.",
         ],
         [
-          r(
-            "How's the broom version?",
-            "Taller. And it sings.",
-          ),
+          r("How's the broom version?", "Taller. And it sings."),
           r(
             "I only did what anyone would.",
             "No. I was there, on {when}. I was anyone. I went indoors.",
@@ -373,20 +336,20 @@ export const you: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "Don't tell anyone I was here.",
-        [
-          "I've already told {who}. With my eyes. I'll tell {who.him} that it was a mistake.",
-          "Not a soul. I'll burst. But not a soul.",
-        ],
-      ),
+      r("Don't tell anyone I was here.", [
+        "I've already told {who}. With my eyes. I'll tell {who.him} that it was a mistake.",
+        "Not a soul. I'll burst. But not a soul.",
+      ]),
     ],
   },
   {
     id: "u-villain",
     about: "you",
     when: (s, me) =>
-      !isGuard(me.kind) && s.player.infamy >= 20 && s.player.infamy >= s.player.renown && 4,
+      !isGuard(me.kind) &&
+      s.player.infamy >= 20 &&
+      s.player.infamy >= s.player.renown &&
+      4,
     open: [
       "I don't want any trouble. I've got {food}, and {sum}, and a {thing}, and you can have any one of them.",
       "You're that one. {who} has a list of what you've done, and it's {few} feet long, and {who.he} says that you're not even tall.",
@@ -413,13 +376,10 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Half of it isn't true.",
-        [
-          "Which half? No, don't. I'd have to go about knowing.",
-          "That's still {many} things. Most of us have only got the one, and we lie awake with it.",
-        ],
-      ),
+      r("Half of it isn't true.", [
+        "Which half? No, don't. I'd have to go about knowing.",
+        "That's still {many} things. Most of us have only got the one, and we lie awake with it.",
+      ]),
       r(
         "Good. Remember it.",
         [
@@ -460,20 +420,14 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I do what needs doing.",
-        [
-          "So did the man who took down the wall. So did the man who put it up.",
-          "They'll put that on your statue, and somebody else'll throw something at it.",
-        ],
-      ),
-      r(
-        "It's nobody's concern.",
-        [
-          "It's about {many} people's concern. But I'll pass it on.",
-          "It's a bit late for that. There's a song.",
-        ],
-      ),
+      r("I do what needs doing.", [
+        "So did the man who took down the wall. So did the man who put it up.",
+        "They'll put that on your statue, and somebody else'll throw something at it.",
+      ]),
+      r("It's nobody's concern.", [
+        "It's about {many} people's concern. But I'll pass it on.",
+        "It's a bit late for that. There's a song.",
+      ]),
     ],
   },
   {
@@ -487,13 +441,10 @@ export const you: Topic[] = [
     ],
     thing: "your soft edges",
     replies: [
-      r(
-        "It's a trick of the light.",
-        [
-          "It's a trick, I'll give you that. There isn't any light.",
-          "Then the light wants a word with itself. {who} walked into a door, looking at you.",
-        ],
-      ),
+      r("It's a trick of the light.", [
+        "It's a trick, I'll give you that. There isn't any light.",
+        "Then the light wants a word with itself. {who} walked into a door, looking at you.",
+      ]),
       r(
         "What do you know about Mother Hesk?",
         [
@@ -534,13 +485,10 @@ export const you: Topic[] = [
     ],
     thing: "you jingling",
     replies: [
-      r(
-        "It's keys.",
-        [
-          "That's worse. Whose?",
-          "Then somebody's locked out of {many} houses.",
-        ],
-      ),
+      r("It's keys.", [
+        "That's worse. Whose?",
+        "Then somebody's locked out of {many} houses.",
+      ]),
       r(
         "What should I spend it on?",
         [
@@ -560,13 +508,10 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Hands off.",
-        [
-          "Me? I've got bad fingers. It's {who2} you want to stand on the other side of.",
-          "I'd not know what to do with it. I'd have to hire somebody to worry about it for me.",
-        ],
-      ),
+      r("Hands off.", [
+        "Me? I've got bad fingers. It's {who2} you want to stand on the other side of.",
+        "I'd not know what to do with it. I'd have to hire somebody to worry about it for me.",
+      ]),
     ],
   },
   {
@@ -657,13 +602,10 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Toss a coin.",
-        [
-          "I did. It said yes, and I thought, 'best of three'. So that's told me something.",
-          "Have you got one? ...That's a very nice coin. It's got two heads. Whose side are you on?",
-        ],
-      ),
+      r("Toss a coin.", [
+        "I did. It said yes, and I thought, 'best of three'. So that's told me something.",
+        "Have you got one? ...That's a very nice coin. It's got two heads. Whose side are you on?",
+      ]),
     ],
   },
   {
@@ -704,13 +646,10 @@ export const you: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I know my way about.",
-        [
-          "Do you? Then which way's {place}? ...No, that's the pump.",
-          "You're ahead of me. I've been here {many2} years, and I only know my way from.",
-        ],
-      ),
+      r("I know my way about.", [
+        "Do you? Then which way's {place}? ...No, that's the pump.",
+        "You're ahead of me. I've been here {many2} years, and I only know my way from.",
+      ]),
     ],
   },
 ];

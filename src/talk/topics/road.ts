@@ -9,14 +9,38 @@ export const road: Topic[] = [
     when: (_, me) => me.kind === "walker" && 3,
     with: {
       why: [
-        ["to give a {thing} back to somebody who's forgotten lending it", "I've rehearsed it {many} times. In some of them, they cry"],
-        ["for a funeral. I didn't know him. But there'll be {food}", "It's a long way to go for {food}. It's a good way to think about being alive"],
-        ["to see my {kin.rel}, who I've not spoken to for {few} years", "Neither of us can remember why. We've both written to say that we do"],
-        ["to have a tooth out. There's a man in {to} who's kind about it", "I could turn round at any time. I've turned round {few} times already"],
-        ["because I said I would, at a party", "You say a thing like that once, and somebody writes it down"],
-        ["to sell {few} {trade.ware} and buy one good coat", "Or to sell my coat and buy {few} {trade.ware}. We'll see how the wind is"],
-        ["to be a witness. I saw something. It was very small", "It's got bigger the nearer I've come"],
-        ["to ask {who} a question", "I'll know it when I see {who.him}. If I've still got to ask, that's the answer"],
+        [
+          "to give a {thing} back to somebody who's forgotten lending it",
+          "I've rehearsed it {many} times. In some of them, they cry",
+        ],
+        [
+          "for a funeral. I didn't know him. But there'll be {food}",
+          "It's a long way to go for {food}. It's a good way to think about being alive",
+        ],
+        [
+          "to see my {kin.rel}, who I've not spoken to for {few} years",
+          "Neither of us can remember why. We've both written to say that we do",
+        ],
+        [
+          "to have a tooth out. There's a man in {to} who's kind about it",
+          "I could turn round at any time. I've turned round {few} times already",
+        ],
+        [
+          "because I said I would, at a party",
+          "You say a thing like that once, and somebody writes it down",
+        ],
+        [
+          "to sell {few} {trade.ware} and buy one good coat",
+          "Or to sell my coat and buy {few} {trade.ware}. We'll see how the wind is",
+        ],
+        [
+          "to be a witness. I saw something. It was very small",
+          "It's got bigger the nearer I've come",
+        ],
+        [
+          "to ask {who} a question",
+          "I'll know it when I see {who.him}. If I've still got to ask, that's the answer",
+        ],
       ],
     },
     open: [
@@ -45,20 +69,14 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's a long walk.",
-        [
-          "It's the right length. Any shorter, and I'd get there still cross.",
-          "It's not the length, it's the middle. There's about {few} hundred paces, by {wayside}, where you're not from anywhere.",
-        ],
-      ),
-      r(
-        "Rather you than me.",
-        [
-          "You're out here too, friend. Whatever we've got, you've caught it.",
-          "I said that to a man once, on this very bit of road. And look.",
-        ],
-      ),
+      r("It's a long walk.", [
+        "It's the right length. Any shorter, and I'd get there still cross.",
+        "It's not the length, it's the middle. There's about {few} hundred paces, by {wayside}, where you're not from anywhere.",
+      ]),
+      r("Rather you than me.", [
+        "You're out here too, friend. Whatever we've got, you've caught it.",
+        "I said that to a man once, on this very bit of road. And look.",
+      ]),
     ],
   },
   {
@@ -89,10 +107,7 @@ export const road: Topic[] = [
           "I sang. {song}, all the verses. It's not that it helps. But it lets them know that you're somebody's.",
         ],
         [
-          r(
-            "Did it answer?",
-            "It knew the harmony.",
-          ),
+          r("Did it answer?", "It knew the harmony."),
           r(
             "I'd have done the same.",
             "Would you? I've been thinking that I was a coward since {when}. That's a weight off.",
@@ -101,20 +116,14 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It was the fog.",
-        [
-          "I've met fog. Fog doesn't clear its throat.",
-          "Very likely. You go and tell it that. It's just back there.",
-        ],
-      ),
-      r(
-        "I'd like to see that.",
-        [
-          "They all say so in the daylight. {who} said so. {who.He} takes the cart now, and sits in the middle.",
-          "Then go slowly, by yourself, a bit before dark, and think about something you're sorry for. That's what I was doing.",
-        ],
-      ),
+      r("It was the fog.", [
+        "I've met fog. Fog doesn't clear its throat.",
+        "Very likely. You go and tell it that. It's just back there.",
+      ]),
+      r("I'd like to see that.", [
+        "They all say so in the daylight. {who} said so. {who.He} takes the cart now, and sits in the middle.",
+        "Then go slowly, by yourself, a bit before dark, and think about something you're sorry for. That's what I was doing.",
+      ]),
     ],
   },
   {
@@ -147,20 +156,14 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "How do I get into Leeward?",
-        [
-          "With a writ, or twenty silver, or a very good reason. I've tried all three, and they only like the first two.",
-          "Stand up straight, have your money in your hand, and don't make the joke about the gate. They've heard it.",
-        ],
-      ),
-      r(
-        "I haven't decided yet.",
-        [
-          "Don't rush. Stand on the top of the rise and look at one, then the other. Everyone does. There's a flat bit there, worn by people not deciding.",
-          "You will. One of them'll be rude to you in a way that suits you.",
-        ],
-      ),
+      r("How do I get into Leeward?", [
+        "With a writ, or twenty silver, or a very good reason. I've tried all three, and they only like the first two.",
+        "Stand up straight, have your money in your hand, and don't make the joke about the gate. They've heard it.",
+      ]),
+      r("I haven't decided yet.", [
+        "Don't rush. Stand on the top of the rise and look at one, then the other. Everyone does. There's a flat bit there, worn by people not deciding.",
+        "You will. One of them'll be rude to you in a way that suits you.",
+      ]),
     ],
   },
   {
@@ -204,13 +207,10 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I prefer walking.",
-        [
-          "So does this one. It'd like us both to do it.",
-          "You've never been rained on at a gallop. It's still rain. But it's got a bit of poetry in it.",
-        ],
-      ),
+      r("I prefer walking.", [
+        "So does this one. It'd like us both to do it.",
+        "You've never been rained on at a gallop. It's still rain. But it's got a bit of poetry in it.",
+      ]),
       r(
         "Any advice for a new rider?",
         [
@@ -229,12 +229,30 @@ export const road: Topic[] = [
     with: {
       freight: [
         ["{many} chamber pots, nested", "They sing, on the hills"],
-        ["a statue of somebody. Face down, for modesty", "His hand sticks out of the back. People shake it"],
-        ["{who}'s furniture, and {who.first} doesn't know yet", "I was told not to say. So I've not said it to {who.him}"],
-        ["onions. Just onions", "I've not cried since {season}. I've used it all up"],
-        ["a church organ, in {few} pieces and a bag of bits", "There's always bits left over. I've made a very small organ at home"],
-        ["{many} crates marked 'this way up', and they don't agree which way", "I've stopped looking. It only upsets me"],
-        ["one egg. It's a very important egg", "I'm paid {sum} if it gets there, and I've not breathed since {place}"],
+        [
+          "a statue of somebody. Face down, for modesty",
+          "His hand sticks out of the back. People shake it",
+        ],
+        [
+          "{who}'s furniture, and {who.first} doesn't know yet",
+          "I was told not to say. So I've not said it to {who.him}",
+        ],
+        [
+          "onions. Just onions",
+          "I've not cried since {season}. I've used it all up",
+        ],
+        [
+          "a church organ, in {few} pieces and a bag of bits",
+          "There's always bits left over. I've made a very small organ at home",
+        ],
+        [
+          "{many} crates marked 'this way up', and they don't agree which way",
+          "I've stopped looking. It only upsets me",
+        ],
+        [
+          "one egg. It's a very important egg",
+          "I'm paid {sum} if it gets there, and I've not breathed since {place}",
+        ],
       ],
     },
     open: [
@@ -244,13 +262,10 @@ export const road: Topic[] = [
     ],
     thing: "what you had in the cart",
     replies: [
-      r(
-        "What's that like?",
-        [
-          "{freight.1}.",
-          "You get used to it. {freight.1}. But you'd be surprised what you get used to, at this speed.",
-        ],
-      ),
+      r("What's that like?", [
+        "{freight.1}.",
+        "You get used to it. {freight.1}. But you'd be surprised what you get used to, at this speed.",
+      ]),
       r(
         "Is the road bad?",
         [
@@ -258,10 +273,7 @@ export const road: Topic[] = [
           "It's better than it was. They sent a man to mend it. He's still there. He's part of it, now.",
         ],
         [
-          r(
-            "What's the hole called?",
-            "{who.first}. {who.He} knows why.",
-          ),
+          r("What's the hole called?", "{who.first}. {who.He} knows why."),
           r(
             "I'll watch my feet.",
             "Watch the left side. If you hear it say '{few}', that's an echo. I hope it's an echo.",
@@ -270,13 +282,10 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Any room for one more?",
-        [
-          "There's always room. There's never springs. You'd be better off on foot by {wayside}, and so would I.",
-          "Take one of the horses at the gate. They're there to be taken. I'd have you up here, but you'd talk, and she'd listen, and we'd be in a ditch.",
-        ],
-      ),
+      r("Any room for one more?", [
+        "There's always room. There's never springs. You'd be better off on foot by {wayside}, and so would I.",
+        "Take one of the horses at the gate. They're there to be taken. I'd have you up here, but you'd talk, and she'd listen, and we'd be in a ditch.",
+      ]),
     ],
   },
   {
@@ -318,20 +327,14 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What do you carry that's worth taking?",
-        [
-          "My good name. They'd get about {sum} for it.",
-          "{food}. And I'd fight for that. I want it known.",
-        ],
-      ),
-      r(
-        "It happens everywhere.",
-        [
-          "It does. In town they do it sitting down.",
-          "That's true. Last time, it was a tax. They hadn't even the manners to jump out.",
-        ],
-      ),
+      r("What do you carry that's worth taking?", [
+        "My good name. They'd get about {sum} for it.",
+        "{food}. And I'd fight for that. I want it known.",
+      ]),
+      r("It happens everywhere.", [
+        "It does. In town they do it sitting down.",
+        "That's true. Last time, it was a tax. They hadn't even the manners to jump out.",
+      ]),
     ],
   },
   {
@@ -361,23 +364,17 @@ export const road: Topic[] = [
           "They both put up a stone to say that they did. The stones have fallen over onto each other. It's quite touching.",
         ],
         [
-          r(
-            "What was it about?",
-            "Who had to look after the hill.",
-          ),
+          r("What was it about?", "Who had to look after the hill."),
           r(
             "Are there bones?",
             "Buttons. {who} found {few}. All the same. You couldn't tell which side they were from, and it upset {who.him} more than bones would.",
           ),
         ],
       ),
-      r(
-        "I should keep moving.",
-        [
-          "You should. It's downhill either way from here. There's not many places that you can say that.",
-          "They all say so. And then they stand here for a bit, like you're doing now.",
-        ],
-      ),
+      r("I should keep moving.", [
+        "You should. It's downhill either way from here. There's not many places that you can say that.",
+        "They all say so. And then they stand here for a bit, like you're doing now.",
+      ]),
     ],
   },
   {
@@ -399,20 +396,14 @@ export const road: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "It ends when everybody leaves.",
-        [
-          "Ah. That's the tavern version.",
-          "That's the truest thing I've heard since {place}. I'll have it carved on something.",
-        ],
-      ),
-      r(
-        "Try walking quietly.",
-        [
-          "I did. You can hear your own knees. They'd got a song too, and I liked it less.",
-          "Out here? If you go quiet, it leans in.",
-        ],
-      ),
+      r("It ends when everybody leaves.", [
+        "Ah. That's the tavern version.",
+        "That's the truest thing I've heard since {place}. I'll have it carved on something.",
+      ]),
+      r("Try walking quietly.", [
+        "I did. You can hear your own knees. They'd got a song too, and I liked it less.",
+        "Out here? If you go quiet, it leans in.",
+      ]),
     ],
   },
   {
@@ -455,20 +446,14 @@ export const road: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's worse than that.",
-        [
-          "I knew it! Wait till I tell {who}. What? What is it? Whisper.",
-          "Don't. I've got a {kin.rel} there. Go on, though.",
-        ],
-      ),
-      r(
-        "I like it there.",
-        [
-          "Well, somebody has to. I suppose that's how they keep it going.",
-          "Do you? What do you like? I'm asking. I've never met anyone who's gone past the rise and come back with something nice.",
-        ],
-      ),
+      r("It's worse than that.", [
+        "I knew it! Wait till I tell {who}. What? What is it? Whisper.",
+        "Don't. I've got a {kin.rel} there. Go on, though.",
+      ]),
+      r("I like it there.", [
+        "Well, somebody has to. I suppose that's how they keep it going.",
+        "Do you? What do you like? I'm asking. I've never met anyone who's gone past the rise and come back with something nice.",
+      ]),
     ],
   },
 ];

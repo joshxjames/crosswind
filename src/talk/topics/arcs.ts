@@ -18,7 +18,10 @@ export type Arc = {
   // And how it ended.
   last: Chapter[];
 };
-const ch = (open: string[], ...choices: [string, string[], number?][]): Chapter => ({
+const ch = (
+  open: string[],
+  ...choices: [string, string[], number?][]
+): Chapter => ({
   open,
   choices: choices.map(([say, answer, mood]) => ({ say, answer, mood })),
 });
@@ -76,9 +79,7 @@ export const arcs: Arc[] = [
         ],
         [
           "Do you regret it?",
-          [
-            "On {day}s. The rest of the week there's {who} to see to.",
-          ],
+          ["On {day}s. The rest of the week there's {who} to see to."],
         ],
       ),
     ],
@@ -94,11 +95,7 @@ export const arcs: Arc[] = [
           ],
           1,
         ],
-        [
-          "Take the bag.",
-          ["I've tied it to my foot."],
-          1,
-        ],
+        ["Take the bag.", ["I've tied it to my foot."], 1],
       ),
       ch(
         [
@@ -170,10 +167,7 @@ export const arcs: Arc[] = [
           ],
           1,
         ],
-        [
-          "Let it go.",
-          ["I did that. It's the corner that won't."],
-        ],
+        ["Let it go.", ["I did that. It's the corner that won't."]],
       ),
     ],
     last: [
@@ -183,7 +177,9 @@ export const arcs: Arc[] = [
         ],
         [
           "I'm glad.",
-          ["So am I. I've got paint in my ear, and I'm so glad I could bite something."],
+          [
+            "So am I. I've got paint in my ear, and I'm so glad I could bite something.",
+          ],
           1,
         ],
         [
@@ -199,7 +195,9 @@ export const arcs: Arc[] = [
         ],
         [
           "So it was an apology?",
-          ["In a way. It was {who.first}'s way. You've got to know where to stand to see it."],
+          [
+            "In a way. It was {who.first}'s way. You've got to know where to stand to see it.",
+          ],
           1,
         ],
         [
@@ -263,7 +261,9 @@ export const arcs: Arc[] = [
         ],
         [
           "You've lost your buyer.",
-          ["I've lost {sum}, and {many} evenings, and all my friends. I've never been so happy."],
+          [
+            "I've lost {sum}, and {many} evenings, and all my friends. I've never been so happy.",
+          ],
         ],
       ),
     ],
@@ -274,12 +274,16 @@ export const arcs: Arc[] = [
         ],
         [
           "What's the next tune?",
-          ["Next? ...I'd not thought that there'd be a next. Oh, no. Oh, there's hundreds."],
+          [
+            "Next? ...I'd not thought that there'd be a next. Oh, no. Oh, there's hundreds.",
+          ],
           1,
         ],
         [
           "I wish I'd heard it.",
-          ["You have, near enough. It's yours. I'd have been on the wall by now, with a {thing}, if you'd said the other thing."],
+          [
+            "You have, near enough. It's yours. I'd have been on the wall by now, with a {thing}, if you'd said the other thing.",
+          ],
           1,
         ],
       ),
@@ -289,12 +293,16 @@ export const arcs: Arc[] = [
         ],
         [
           "That sounds like praise.",
-          ["It does, if you turn it to the light. I've had it up to the window."],
+          [
+            "It does, if you turn it to the light. I've had it up to the window.",
+          ],
           1,
         ],
         [
           "Play for coins.",
-          ["I did. They paid me to go to {place}. Then somebody there paid me to come back."],
+          [
+            "I did. They paid me to go to {place}. Then somebody there paid me to come back.",
+          ],
         ],
       ),
     ],
@@ -335,7 +343,9 @@ export const arcs: Arc[] = [
         ],
         [
           "You've been conquered.",
-          ["I have. There wasn't even a fight. I'd have liked there to be a fight. For the look of it."],
+          [
+            "I have. There wasn't even a fight. I'd have liked there to be a fight. For the look of it.",
+          ],
         ],
       ),
       ch(
@@ -351,7 +361,9 @@ export const arcs: Arc[] = [
         ],
         [
           "You could go and look.",
-          ["What would I call? I never gave it a name. I'd be going up and down the street, shouting 'I didn't mean it'."],
+          [
+            "What would I call? I never gave it a name. I'd be going up and down the street, shouting 'I didn't mean it'.",
+          ],
           1,
         ],
       ),
@@ -363,12 +375,16 @@ export const arcs: Arc[] = [
         ],
         [
           "You look well on it.",
-          ["I do, don't I? I've not slept, I smell of {food}, and I've got somebody to be home for."],
+          [
+            "I do, don't I? I've not slept, I smell of {food}, and I've got somebody to be home for.",
+          ],
           1,
         ],
         [
           "Give one to {who.first}.",
-          ["{who.He}'s had one. And {who2} has. They come round to compare. I've got a social life, all of a sudden. It's exhausting."],
+          [
+            "{who.He}'s had one. And {who2} has. They come round to compare. I've got a social life, all of a sudden. It's exhausting.",
+          ],
         ],
       ),
       ch(
@@ -377,12 +393,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Did you feed it?",
-          ["I'd had {food} on the step every night. It'd gone cold every night. I'd got into the way of it."],
+          [
+            "I'd had {food} on the step every night. It'd gone cold every night. I'd got into the way of it.",
+          ],
           1,
         ],
         [
           "What did you call it?",
-          ["'There You Are.' It's not a name, but it's what I said. And it answers to it."],
+          [
+            "'There You Are.' It's not a name, but it's what I said. And it answers to it.",
+          ],
           1,
         ],
       ),
@@ -419,12 +439,16 @@ export const arcs: Arc[] = [
         ],
         [
           "What makes yours special?",
-          ["I put in what {who.first} leaves out. ...Salt. It's only salt. {who.He}'s been winning for {few} years, and nobody's ever dared to say it."],
+          [
+            "I put in what {who.first} leaves out. ...Salt. It's only salt. {who.He}'s been winning for {few} years, and nobody's ever dared to say it.",
+          ],
           1,
         ],
         [
           "You look terrified.",
-          ["I've been sick {few2} times. It wasn't the {dish}. I want that understood."],
+          [
+            "I've been sick {few2} times. It wasn't the {dish}. I want that understood.",
+          ],
         ],
       ),
       ch(
@@ -450,12 +474,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Then you won.",
-          ["That's what {kin} said. I'd have liked the {thing}. But I keep hearing it. 'It was the salt.' I think that I'll hear that when I'm ninety."],
+          [
+            "That's what {kin} said. I'd have liked the {thing}. But I keep hearing it. 'It was the salt.' I think that I'll hear that when I'm ninety.",
+          ],
           1,
         ],
         [
           "Did you tell {who.him}?",
-          ["I told {who.him} half as much as it is. I'm generous. I'm not a fool."],
+          [
+            "I told {who.him} half as much as it is. I'm generous. I'm not a fool.",
+          ],
         ],
       ),
       ch(
@@ -464,12 +492,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Whose name goes first?",
-          ["We tossed for it. Then we tossed for it again. We've got two signs. We turn them round at noon."],
+          [
+            "We tossed for it. Then we tossed for it again. We've got two signs. We turn them round at noon.",
+          ],
           1,
         ],
         [
           "I'll come and buy one.",
-          ["You'll have one on the house. You'll have two, or the other one'll want to know why."],
+          [
+            "You'll have one on the house. You'll have two, or the other one'll want to know why.",
+          ],
           1,
         ],
       ),
@@ -503,12 +535,16 @@ export const arcs: Arc[] = [
         ],
         [
           "How many windows?",
-          ["{few}. The whole row. All leaning out. I only wanted a dry pillow."],
+          [
+            "{few}. The whole row. All leaning out. I only wanted a dry pillow.",
+          ],
           1,
         ],
         [
           "What did he say?",
-          ["He said he'd see about it. He's never seen about anything. He had to ask his man what it involved."],
+          [
+            "He said he'd see about it. He's never seen about anything. He had to ask his man what it involved.",
+          ],
         ],
       ),
       ch(
@@ -517,12 +553,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Did you mend it?",
-          ["With a slate, a {thing}, and a bad word. It holds. I lie there when it rains and I listen to it not coming in."],
+          [
+            "With a slate, a {thing}, and a bad word. It holds. I lie there when it rains and I listen to it not coming in.",
+          ],
           1,
         ],
         [
           "What did you think of it up there?",
-          ["I didn't want to come down. Is it always like that? Nobody ever said. You might have said."],
+          [
+            "I didn't want to come down. Is it always like that? Nobody ever said. You might have said.",
+          ],
           1,
         ],
       ),
@@ -534,7 +574,9 @@ export const arcs: Arc[] = [
         ],
         [
           "What do you count now?",
-          ["The others. I lie there and go along the row. All of them, dry. It works very well."],
+          [
+            "The others. I lie there and go along the row. All of them, dry. It works very well.",
+          ],
           1,
         ],
         [
@@ -548,12 +590,16 @@ export const arcs: Arc[] = [
         ],
         [
           "So you've a new trade.",
-          ["I'm still a {trade.n} from the neck down. But up there I'm somebody else, and I don't think that he's ever been rained on."],
+          [
+            "I'm still a {trade.n} from the neck down. But up there I'm somebody else, and I don't think that he's ever been rained on.",
+          ],
           1,
         ],
         [
           "Mind the edges.",
-          ["You mind them. I saw you go over {place2}. I thought, 'That's bad for the slates,' and then I thought, listen to me."],
+          [
+            "You mind them. I saw you go over {place2}. I thought, 'That's bad for the slates,' and then I thought, listen to me.",
+          ],
           1,
         ],
       ),
@@ -575,7 +621,9 @@ export const arcs: Arc[] = [
       ],
       [
         "Look for a loose shutter.",
-        ["A shutter. Yes. It'll be a shutter. Thank you. I'd got as far as my dead uncle."],
+        [
+          "A shutter. Yes. It'll be a shutter. Thank you. I'd got as far as my dead uncle.",
+        ],
       ],
     ),
     after: [
@@ -585,7 +633,9 @@ export const arcs: Arc[] = [
         ],
         [
           "Weren't you frightened?",
-          ["I was till I heard it lose count. You can't be frightened of something that's lost count."],
+          [
+            "I was till I heard it lose count. You can't be frightened of something that's lost count.",
+          ],
           1,
         ],
         [
@@ -599,12 +649,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Say sorry to it.",
-          ["Through a wall? To a noise? ...I did, as a matter of fact. I felt better. I had {food}, and went to bed."],
+          [
+            "Through a wall? To a noise? ...I did, as a matter of fact. I felt better. I had {food}, and went to bed.",
+          ],
           1,
         ],
         [
           "Take the wall down.",
-          ["And then what? If it's nothing, I've got no wall. If it's something, I've got no wall."],
+          [
+            "And then what? If it's nothing, I've got no wall. If it's something, I've got no wall.",
+          ],
         ],
       ),
     ],
@@ -615,12 +669,16 @@ export const arcs: Arc[] = [
         ],
         [
           "So you've met?",
-          ["We've had {drink}. But it's a funny thing. We still knock. It'd be rude to stop."],
+          [
+            "We've had {drink}. But it's a funny thing. We still knock. It'd be rude to stop.",
+          ],
           1,
         ],
         [
           "That's a disappointment.",
-          ["Is it? I went looking for a dead person, and got a live one. I've seldom come out so far ahead."],
+          [
+            "Is it? I went looking for a dead person, and got a live one. I've seldom come out so far ahead.",
+          ],
           1,
         ],
       ),
@@ -630,12 +688,16 @@ export const arcs: Arc[] = [
         ],
         [
           "What did you say?",
-          ["I said, 'Rats.' ...{who.He} looked at me for a long time. We're having {food} on {day}."],
+          [
+            "I said, 'Rats.' ...{who.He} looked at me for a long time. We're having {food} on {day}.",
+          ],
           1,
         ],
         [
           "Now you can sleep.",
-          ["You'd think so. It's very quiet. I hit the pipe myself, last night, just to be friendly."],
+          [
+            "You'd think so. It's very quiet. I hit the pipe myself, last night, just to be friendly.",
+          ],
         ],
       ),
     ],
@@ -657,7 +719,9 @@ export const arcs: Arc[] = [
       ],
       [
         "Orders are orders.",
-        ["That's what I said. I've said it {many} times. I thought it might sound better with somebody else doing it."],
+        [
+          "That's what I said. I've said it {many} times. I thought it might sound better with somebody else doing it.",
+        ],
       ],
     ),
     after: [
@@ -667,12 +731,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Easily missed, that house.",
-          ["That's what I put. The sergeant's going to look on {day}. He's got very bad eyes, all of a sudden."],
+          [
+            "That's what I put. The sergeant's going to look on {day}. He's got very bad eyes, all of a sudden.",
+          ],
           1,
         ],
         [
           "They'll send someone else.",
-          ["I know. But they'll have to look at me first. I've never made anyone do that before."],
+          [
+            "I know. But they'll have to look at me first. I've never made anyone do that before.",
+          ],
           1,
         ],
       ),
@@ -682,13 +750,12 @@ export const arcs: Arc[] = [
         ],
         [
           "It isn't too late to put it right.",
-          ["Isn't it? I've got {sum} put by. It was for a coat. ...What's a coat?"],
+          [
+            "Isn't it? I've got {sum} put by. It was for a coat. ...What's a coat?",
+          ],
           1,
         ],
-        [
-          "You did your job.",
-          ["Yes. I keep saying so. I said it to the cup."],
-        ],
+        ["You did your job.", ["Yes. I keep saying so. I said it to the cup."]],
       ),
     ],
     last: [
@@ -713,12 +780,16 @@ export const arcs: Arc[] = [
         ],
         [
           "How's the coat?",
-          ["What coat? It's a mild {season}. ...You're freezing me out with that look. Go on, get along."],
+          [
+            "What coat? It's a mild {season}. ...You're freezing me out with that look. Go on, get along.",
+          ],
           1,
         ],
         [
           "That was well done.",
-          ["I don't know what you mean. But I've slept. I don't mind telling you that. I've slept like a dog."],
+          [
+            "I don't know what you mean. But I've slept. I don't mind telling you that. I've slept like a dog.",
+          ],
           1,
         ],
       ),
@@ -741,7 +812,9 @@ export const arcs: Arc[] = [
       ],
       [
         "Stick to the gate.",
-        ["Yes. Quite right. The gate. ...'And I have stuck to it, but.' That's the next line. Blast. You've done that."],
+        [
+          "Yes. Quite right. The gate. ...'And I have stuck to it, but.' That's the next line. Blast. You've done that.",
+        ],
       ],
     ),
     after: [
@@ -751,12 +824,16 @@ export const arcs: Arc[] = [
         ],
         [
           "What does it say?",
-          ["'Let the late ones in, and do not ask.' It's been {few} days. Nobody's asked. I daren't say a word."],
+          [
+            "'Let the late ones in, and do not ask.' It's been {few} days. Nobody's asked. I daren't say a word.",
+          ],
           1,
         ],
         [
           "You'd better own up.",
-          ["And have them stop? There was an old woman came through last night with no pass. She said that she'd never been so civilly treated."],
+          [
+            "And have them stop? There was an old woman came through last night with no pass. She said that she'd never been so civilly treated.",
+          ],
           1,
         ],
       ),
@@ -766,7 +843,9 @@ export const arcs: Arc[] = [
         ],
         [
           "Let's have the hinge.",
-          ["'It says the one thing all day long, and it is right.' ...That's as far as it goes. I'm on duty."],
+          [
+            "'It says the one thing all day long, and it is right.' ...That's as far as it goes. I'm on duty.",
+          ],
           1,
         ],
         [
@@ -782,12 +861,16 @@ export const arcs: Arc[] = [
         ],
         [
           "You've written a law.",
-          ["Twelve words. It took me a winter. Most of them take an afternoon, and look at them."],
+          [
+            "Twelve words. It took me a winter. Most of them take an afternoon, and look at them.",
+          ],
           1,
         ],
         [
           "What's next?",
-          ["There's one about smiling. I'm not hopeful. But I've left it on the back of the duty list."],
+          [
+            "There's one about smiling. I'm not hopeful. But I've left it on the back of the duty list.",
+          ],
           1,
         ],
       ),
@@ -797,12 +880,16 @@ export const arcs: Arc[] = [
         ],
         [
           "How does it end?",
-          ["'And someone will be cold tonight, and someone come.' ...You'd have to hear the hinge. It goes with the hinge."],
+          [
+            "'And someone will be cold tonight, and someone come.' ...You'd have to hear the hinge. It goes with the hinge.",
+          ],
           1,
         ],
         [
           "You'll be famous.",
-          ["To one person. On a roof. In the dark. I've been a Warden for {many} years, and I'd not swap it."],
+          [
+            "To one person. On a roof. In the dark. I've been a Warden for {many} years, and I'd not swap it.",
+          ],
           1,
         ],
       ),
@@ -818,12 +905,16 @@ export const arcs: Arc[] = [
       ],
       [
         "Say you're sorry.",
-        ["Just that? ...It's shorter than what I'd got. What I'd got had {few} parts, and a bit where I sat down."],
+        [
+          "Just that? ...It's shorter than what I'd got. What I'd got had {few} parts, and a bit where I sat down.",
+        ],
         1,
       ],
       [
         "Bring {food} and say nothing.",
-        ["Ha. And if the door's shut? ...Then I've got {food}. There's no bad end to that. I'll do it."],
+        [
+          "Ha. And if the door's shut? ...Then I've got {food}. There's no bad end to that. I'll do it.",
+        ],
         1,
       ],
     ),
@@ -834,12 +925,16 @@ export const arcs: Arc[] = [
         ],
         [
           "How did that feel?",
-          ["Like going up a stair that isn't there. ...Then we laughed till a neighbour banged on the wall."],
+          [
+            "Like going up a stair that isn't there. ...Then we laughed till a neighbour banged on the wall.",
+          ],
           1,
         ],
         [
           "And the {thing}?",
-          ["It'd been given away. To {who}. {who.He}'s got no idea. I'm going to go and look at it. I'll just nod at it."],
+          [
+            "It'd been given away. To {who}. {who.He}'s got no idea. I'm going to go and look at it. I'll just nod at it.",
+          ],
         ],
       ),
       ch(
@@ -848,12 +943,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Did you ever talk about it?",
-          ["We talked about whether it wanted salt. It's the same thing, if you listen."],
+          [
+            "We talked about whether it wanted salt. It's the same thing, if you listen.",
+          ],
           1,
         ],
         [
           "I'm good at this.",
-          ["You are. You ought to have a booth. 'Quarrels mended, bring your own {food}.'"],
+          [
+            "You are. You ought to have a booth. 'Quarrels mended, bring your own {food}.'",
+          ],
           1,
         ],
       ),
@@ -865,12 +964,16 @@ export const arcs: Arc[] = [
         ],
         [
           "It gets shorter with company.",
-          ["It does. Even the going home. Which is which, though? I'll have to think about that. I've got as far as the gate."],
+          [
+            "It does. Even the going home. Which is which, though? I'll have to think about that. I've got as far as the gate.",
+          ],
           1,
         ],
         [
           "Your boots look worn.",
-          ["They're lovely, aren't they? Look at that. That's from going to see somebody."],
+          [
+            "They're lovely, aren't they? Look at that. That's from going to see somebody.",
+          ],
           1,
         ],
       ),
@@ -880,12 +983,16 @@ export const arcs: Arc[] = [
         ],
         [
           "Can I come?",
-          ["Who've you fallen out with? ...No. You're not allowed to say. Yes. Sit by me."],
+          [
+            "Who've you fallen out with? ...No. You're not allowed to say. Yes. Sit by me.",
+          ],
           1,
         ],
         [
           "That could go very wrong.",
-          ["It could! I've borrowed a lot of plates. I'm rather looking forward to it."],
+          [
+            "It could! I've borrowed a lot of plates. I'm rather looking forward to it.",
+          ],
         ],
       ),
     ],
@@ -900,12 +1007,16 @@ export const arcs: Arc[] = [
       ],
       [
         "Spend them.",
-        ["On what, though? You'd not want to buy {food} with that. ...An axle. An axle would be all right. He'd got the good of the last one."],
+        [
+          "On what, though? You'd not want to buy {food} with that. ...An axle. An axle would be all right. He'd got the good of the last one.",
+        ],
         1,
       ],
       [
         "Give them back to the road.",
-        ["Throw them out? By where he went? It's {sum}. ...It's {sum}. Oh, you're right. I knew you were going to say it. I'd been hoping to meet somebody worse."],
+        [
+          "Throw them out? By where he went? It's {sum}. ...It's {sum}. Oh, you're right. I knew you were going to say it. I'd been hoping to meet somebody worse.",
+        ],
         1,
       ],
     ),
@@ -916,12 +1027,16 @@ export const arcs: Arc[] = [
         ],
         [
           "And no more passengers?",
-          ["Nobody I can see. But she pulls as if there's two of us, on the rise. And I've begun to leave a bit of room."],
+          [
+            "Nobody I can see. But she pulls as if there's two of us, on the rise. And I've begun to leave a bit of room.",
+          ],
           1,
         ],
         [
           "It's just a good axle.",
-          ["That's it. That's what it is. It's a very good axle, and it hums {song}."],
+          [
+            "That's it. That's what it is. It's a very good axle, and it hums {song}.",
+          ],
         ],
       ),
       ch(
@@ -930,7 +1045,9 @@ export const arcs: Arc[] = [
         ],
         [
           "A fair price.",
-          ["I ate it. It'd have been rude not to. It was a very old-fashioned sort of turnip."],
+          [
+            "I ate it. It'd have been rude not to. It was a very old-fashioned sort of turnip.",
+          ],
           1,
         ],
         [
@@ -946,12 +1063,16 @@ export const arcs: Arc[] = [
         ],
         [
           "And did he?",
-          ["I've dropped him at the gate every night since. I say, 'Mind the step.' She's asked me to go on doing it."],
+          [
+            "I've dropped him at the gate every night since. I say, 'Mind the step.' She's asked me to go on doing it.",
+          ],
           1,
         ],
         [
           "I'm sorry I teased you.",
-          ["Don't be. I'd have teased me. Get on, now. We've both got a road to do."],
+          [
+            "Don't be. I'd have teased me. Get on, now. We've both got a road to do.",
+          ],
           1,
         ],
       ),
@@ -961,12 +1082,16 @@ export const arcs: Arc[] = [
         ],
         [
           "What did you write back?",
-          ["'Bring your own, then.' And the next week it was {food}. And it was better than mine."],
+          [
+            "'Bring your own, then.' And the next week it was {food}. And it was better than mine.",
+          ],
           1,
         ],
         [
           "That's somebody lonely.",
-          ["It's two of us, then. I look forward to it all week. I've started combing my hair."],
+          [
+            "It's two of us, then. I look forward to it all week. I've started combing my hair.",
+          ],
           1,
         ],
       ),
@@ -981,12 +1106,16 @@ export const arcs: Arc[] = [
       ],
       [
         "Pull it. Quickly.",
-        ["I knew that you'd say so. ...With a string, and a door? {who.first} has got a door. All right. Say something nice about me at {place}."],
+        [
+          "I knew that you'd say so. ...With a string, and a door? {who.first} has got a door. All right. Say something nice about me at {place}.",
+        ],
         1,
       ],
       [
         "Cloves, and hope.",
-        ["That's two of you. Cloves it is. I'll smell like a ham. But I'll be all there."],
+        [
+          "That's two of you. Cloves it is. I'll smell like a ham. But I'll be all there.",
+        ],
       ],
     ),
     after: [
@@ -996,7 +1125,9 @@ export const arcs: Arc[] = [
         ],
         [
           "How do you feel?",
-          ["Lighter. There's a gap. I keep visiting it. It's like when somebody's moved out next door."],
+          [
+            "Lighter. There's a gap. I keep visiting it. It's like when somebody's moved out next door.",
+          ],
           1,
         ],
         [
@@ -1015,7 +1146,9 @@ export const arcs: Arc[] = [
         ],
         [
           "It has to come out.",
-          ["I know. We both know. The tooth knows. We're all just having one more nice day."],
+          [
+            "I know. We both know. The tooth knows. We're all just having one more nice day.",
+          ],
           1,
         ],
       ),
@@ -1030,11 +1163,7 @@ export const arcs: Arc[] = [
           ["That's what everyone says. They all say it from quite far off."],
           1,
         ],
-        [
-          "Water it.",
-          ["I have been. Just in case it's one of mine."],
-          1,
-        ],
+        ["Water it.", ["I have been. Just in case it's one of mine."], 1],
       ),
       ch(
         [
@@ -1047,7 +1176,9 @@ export const arcs: Arc[] = [
         ],
         [
           "What did you do with it?",
-          ["{who2} has it on a string round {who2.his} neck. It's done wonders for {who2.his} cloves business."],
+          [
+            "{who2} has it on a string round {who2.his} neck. It's done wonders for {who2.his} cloves business.",
+          ],
         ],
       ),
     ],

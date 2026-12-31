@@ -589,12 +589,12 @@ export class Horses {
     h.trek = false;
     const at = saddleOf(h),
       spot = [side, -side]
-      .map((k) => ({
-        x: at.x + Math.cos(at.yaw) * k * (at.flank + 0.27),
-        y: at.y,
-        z: at.z - Math.sin(at.yaw) * k * (at.flank + 0.27),
-      }))
-      .find((q) => clearAt({ ...q, y: q.y + 0.02 }));
+        .map((k) => ({
+          x: at.x + Math.cos(at.yaw) * k * (at.flank + 0.27),
+          y: at.y,
+          z: at.z - Math.sin(at.yaw) * k * (at.flank + 0.27),
+        }))
+        .find((q) => clearAt({ ...q, y: q.y + 0.02 }));
     a.pos = spot ?? { ...h.pos };
     a.yaw = h.yaw;
     a.path = [];

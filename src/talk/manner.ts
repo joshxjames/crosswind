@@ -220,9 +220,7 @@ export function greetings(me: Person, _: Scene, k: Known): string[] {
           : k.since < 30
             ? again.day
             : again.long;
-  return k.last
-    ? base.flatMap((g) => recall.map((l) => g + " " + l))
-    : base;
+  return k.last ? base.flatMap((g) => recall.map((l) => g + " " + l)) : base;
 }
 // Going: what they say when the player goes, and when it is they who must.
 export const farewells: { [t in Temper]: string[] } = {
@@ -368,6 +366,24 @@ export const mustGo = [
   "{who} is looking for me. I can tell by the way that everybody's pretending not to know where I am.",
   "I'll be off. Don't watch me go. I've got a hole in the back of this, and I'd sooner you remembered the talk.",
   "That's all I've got in me today. I'll get some more in by {day}.",
+  "If I'm not wrong, that was the bell. If I am wrong, it was {who}. I've got to go, either way.",
+  "I've been told not to stand about with strangers. It was {who} who told me, and I'd only just met {who.him}.",
+  "I'd like to stay and hear the end of us. But I've got {trade.ware} due at {place}.",
+  "Good. Well. That's put me right for the day. I'm going to go before it wears off.",
+  "Oh, now it's {few}, and I said that I'd be there at {few2}. I'll walk in backwards. They'll think I'm leaving.",
+  "{food} waits for nobody. It's the one thing that {food} and I don't have in common.",
+  "There's a man over there who's been pretending to read that wall for {few} minutes. I think that he's after me.",
+  "I've used up my sitting-down time, and I did it standing up. I'll be off.",
+  "I'll have to love you and leave you. Well. I'll have to leave you.",
+  "My ears are full. I'll come back when I've tipped some of it out on {who}.",
+  "Did you see which way my {thing} went? No, it's all right. I can hear it. I'm coming!",
+  "Mind if I go first? If you go first, I stand here thinking about it. I'm off to {place}.",
+  "I've got to see {who} about a {thing}. It isn't a manner of speaking. It's really a {thing}.",
+  "They'll be ringing for me, if they've found the bell. I hid the bell. Good {part} to you.",
+  "Any longer, and I'll tell you about {when}. Nobody deserves that. Off I go.",
+  "That's my {kin.rel}'s whistle. {kin.He} thinks I can't tell it from the kettle.",
+  "And now I'm going to turn round and walk away, and I'd like you to notice how well I do it.",
+  "I've {few} people to be rude to before supper, and I like to take my time over it.",
 ];
 export const guardGo = [
   "That's my {few} minutes. The sergeant can hear a man leaning from two streets away.",
@@ -425,6 +441,10 @@ export const quirks: string[][] = [
     "As my grandmother had it, 'You can't fold a {beast}.'",
     "'Least said, soonest {food},' my grandmother used to say.",
     "My grandmother would have had something to say about that. It would have been 'Sit up straight.'",
+    "My grandmother held that '{food} is no excuse.' She never said for what.",
+    "'It'll all come out in the {season},' my grandmother said. It mostly did.",
+    "My grandmother had a word for people like that. She'd save it for {day}s.",
+    "'Never lend a {thing} to a man who runs,' said my grandmother.",
   ],
   // Counts things.
   [
@@ -432,6 +452,10 @@ export const quirks: string[][] = [
     "{many} people have gone past while I was saying that. {few} of them limped.",
     "It's {many} paces from here to {place}, since you didn't ask.",
     "I've had {few} good conversations this month. This is one of the {few2} others.",
+    "I make that {few} lies and {few2} truths. That's about usual.",
+    "It took you {few} breaths to say that. I'm not judging. I just notice.",
+    "{many} windows on this street, and I've been looked at out of {few} of them.",
+    "There were {few} of those yesterday, and I only told {who} about {few2}.",
   ],
   // Always hungry.
   [
@@ -439,6 +463,10 @@ export const quirks: string[][] = [
     "Can you smell {food}? No? It's just me, then.",
     "Everything comes back to {food}, if you follow it.",
     "I'll think about it properly when I've had {food}.",
+    "You've got a look of {food} about you. I mean it nicely.",
+    "Sorry. I heard '{food}'. Did you say '{food}'?",
+    "I'd give {sum} for {food}, this minute. I'd give two for the pan.",
+    "It's a long time till supper. It's always a long time till supper.",
   ],
   // Oaths.
   [
@@ -446,6 +474,10 @@ export const quirks: string[][] = [
     "By {saint}, it's true.",
     "I swear it on {saint}, and {who}'s {thing}.",
     "{saint} knows I tried.",
+    "{saint} give me strength. Or {food}. Whichever's quicker.",
+    "On {saint}'s left foot, I never saw the like.",
+    "I lit a candle to {saint} about that. {who} blew it out.",
+    "{saint} never had to put up with {who}.",
   ],
   // Similes that don't quite.
   [
@@ -453,6 +485,10 @@ export const quirks: string[][] = [
     "It fits like {food} in a boot.",
     "It's as plain as {office} in the bath.",
     "It went down like a {thing} at a wedding.",
+    "It's as good as a {thing} on a {beast}. That's what we say. I've never known why.",
+    "That's {who} all over, like jam on a {thing}.",
+    "You could've knocked me down with {food}.",
+    "It's neither fish nor {day}.",
   ],
   // Interrupts themselves.
   [
@@ -460,6 +496,10 @@ export const quirks: string[][] = [
     "I had a point. It was about here.",
     "I'll come back to that. No, I won't.",
     "What was I holding? I had a {thing} when I came out.",
+    "Now I've lost the end of it. It had {who} in it. They all do.",
+    "No, I tell a lie. It wasn't {who}, it was the {beast}.",
+    "What I meant was... no, you had it.",
+    "And another... no. No, that was it.",
   ],
   // Weather in the bones.
   [
@@ -467,6 +507,10 @@ export const quirks: string[][] = [
     "My elbow's gone. That's either rain or {who}.",
     "I can feel {season} in my teeth.",
     "When my ear itches it's news from {othertown}. It's itching.",
+    "There's a pressure on. Can you feel it? Just here. That's {day}, that is.",
+    "My feet have gone cold. Someone's walking over {place}.",
+    "It'll be {season} before we know it. My shoulder knows it already.",
+    "I get it in the thumb when it's thunder, and in the hip when it's {who}.",
   ],
   // Writes everything down.
   [
@@ -474,6 +518,10 @@ export const quirks: string[][] = [
     "Say that again, for the book. No? I'll make it up.",
     "That'll do for a chapter. It'll go in after {who}'s {thing}.",
     "I'm going to need another pencil.",
+    "That's going in, under '{thing}'. I've got a system.",
+    "I had it all written out, once, and the {beast} ate {many} pages. It's been wiser since.",
+    "Hold on. 'And then... the stranger... said...' Right. Go on.",
+    "I'll have to change your name, in the book. You'll be '{surname}'.",
   ],
   // Superstitious.
   [
@@ -481,6 +529,10 @@ export const quirks: string[][] = [
     "Turn round once, now, or we'll have {nuisance} by {day}.",
     "Never say that near {place}. It hears.",
     "I'd cross my fingers, but I did that on {when} and look what happened.",
+    "Don't step on that crack. {who} did, and it was {food} for a week.",
+    "That's three. If a {beast} goes by now, we'll have to start again.",
+    "Spit. No? Then I'll do it for both of us.",
+    "I've got a lucky {thing} at home. I'd feel better if it was here.",
   ],
   // Knows somebody better or worse off.
   [
@@ -488,6 +540,10 @@ export const quirks: string[][] = [
     "Still, I'm better off than {who}. {who.He}'s got my cousin.",
     "{who} would tell it better, but {who.he}'d want {sum}.",
     "You should have seen {who}'s face. You still can, {who.he}'s kept it.",
+    "At least we're not {who}. I say that every morning, and so does {who}, about me.",
+    "{who} paid {sum} for one of those, and it bit {who.him}.",
+    "I knew somebody who tried that. {who.He}'s called '{surname}', now, and lives in {othertown}.",
+    "There's always {who}, if you want to feel better about it.",
   ],
   // Thinks they're overheard.
   [
@@ -495,6 +551,10 @@ export const quirks: string[][] = [
     "I'd say more, but the {beast}'s listening.",
     "Keep your voice down. That wall's {who}'s.",
     "If anyone asks, we were discussing {food}.",
+    "Did you hear a click? That's {office}. He clicks.",
+    "I'll say it louder, for {who}, who's behind the {thing}. It's {food} for supper!",
+    "I never talk by a window. Windows have {who} in them.",
+    "Nod, as if I'd told you the time.",
   ],
   // Talks trade.
   [
@@ -502,5 +562,9 @@ export const quirks: string[][] = [
     "You could fix most of this with a {trade.tool}.",
     "I blame {trade.bane}. I blame it for most things.",
     "That's life. That, and {trade.doing}.",
+    "We've a saying, us in the trade. 'Mind the {trade.tool}.' That's all of it.",
+    "Show me somebody's {trade.ware} and I'll tell you if they're happy.",
+    "It's all in the wrist. Everything is. I'd say so to a bishop.",
+    "I dream about {trade.ware}. They don't dream about me.",
   ],
 ];

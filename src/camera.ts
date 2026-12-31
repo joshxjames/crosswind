@@ -164,6 +164,9 @@ export class Rig {
   offset = 0.45;
   restingOffset = 0.45;
   field = 65;
+  // Closer in and further over the shoulder, while the player talks to
+  // somebody (src/parley.ts), so that both can be seen.
+  talking = false;
   // How far into the saddle the player is: the view rises and draws back.
   riding = 0;
   lag = { x: 0, y: 0, z: 0 };
@@ -216,16 +219,27 @@ export class Rig {
     this.zoom +=
       ((aim
         ? 2.45
-        : reach +
-          (p.state === "Sprint" && !room ? 0.65 : 0) +
-          (room ? 0 : this.riding * 1.5 + galloping * 0.6)) -
+        : this.talking && this.riding < 0.5
+          ? Math.min(3.1, reach)
+          : reach +
+            (p.state === "Sprint" && !room ? 0.65 : 0) +
+            (room ? 0 : this.riding * 1.5 + galloping * 0.6)) -
         this.zoom) *
       blend;
     this.offset +=
-      (this.shoulder * (aim ? 0.75 : this.restingOffset) - this.offset) * blend;
+      (this.shoulder * (aim ? 0.75 : this.talking ? 0.85 : this.restingOffset) -
+        this.offset) *
+      blend *
+      (this.talking ? 0.4 : 1);
     this.field +=
       (fov +
-        (aim ? -18 : p.state === "Sprint" ? 6 : galloping * 9) -
+        (aim
+          ? -18
+          : this.talking
+            ? -7
+            : p.state === "Sprint"
+              ? 6
+              : galloping * 9) -
         this.field) *
       blend;
     this.lag.x += (-p.vx * 0.04 - this.lag.x) * blend;

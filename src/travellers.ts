@@ -201,8 +201,7 @@ export class Travellers {
       this.horses.push({ h, trek });
     }
     for (const s of stations)
-      for (const p of s.stalls)
-        stable.post(p.x, p.z, p.yaw, p.coat, p.cart);
+      for (const p of s.stalls) stable.post(p.x, p.z, p.yaw, p.coat, p.cart);
     this.moved();
   }
   // They have come among another town's people (src/place.ts).

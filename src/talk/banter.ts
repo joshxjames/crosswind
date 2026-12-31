@@ -26,7 +26,11 @@ export const asks: { [a in About]?: string[] } = {
     "Have you always lived here?",
     "What should I see?",
   ],
-  road: ["What's the road like?", "Have you travelled much?", "Is it safe out there?"],
+  road: [
+    "What's the road like?",
+    "Have you travelled much?",
+    "Is it safe out there?",
+  ],
   law: [
     "What are the guards like?",
     "Is there much trouble here?",
@@ -40,7 +44,11 @@ export const asks: { [a in About]?: string[] } = {
     "Cheer me up.",
   ],
   time: ["How's your {part} going?", "What do you make of the {part}?"],
-  self: ["What's on your mind?", "Tell me about yourself.", "How are you, really?"],
+  self: [
+    "What's on your mind?",
+    "Tell me about yourself.",
+    "How are you, really?",
+  ],
   you: ["What do you make of me?", "Why are you looking at me like that?"],
 };
 export const guardAsks = [
@@ -48,7 +56,11 @@ export const guardAsks = [
   "Who are you looking for?",
   "What's it like, being a guard?",
 ];
-export const roadAsks = ["Where are you bound?", "How's the road?", "Have you come far?"];
+export const roadAsks = [
+  "Where are you bound?",
+  "How's the road?",
+  "Have you come far?",
+];
 export const leaves = [
   "I should go.",
   "I'll let you get on.",
@@ -83,6 +95,15 @@ export const names: string[] = [
   "{first} {surnamed}. {who} once carved it on a {thing}, and spelt it wrong, and I nearly changed it to match.",
   "Guess. No, that's not fair, you'd be here till {day}. {first}.",
   "{first}. My mother wanted {surname}, but that's no name to shout across {place}.",
+  "{first}. It means 'well, here we are' in some language or other. {who} looked it up for me.",
+  "I answer to {first}. I answer to most things, if there's {food} in them.",
+  "{first} {surnamed}. You'll have heard of the {surnamed}s. No? Good. That's all been hushed up, then.",
+  "Ah, now we're friends. {first}. If you tell me yours I'll only forget it, so let's leave it there.",
+  "{first} {surnamed}. That's {few} letters I've never got a use for, and I'm too fond of them to stop.",
+  "On the parish roll it's '{first}, {trade.n}'. {who} went and wrote 'loud' next to it.",
+  "{first}. There were {few} of us at school, and I was the one they meant when they sighed.",
+  "Do you want the long one? It takes till {day}. {first}'ll do.",
+  "{first}. You can shorten it, if you're in a hurry, but I'd like to know what you do with the time.",
 ];
 export const guardNames: string[] = [
   "We're not meant to say. It's {first}. {first} {surnamed}. If {office} asks, you guessed.",
@@ -95,7 +116,11 @@ export const guardNames: string[] = [
 ];
 
 // ---- Asking where somebody is ----
-export const whereAsks = ["Where would I find {x}?", "Have you seen {x}?", "Do you know {x}?"];
+export const whereAsks = [
+  "Where would I find {x}?",
+  "Have you seen {x}?",
+  "Do you know {x}?",
+];
 export const wheres: string[] = [
   "{x.first}? By {at}, if {x.he}'s where I left {x.him}. If not, ask for {food} and follow the crumbs.",
   "I saw {x.him} not {few} minutes ago. {at}. {x.He} was talking to a {beast}, and it was going well.",
@@ -104,12 +129,22 @@ export const wheres: string[] = [
   "{at}, I'd say. Everyone goes there to get away from {who}, and {who} goes there to find them.",
   "Down by {at}. If you get to {place}, you've gone past {x.him}, and {x.he}'ll have enjoyed that.",
   "{x.He} was at {at} when I came by, holding a {thing}. I didn't ask. You could.",
+  "What day is it? Then it's {at}. On {day} it'd have been {place}, and you'd have needed a rope.",
+  "Follow your nose to {at}, and then follow somebody else's. {x.He}'s behind whoever's talking.",
+  "{at}. I know because I've just come from there, so as not to meet {x.him}.",
+  "I sent somebody to {at} for {x.him} this morning, and they've not come back either. So it's a good spot.",
+  "Funny, {who} was asking that. I said {at}. Then {who.he} said {place}. Then we had {food}.",
+  "{x.first} doesn't get found, {x.he} turns up. But if I'd got to stand somewhere and wait for it, I'd stand at {at}.",
+  "By {at}, sitting on something. {x.He} says it's the only place in the town with a proper wall to it.",
+  "Do you hear that? No? Then {x.he}'s still at {at}. You'd hear it if {x.he} was coming.",
 ];
 export const lost: string[] = [
   "{x.first}? I've not seen {x.him} since {when}. {x.He} lives over by {x.home}. Try the door, and then the window.",
   "Not today. Go and stand by {x.home}, and say '{food}' out loud. {x.He} comes to that.",
   "I couldn't tell you. {x.home} is where {x.he} sleeps. Where {x.he} goes in between is {who}'s business, and {who.he} makes it so.",
   "{x.He}'s about. {x.He}'s always about, till you want {x.him}. Look round by {x.home}.",
+  "{x.first} went indoors {few} hours ago, and somebody drew the curtain. By {x.home}. It's the door with the dent.",
+  "I heard {x.him}, but I didn't see {x.him}. It came from {x.home} way. It was either {x.him} or a {beast}.",
 ];
 
 // ---- What they were on about last time ----
@@ -134,7 +169,11 @@ export const cameOf: string[] = [
 ];
 
 // ---- Being told what others say of them ----
-export const hearsay = ["{by} told me {gist}.", "I hear {gist}. {by} was telling me.", "Is it true? {by} says {gist}."];
+export const hearsay = [
+  "{by} told me {gist}.",
+  "I hear {gist}. {by} was telling me.",
+  "Is it true? {by} says {gist}.",
+];
 export const caught: string[] = [
   "{by.first} said that? {by.first}, who was stood right there, and laughed the loudest? ...It's true. But I'd like to have told you myself. I'd have started slower.",
   "It's a lie. It was {few}, not {few2}, and there was no {beast}. Otherwise it's what happened.",
@@ -151,7 +190,11 @@ export const caught: string[] = [
 ];
 
 // ---- Carrying word ----
-export const takes = ["I'll tell {who.him}.", "I can do that.", "Leave it with me."];
+export const takes = [
+  "I'll tell {who.him}.",
+  "I can do that.",
+  "Leave it with me.",
+];
 export const taken: string[] = [
   "You're a good soul. {who.He} lives by {whohome}, but try {place} first. {who.He} likes to be found somewhere else.",
   "Would you? I'd have asked {who2}, but it would've got there with a beginning and an end, and {few} new people in it.",
@@ -159,13 +202,21 @@ export const taken: string[] = [
   "I'll be about. Come and tell me what {who.he} did with {who.his} face. That's the bit that I want.",
   "Good. {who.He}'s easy to spot. {who.He}'ll be by {whohome}, a {who.trade}, looking as if it wasn't {who.him}.",
 ];
-export const findAsks = ["Where do I find {who.him}?", "What does {who.he} look like?", "Who's {who.first}?"];
+export const findAsks = [
+  "Where do I find {who.him}?",
+  "What does {who.he} look like?",
+  "Who's {who.first}?",
+];
 export const finds: string[] = [
   "By {whohome}, most of the time. {who.He}'s a {who.trade}. If somebody tells you that they're not {who.first}, and you hadn't asked, that's {who.him}.",
   "A {who.trade}, lives by {whohome}. {who.He}'s got a way of standing. You'll see it, and you'll think, 'Oh, that'll be {who.him}.'",
   "Ask round {whohome}. Say it's about a {thing}. {who.He} always comes out for a {thing}.",
 ];
-export const refuses = ["Tell {who.him} yourself.", "I'm not a messenger.", "I'd rather keep out of it."];
+export const refuses = [
+  "Tell {who.him} yourself.",
+  "I'm not a messenger.",
+  "I'd rather keep out of it.",
+];
 export const refused: string[] = [
   "I could, couldn't I? I could've done it any time since {when}. That's what frightens me.",
   "No. Quite right. I'll ask {who2}. {who2.He} gets everything wrong, but {who2.he} gets it wrong quickly.",
@@ -195,7 +246,11 @@ export const bridges: string[] = [
   "Where was I? Here.",
   "Don't go yet.",
 ];
-export const reports = ["I told {x.first}.", "{x.first} got your message.", "I found {x.first}, and passed it on."];
+export const reports = [
+  "I told {x.first}.",
+  "{x.first} got your message.",
+  "I found {x.first}, and passed it on.",
+];
 export const reported: string[] = [
   "You didn't! And? What did {x.he} do with {x.his} hands? ...That's good. That's better than I'd hoped. That's {x.first} all but dancing.",
   "Already? {who} would've been {few} days about it, and stopped for {food}. I owe you one. I'll write it on the door.",
@@ -217,10 +272,16 @@ export const countedBye = [
   "Goodbye. That's {n}, if you're counting.",
   "Off you go. {n}, that makes.",
 ];
-export const countedReplies = ["That many?", "Who's counting?", "Here's to the next one."];
+export const countedReplies = [
+  "That many?",
+  "Who's counting?",
+  "Here's to the next one.",
+];
 
 // ---- What they have heard the player say of themselves ----
-export const heard: { [key: string]: { open: string[]; replies: [string, string[]][] } } = {
+export const heard: {
+  [key: string]: { open: string[]; replies: [string, string[]][] };
+} = {
   from: {
     open: [
       "You're the one from {told}. {who} told me. {who.He} said you'd got the walk.",
@@ -254,7 +315,7 @@ export const heard: { [key: string]: { open: string[]; replies: [string, string[
   work: {
     open: [
       "{who} tells me that it's {told} with you. For a living. I said, 'There's a living in that?'",
-      "You're the {told} one. Don't look so worried. {who} said it nicely.",
+      "So you're the one. '{told}', they said, for a living. Don't look so worried. {who} said it nicely.",
       "I've got a {kin.rel} who wants to go into {told}. Would you have a word? Say it's terrible.",
     ],
     replies: [
@@ -318,4 +379,3 @@ export const looks: { [k in Kind]?: string } = {
   angler: "an angler",
   paddler: "somebody in a canoe",
 };
-

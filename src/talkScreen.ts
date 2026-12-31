@@ -5,29 +5,27 @@
 
 const style = `
 #talk {
-  position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); z-index: 6; width: min(620px, 92vw);
-  box-sizing: border-box; padding: 14px 20px 12px; border-radius: 3px;
-  background: linear-gradient(#2a2119f2, #1b150ff5); border: 1px solid #8a6a3d;
-  box-shadow: 0 10px 50px #000a, inset 0 0 0 3px #1b150f, inset 0 0 0 4px #5c4526;
-  font: 15px/1.42 Georgia, "Times New Roman", serif; color: #efe6d2;
+  position: fixed; left: 50%; bottom: max(3.2vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 6; width: min(600px, 92vw);
+  box-sizing: border-box; padding: .7em 1.1em .5em; border-radius: 3px;
+  background: linear-gradient(#2a2119ee, #1b150ff2); border: 1px solid #8a6a3d;
+  box-shadow: 0 8px 40px #000a, inset 0 0 0 3px #1b150f, inset 0 0 0 4px #5c4526;
+  font: clamp(12px, 1.75vh, 17px)/1.34 Georgia, "Times New Roman", serif; color: #efe6d2;
 }
 #talk[hidden] { display: none; }
-#talk h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: .04em; color: #f3d08a; font-weight: bold; }
-#talk p { margin: 0 0 9px; font-size: 16px; }
+#talk h2 { margin: 0 0 .15em; font-size: 1em; letter-spacing: .04em; color: #f3d08a; font-weight: bold; }
+#talk p { margin: 0 0 .45em; font-size: 1.08em; }
 #talk ol { list-style: none; margin: 0; padding: 0; }
 #talk button {
-  display: flex; width: 100%; gap: 10px; align-items: baseline; text-align: left;
-  margin: 2px 0; padding: 4px 10px; border: 1px solid transparent; border-radius: 2px;
+  display: flex; width: 100%; gap: .7em; align-items: baseline; text-align: left;
+  margin: 0; padding: .14em .6em; border: 1px solid transparent; border-radius: 2px;
   background: none; color: #d9ccb0; font: inherit; cursor: pointer;
 }
 #talk button.on { background: #4d3b27; border-color: #b08a4c; color: #fff4dc; }
 #talk button b { color: #f3d08a; min-width: 1em; }
-#talk small { display: block; margin-top: 6px; color: #a08c68; font: 11px/1.3 monospace; }
-#talk.over { padding-bottom: 6px; }
-.touch #talk { top: 8px; bottom: auto; padding: 8px 12px 6px; width: min(560px, 74vw); font-size: 13px; }
-.touch #talk p { font-size: 13px; margin-bottom: 5px; }
-.touch #talk h2 { font-size: 13px; }
+#talk small { display: block; margin-top: .3em; color: #a08c68; font: .72em/1.3 monospace; }
+.talking aside, .talking article, .talking #tabHint, .talking #guide { visibility: hidden; }
+.touch #talk { top: 8px; bottom: auto; width: min(560px, 74vw); font-size: 13px; }
 .touch #talk button { padding: 6px 8px; }
 `;
 export type TalkView = {
@@ -101,8 +99,7 @@ export function talkScreen(pick: (i: number) => void, touch: () => boolean) {
     },
     // Moves the mark, round from the last to the first.
     turn(by: number) {
-      if (buttons.length)
-        mark((marked + by + buttons.length) % buttons.length);
+      if (buttons.length) mark((marked + by + buttons.length) % buttons.length);
     },
     get marked() {
       return marked;

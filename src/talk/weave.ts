@@ -19,7 +19,12 @@ import { everyTrade } from "./trades";
 // always gives the same goose.
 
 // Which of a list a slot gets, the second and third unlike the first.
-function choose<T>(list: readonly T[], seed: number, slot: string, nth: number): T {
+function choose<T>(
+  list: readonly T[],
+  seed: number,
+  slot: string,
+  nth: number,
+): T {
   const first = hash(slot, seed) % list.length;
   if (nth === 1 || list.length === 1) return list[first];
   const step = 1 + (hash(slot, seed + 1) % (list.length - 1));
@@ -78,7 +83,11 @@ export class Weave {
   }
   // Somebody as they are spoken of: by their whole name the first time and
   // by the first of it after that.
-  private person(ref: Ref, part: string | undefined, seen: Set<string>): string {
+  private person(
+    ref: Ref,
+    part: string | undefined,
+    seen: Set<string>,
+  ): string {
     const f = ref.female;
     switch (part) {
       case undefined:

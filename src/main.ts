@@ -368,7 +368,9 @@ async function launch() {
     announce,
     sound: (name) => audio.play({ name }),
     relabel: (text) => keymap.relabel(text),
-    chat: (keeper) => void parley.start(p, yaw, keeper),
+    chat(keeper) {
+      if (parley.start(p, yaw, keeper)) turning = 1.1;
+    },
     learned(name) {
       magic.learn(known(profile()));
       announce(
@@ -401,6 +403,9 @@ async function launch() {
       vault.save.talk,
     ),
     talking = talkScreen(answer, () => !!touch);
+  // The view turns by itself as a talk begins, to have both of them in it,
+  // unless the player is looking about.
+  let turning = 0;
   function answer(i: number) {
     if (parley.choose(i)) audio.play({ name: "ui.click" });
   }
@@ -1210,6 +1215,7 @@ async function launch() {
     // is for a ladder or the like, or to climb with on the move.
     const wall = keys.has("KeyW") && climbable(p, 1.5).length > 0;
     if (code === "KeyE" && !wall && !busyHands() && parley.start(p, yaw)) {
+      turning = 1.1;
       audio.play({ name: "ui.open" });
       return;
     }
@@ -1326,6 +1332,7 @@ async function launch() {
       );
   };
   function look(dx: number, dy: number) {
+    if (Math.abs(dx) > 0.004) turning = 0;
     yaw += dx;
     pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch + dy));
   }
@@ -1513,6 +1520,7 @@ async function launch() {
             if (picks) {
               parley.start(p, yaw);
               for (const i of picks) answer(i);
+              yaw = parley.facing(p, rig.shoulder) ?? yaw;
             }
             return parley.turn ?? parley.prompt(p, yaw);
           }
@@ -1678,6 +1686,14 @@ async function launch() {
         dt: elapsed,
       }));
       pitch = Math.max(lookPitch.up, Math.min(lookPitch.down, pitch));
+    }
+    rig.talking = !!parley.turn && !parley.turn.over;
+    const facing = parley.facing(p, rig.shoulder);
+    if (active && turning > 0 && facing !== undefined) {
+      const by = Math.min(1, elapsed * 5) * Math.min(1, turning);
+      turning -= elapsed;
+      yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * by;
+      pitch += (0.07 - pitch) * by;
     }
     aimYaw = yaw;
     aimPitch = pitch;
@@ -2248,6 +2264,7 @@ async function launch() {
             "",
         );
     prompt.classList.toggle("takedown", !!opening);
+    document.documentElement.classList.toggle("talking", !!parley.turn);
     talking.show(
       active && pack.root.hidden && !expanded && parley.turn
         ? { name: parley.name, ...parley.turn }

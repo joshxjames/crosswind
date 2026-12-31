@@ -256,13 +256,10 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Mine was duller.",
-        [
-          "They all are, to begin with. You've to help them along. Give him a {beast}. Nobody'll check.",
-          "Then he was up to something. The dull ones always were.",
-        ],
-      ),
+      r("Mine was duller.", [
+        "They all are, to begin with. You've to help them along. Give him a {beast}. Nobody'll check.",
+        "Then he was up to something. The dull ones always were.",
+      ]),
       r(
         "I don't believe a word.",
         [
@@ -280,14 +277,38 @@ export const tales: Topic[] = [
     when: (_, me) => (me.temper === "grand" ? 2 : 1),
     with: {
       idea: [
-        ["pigeons are all the same pigeon, and it's very quick", "Have you ever seen it land in two places? Then you've not proved it isn't"],
-        ["stairs get steeper when nobody's on them", "They relax when you're stood on them. It's the weight. I've measured, but you see the difficulty"],
-        ["we're all a bit taller at night, and that's why beds feel short", "I marked the wall. I was up {few} hairs. {kin} says I was standing on the cat"],
-        ["everybody's born with {many} thousand words, and when you've used them, that's it", "I'm being careful. {who} must be nearly out"],
-        ["the moon's the lid of something", "And I'd not want to be here when it's done"],
-        ["cats own the houses and we pay them in fish", "Look who's asked to leave when there's company. It isn't the cat"],
-        ["there's only {few} faces, and they go round", "You've got the third one. It's a good one, it was {who}'s uncle's"],
-        ["left is heavier than right", "Pick up a {thing} in each hand. You see? You were already leaning"],
+        [
+          "pigeons are all the same pigeon, and it's very quick",
+          "Have you ever seen it land in two places? Then you've not proved it isn't",
+        ],
+        [
+          "stairs get steeper when nobody's on them",
+          "They relax when you're stood on them. It's the weight. I've measured, but you see the difficulty",
+        ],
+        [
+          "we're all a bit taller at night, and that's why beds feel short",
+          "I marked the wall. I was up {few} hairs. {kin} says I was standing on the cat",
+        ],
+        [
+          "everybody's born with {many} thousand words, and when you've used them, that's it",
+          "I'm being careful. {who} must be nearly out",
+        ],
+        [
+          "the moon's the lid of something",
+          "And I'd not want to be here when it's done",
+        ],
+        [
+          "cats own the houses and we pay them in fish",
+          "Look who's asked to leave when there's company. It isn't the cat",
+        ],
+        [
+          "there's only {few} faces, and they go round",
+          "You've got the third one. It's a good one, it was {who}'s uncle's",
+        ],
+        [
+          "left is heavier than right",
+          "Pick up a {thing} in each hand. You see? You were already leaning",
+        ],
       ],
     },
     open: [
@@ -315,20 +336,14 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Have you written it down?",
-        [
-          "{few2} copies. {who} has one, holding up a table. That's {few} more people than ever read the last one.",
-          "I daren't. If it's written down, somebody'll build something out of it.",
-        ],
-      ),
-      r(
-        "Everybody knows that.",
-        [
-          "Do they? They might have said! I've been lying awake since {when}.",
-          "Then why are we all just walking about?",
-        ],
-      ),
+      r("Have you written it down?", [
+        "{few2} copies. {who} has one, holding up a table. That's {few} more people than ever read the last one.",
+        "I daren't. If it's written down, somebody'll build something out of it.",
+      ]),
+      r("Everybody knows that.", [
+        "Do they? They might have said! I've been lying awake since {when}.",
+        "Then why are we all just walking about?",
+      ]),
     ],
   },
   {
@@ -337,9 +352,18 @@ export const tales: Topic[] = [
     when: () => 1.1,
     with: {
       pair: [
-        ["have {food} every day for ever", "never taste it again and always remember it"],
-        ["know what {who} says about you", "have {who} know what you say about {who.him}"],
-        ["fight one goose as big as a horse", "{many} horses as big as a goose"],
+        [
+          "have {food} every day for ever",
+          "never taste it again and always remember it",
+        ],
+        [
+          "know what {who} says about you",
+          "have {who} know what you say about {who.him}",
+        ],
+        [
+          "fight one goose as big as a horse",
+          "{many} horses as big as a goose",
+        ],
         ["be {few} minutes late to everything", "{few} hours early"],
         ["sleep on a roof", "work in a cellar"],
         ["have a door you can't open", "a door you can't shut"],
@@ -372,20 +396,14 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "The second one.",
-        [
-          "Interesting. That's all the ones who've travelled. The ones who've stayed put say the other. I'm not saying that it means anything.",
-          "Ah, no, wait, have you thought about the smell? Nobody ever thinks about the smell.",
-        ],
-      ),
-      r(
-        "Neither. That's a terrible question.",
-        [
-          "It is! And yet you'll be going up some wall tonight, and you'll think, 'The second. It'd be the second.'",
-          "That makes {many} for 'neither'. It's winning. I'll have to add it.",
-        ],
-      ),
+      r("The second one.", [
+        "Interesting. That's all the ones who've travelled. The ones who've stayed put say the other. I'm not saying that it means anything.",
+        "Ah, no, wait, have you thought about the smell? Nobody ever thinks about the smell.",
+      ]),
+      r("Neither. That's a terrible question.", [
+        "It is! And yet you'll be going up some wall tonight, and you'll think, 'The second. It'd be the second.'",
+        "That makes {many} for 'neither'. It's winning. I'll have to add it.",
+      ]),
     ],
   },
   {
@@ -420,20 +438,14 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You're easily pleased.",
-        [
-          "I am. It took {many} years of practice. I used to need all sorts.",
-          "I'm {age}. I've been hard to please, and it was no better, and I had to wear a ruff.",
-        ],
-      ),
-      r(
-        "I'm with {who.first}.",
-        [
-          "Then you'll both be very comfortable, and you won't know why you're looking out of the window.",
-          "Have you got any? No, nor has {who.he}. That's always who says so.",
-        ],
-      ),
+      r("You're easily pleased.", [
+        "I am. It took {many} years of practice. I used to need all sorts.",
+        "I'm {age}. I've been hard to please, and it was no better, and I had to wear a ruff.",
+      ]),
+      r("I'm with {who.first}.", [
+        "Then you'll both be very comfortable, and you won't know why you're looking out of the window.",
+        "Have you got any? No, nor has {who.he}. That's always who says so.",
+      ]),
     ],
   },
   {
@@ -507,13 +519,10 @@ export const tales: Topic[] = [
     ],
     thing: "that dream of yours",
     replies: [
-      r(
-        "It means change is coming.",
-        [
-          "That's what they always say. It's never 'you'll be fine, stay where you are'.",
-          "Does it? I had some change coming. {who} owes me {sum}. That'll be it. That's a relief.",
-        ],
-      ),
+      r("It means change is coming.", [
+        "That's what they always say. It's never 'you'll be fine, stay where you are'.",
+        "Does it? I had some change coming. {who} owes me {sum}. That'll be it. That's a relief.",
+      ]),
       r(
         "It means you ate too late.",
         [
@@ -533,13 +542,10 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I never dream.",
-        [
-          "You do. You just don't stay for the end. I can see that about you.",
-          "That's sad. Or it's restful. I can't decide. What do you do in there all night?",
-        ],
-      ),
+      r("I never dream.", [
+        "You do. You just don't stay for the end. I can see that about you.",
+        "That's sad. Or it's restful. I can't decide. What do you do in there all night?",
+      ]),
     ],
   },
   {
@@ -594,20 +600,14 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There isn't one.",
-        [
-          "Then we've all been having it by ourselves, all this time, and thinking it was just us. That's a terrible thing.",
-          "That's what {who} says. But {who.he} said it as if {who.he} knew what I meant. So there nearly is.",
-        ],
-      ),
-      r(
-        "'Life'.",
-        [
-          "Oh, very good. Sit down, have {drink}, you've clearly had a day.",
-          "That's the word for most things, if you leave it long enough.",
-        ],
-      ),
+      r("There isn't one.", [
+        "Then we've all been having it by ourselves, all this time, and thinking it was just us. That's a terrible thing.",
+        "That's what {who} says. But {who.he} said it as if {who.he} knew what I meant. So there nearly is.",
+      ]),
+      r("'Life'.", [
+        "Oh, very good. Sit down, have {drink}, you've clearly had a day.",
+        "That's the word for most things, if you leave it long enough.",
+      ]),
     ],
   },
   {
@@ -632,13 +632,10 @@ export const tales: Topic[] = [
     ],
     thing: "the story of {saint}",
     replies: [
-      r(
-        "What do people pray for?",
-        [
-          "Keys, if they've lost one. And patience, and they want that quickly.",
-          "Rain, on the same day that the next one along is praying for none. {saint} has to live with that.",
-        ],
-      ),
+      r("What do people pray for?", [
+        "Keys, if they've lost one. And patience, and they want that quickly.",
+        "Rain, on the same day that the next one along is praying for none. {saint} has to live with that.",
+      ]),
       r(
         "Did that really happen?",
         [
@@ -658,29 +655,45 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I don't hold with saints.",
-        [
-          "They'd not mind. They were none of them sure of it either, at the time.",
-          "No? Well, don't stand under that one, then. It's only held on with a nail.",
-        ],
-      ),
+      r("I don't hold with saints.", [
+        "They'd not mind. They were none of them sure of it either, at the time.",
+        "No? Well, don't stand under that one, then. It's only held on with a nail.",
+      ]),
     ],
   },
   {
     id: "y-advice",
     about: "tale",
-    when: (_, me) => (me.temper === "grand" || me.temper === "warm" ? 1.6 : 0.9),
+    when: (_, me) =>
+      me.temper === "grand" || me.temper === "warm" ? 1.6 : 0.9,
     with: {
       wise: [
-        ["never lend a {thing} to anyone called {who.first}", "I've had to buy {few}"],
-        ["if a door's open, knock. If it's shut, wait", "I don't know why. It's never once been wrong"],
+        [
+          "never lend a {thing} to anyone called {who.first}",
+          "I've had to buy {few}",
+        ],
+        [
+          "if a door's open, knock. If it's shut, wait",
+          "I don't know why. It's never once been wrong",
+        ],
         ["eat the {food} first", "You never know who's coming"],
-        ["always leave while they're still laughing", "I've been trying to for {many} years. I've never been able to get my coat on in time"],
-        ["don't trust a man who's kind to you and rude to the {who.trade}", "He's only being kind on purpose"],
+        [
+          "always leave while they're still laughing",
+          "I've been trying to for {many} years. I've never been able to get my coat on in time",
+        ],
+        [
+          "don't trust a man who's kind to you and rude to the {who.trade}",
+          "He's only being kind on purpose",
+        ],
         ["say sorry before you know what for", "It saves about {few} hours"],
-        ["pick up {nuisance} by the other end", "It doesn't work. But you've tried something, haven't you?"],
-        ["if you can't sleep, get up and be useful to somebody", "You'll be asleep before you've found your boots"],
+        [
+          "pick up {nuisance} by the other end",
+          "It doesn't work. But you've tried something, haven't you?",
+        ],
+        [
+          "if you can't sleep, get up and be useful to somebody",
+          "You'll be asleep before you've found your boots",
+        ],
       ],
     },
     open: [
@@ -692,10 +705,7 @@ export const tales: Topic[] = [
     replies: [
       r(
         "Why's that?",
-        [
-          "{wise.1}.",
-          "Ah. {wise.1}. I was hoping you'd ask.",
-        ],
+        ["{wise.1}.", "Ah. {wise.1}. I was hoping you'd ask."],
         [
           r(
             "I'll bear it in mind.",
@@ -735,14 +745,35 @@ export const tales: Topic[] = [
     when: () => 0.9,
     with: {
       device: [
-        ["a hat that wakes you", "It works. It's just that you've to be awake to put it on"],
+        [
+          "a hat that wakes you",
+          "It works. It's just that you've to be awake to put it on",
+        ],
         ["a boat for stairs", "You go down once. It's a wonderful once"],
-        ["a spoon with a hole in it, for soup you don't like", "I've sold {many}, and nobody will say whose cooking it's for"],
-        ["a chair that gets up when you do", "It followed {who} to {place}. {who.He}'d no idea till {who.he} stopped"],
-        ["a door that only opens for people you want", "It's shut now. I'm outside. That was hard to hear"],
-        ["shoes for walking on ceilings", "It's not the shoes that's the difficulty, it turns out"],
-        ["a clock that tells you what time you wish it was", "It says noon. It always says noon. I'd no idea"],
-        ["a lamp that sheds dark", "You'd be surprised who wants one. I was surprised by the hood"],
+        [
+          "a spoon with a hole in it, for soup you don't like",
+          "I've sold {many}, and nobody will say whose cooking it's for",
+        ],
+        [
+          "a chair that gets up when you do",
+          "It followed {who} to {place}. {who.He}'d no idea till {who.he} stopped",
+        ],
+        [
+          "a door that only opens for people you want",
+          "It's shut now. I'm outside. That was hard to hear",
+        ],
+        [
+          "shoes for walking on ceilings",
+          "It's not the shoes that's the difficulty, it turns out",
+        ],
+        [
+          "a clock that tells you what time you wish it was",
+          "It says noon. It always says noon. I'd no idea",
+        ],
+        [
+          "a lamp that sheds dark",
+          "You'd be surprised who wants one. I was surprised by the hood",
+        ],
       ],
     },
     open: [
@@ -753,10 +784,7 @@ export const tales: Topic[] = [
     replies: [
       r(
         "Does it work?",
-        [
-          "{device.1}.",
-          "Define 'work'. {device.1}.",
-        ],
+        ["{device.1}.", "Define 'work'. {device.1}."],
         [
           r(
             "I'd buy one.",
@@ -770,20 +798,14 @@ export const tales: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Why?",
-        [
-          "Because nobody had. That's the only reason that there's anything.",
-          "I asked myself that on {day}. By then I'd already bought the glue.",
-        ],
-      ),
-      r(
-        "What else have you made?",
-        [
-          "A mess, {kin} says. And {few} {trade.ware}. But they're only what I do when I can't think of anything.",
-          "A machine for finding out if there's anyone behind you. It's a mirror. I was very put out when they told me.",
-        ],
-      ),
+      r("Why?", [
+        "Because nobody had. That's the only reason that there's anything.",
+        "I asked myself that on {day}. By then I'd already bought the glue.",
+      ]),
+      r("What else have you made?", [
+        "A mess, {kin} says. And {few} {trade.ware}. But they're only what I do when I can't think of anything.",
+        "A machine for finding out if there's anyone behind you. It's a mirror. I was very put out when they told me.",
+      ]),
     ],
   },
   {
@@ -792,13 +814,31 @@ export const tales: Topic[] = [
     when: () => 0.9,
     with: {
       set: [
-        ["buttons that people have lost while running", "You can tell the ones who got away. They're cleaner"],
-        ["the last words of arguments", "'And another thing.' I've {many} of those. There never was another thing"],
-        ["{colour} stones. Only the ones that look back at you", "It's a small collection. I'm careful"],
+        [
+          "buttons that people have lost while running",
+          "You can tell the ones who got away. They're cleaner",
+        ],
+        [
+          "the last words of arguments",
+          "'And another thing.' I've {many} of those. There never was another thing",
+        ],
+        [
+          "{colour} stones. Only the ones that look back at you",
+          "It's a small collection. I'm careful",
+        ],
         ["corks", "Every one's a night I don't remember. It's a sort of diary"],
-        ["bits of string too short to be any use", "I've a box for them. It's tied with string. That's a different string"],
-        ["names off old doors", "People leave, and the name stays. I say them, sometimes. So that they've been said"],
-        ["the lids of things", "I've no jars. {who} collects the jars. We've never got on"],
+        [
+          "bits of string too short to be any use",
+          "I've a box for them. It's tied with string. That's a different string",
+        ],
+        [
+          "names off old doors",
+          "People leave, and the name stays. I say them, sometimes. So that they've been said",
+        ],
+        [
+          "the lids of things",
+          "I've no jars. {who} collects the jars. We've never got on",
+        ],
       ],
     },
     open: [
@@ -807,13 +847,10 @@ export const tales: Topic[] = [
     ],
     thing: "your collection",
     replies: [
-      r(
-        "What do you do with them?",
-        [
-          "Have them. That's the whole of it. {who} asked me that, and I asked what {who.he} did with {who.his} children.",
-          "I get them out on {day}, and I put them in order. Then I look, and it's the wrong order. That's the evening gone. It's lovely.",
-        ],
-      ),
+      r("What do you do with them?", [
+        "Have them. That's the whole of it. {who} asked me that, and I asked what {who.he} did with {who.his} children.",
+        "I get them out on {day}, and I put them in order. Then I look, and it's the wrong order. That's the evening gone. It's lovely.",
+      ]),
       r(
         "Which is the best one?",
         [
@@ -827,10 +864,7 @@ export const tales: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "I collect purses.",
-            "Ha! ...You're not laughing.",
-          ),
+          r("I collect purses.", "Ha! ...You're not laughing."),
         ],
       ),
       r(

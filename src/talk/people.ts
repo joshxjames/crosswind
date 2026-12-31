@@ -117,11 +117,14 @@ export function person(s: Seed): Person {
     // Every name has come round once before the pairs begin to repeat.
     last:
       star?.last ??
-      surnames[stride(n * 53 + Math.floor(n / surnames.length), 1, surnames.length)],
+      surnames[
+        stride(n * 53 + Math.floor(n / surnames.length), 1, surnames.length)
+      ],
     female: star?.female ?? s.female,
     kind: s.kind,
     town: s.town,
-    trade: choice[hash(key, 3) % choice.length],
+    // Gone round in turn, so that every trade there is has somebody at it.
+    trade: choice[n % choice.length],
     temper: star?.temper ?? tempers[h % tempers.length],
     home: s.home ?? list[hash(key, 5) % list.length],
     quirk: hash(key, 11) % quirkCount,
@@ -131,7 +134,13 @@ export function person(s: Seed): Person {
 // How somebody stands to somebody else, the same from both ends: people are
 // paired off across the town, so that if one says "my cousin" of another, so
 // does the other.
-const ties = ["cousin", "neighbour", "oldest friend", "sister", "cousin"] as const;
+const ties = [
+  "cousin",
+  "neighbour",
+  "oldest friend",
+  "sister",
+  "cousin",
+] as const;
 export function tieOf(a: Person, folk: readonly Person[]) {
   const around = folk.filter((p) => p.kind === "folk" && p.town === a.town);
   const i = around.findIndex((p) => p.key === a.key);
@@ -150,9 +159,16 @@ export function kinOf(me: Person, folk: readonly Person[]): Ref {
   if (tie) return refOf(tie.person, tie.rel);
   const h = hash(me.key, 23),
     ref = stranger(h, "nobody"),
-    ways = ref.female ? ["sister", "aunt", "cousin", "wife", "mother"] : ["brother", "uncle", "cousin", "husband", "father"];
+    ways = ref.female
+      ? ["sister", "aunt", "cousin", "wife", "mother"]
+      : ["brother", "uncle", "cousin", "husband", "father"];
   const rel = ways[(h >>> 5) % ways.length];
-  if (rel === "mother" || rel === "father" || rel === "wife" || rel === "husband")
+  if (
+    rel === "mother" ||
+    rel === "father" ||
+    rel === "wife" ||
+    rel === "husband"
+  )
     return { ...ref, rel, full: "my " + rel };
   return { ...ref, rel, full: "my " + rel + " " + ref.first };
 }
@@ -174,7 +190,10 @@ export function stranger(h: number, trade: string): Ref {
     first = list[(h >>> 3) % list.length],
     last = surnames[(h >>> 11) % surnames.length];
   return {
-    ...{ first, last, female, trade },
+    first,
+    last,
+    female,
+    trade,
     home: "the pump",
     full: first + " " + last,
   };

@@ -89,28 +89,26 @@ export function fill(template: string, look: Look, rand: Rand, depth = 0) {
 const consonant = /^(one|once|use|usu|uni|ewe|eu)/i,
   vowel = /^(hour|honest|heir|honou?r)/i;
 export function tidy(text: string) {
-  return (
-    text
-      .replace(/\s+/g, " ")
-      .replace(/ (?!\.\.\.)([,.;:!?])/g, "$1")
-      .replace(/([,;:])\1+/g, "$1")
-      .replace(/,([.!?])/g, "$1")
-      .replace(/([.!?]),/g, "$1")
-      .replace(/([!?])\.(?!\.)/g, "$1")
-      .trim()
-      .replace(/\b([Aa])n? ("?)([A-Za-z]+)/g, (all, a, quote, word) => {
-        // The letter itself, "from A to B", is not the article.
-        if (a === "A" && /^(to|and|or)$/.test(word)) return all;
-        const an = vowel.test(word)
-          ? true
-          : /^[aeiou]/i.test(word) && !consonant.test(word);
-        return a + (an ? "n " : " ") + quote + word;
-      })
-      .replace(
-        /(^|[.!?]["')]? )(["'(]?)([a-z])/g,
-        (_, before, quote, c) => before + quote + c.toUpperCase(),
-      )
-  );
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/ (?!\.\.\.)([,.;:!?])/g, "$1")
+    .replace(/([,;:])\1+/g, "$1")
+    .replace(/,([.!?])/g, "$1")
+    .replace(/([.!?]),/g, "$1")
+    .replace(/([!?])\.(?!\.)/g, "$1")
+    .trim()
+    .replace(/\b([Aa])n? ("?)([A-Za-z]+)/g, (all, a, quote, word) => {
+      // The letter itself, "from A to B", is not the article.
+      if (a === "A" && /^(to|and|or)$/.test(word)) return all;
+      const an = vowel.test(word)
+        ? true
+        : /^[aeiou]/i.test(word) && !consonant.test(word);
+      return a + (an ? "n " : " ") + quote + word;
+    })
+    .replace(
+      /(^|[.!?]["')]? )((?:\.\.\.)?["'(]?)([a-z])/g,
+      (_, before, quote, c) => before + quote + c.toUpperCase(),
+    );
 }
 export const say = (template: string, look: Look, rand: Rand) =>
   tidy(fill(template, look, rand));
@@ -124,9 +122,7 @@ const units =
 export function words(n: number): string {
   if (n < 20) return units[n];
   if (n < 100)
-    return (
-      tens[Math.floor(n / 10) - 2] + (n % 10 ? "-" + units[n % 10] : "")
-    );
+    return tens[Math.floor(n / 10) - 2] + (n % 10 ? "-" + units[n % 10] : "");
   if (n < 1000)
     return (
       units[Math.floor(n / 100)] +

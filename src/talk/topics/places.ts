@@ -18,13 +18,10 @@ export const places: Topic[] = [
     ],
     thing: "the Spice Market",
     replies: [
-      r(
-        "What should I buy there?",
-        [
-          "Mustard. Everyone goes for the saffron and it's half marigold. Nobody's ever bothered to fake mustard.",
-          "Nothing, the first time. Walk through with your hands in your pockets. They'll be pressing it on you by the {few}th stall.",
-        ],
-      ),
+      r("What should I buy there?", [
+        "Mustard. Everyone goes for the saffron and it's half marigold. Nobody's ever bothered to fake mustard.",
+        "Nothing, the first time. Walk through with your hands in your pockets. They'll be pressing it on you by the {few}th stall.",
+      ]),
       r(
         "How do I get up to the Skywalk?",
         [
@@ -42,13 +39,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's too loud for me.",
-        [
-          "Go at dawn. {who} does. {who.He} says that you can hear the pepper settle.",
-          "It's quieter than it was. Before the watch started taking their tenth, they used to sing the prices.",
-        ],
-      ),
+      r("It's too loud for me.", [
+        "Go at dawn. {who} does. {who.He} says that you can hear the pepper settle.",
+        "It's quieter than it was. Before the watch started taking their tenth, they used to sing the prices.",
+      ]),
     ],
   },
   {
@@ -80,20 +74,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's it like inside?",
-        [
-          "Echoes. You say 'two' at one end, and it's 'three' by the time that it reaches the other.",
-          "High up there's a painting of Honesty. They hung a clock in front of it.",
-        ],
-      ),
-      r(
-        "I've nothing to trade.",
-        [
-          "That's what {who} thought. Then somebody admired {who.his} name. {who.He}'s been {surname} ever since.",
-          "Good. Go in with nothing and it can't get worse. I went in with {sum}.",
-        ],
-      ),
+      r("What's it like inside?", [
+        "Echoes. You say 'two' at one end, and it's 'three' by the time that it reaches the other.",
+        "High up there's a painting of Honesty. They hung a clock in front of it.",
+      ]),
+      r("I've nothing to trade.", [
+        "That's what {who} thought. Then somebody admired {who.his} name. {who.He}'s been {surname} ever since.",
+        "Good. Go in with nothing and it can't get worse. I went in with {sum}.",
+      ]),
     ],
   },
   {
@@ -126,20 +114,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What do they complain about?",
-        [
-          "The watch, mostly. Sister Avel used to stand by the well and count the names. You'd be surprised how a thing grows, when someone's counting.",
-          "Bread, tolls, {nuisance}. If you want to know what's coming to this town, come and hear what's being moaned about here.",
-        ],
-      ),
-      r(
-        "It's a pretty place.",
-        [
-          "It is, in the evening. The pigeons go pink. I ate my dinner here every day the summer I was courting.",
-          "You should have seen it before the fire took the west eaves. No, after. It was after that it got so that you could see the sky.",
-        ],
-      ),
+      r("What do they complain about?", [
+        "The watch, mostly. Sister Avel used to stand by the well and count the names. You'd be surprised how a thing grows, when someone's counting.",
+        "Bread, tolls, {nuisance}. If you want to know what's coming to this town, come and hear what's being moaned about here.",
+      ]),
+      r("It's a pretty place.", [
+        "It is, in the evening. The pigeons go pink. I ate my dinner here every day the summer I was courting.",
+        "You should have seen it before the fire took the west eaves. No, after. It was after that it got so that you could see the sky.",
+      ]),
     ],
   },
   {
@@ -172,20 +154,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Where does the road go?",
-        [
-          "Over the rise and down to Leeward. Half a morning's walk. You can see both towns from the top, and neither looks worth fighting about.",
-          "Leeward. Cold hands, good slate. Bring your writ, or twenty silver.",
-        ],
-      ),
-      r(
-        "I came in that way.",
-        [
-          "I know. I saw you come. You looked at the gate, then at the gap beside it, and you went up over the top.",
-          "Then you've got moor on your boots. That's lucky, in this town. {who} would buy it off you.",
-        ],
-      ),
+      r("Where does the road go?", [
+        "Over the rise and down to Leeward. Half a morning's walk. You can see both towns from the top, and neither looks worth fighting about.",
+        "Leeward. Cold hands, good slate. Bring your writ, or twenty silver.",
+      ]),
+      r("I came in that way.", [
+        "I know. I saw you come. You looked at the gate, then at the gap beside it, and you went up over the top.",
+        "Then you've got moor on your boots. That's lucky, in this town. {who} would buy it off you.",
+      ]),
     ],
   },
   {
@@ -198,13 +174,10 @@ export const places: Topic[] = [
     ],
     thing: "the Yard",
     replies: [
-      r(
-        "Who trains there?",
-        [
-          "Couriers. Guards, before breakfast. And people like you, who say they're only passing.",
-          "Anybody with a farthing and knees. {who} is {many2}, and goes over the bars like washing.",
-        ],
-      ),
+      r("Who trains there?", [
+        "Couriers. Guards, before breakfast. And people like you, who say they're only passing.",
+        "Anybody with a farthing and knees. {who} is {many2}, and goes over the bars like washing.",
+      ]),
       r(
         "Have you tried it?",
         [
@@ -218,19 +191,13 @@ export const places: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "Beams aren't for everyone.",
-            "That's what the beam said.",
-          ),
+          r("Beams aren't for everyone.", "That's what the beam said."),
         ],
       ),
-      r(
-        "They could teach something useful.",
-        [
-          "Falling's useful. Everybody does it, and hardly anyone's had a lesson.",
-          "They do sums on {day}s. Nobody comes.",
-        ],
-      ),
+      r("They could teach something useful.", [
+        "Falling's useful. Everybody does it, and hardly anyone's had a lesson.",
+        "They do sums on {day}s. Nobody comes.",
+      ]),
     ],
   },
   {
@@ -263,20 +230,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's the captain like?",
-        [
-          "Voss? Clean gloves. He's the only man I know who gets cleaner as the day goes on.",
-          "He once gave {who} a coin for bread. {who.He} spent it so fast, you'd think that it was hot.",
-        ],
-      ),
-      r(
-        "It keeps the peace.",
-        [
-          "It does. It's got the peace locked up in there somewhere, I've always said so.",
-          "So does a graveyard.",
-        ],
-      ),
+      r("What's the captain like?", [
+        "Voss? Clean gloves. He's the only man I know who gets cleaner as the day goes on.",
+        "He once gave {who} a coin for bread. {who.He} spent it so fast, you'd think that it was hot.",
+      ]),
+      r("It keeps the peace.", [
+        "It does. It's got the peace locked up in there somewhere, I've always said so.",
+        "So does a graveyard.",
+      ]),
     ],
   },
   {
@@ -290,13 +251,10 @@ export const places: Topic[] = [
     ],
     thing: "Cedar Park",
     replies: [
-      r(
-        "What grows here?",
-        [
-          "Feverfew, under the trees. Mother Rook gathers it, and she'll know if you've trodden on any. She won't say so. She'll just know.",
-          "Mushrooms. {who} can tell the good ones. We always let {who.him} go first.",
-        ],
-      ),
+      r("What grows here?", [
+        "Feverfew, under the trees. Mother Rook gathers it, and she'll know if you've trodden on any. She won't say so. She'll just know.",
+        "Mushrooms. {who} can tell the good ones. We always let {who.him} go first.",
+      ]),
       r(
         "It's a good place to hide.",
         [
@@ -316,13 +274,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Who planted them?",
-        [
-          "Somebody who knew that they'd never sit in the shade of it. I think about that person a good deal, for someone I've never met.",
-          "The first alderman, one for every child. There's {many}. His wife isn't mentioned on the stone. I've written her in.",
-        ],
-      ),
+      r("Who planted them?", [
+        "Somebody who knew that they'd never sit in the shade of it. I think about that person a good deal, for someone I've never met.",
+        "The first alderman, one for every child. There's {many}. His wife isn't mentioned on the stone. I've written her in.",
+      ]),
     ],
   },
   {
@@ -343,10 +298,7 @@ export const places: Topic[] = [
           "On {day}, for a farthing. You're not to touch, breathe on, or sympathise with the plants.",
         ],
         [
-          r(
-            "Sympathise?",
-            "It was {who}. {who.He} let one out.",
-          ),
+          r("Sympathise?", "It was {who}. {who.He} let one out."),
           r(
             "I'll wipe my feet.",
             "They'll love you. They've a man for feet, but he's getting on.",
@@ -355,20 +307,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Who buys lilies at that price?",
-        [
-          "People with something to apologise for. {who} worked there. {who.He} could tell you what everyone's done, by the bunch.",
-          "Nobody buys them. They're given. To somebody's wife, or by somebody's wife. There's silence either way.",
-        ],
-      ),
-      r(
-        "All that glass, and children about.",
-        [
-          "There's {few} panes gone since {when}. And {few2} children with very straight faces.",
-          "They pay the children. Two farthings a week, not to. It's the best job in the town, there's a waiting list.",
-        ],
-      ),
+      r("Who buys lilies at that price?", [
+        "People with something to apologise for. {who} worked there. {who.He} could tell you what everyone's done, by the bunch.",
+        "Nobody buys them. They're given. To somebody's wife, or by somebody's wife. There's silence either way.",
+      ]),
+      r("All that glass, and children about.", [
+        "There's {few} panes gone since {when}. And {few2} children with very straight faces.",
+        "They pay the children. Two farthings a week, not to. It's the best job in the town, there's a waiting list.",
+      ]),
     ],
   },
   {
@@ -399,13 +345,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's that tall stack?",
-        [
-          "The foundry tower. The apprentices race up it on feast days. {who} holds the record going up. Nobody mentions coming down.",
-          "The stack? It's the best view in the town, and it's wasted on soot.",
-        ],
-      ),
+      r("What's that tall stack?", [
+        "The foundry tower. The apprentices race up it on feast days. {who} holds the record going up. Nobody mentions coming down.",
+        "The stack? It's the best view in the town, and it's wasted on soot.",
+      ]),
       r(
         "It must be hard work.",
         [
@@ -428,13 +371,10 @@ export const places: Topic[] = [
     ],
     thing: "the West Arcade",
     replies: [
-      r(
-        "Which shops are honest?",
-        [
-          "Brannoc, because he can't be bothered not to be. Wynn, because she'd be found out by the first arrow. After that it's all greetings and light.",
-          "All of them, before noon. It gets harder as the day goes on. It would for you.",
-        ],
-      ),
+      r("Which shops are honest?", [
+        "Brannoc, because he can't be bothered not to be. Wynn, because she'd be found out by the first arrow. After that it's all greetings and light.",
+        "All of them, before noon. It gets harder as the day goes on. It would for you.",
+      ]),
       r(
         "What's the tavern like?",
         [
@@ -454,13 +394,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Tell me about the witch.",
-        [
-          "She isn't one. That's what everybody says, and then they lower their voices to say it.",
-          "She cured {who}'s warts, by looking at them. {who.He} says that they left in a hurry.",
-        ],
-      ),
+      r("Tell me about the witch.", [
+        "She isn't one. That's what everybody says, and then they lower their voices to say it.",
+        "She cured {who}'s warts, by looking at them. {who.He} says that they left in a hurry.",
+      ]),
     ],
   },
   {
@@ -493,20 +430,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What does the wall taste of?",
-        [
-          "Salt. And a bit of everybody else.",
-          "Like crying, {who} says. But {who.he}'s like that. I got a splinter.",
-        ],
-      ),
-      r(
-        "Can you climb it?",
-        [
-          "The lamp keeper goes by the inside. {few} floors, and no rail. The other way, I'm told there's handholds, if you've no sense.",
-          "I'm told that from the top you can see the river go all the way to being the sky.",
-        ],
-      ),
+      r("What does the wall taste of?", [
+        "Salt. And a bit of everybody else.",
+        "Like crying, {who} says. But {who.he}'s like that. I got a splinter.",
+      ]),
+      r("Can you climb it?", [
+        "The lamp keeper goes by the inside. {few} floors, and no rail. The other way, I'm told there's handholds, if you've no sense.",
+        "I'm told that from the top you can see the river go all the way to being the sky.",
+      ]),
     ],
   },
   {
@@ -520,13 +451,10 @@ export const places: Topic[] = [
     ],
     thing: "the river",
     replies: [
-      r(
-        "Is it safe to swim?",
-        [
-          "Above the weir. Below it, the river does the swimming, and you just go along.",
-          "It's cold. Get in slowly and shout the whole time. That's how it's done here. You'll hear them at it on {day}.",
-        ],
-      ),
+      r("Is it safe to swim?", [
+        "Above the weir. Below it, the river does the swimming, and you just go along.",
+        "It's cold. Get in slowly and shout the whole time. That's how it's done here. You'll hear them at it on {day}.",
+      ]),
       r(
         "What else is down there?",
         [
@@ -546,13 +474,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Rivers make me uneasy.",
-        [
-          "Then you've some sense. It's been past here {many} thousand days, and it's never once said where it's going.",
-          "Me too. It's the way it doesn't stop to let you finish.",
-        ],
-      ),
+      r("Rivers make me uneasy.", [
+        "Then you've some sense. It's been past here {many} thousand days, and it's never once said where it's going.",
+        "Me too. It's the way it doesn't stop to let you finish.",
+      ]),
     ],
   },
   {
@@ -575,13 +500,10 @@ export const places: Topic[] = [
     ],
     thing: "how the town got its name",
     replies: [
-      r(
-        "What do you think?",
-        [
-          "I think that somebody stood about here with a {thing}, and it blew away, and they said something, and that was that.",
-          "I think if it had a better name it'd have worse people. They'd come for the name.",
-        ],
-      ),
+      r("What do you think?", [
+        "I think that somebody stood about here with a {thing}, and it blew away, and they said something, and that was that.",
+        "I think if it had a better name it'd have worse people. They'd come for the name.",
+      ]),
       r(
         "And Leeward?",
         [
@@ -593,21 +515,15 @@ export const places: Topic[] = [
             "Do the towns get on?",
             "Like {few} cats in a sack. But when their beacon's out, it's our people who go up the hill and light a fire, so.",
           ),
-          r(
-            "I like it here better.",
-            "You've only seen it dry.",
-            undefined,
-            { mood: 1 },
-          ),
+          r("I like it here better.", "You've only seen it dry.", undefined, {
+            mood: 1,
+          }),
         ],
       ),
-      r(
-        "I've heard a different story.",
-        [
-          "Go on? No, don't. I've only room for one. If I had two, I'd start wondering.",
-          "There's {many} of them. It's the only thing we've ever made too much of.",
-        ],
-      ),
+      r("I've heard a different story.", [
+        "Go on? No, don't. I've only room for one. If I had two, I'd start wondering.",
+        "There's {many} of them. It's the only thing we've ever made too much of.",
+      ]),
     ],
   },
   // ---- Leeward ----
@@ -634,19 +550,13 @@ export const places: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "Perhaps it's for the poor.",
-            "It's certainly from them.",
-          ),
+          r("Perhaps it's for the poor.", "It's certainly from them."),
         ],
       ),
-      r(
-        "Is there another way in?",
-        [
-          "I couldn't say. There's a register by the guardroom, and a stamp that's sat beside it, unwatched, whenever there's soup. I couldn't say at all.",
-          "Get born here. It's slow, but the view's good.",
-        ],
-      ),
+      r("Is there another way in?", [
+        "I couldn't say. There's a register by the guardroom, and a stamp that's sat beside it, unwatched, whenever there's soup. I couldn't say at all.",
+        "Get born here. It's slow, but the view's good.",
+      ]),
       r(
         "It keeps the riffraff out.",
         [
@@ -668,13 +578,10 @@ export const places: Topic[] = [
     ],
     thing: "the Cross Market",
     replies: [
-      r(
-        "Nobody haggles? At all?",
-        [
-          "We raise an eyebrow. If it's a big purchase, both.",
-          "In Crosswind it's shouting. Here you just stand and look sad at a cabbage till somebody takes pity. It takes longer. But you leave with your dignity.",
-        ],
-      ),
+      r("Nobody haggles? At all?", [
+        "We raise an eyebrow. If it's a big purchase, both.",
+        "In Crosswind it's shouting. Here you just stand and look sad at a cabbage till somebody takes pity. It takes longer. But you leave with your dignity.",
+      ]),
       r(
         "What's good here?",
         [
@@ -694,13 +601,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's very quiet for a market.",
-        [
-          "It isn't quiet. You're from Crosswind. You've not got your ears back yet.",
-          "We save it up. You should hear us on {day}.",
-        ],
-      ),
+      r("It's very quiet for a market.", [
+        "It isn't quiet. You're from Crosswind. You've not got your ears back yet.",
+        "We save it up. You should hear us on {day}.",
+      ]),
     ],
   },
   {
@@ -732,20 +636,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's behind it?",
-        [
-          "A court, a pump, and a lot of drill. {who} goes and watches them on {day}. {who.He} says that it's the turning. All at once. Like birds, but unhappy.",
-          "The ledgers, and the good coal.",
-        ],
-      ),
-      r(
-        "I'd sit in the chair.",
-        [
-          "I believe you would. I'd like to be there. I'd bring {food}.",
-          "{who} did. It's still being discussed.",
-        ],
-      ),
+      r("What's behind it?", [
+        "A court, a pump, and a lot of drill. {who} goes and watches them on {day}. {who.He} says that it's the turning. All at once. Like birds, but unhappy.",
+        "The ledgers, and the good coal.",
+      ]),
+      r("I'd sit in the chair.", [
+        "I believe you would. I'd like to be there. I'd bring {food}.",
+        "{who} did. It's still being discussed.",
+      ]),
     ],
   },
   {
@@ -759,13 +657,10 @@ export const places: Topic[] = [
     ],
     thing: "the Beacon",
     replies: [
-      r(
-        "What does it burn?",
-        [
-          "Peat, tar, and the old gallows. We thought that was a good use for it.",
-          "Whatever's sent. There's a rule that each house gives a log in {season}. {who} gave a drawer. With things in it.",
-        ],
-      ),
+      r("What does it burn?", [
+        "Peat, tar, and the old gallows. We thought that was a good use for it.",
+        "Whatever's sent. There's a rule that each house gives a log in {season}. {who} gave a drawer. With things in it.",
+      ]),
       r(
         "Who's it for?",
         [
@@ -773,25 +668,19 @@ export const places: Topic[] = [
           "Carters, by rights. But I've stood on the moor in the dark, and I can tell you, it's for you. It's always just for you.",
         ],
         [
-          r(
-            "I'll remember that.",
-            "I hope you'll never need to.",
-            undefined,
-            { mood: 1 },
-          ),
+          r("I'll remember that.", "I hope you'll never need to.", undefined, {
+            mood: 1,
+          }),
           r(
             "What if somebody put it out?",
             "Then I'd want to know what they were bringing in. That's happened. Once.",
           ),
         ],
       ),
-      r(
-        "It looks easy to climb.",
-        [
-          "To you, maybe. {who} took {few} hours, and that was with the stairs.",
-          "They all say so, from down here. It's the top bit. The stone's been licked smooth by the smoke.",
-        ],
-      ),
+      r("It looks easy to climb.", [
+        "To you, maybe. {who} took {few} hours, and that was with the stairs.",
+        "They all say so, from down here. It's the top bit. The stone's been licked smooth by the smoke.",
+      ]),
     ],
   },
   {
@@ -824,20 +713,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Who lights them?",
-        [
-          "{who}'s lot. And if one's dark in the morning, {who.he}'ll say it was the wind. It's a very careful wind.",
-          "The town. And the town pays {who} {sum} a month, and somebody else pays {who.him} more.",
-        ],
-      ),
-      r(
-        "I like a dark street.",
-        [
-          "I'd taken you for that sort. There's a doorway, {few2} along, that nobody ever seems to see into.",
-          "Then you'll find you've plenty of company, and none of it will say good evening.",
-        ],
-      ),
+      r("Who lights them?", [
+        "{who}'s lot. And if one's dark in the morning, {who.he}'ll say it was the wind. It's a very careful wind.",
+        "The town. And the town pays {who} {sum} a month, and somebody else pays {who.him} more.",
+      ]),
+      r("I like a dark street.", [
+        "I'd taken you for that sort. There's a doorway, {few2} along, that nobody ever seems to see into.",
+        "Then you'll find you've plenty of company, and none of it will say good evening.",
+      ]),
     ],
   },
   {
@@ -868,13 +751,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "How old is the stone?",
-        [
-          "Older than anything that's got a name. {who} found a fish in one. In the middle. On a hill. Explain that.",
-          "Old enough to be patient. You should try it.",
-        ],
-      ),
+      r("How old is the stone?", [
+        "Older than anything that's got a name. {who} found a fish in one. In the middle. On a hill. Explain that.",
+        "Old enough to be patient. You should try it.",
+      ]),
       r(
         "Is it slippery up there?",
         [
@@ -915,20 +795,14 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Do you go?",
-        [
-          "Never. I sit outside on the wall, every {day}, for about an hour. That isn't going.",
-          "When {kin} was ill, I did. I didn't say anything. I swept. They let you sweep.",
-        ],
-      ),
-      r(
-        "It's a lot of walking for a bench.",
-        [
-          "It is. But try telling that to your feet, the day after you've not gone.",
-          "It's a very good bench.",
-        ],
-      ),
+      r("Do you go?", [
+        "Never. I sit outside on the wall, every {day}, for about an hour. That isn't going.",
+        "When {kin} was ill, I did. I didn't say anything. I swept. They let you sweep.",
+      ]),
+      r("It's a lot of walking for a bench.", [
+        "It is. But try telling that to your feet, the day after you've not gone.",
+        "It's a very good bench.",
+      ]),
     ],
   },
   {
@@ -942,13 +816,10 @@ export const places: Topic[] = [
     ],
     thing: "the cold",
     replies: [
-      r(
-        "How do you stand it?",
-        [
-          "Peat, wool, and disapproving of people who can't.",
-          "You don't stand it. You sit, close to {who}. {who.He}'s like a stove. We take it in turns.",
-        ],
-      ),
+      r("How do you stand it?", [
+        "Peat, wool, and disapproving of people who can't.",
+        "You don't stand it. You sit, close to {who}. {who.He}'s like a stove. We take it in turns.",
+      ]),
       r(
         "What's the worst of it?",
         [
@@ -1018,13 +889,10 @@ export const places: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's the hurry?",
-        [
-          "There's none. That's what's so maddening. {who.He} gets there and then sits down.",
-          "A fair question. I've never been in one. I've just always felt somebody else was.",
-        ],
-      ),
+      r("What's the hurry?", [
+        "There's none. That's what's so maddening. {who.He} gets there and then sits down.",
+        "A fair question. I've never been in one. I've just always felt somebody else was.",
+      ]),
     ],
   },
 ];

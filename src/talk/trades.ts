@@ -119,10 +119,7 @@ export const trades: Trade[] = [
         "What does she eat?",
         "Flour, water, and once, by accident, a thimble. It's still in there somewhere. Good luck to whoever bites it.",
       ),
-      r(
-        "You talk to dough?",
-        "Dough listens. Name me one customer who does.",
-      ),
+      r("You talk to dough?", "Dough listens. Name me one customer who does."),
     ],
   ),
   T(
@@ -157,10 +154,7 @@ export const trades: Trade[] = [
         "What tune?",
         "No tune. One note, going up. As if it were about to ask you something.",
       ),
-      r(
-        "Sounds like a fault.",
-        "Everything's a fault till somebody wants it.",
-      ),
+      r("Sounds like a fault.", "Everything's a fault till somebody wants it."),
     ],
     { stall: true },
   ),
@@ -277,10 +271,7 @@ export const trades: Trade[] = [
         "Three customers must be angry.",
         "Two. The third one said it was the best night out {who.he} ever had, chasing it down the stairs.",
       ),
-      r(
-        "What do you call it?",
-        "Profit.",
-      ),
+      r("What do you call it?", "Profit."),
     ],
     { carry: "crate", stall: true, town: "crosswind" },
   ),
@@ -302,7 +293,10 @@ export const trades: Trade[] = [
         "What did you do with it after?",
         "Couldn't sell it, could I? Who wants a sat-on turnip? We've got it by the hearth. It's the best seat in the house.",
         [
-          r("It'll rot.", "So will the stool. The turnip's just honest about it."),
+          r(
+            "It'll rot.",
+            "So will the stool. The turnip's just honest about it.",
+          ),
           r(
             "How do you grow one that big?",
             "Neglect. I'd forgotten I'd planted it. There's a lesson there and I don't care for it.",
@@ -393,10 +387,7 @@ export const trades: Trade[] = [
         "What was it grinding?",
         "Nothing. That's what I can't get past. You could hear it was hungry.",
       ),
-      r(
-        "You'd been drinking.",
-        "I had, after.",
-      ),
+      r("You'd been drinking.", "I had, after."),
     ],
     { carry: "sack" },
   ),
@@ -467,10 +458,7 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "Perhaps it's a ghost's.",
-        "Then the ghost spills gravy.",
-      ),
+      r("Perhaps it's a ghost's.", "Then the ghost spills gravy."),
       r(
         "You could ask the watch.",
         "I do the watch's washing. Believe me, I know better.",
@@ -587,10 +575,7 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "Thumbs are all much alike.",
-        "So they are. That's the bit I liked.",
-      ),
+      r("Thumbs are all much alike.", "So they are. That's the bit I liked."),
       r(
         "Did they let you touch it?",
         "They were looking the other way. I'd dropped a jug.",
@@ -650,22 +635,18 @@ export const trades: Trade[] = [
     "the empty bench",
     "I've a bench to myself anywhere in {town}. Theatre, tavern, temple. Crowded as you like, and there I sit with room for my elbows.",
     [
-      r(
-        "You could wash.",
-        "I do wash. This is me washed.",
-        [
-          r(
-            "I've smelled worse.",
-            "That's the nicest thing anyone's said since {season}. Where? No, don't. Let me enjoy it.",
-            undefined,
-            { mood: 1 },
-          ),
-          r(
-            "Doesn't it bother you?",
-            "It bothers everyone else. I got over it in the first week. That's the terrible thing about people, we'll get used to anything.",
-          ),
-        ],
-      ),
+      r("You could wash.", "I do wash. This is me washed.", [
+        r(
+          "I've smelled worse.",
+          "That's the nicest thing anyone's said since {season}. Where? No, don't. Let me enjoy it.",
+          undefined,
+          { mood: 1 },
+        ),
+        r(
+          "Doesn't it bother you?",
+          "It bothers everyone else. I got over it in the first week. That's the terrible thing about people, we'll get used to anything.",
+        ),
+      ]),
       r(
         "It must be lonely.",
         "It sorts them out. Whoever sits beside me anyway, that's a friend. I've {few}. How many have you got that you're sure of?",
@@ -786,10 +767,7 @@ export const trades: Trade[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "That's spying.",
-        "It's thatching. The spying's free.",
-      ),
+      r("That's spying.", "It's thatching. The spying's free."),
     ],
   ),
   T(
@@ -820,10 +798,7 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "People are vain.",
-        "People are short. It isn't the same thing.",
-      ),
+      r("People are vain.", "People are short. It isn't the same thing."),
       r(
         "What about one that makes you thinner?",
         "Don't. {who} has already asked, and brought drawings.",
@@ -859,12 +834,9 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "They're insects.",
-        "Don't say that near them.",
-        undefined,
-        { mood: -1 },
-      ),
+      r("They're insects.", "Don't say that near them.", undefined, {
+        mood: -1,
+      }),
       r(
         "What else do they know?",
         "Who's got money buried by {place}. But they won't say, and I only get the humming.",
@@ -940,14 +912,8 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "You should have reported it.",
-        "I did. I reported it was delicious.",
-      ),
-      r(
-        "Do you taste every sack?",
-        "I do now.",
-      ),
+      r("You should have reported it.", "I did. I reported it was delicious."),
+      r("Do you taste every sack?", "I do now."),
     ],
     { carry: "sack", town: "crosswind" },
   ),
@@ -1063,10 +1029,7 @@ export const trades: Trade[] = [
         "Is it good rope?",
         "You could hang off it from any roof in the city. Not that anybody would do such a thing.",
       ),
-      r(
-        "The bell's a nuisance.",
-        "It is if you've nowhere to be. Lucky you.",
-      ),
+      r("The bell's a nuisance.", "It is if you've nowhere to be. Lucky you."),
     ],
   ),
   T(
@@ -1141,10 +1104,7 @@ export const trades: Trade[] = [
         "What does she live on in there?",
         "That's the thing. My work. She's doing the whole building without me and sending no bill.",
       ),
-      r(
-        "Perhaps she's happier.",
-        "I've thought that. I've left her a note.",
-      ),
+      r("Perhaps she's happier.", "I've thought that. I've left her a note."),
     ],
   ),
   T(
@@ -1287,10 +1247,7 @@ export const trades: Trade[] = [
             "They should make a race of it.",
             "They have. Every {season}. {few} broken ankles last time and somebody's proposal of marriage.",
           ),
-          r(
-            "Was it damaged?",
-            "Improved. We roll them all a bit now.",
-          ),
+          r("Was it damaged?", "Improved. We roll them all a bit now."),
         ],
       ),
       r(
@@ -1374,10 +1331,7 @@ export const trades: Trade[] = [
         "You could have killed {who.him}.",
         "I know. I read every label out loud now. People stare, on the stairs. Let them.",
       ),
-      r(
-        "Does it work on hair?",
-        "Not once. Not on anyone.",
-      ),
+      r("Does it work on hair?", "Not once. Not on anyone."),
     ],
   ),
   T(
@@ -1436,10 +1390,7 @@ export const trades: Trade[] = [
         "Whose?",
         "You'd have to look at the stitching. I use red thread for the honest ones. I'm still on my first reel.",
         [
-          r(
-            "Somebody should tell the magistrate.",
-            "The magistrate has two.",
-          ),
+          r("Somebody should tell the magistrate.", "The magistrate has two."),
           r(
             "Why tell me?",
             "You've a face like the back of a book. I always want to turn it over.",
@@ -1489,10 +1440,7 @@ export const trades: Trade[] = [
         "How does a leaf get into stone?",
         "Same way anything gets anywhere. It fell, and nobody moved it for a very long time.",
       ),
-      r(
-        "It's only a leaf.",
-        "So's everything, to begin with.",
-      ),
+      r("It's only a leaf.", "So's everything, to begin with."),
     ],
     { town: "leeward", carry: "crate" },
   ),
@@ -1567,10 +1515,7 @@ export const trades: Trade[] = [
         "How does it get past the Wardens?",
         "Walks. It's got more leave to be here than you have, I dare say.",
       ),
-      r(
-        "It's lost.",
-        "It's the least lost creature I ever met.",
-      ),
+      r("It's lost.", "It's the least lost creature I ever met."),
     ],
     { town: "leeward", carry: "sack" },
   ),
@@ -1682,14 +1627,8 @@ export const trades: Trade[] = [
           ),
         ],
       ),
-      r(
-        "What day is it now?",
-        "Who's asking? Do you owe somebody something?",
-      ),
-      r(
-        "You must have been dismissed.",
-        "They couldn't agree when to do it.",
-      ),
+      r("What day is it now?", "Who's asking? Do you owe somebody something?"),
+      r("You must have been dismissed.", "They couldn't agree when to do it."),
     ],
     { town: "leeward" },
   ),
@@ -1754,7 +1693,10 @@ const watch: Trade[] = [
         "Have you looked inside?",
         "Mops. It's a mop cupboard. I've questioned the mops.",
         [
-          r("Put a guard on it.", "That's what they said. It's me. I'm the guard."),
+          r(
+            "Put a guard on it.",
+            "That's what they said. It's me. I'm the guard.",
+          ),
           r(
             "Bad latch.",
             "I'll thank you not to solve it. It's the only interesting door on the round.",
@@ -1913,10 +1855,7 @@ const bow: Trade[] = [
         "What does it say?",
         "So far, 'two shirts and a stocking'. But I'm onto something. You'll see.",
         [
-          r(
-            "It's just washing.",
-            "That's exactly what they'd want hung out.",
-          ),
+          r("It's just washing.", "That's exactly what they'd want hung out."),
           r(
             "Hang something back.",
             "I did. My spare hose, from the parapet. Next day: a red petticoat. What does that mean? What have I agreed to?",
@@ -1929,10 +1868,7 @@ const bow: Trade[] = [
         "You need to come down more often.",
         "I came down in {season}. Everyone was enormous.",
       ),
-      r(
-        "It's lonely work, then.",
-        "There's a cat. We don't always agree.",
-      ),
+      r("It's lonely work, then.", "There's a cat. We don't always agree."),
     ],
   ),
 ];
@@ -1951,20 +1887,16 @@ const keep: Trade[] = [
     "the duel over soup",
     "I've fought one duel. Over soup. He said mine had more meat in it. By the time we'd found seconds, the soup was cold and neither of us wanted it.",
     [
-      r(
-        "Who won?",
-        "The dog.",
-        [
-          r(
-            "Are you friends now?",
-            "He was best man at my wedding. He served the soup. He gave me hardly any meat, and he watched me see it.",
-          ),
-          r(
-            "Did you really have more?",
-            "Of course I did. That's why I had to fight.",
-          ),
-        ],
-      ),
+      r("Who won?", "The dog.", [
+        r(
+          "Are you friends now?",
+          "He was best man at my wedding. He served the soup. He gave me hardly any meat, and he watched me see it.",
+        ),
+        r(
+          "Did you really have more?",
+          "Of course I did. That's why I had to fight.",
+        ),
+      ]),
       r(
         "Men have died for less.",
         "They have. I think of it whenever someone gives a speech.",
@@ -2001,18 +1933,12 @@ const saddle: Trade[] = [
             "Did she send an answer?",
             "She did. Sealed. Heavier than the first. He gave me a gold piece, and wouldn't open it while I was there.",
           ),
-          r(
-            "It isn't your fault.",
-            "No. But it was my knock.",
-            undefined,
-            { mood: 1 },
-          ),
+          r("It isn't your fault.", "No. But it was my knock.", undefined, {
+            mood: 1,
+          }),
         ],
       ),
-      r(
-        "You read it?",
-        "I read her face. It's bigger writing.",
-      ),
+      r("You read it?", "I read her face. It's bigger writing."),
       r(
         "Easy money, one word.",
         "They pay by the mile. If they paid by what it weighed, I'd have a house.",
@@ -2051,10 +1977,7 @@ const saddle: Trade[] = [
         "So much for honest advice.",
         "It is honest! I never said I'd taken it.",
       ),
-      r(
-        "Horses forgive.",
-        "Horses keep a list.",
-      ),
+      r("Horses forgive.", "Horses keep a list."),
     ],
   ),
 ];
@@ -2081,20 +2004,14 @@ const load: Trade[] = [
             "Open it.",
             "If I open it, I'm the man who opened it. If I don't, I'm the man who's got a mystery. It's a long road. I'd sooner have the mystery.",
           ),
-          r(
-            "Does it rattle?",
-            "Only downhill.",
-          ),
+          r("Does it rattle?", "Only downhill."),
         ],
       ),
       r(
         "Who pays you for it?",
         "It's paid for in advance. Both ways. For years. That's the bit that keeps me awake.",
       ),
-      r(
-        "Drop it in the river.",
-        "I thought of that. It started raining.",
-      ),
+      r("Drop it in the river.", "I thought of that. It started raining."),
     ],
   ),
   T(
@@ -2115,10 +2032,7 @@ const load: Trade[] = [
         "What's the song?",
         "It's about a horse who won't go up a hill. She thinks it's a comedy.",
         [
-          r(
-            "Have you tried another?",
-            "I tried a hymn. She sat down.",
-          ),
+          r("Have you tried another?", "I tried a hymn. She sat down."),
           r(
             "Sing it for me?",
             "On the flat? She'd set off for nothing. Walk with us as far as the rise, and you'll wish you hadn't asked.",
@@ -2157,4 +2071,11 @@ export function tradesFor(
   const sells = stall ? fits.filter((t) => t.stall) : [];
   return sells.length ? sells : fits;
 }
-export const everyTrade = [...trades, ...watch, ...bow, ...keep, ...saddle, ...load];
+export const everyTrade = [
+  ...trades,
+  ...watch,
+  ...bow,
+  ...keep,
+  ...saddle,
+  ...load,
+];

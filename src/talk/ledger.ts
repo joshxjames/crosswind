@@ -34,7 +34,10 @@ function decode(text: string, length: number) {
 }
 // Lines that differ only in capitals or stops are the same line.
 export const plain = (line: string) =>
-  line.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  line
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
 export class Ledger {
   private layers: Layer[] = [];

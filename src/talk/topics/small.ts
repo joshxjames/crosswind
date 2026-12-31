@@ -40,20 +40,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Why not go and fetch it yourselves?",
-        [
-          "We did, one year. {who} led it. They came back with {few2} fewer hats, and a tent.",
-          "That's what {office} said. We gave him a cart. He's still thinking about which end to stand at.",
-        ],
-      ),
-      r(
-        "I like the quiet out there.",
-        [
-          "Do you? I tried it. I could hear my own ears. I came home and stood next to {who} for an hour.",
-          "Then you haven't met the wind. It's got one story, and it tells it to you all the way to {wayside}.",
-        ],
-      ),
+      r("Why not go and fetch it yourselves?", [
+        "We did, one year. {who} led it. They came back with {few2} fewer hats, and a tent.",
+        "That's what {office} said. We gave him a cart. He's still thinking about which end to stand at.",
+      ]),
+      r("I like the quiet out there.", [
+        "Do you? I tried it. I could hear my own ears. I came home and stood next to {who} for an hour.",
+        "Then you haven't met the wind. It's got one story, and it tells it to you all the way to {wayside}.",
+      ]),
     ],
   },
   {
@@ -66,13 +60,10 @@ export const small: Topic[] = [
     ],
     thing: "the robber on the road",
     replies: [
-      r(
-        "I've not met one.",
-        [
-          "No, well, you wouldn't. They'd see you coming, and decide to be shepherds.",
-          "Then either there isn't one, or it's you. You'd say, wouldn't you? {who} would like to know what to wear.",
-        ],
-      ),
+      r("I've not met one.", [
+        "No, well, you wouldn't. They'd see you coming, and decide to be shepherds.",
+        "Then either there isn't one, or it's you. You'd say, wouldn't you? {who} would like to know what to wear.",
+      ]),
       r(
         "Tell {who.him} to take company.",
         [
@@ -92,13 +83,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There's worse in town.",
-        [
-          "There is. But I know where they all live. I've had {food} with most of them.",
-          "Don't I know it. The ones out there want your purse. Here they want {few} copies of a form first.",
-        ],
-      ),
+      r("There's worse in town.", [
+        "There is. But I know where they all live. I've had {food} with most of them.",
+        "Don't I know it. The ones out there want your purse. Here they want {few} copies of a form first.",
+      ]),
     ],
   },
   {
@@ -140,20 +128,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I could do with an inn out there.",
-        [
-          "Everyone could. {who} says you can still smell {food}, if the wind's right. It isn't there. But you walk faster.",
-          "Take {food}, and sit on the step. The step's still there. You'll find you nod to people.",
-        ],
-      ),
-      r(
-        "I don't stop on the road.",
-        [
-          "No. You've got that look. It's a pity. All the best things I ever saw, I saw because of a stone in my boot.",
-          "Then you've never been properly rained on. {who} met {who.his} whole family like that.",
-        ],
-      ),
+      r("I could do with an inn out there.", [
+        "Everyone could. {who} says you can still smell {food}, if the wind's right. It isn't there. But you walk faster.",
+        "Take {food}, and sit on the step. The step's still there. You'll find you nod to people.",
+      ]),
+      r("I don't stop on the road.", [
+        "No. You've got that look. It's a pity. All the best things I ever saw, I saw because of a stone in my boot.",
+        "Then you've never been properly rained on. {who} met {who.his} whole family like that.",
+      ]),
     ],
   },
   {
@@ -185,20 +167,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You should go one day.",
-        [
-          "I've got a stick for it. I bought it {few2} years ago. It's a very good stick. It's holding up the beans.",
-          "One day. I like that one. It's got no number on it. {who} keeps trying to put one on it for me.",
-        ],
-      ),
-      r(
-        "It's better from up there.",
-        [
-          "From the stairs? You're not wrong. From there it's got no mud in it.",
-          "Is that where you go? Up? I've seen somebody against the sky, by {place}. I waved. I don't think that it was a chimney.",
-        ],
-      ),
+      r("You should go one day.", [
+        "I've got a stick for it. I bought it {few2} years ago. It's a very good stick. It's holding up the beans.",
+        "One day. I like that one. It's got no number on it. {who} keeps trying to put one on it for me.",
+      ]),
+      r("It's better from up there.", [
+        "From the stairs? You're not wrong. From there it's got no mud in it.",
+        "Is that where you go? Up? I've seen somebody against the sky, by {place}. I waved. I don't think that it was a chimney.",
+      ]),
     ],
   },
   // ---- The law, from underneath ----
@@ -243,20 +219,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There must be a reason.",
-        [
-          "There always is. It's called {who}, and {who.he} lives by {whohome}.",
-          "They wrote it at the bottom, very small. I had to get right up to it. It said, 'Because.'",
-        ],
-      ),
-      r(
-        "I never read notices.",
-        [
-          "Nor did I, till I was one. '{first} {surnamed}, {trade.n}, to move that {thing}.' It was up for {few} weeks. I got quite fond of it.",
-          "Wise. {who} read them all, in order, and now {who.he} only goes out with a {beast} and a witness.",
-        ],
-      ),
+      r("There must be a reason.", [
+        "There always is. It's called {who}, and {who.he} lives by {whohome}.",
+        "They wrote it at the bottom, very small. I had to get right up to it. It said, 'Because.'",
+      ]),
+      r("I never read notices.", [
+        "Nor did I, till I was one. '{first} {surnamed}, {trade.n}, to move that {thing}.' It was up for {few} weeks. I got quite fond of it.",
+        "Wise. {who} read them all, in order, and now {who.he} only goes out with a {beast} and a witness.",
+      ]),
     ],
   },
   {
@@ -328,13 +298,10 @@ export const small: Topic[] = [
     ],
     thing: "the tax on {on}",
     replies: [
-      r(
-        "How much?",
-        [
-          "{sum}, and {sum2} if you ask how much.",
-          "They haven't said. That's how you know. If it was a little they'd have had a man with a trumpet.",
-        ],
-      ),
+      r("How much?", [
+        "{sum}, and {sum2} if you ask how much.",
+        "They haven't said. That's how you know. If it was a little they'd have had a man with a trumpet.",
+      ]),
       r(
         "What do they spend it on?",
         [
@@ -354,13 +321,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I don't pay tax.",
-        [
-          "Don't you? How do you... No. Don't tell me. I've got one of those faces that tells people things.",
-          "I thought that there was something. You stand very straight, for a person from round here.",
-        ],
-      ),
+      r("I don't pay tax.", [
+        "Don't you? How do you... No. Don't tell me. I've got one of those faces that tells people things.",
+        "I thought that there was something. You stand very straight, for a person from round here.",
+      ]),
     ],
   },
   {
@@ -392,20 +356,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Nobody's in charge.",
-        [
-          "That's what {who2} thinks. {who2.He} says that if you took everyone out it'd go on doing just the same, only quieter.",
-          "Hush! If that gets about, they'll all want a turn.",
-        ],
-      ),
-      r(
-        "Whoever has the money.",
-        [
-          "That's {who2}, then, this week. It was {who} last week. It's the same {sum}, it just goes round.",
-          "You'd think so. But I've seen a man with a hundred silver wait outside {who}'s in the rain, because {who.he} was asleep.",
-        ],
-      ),
+      r("Nobody's in charge.", [
+        "That's what {who2} thinks. {who2.He} says that if you took everyone out it'd go on doing just the same, only quieter.",
+        "Hush! If that gets about, they'll all want a turn.",
+      ]),
+      r("Whoever has the money.", [
+        "That's {who2}, then, this week. It was {who} last week. It's the same {sum}, it just goes round.",
+        "You'd think so. But I've seen a man with a hundred silver wait outside {who}'s in the rain, because {who.he} was asleep.",
+      ]),
     ],
   },
   // ---- Themselves ----
@@ -419,13 +377,10 @@ export const small: Topic[] = [
     ],
     thing: "what you wanted to be when you were small",
     replies: [
-      r(
-        "It's not too late.",
-        [
-          "That's what's worrying. If it was too late I could sit down.",
-          "{kin} says that. {kin.He} took up the drum at {age}. So there's something to be said for too late.",
-        ],
-      ),
+      r("It's not too late.", [
+        "That's what's worrying. If it was too late I could sit down.",
+        "{kin} says that. {kin.He} took up the drum at {age}. So there's something to be said for too late.",
+      ]),
       r(
         "Are you happy with it?",
         [
@@ -445,13 +400,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I never had a plan.",
-        [
-          "It shows. No, I mean it kindly. You look like somebody who's never been late.",
-          "Then nothing's ever gone wrong for you. I envy that. Mine goes wrong every {day}, and I've got to write it all out again.",
-        ],
-      ),
+      r("I never had a plan.", [
+        "It shows. No, I mean it kindly. You look like somebody who's never been late.",
+        "Then nothing's ever gone wrong for you. I envy that. Mine goes wrong every {day}, and I've got to write it all out again.",
+      ]),
     ],
   },
   {
@@ -462,11 +414,20 @@ export const small: Topic[] = [
       skill: [
         ["whistle through my ears", "It isn't loud. But it's in tune"],
         ["tell what somebody had for supper, by their walk", "You had {food}"],
-        ["fall off anything, and land the right way up", "I've done {place}. Twice"],
-        ["guess how many beans there are in a jar", "They've stopped letting me near the jar"],
+        [
+          "fall off anything, and land the right way up",
+          "I've done {place}. Twice",
+        ],
+        [
+          "guess how many beans there are in a jar",
+          "They've stopped letting me near the jar",
+        ],
         ["sleep standing up", "I'm not doing it now. I'd tell you"],
         ["get any {beast} to look guilty", "It's in the eyebrows"],
-        ["remember every {day} that there's ever been", "It was raining, on most of them"],
+        [
+          "remember every {day} that there's ever been",
+          "It was raining, on most of them",
+        ],
         ["fold a tablecloth in the dark", "It's never once come up"],
       ],
     },
@@ -495,20 +456,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's the use of it?",
-        [
-          "That's what {kin} says. And I say, what's the use of a sunset? And {kin.he} says that you can dry washing in one.",
-          "None at all. That's what I like about it. Everything else that I've got, somebody wants to borrow.",
-        ],
-      ),
-      r(
-        "I can climb.",
-        [
-          "Up? Or do you do down as well? It's the ones who can do both that I admire.",
-          "Can you! That's a proper one. That's going to be more use than mine, on the day.",
-        ],
-      ),
+      r("What's the use of it?", [
+        "That's what {kin} says. And I say, what's the use of a sunset? And {kin.he} says that you can dry washing in one.",
+        "None at all. That's what I like about it. Everything else that I've got, somebody wants to borrow.",
+      ]),
+      r("I can climb.", [
+        "Up? Or do you do down as well? It's the ones who can do both that I admire.",
+        "Can you! That's a proper one. That's going to be more use than mine, on the day.",
+      ]),
     ],
   },
   {
@@ -558,13 +513,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You think too much.",
-        [
-          "I know. I've thought about that.",
-          "{kin} says it's from standing still. {kin.He} never stops moving, and {kin.he}'s not had a thought since {season}.",
-        ],
-      ),
+      r("You think too much.", [
+        "I know. I've thought about that.",
+        "{kin} says it's from standing still. {kin.He} never stops moving, and {kin.he}'s not had a thought since {season}.",
+      ]),
     ],
   },
   {
@@ -596,20 +548,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What became of them?",
-        [
-          "Happy as you like, over in {othertown}. With a {who2.trade}. I've got nothing against {who2.trade}s. I'd not have one in the house.",
-          "They got fat, and so did I. We nod. It's a very good nod. There's a lot in it.",
-        ],
-      ),
-      r(
-        "You're better off.",
-        [
-          "That's what everyone said. They all said it so quickly.",
-          "I dare say. I've got the {food} to myself, and all of the blanket. It's a very big blanket, though.",
-        ],
-      ),
+      r("What became of them?", [
+        "Happy as you like, over in {othertown}. With a {who2.trade}. I've got nothing against {who2.trade}s. I'd not have one in the house.",
+        "They got fat, and so did I. We nod. It's a very good nod. There's a lot in it.",
+      ]),
+      r("You're better off.", [
+        "That's what everyone said. They all said it so quickly.",
+        "I dare say. I've got the {food} to myself, and all of the blanket. It's a very big blanket, though.",
+      ]),
     ],
   },
   // ---- The hour, whatever it is ----
@@ -624,13 +570,10 @@ export const small: Topic[] = [
     ],
     thing: "the weather",
     replies: [
-      r(
-        "It's a good drying day.",
-        [
-          "It is. You should see {place}. There's more shirts than people. You could get right across town, behind the sheets, and nobody'd know. I should think.",
-          "That's what I thought, and I hung everything out, and I'm stood here in {kin}'s {day} trousers.",
-        ],
-      ),
+      r("It's a good drying day.", [
+        "It is. You should see {place}. There's more shirts than people. You could get right across town, behind the sheets, and nobody'd know. I should think.",
+        "That's what I thought, and I hung everything out, and I'm stood here in {kin}'s {day} trousers.",
+      ]),
       r(
         "It'll change.",
         [
@@ -648,13 +591,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I hadn't noticed.",
-        [
-          "No? Look up. ...Not at the roofs. Past the roofs.",
-          "That's youth. I notice it with this knee, and then this knee, and then {who} comes round and tells me.",
-        ],
-      ),
+      r("I hadn't noticed.", [
+        "No? Look up. ...Not at the roofs. Past the roofs.",
+        "That's youth. I notice it with this knee, and then this knee, and then {who} comes round and tells me.",
+      ]),
     ],
   },
   {
@@ -687,20 +627,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Mine too.",
-        [
-          "I can tell. You've got brick dust on you. I won't ask if you won't ask about the {food}.",
-          "Then we're two. If we find {who}, that's three, and we can have a club.",
-        ],
-      ),
-      r(
-        "There's plenty of day left.",
-        [
-          "That's not as comforting as you think it is.",
-          "Is there? Where? I'd like some of it round here, by {trade.ware}.",
-        ],
-      ),
+      r("Mine too.", [
+        "I can tell. You've got brick dust on you. I won't ask if you won't ask about the {food}.",
+        "Then we're two. If we find {who}, that's three, and we can have a club.",
+      ]),
+      r("There's plenty of day left.", [
+        "That's not as comforting as you think it is.",
+        "Is there? Where? I'd like some of it round here, by {trade.ware}.",
+      ]),
     ],
   },
   {
@@ -713,13 +647,10 @@ export const small: Topic[] = [
     ],
     thing: "that light in the window",
     replies: [
-      r(
-        "It's a good hour for thinking.",
-        [
-          "It's a good hour for thinking one thing. I've had the same one since {when}.",
-          "It is. I thought of a way to mend {who}'s {thing}, and a rude answer to something that {who2} said in {season}.",
-        ],
-      ),
+      r("It's a good hour for thinking.", [
+        "It's a good hour for thinking one thing. I've had the same one since {when}.",
+        "It is. I thought of a way to mend {who}'s {thing}, and a rude answer to something that {who2} said in {season}.",
+      ]),
       r(
         "Aren't you afraid, out here?",
         [
@@ -739,13 +670,10 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Go home to bed.",
-        [
-          "There's {kin} in it, sideways, and a {beast}. I've got about this much. I'm better off with the moon.",
-          "I will. I say good night to {place} first. It'd only fret.",
-        ],
-      ),
+      r("Go home to bed.", [
+        "There's {kin} in it, sideways, and a {beast}. I've got about this much. I'm better off with the moon.",
+        "I will. I say good night to {place} first. It'd only fret.",
+      ]),
     ],
   },
   // ---- Any trade, any day ----
@@ -787,20 +715,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "The customer's always right.",
-        [
-          "Who said that? It was a customer.",
-          "Not mine. Mine's {who}. {who.He} was right once, in {season}, and it upset {who.him}.",
-        ],
-      ),
-      r(
-        "Sell me something.",
-        [
-          "Now? I'm not open. I'm only standing. You can't buy {trade.ware} from someone who's standing.",
-          "You? You'd want {trade.ware} that you could run in. I'll have to think about it. I'll do you a drawing.",
-        ],
-      ),
+      r("The customer's always right.", [
+        "Who said that? It was a customer.",
+        "Not mine. Mine's {who}. {who.He} was right once, in {season}, and it upset {who.him}.",
+      ]),
+      r("Sell me something.", [
+        "Now? I'm not open. I'm only standing. You can't buy {trade.ware} from someone who's standing.",
+        "You? You'd want {trade.ware} that you could run in. I'll have to think about it. I'll do you a drawing.",
+      ]),
     ],
   },
   {
@@ -832,20 +754,14 @@ export const small: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There's room for two.",
-        [
-          "There isn't. I've measured. There's room for one and a quarter.",
-          "That's what my {kin.rel} says, and look at {kin.him}, there's {few} of {kin.him} on one street.",
-        ],
-      ),
-      r(
-        "Want me to pay them a visit?",
-        [
-          "What sort of visit? ...No. No! I'm a {trade.n}. We do it with notices.",
-          "No. But if you were to walk past, just slowly, with that sword on, and buy nothing, I'd take that very kindly.",
-        ],
-      ),
+      r("There's room for two.", [
+        "There isn't. I've measured. There's room for one and a quarter.",
+        "That's what my {kin.rel} says, and look at {kin.him}, there's {few} of {kin.him} on one street.",
+      ]),
+      r("Want me to pay them a visit?", [
+        "What sort of visit? ...No. No! I'm a {trade.n}. We do it with notices.",
+        "No. But if you were to walk past, just slowly, with that sword on, and buy nothing, I'd take that very kindly.",
+      ]),
     ],
   },
 ];

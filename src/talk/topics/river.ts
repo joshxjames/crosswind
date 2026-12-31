@@ -2,8 +2,7 @@ import { r, type Topic } from "../scene";
 
 // On the river and beside it: people with a line in the water and people
 // with a paddle, who have both got time.
-const fishing = (_: unknown, me: { kind: string }) =>
-  me.kind === "angler" && 4;
+const fishing = (_: unknown, me: { kind: string }) => me.kind === "angler" && 4;
 const paddling = (_: unknown, me: { kind: string }) =>
   me.kind === "paddler" && 4;
 export const river: Topic[] = [
@@ -37,20 +36,14 @@ export const river: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What are you hoping for?",
-        [
-          "Nothing much. A tug. It's nice to think there's somebody on the other end.",
-          "There's a trout by that post. We've been looking at each other for {few} years. If I caught it, I don't know what either of us would do.",
-        ],
-      ),
-      r(
-        "It looks dull.",
-        [
-          "It is. You've no idea what I'd pay for it, and here it is, free.",
-          "Sit down and be bored with me, then. It takes about an hour. After that it turns into something else.",
-        ],
-      ),
+      r("What are you hoping for?", [
+        "Nothing much. A tug. It's nice to think there's somebody on the other end.",
+        "There's a trout by that post. We've been looking at each other for {few} years. If I caught it, I don't know what either of us would do.",
+      ]),
+      r("It looks dull.", [
+        "It is. You've no idea what I'd pay for it, and here it is, free.",
+        "Sit down and be bored with me, then. It takes about an hour. After that it turns into something else.",
+      ]),
     ],
   },
   {
@@ -92,20 +85,14 @@ export const river: Topic[] = [
           ),
         ],
       ),
-      r(
-        "They're always that big.",
-        [
-          "They are when they're leaving. So are people.",
-          "It's the water. It makes everything bigger and further off. I've an aunt like that.",
-        ],
-      ),
-      r(
-        "I could dive for it.",
-        [
-          "It'd be you that was on the wall, then, in somebody's front room.",
-          "You leave it be. If you brought it up, I'd have to get a job.",
-        ],
-      ),
+      r("They're always that big.", [
+        "They are when they're leaving. So are people.",
+        "It's the water. It makes everything bigger and further off. I've an aunt like that.",
+      ]),
+      r("I could dive for it.", [
+        "It'd be you that was on the wall, then, in somebody's front room.",
+        "You leave it be. If you brought it up, I'd have to get a job.",
+      ]),
     ],
   },
   {
@@ -128,13 +115,10 @@ export const river: Topic[] = [
     ],
     thing: "what you use for bait",
     replies: [
-      r(
-        "Does it work?",
-        [
-          "It works on me. I've been here all day.",
-          "{few2}, last {day}. That's more than {who2}, and I'd a better time losing the rest.",
-        ],
-      ),
+      r("Does it work?", [
+        "It works on me. I've been here all day.",
+        "{few2}, last {day}. That's more than {who2}, and I'd a better time losing the rest.",
+      ]),
       r(
         "Can I try a cast?",
         [
@@ -205,20 +189,14 @@ export const river: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's the best thing you've seen go by?",
-        [
-          "Snow. Just the one time, with the sun out. It went in, and it didn't make a sound, and it was gone, and the river was exactly the same.",
-          "{who}, on a barrel, in {season}, playing the fiddle. Badly. I've never been so proud of this town.",
-        ],
-      ),
-      r(
-        "People should take their rubbish home.",
-        [
-          "They would, but it's mostly home that they're trying to get rid of.",
-          "I'll put up a sign. It'll be past here by {day}.",
-        ],
-      ),
+      r("What's the best thing you've seen go by?", [
+        "Snow. Just the one time, with the sun out. It went in, and it didn't make a sound, and it was gone, and the river was exactly the same.",
+        "{who}, on a barrel, in {season}, playing the fiddle. Badly. I've never been so proud of this town.",
+      ]),
+      r("People should take their rubbish home.", [
+        "They would, but it's mostly home that they're trying to get rid of.",
+        "I'll put up a sign. It'll be past here by {day}.",
+      ]),
     ],
   },
   {
@@ -232,13 +210,10 @@ export const river: Topic[] = [
     ],
     thing: "your canoe",
     replies: [
-      r(
-        "What are you carrying?",
-        [
-          "Myself. And {food}. By the bend it's usually only the one of us.",
-          "Nothing that you'd find in a ledger. That's a joke. Is that a joke? Who's asking?",
-        ],
-      ),
+      r("What are you carrying?", [
+        "Myself. And {food}. By the bend it's usually only the one of us.",
+        "Nothing that you'd find in a ledger. That's a joke. Is that a joke? Who's asking?",
+      ]),
       r(
         "Does it ever tip?",
         [
@@ -246,12 +221,9 @@ export const river: Topic[] = [
           "{few} times. {who}'s been in for {few2} of them. We've stopped taking {who.him}.",
         ],
         [
-          r(
-            "I can swim.",
-            "Good, you can teach the boat.",
-            undefined,
-            { mood: 1 },
-          ),
+          r("I can swim.", "Good, you can teach the boat.", undefined, {
+            mood: 1,
+          }),
           r(
             "I'll stand very still.",
             "Not too still. It thinks that you're cargo, and it gets ideas.",
@@ -309,19 +281,13 @@ export const river: Topic[] = [
             "Anything valuable?",
             "A bell, last {season}. I ring it when I go under. They think there's a monastery.",
           ),
-          r(
-            "People are thoughtless.",
-            "They are. But they've got good aim.",
-          ),
+          r("People are thoughtless.", "They are. But they've got good aim."),
         ],
       ),
-      r(
-        "Stay out from under it, then.",
-        [
-          "It's a river. There's the one way, and there's the bridge on it.",
-          "I've thought of going over. I'd need a longer paddle.",
-        ],
-      ),
+      r("Stay out from under it, then.", [
+        "It's a river. There's the one way, and there's the bridge on it.",
+        "I've thought of going over. I'd need a longer paddle.",
+      ]),
     ],
   },
 ];

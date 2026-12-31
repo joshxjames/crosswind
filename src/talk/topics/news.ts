@@ -54,13 +54,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Who's paying for the damage?",
-        [
-          "They're arguing it at {place2}. {who.first} offered {sum}. They want {sum2} and an apology from the {lost}.",
-          "{office} was called to decide. He's stepped in something, and now he's taking it personally.",
-        ],
-      ),
+      r("Who's paying for the damage?", [
+        "They're arguing it at {place2}. {who.first} offered {sum}. They want {sum2} and an apology from the {lost}.",
+        "{office} was called to decide. He's stepped in something, and now he's taking it personally.",
+      ]),
       r(
         "I've better things to worry about.",
         [
@@ -78,12 +75,21 @@ export const news: Topic[] = [
     when: town,
     with: {
       over: [
-        ["a wall", "It's a foot too far over, or it isn't, depending on whose foot."],
+        [
+          "a wall",
+          "It's a foot too far over, or it isn't, depending on whose foot.",
+        ],
         ["a plum tree", "It grows on one side and drops on the other."],
         ["a gutter", "It drips on whoever's just stopped talking about it."],
         ["a shared chimney", "One lights a fire and the other gets the smoke."],
-        ["a bench", "It's been moved in the night so often that it's nearly walked home."],
-        ["a gate", "One wants it shut, one wants it open, and it squeaks either way."],
+        [
+          "a bench",
+          "It's been moved in the night so often that it's nearly walked home.",
+        ],
+        [
+          "a gate",
+          "One wants it shut, one wants it open, and it squeaks either way.",
+        ],
       ],
     },
     open: [
@@ -93,13 +99,10 @@ export const news: Topic[] = [
     thing: "{who.first} and {who2.first} and {over}",
     gist: "you've quarrelled with {who2} over {over}",
     replies: [
-      r(
-        "Whose side are you on?",
-        [
-          "I'm on the side that isn't in the room. It's kept me {few2} good friends.",
-          "{who.first}'s, on {day}. On other days I'm {who2.first}'s. It'd be cruel to leave either one alone with it.",
-        ],
-      ),
+      r("Whose side are you on?", [
+        "I'm on the side that isn't in the room. It's kept me {few2} good friends.",
+        "{who.first}'s, on {day}. On other days I'm {who2.first}'s. It'd be cruel to leave either one alone with it.",
+      ]),
       r(
         "Somebody should sit them down.",
         [
@@ -119,13 +122,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "How did it start?",
-        [
-          "With their grandfathers and a {thing}. The {thing}'s gone, the grandfathers are gone, and here we are.",
-          "One of them said 'good morning' in a certain way. That's all I ever got out of anyone.",
-        ],
-      ),
+      r("How did it start?", [
+        "With their grandfathers and a {thing}. The {thing}'s gone, the grandfathers are gone, and here we are.",
+        "One of them said 'good morning' in a certain way. That's all I ever got out of anyone.",
+      ]),
     ],
   },
   {
@@ -148,13 +148,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s wedding",
     gist: "you're to be married",
     replies: [
-      r(
-        "Are you going?",
-        [
-          "I'm bringing the {food}. Nobody's asked me to, but nobody's ever stopped me either.",
-          "I've been told to stand at the back and not mention {place2}. So now I've got to know what happened at {place2}.",
-        ],
-      ),
+      r("Are you going?", [
+        "I'm bringing the {food}. Nobody's asked me to, but nobody's ever stopped me either.",
+        "I've been told to stand at the back and not mention {place2}. So now I've got to know what happened at {place2}.",
+      ]),
       r(
         "Are they happy, though?",
         [
@@ -174,13 +171,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It'll end in tears.",
-        [
-          "They all do, that's half the fun. Last one, {who2} cried so hard {who2.he} had to be put in the pantry.",
-          "Then they'll be good loud ones, and there'll be {food} after.",
-        ],
-      ),
+      r("It'll end in tears.", [
+        "They all do, that's half the fun. Last one, {who2} cried so hard {who2.he} had to be put in the pantry.",
+        "Then they'll be good loud ones, and there'll be {food} after.",
+      ]),
     ],
   },
   {
@@ -205,13 +199,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s wager",
     gist: "you've a wager on with {who2}",
     replies: [
-      r(
-        "Where's your money?",
-        [
-          "On {who.first}. Not because {who.he}'ll do it. Because {who.he} doesn't know {who.he} can't.",
-          "On {who2.first}. I've known {who.first} {many} years, and {who.he}'s never finished a sentence.",
-        ],
-      ),
+      r("Where's your money?", [
+        "On {who.first}. Not because {who.he}'ll do it. Because {who.he} doesn't know {who.he} can't.",
+        "On {who2.first}. I've known {who.first} {many} years, and {who.he}'s never finished a sentence.",
+      ]),
       r(
         "How's it going so far?",
         [
@@ -229,13 +220,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Gambling's a fool's game.",
-        [
-          "It is. But a fool with a crowd is a feast day, and we've only the {few2}.",
-          "So {who.first}'s wife says. She's got {sum2} on {who2.first}.",
-        ],
-      ),
+      r("Gambling's a fool's game.", [
+        "It is. But a fool with a crowd is a feast day, and we've only the {few2}.",
+        "So {who.first}'s wife says. She's got {sum2} on {who2.first}.",
+      ]),
     ],
   },
   {
@@ -243,13 +231,28 @@ export const news: Topic[] = [
     about: "news",
     with: {
       odd: [
-        ["a {thing} with teeth marks in it", "Whose teeth, is what we'd all like to know."],
-        ["{few} left boots, all new", "Somewhere there's {few} right ones, and a very strange cobbler."],
-        ["a door, standing up by itself", "It was locked. From the other side."],
+        [
+          "a {thing} with teeth marks in it",
+          "Whose teeth, is what we'd all like to know.",
+        ],
+        [
+          "{few} left boots, all new",
+          "Somewhere there's {few} right ones, and a very strange cobbler.",
+        ],
+        [
+          "a door, standing up by itself",
+          "It was locked. From the other side.",
+        ],
         ["a chest full of buttons", "{many} hundred. And not two the same."],
         ["a portrait of themselves", "In oils. Looking a bit older."],
-        ["a bell with no clapper", "They say you can feel it when you hit it, but not in your ears."],
-        ["a jar of teeth, labelled", "Labelled by name. {who2}'s in there, and says {who2.he} has all of {who2.his} own."],
+        [
+          "a bell with no clapper",
+          "They say you can feel it when you hit it, but not in your ears.",
+        ],
+        [
+          "a jar of teeth, labelled",
+          "Labelled by name. {who2}'s in there, and says {who2.he} has all of {who2.his} own.",
+        ],
       ],
     },
     open: [
@@ -276,13 +279,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Somebody must know.",
-        [
-          "Somebody does. When it came out, {who2} went the colour of candle wax and remembered a kettle.",
-          "The old people do. I asked, and they all wanted to talk about {food}.",
-        ],
-      ),
+      r("Somebody must know.", [
+        "Somebody does. When it came out, {who2} went the colour of candle wax and remembered a kettle.",
+        "The old people do. I asked, and they all wanted to talk about {food}.",
+      ]),
       r(
         "People will believe anything.",
         [
@@ -299,10 +299,22 @@ export const news: Topic[] = [
     about: "news",
     with: {
       vanity: [
-        ["a hat", "It's got a bird on it. I think the bird was a surprise to everyone."],
-        ["a moustache", "It arrived overnight, all at once. Nobody likes to ask."],
-        ["shoes with heels", "{who.He}'s seeing over things {who.he}'s never seen over before, and it's changed {who.him}."],
-        ["a walking cane", "There's nothing wrong with {who.his} leg. There will be, if {who.he} catches mine with it again."],
+        [
+          "a hat",
+          "It's got a bird on it. I think the bird was a surprise to everyone.",
+        ],
+        [
+          "a moustache",
+          "It arrived overnight, all at once. Nobody likes to ask.",
+        ],
+        [
+          "shoes with heels",
+          "{who.He}'s seeing over things {who.he}'s never seen over before, and it's changed {who.him}.",
+        ],
+        [
+          "a walking cane",
+          "There's nothing wrong with {who.his} leg. There will be, if {who.he} catches mine with it again.",
+        ],
         ["a cape", "It's been shut in {few} doors already."],
         ["spectacles", "There's no glass in them. I put my finger through."],
       ],
@@ -333,20 +345,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Does it suit {who.him}?",
-        [
-          "It suits somebody. I keep thinking they'll come and ask for it back.",
-          "From the back, in poor light, going away, yes.",
-        ],
-      ),
-      r(
-        "It's nobody's business.",
-        [
-          "Nothing is. If we all stuck to our business there'd be no conversation at all from here to {place}.",
-          "Quite right. I'll stop at once. Have you heard what {who.he} paid for it, though? {sum}.",
-        ],
-      ),
+      r("Does it suit {who.him}?", [
+        "It suits somebody. I keep thinking they'll come and ask for it back.",
+        "From the back, in poor light, going away, yes.",
+      ]),
+      r("It's nobody's business.", [
+        "Nothing is. If we all stuck to our business there'd be no conversation at all from here to {place}.",
+        "Quite right. I'll stop at once. Have you heard what {who.he} paid for it, though? {sum}.",
+      ]),
     ],
   },
   {
@@ -387,13 +393,10 @@ export const news: Topic[] = [
         undefined,
         { mood: -1 },
       ),
-      r(
-        "What's the secret?",
-        [
-          "Mustard. Everyone knows it's mustard. We're all being very kind about it.",
-          "A thing you'd never think of, and shouldn't. I've seen the jar.",
-        ],
-      ),
+      r("What's the secret?", [
+        "Mustard. Everyone knows it's mustard. We're all being very kind about it.",
+        "A thing you'd never think of, and shouldn't. I've seen the jar.",
+      ]),
     ],
   },
   {
@@ -417,13 +420,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s sleepwalking",
     gist: "you were out in your sleep, {act}",
     replies: [
-      r(
-        "What if you do wake {who.him}?",
-        [
-          "{who.He} thanks you, very politely, goes home, and hates you for a month.",
-          "{who2} did it once. {who.first} asked what year it was and wouldn't believe the answer.",
-        ],
-      ),
+      r("What if you do wake {who.him}?", [
+        "{who.He} thanks you, very politely, goes home, and hates you for a month.",
+        "{who2} did it once. {who.first} asked what year it was and wouldn't believe the answer.",
+      ]),
       r(
         "Does {who.he} know?",
         [
@@ -443,13 +443,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I'd pay to see that.",
-        [
-          "You can have it free, most nights, a while after the last bell. Bring something warm.",
-          "There's a stool. People bring {drink}. I don't say it's right.",
-        ],
-      ),
+      r("I'd pay to see that.", [
+        "You can have it free, most nights, a while after the last bell. Bring something warm.",
+        "There's a stool. People bring {drink}. I don't say it's right.",
+      ]),
     ],
   },
   {
@@ -458,12 +455,18 @@ export const news: Topic[] = [
     with: {
       left: [
         ["{few} geese and a debt", "The debt's older than the geese"],
-        ["a house with no stairs", "There's a very nice upstairs, by all accounts"],
+        [
+          "a house with no stairs",
+          "There's a very nice upstairs, by all accounts",
+        ],
         ["a boat", "It's in a cellar. It was built in there"],
         ["{many} hats", "All the same hat"],
         ["one glove and a map", "The map's of this street"],
         ["a parrot", "It knows everything the old man ever said about them"],
-        ["a chest and no key", "It's been shaken so much that it's surely broken by now"],
+        [
+          "a chest and no key",
+          "It's been shaken so much that it's surely broken by now",
+        ],
       ],
     },
     open: [
@@ -499,13 +502,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What'll {who.he} do with it?",
-        [
-          "Sell it, {who.he} says. Then {who.he} goes and stands looking at it. I give it a week before it's got a name.",
-          "{who.He} offered it to me for {sum}. I'm ashamed to say how long I thought about it.",
-        ],
-      ),
+      r("What'll {who.he} do with it?", [
+        "Sell it, {who.he} says. Then {who.he} goes and stands looking at it. I give it a week before it's got a name.",
+        "{who.He} offered it to me for {sum}. I'm ashamed to say how long I thought about it.",
+      ]),
     ],
   },
   {
@@ -547,20 +547,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It'll be rats.",
-        [
-          "That's what the ratcatcher said. He came out backwards and didn't send a bill.",
-          "Then they're rats with regrets.",
-        ],
-      ),
-      r(
-        "I'll sleep there, for a price.",
-        [
-          "{who.first}'d pay {sum}. The last one who tried it took the money, and left a {thing} behind and hasn't come back for it.",
-          "Would you? I'll tell {who.him}. Take a candle. Take two, the first one goes out.",
-        ],
-      ),
+      r("It'll be rats.", [
+        "That's what the ratcatcher said. He came out backwards and didn't send a bill.",
+        "Then they're rats with regrets.",
+      ]),
+      r("I'll sleep there, for a price.", [
+        "{who.first}'d pay {sum}. The last one who tried it took the money, and left a {thing} behind and hasn't come back for it.",
+        "Would you? I'll tell {who.him}. Take a candle. Take two, the first one goes out.",
+      ]),
     ],
   },
   {
@@ -601,20 +595,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There's a catch, surely.",
-        [
-          "That's what {who2} said, and {who2.he} sat up all night to find out. {who2.He} woke with a blanket on.",
-          "There's always one of you. I've stopped looking for it. It was making the {food} taste of nothing.",
-        ],
-      ),
-      r(
-        "I wish they'd come to me.",
-        [
-          "You've got to have a door first. That's where it falls down, for a traveller.",
-          "Leave a boot out. I can't promise anything. But leave a boot out.",
-        ],
-      ),
+      r("There's a catch, surely.", [
+        "That's what {who2} said, and {who2.he} sat up all night to find out. {who2.He} woke with a blanket on.",
+        "There's always one of you. I've stopped looking for it. It was making the {food} taste of nothing.",
+      ]),
+      r("I wish they'd come to me.", [
+        "You've got to have a door first. That's where it falls down, for a traveller.",
+        "Leave a boot out. I can't promise anything. But leave a boot out.",
+      ]),
     ],
   },
   {
@@ -627,13 +615,10 @@ export const news: Topic[] = [
     thing: "the singing at {place}",
     gist: "you and {who2} sang each other to a standstill",
     replies: [
-      r(
-        "Who won?",
-        [
-          "Whoever was nearest the door. I got out at the {few2}th verse.",
-          "{who.first} had the tune, {who2.first} had the lungs. {office} had a headache, and fined them both.",
-        ],
-      ),
+      r("Who won?", [
+        "Whoever was nearest the door. I got out at the {few2}th verse.",
+        "{who.first} had the tune, {who2.first} had the lungs. {office} had a headache, and fined them both.",
+      ]),
       r(
         "How does it go, that song?",
         [
@@ -645,21 +630,13 @@ export const news: Topic[] = [
             "Just the first line.",
             "'Oh, where have you been with my {thing}?' And that's the respectable part.",
           ),
-          r(
-            "You're blushing.",
-            "It's the weather.",
-            undefined,
-            { mood: 1 },
-          ),
+          r("You're blushing.", "It's the weather.", undefined, { mood: 1 }),
         ],
       ),
-      r(
-        "Sounds dreadful.",
-        [
-          "It was. I'd go again tomorrow. I've brought a cushion.",
-          "Worst night I've had since {when}. {many} people have asked me to tell them about it.",
-        ],
-      ),
+      r("Sounds dreadful.", [
+        "It was. I'd go again tomorrow. I've brought a cushion.",
+        "Worst night I've had since {when}. {many} people have asked me to tell them about it.",
+      ]),
     ],
   },
   {
@@ -682,13 +659,10 @@ export const news: Topic[] = [
     thing: "the rents",
     gist: "you've been {dodge} on rent day",
     replies: [
-      r(
-        "Who owns the houses?",
-        [
-          "It's a man who owns a man who owns them. I've met the first man. He owes money to {who2}.",
-          "Ask {office} and he'll look at his nails. That's how you know it's him.",
-        ],
-      ),
+      r("Who owns the houses?", [
+        "It's a man who owns a man who owns them. I've met the first man. He owes money to {who2}.",
+        "Ask {office} and he'll look at his nails. That's how you know it's him.",
+      ]),
       r(
         "How do you manage?",
         [
@@ -739,13 +713,10 @@ export const news: Topic[] = [
     thing: "the mixed-up deliveries",
     gist: "the carter left you with {sent}",
     replies: [
-      r(
-        "Couldn't they just swap?",
-        [
-          "They could, but they'd have to agree who's to carry it. That was {few} days ago.",
-          "{who.first}'s got used to it. {who.He} says it brightens the hall.",
-        ],
-      ),
+      r("Couldn't they just swap?", [
+        "They could, but they'd have to agree who's to carry it. That was {few} days ago.",
+        "{who.first}'s got used to it. {who.He} says it brightens the hall.",
+      ]),
       r(
         "What did the carter say?",
         [
@@ -763,13 +734,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I'd keep the better one.",
-        [
-          "That's the trouble. They both think they did.",
-          "So would I. And I'd have the curtains drawn, same as {who2} has.",
-        ],
-      ),
+      r("I'd keep the better one.", [
+        "That's the trouble. They both think they did.",
+        "So would I. And I'd have the curtains drawn, same as {who2} has.",
+      ]),
     ],
   },
   {
@@ -793,13 +761,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s clever {pet}",
     gist: "you've a {pet} that can {trick}",
     replies: [
-      r(
-        "It's a trick.",
-        [
-          "It's {who.first}'s left eyebrow. I sat at the side. But the {pet} works hard for it, I don't grudge a farthing.",
-          "Of course it's a trick. I just can't tell which of them is doing it.",
-        ],
-      ),
+      r("It's a trick.", [
+        "It's {who.first}'s left eyebrow. I sat at the side. But the {pet} works hard for it, I don't grudge a farthing.",
+        "Of course it's a trick. I just can't tell which of them is doing it.",
+      ]),
       r(
         "Could it really?",
         [
@@ -817,13 +782,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What's it called?",
-        [
-          "Professor. It wears a little collar, in {colour}. That's the part I'd pay for.",
-          "{surname}. After {who.his} old schoolmaster. There's a likeness.",
-        ],
-      ),
+      r("What's it called?", [
+        "Professor. It wears a little collar, in {colour}. That's the part I'd pay for.",
+        "{surname}. After {who.his} old schoolmaster. There's a likeness.",
+      ]),
     ],
   },
   {
@@ -856,20 +818,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Will you miss {who.him}?",
-        [
-          "We've not agreed on a single thing since {when}. I'll be lost.",
-          "I've told {who.him} good riddance {few2} times. Every time, I've had to go and stand behind something.",
-        ],
-      ),
-      r(
-        "What's {who.he} asking for the {thing}?",
-        [
-          "{sum}. It's worth half that. Pay it. That's the fare.",
-          "{sum}. It squeaks, but it squeaks in a homely way.",
-        ],
-      ),
+      r("Will you miss {who.him}?", [
+        "We've not agreed on a single thing since {when}. I'll be lost.",
+        "I've told {who.him} good riddance {few2} times. Every time, I've had to go and stand behind something.",
+      ]),
+      r("What's {who.he} asking for the {thing}?", [
+        "{sum}. It's worth half that. Pay it. That's the fare.",
+        "{sum}. It squeaks, but it squeaks in a homely way.",
+      ]),
     ],
   },
   {
@@ -894,13 +850,10 @@ export const news: Topic[] = [
     ],
     thing: "the new rule",
     replies: [
-      r(
-        "Who comes up with these?",
-        [
-          "{office}, on wet afternoons. You can date them by the rain.",
-          "Somebody whose neighbour does it. They're all like that. Every law's got a neighbour in it somewhere.",
-        ],
-      ),
+      r("Who comes up with these?", [
+        "{office}, on wet afternoons. You can date them by the rain.",
+        "Somebody whose neighbour does it. They're all like that. Every law's got a neighbour in it somewhere.",
+      ]),
       r(
         "Will anyone obey it?",
         [
@@ -920,13 +873,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "There's sense in it, maybe.",
-        [
-          "I looked for it. I turned the paper over.",
-          "You've not met {who}. If you had, you'd know exactly who it was aimed at, and why it'll miss.",
-        ],
-      ),
+      r("There's sense in it, maybe.", [
+        "I looked for it. I turned the paper over.",
+        "You've not met {who}. If you had, you'd know exactly who it was aimed at, and why it'll miss.",
+      ]),
     ],
   },
   {
@@ -976,13 +926,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I hope somebody laughed.",
-        [
-          "We all did, once {who.he} had. You've got to wait for them to go first.",
-          "{office} laughed so much that he sat in the clay. It was a very full morning.",
-        ],
-      ),
+      r("I hope somebody laughed.", [
+        "We all did, once {who.he} had. You've got to wait for them to go first.",
+        "{office} laughed so much that he sat in the clay. It was a very full morning.",
+      ]),
     ],
   },
   {
@@ -1007,13 +954,10 @@ export const news: Topic[] = [
     thing: "the stranger who buys things",
     gist: "somebody came to you about {buys}",
     replies: [
-      r(
-        "What do they look like?",
-        [
-          "Nobody agrees. {who.first} says tall, {who2.first} says short. They both say the coat was {colour2}, and there was {feature}.",
-          "Ordinary. That's what's so worrying. I've never seen anybody work so hard at it.",
-        ],
-      ),
+      r("What do they look like?", [
+        "Nobody agrees. {who.first} says tall, {who2.first} says short. They both say the coat was {colour2}, and there was {feature}.",
+        "Ordinary. That's what's so worrying. I've never seen anybody work so hard at it.",
+      ]),
       r(
         "What could it be for?",
         [
@@ -1033,13 +977,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Silver's silver.",
-        [
-          "It is, and I'm not sending it back. I'm only saying, it was cold. The silver. In the hand.",
-          "That's what I said. I said it several times, on the way home.",
-        ],
-      ),
+      r("Silver's silver.", [
+        "It is, and I'm not sending it back. I'm only saying, it was cold. The silver. In the hand.",
+        "That's what I said. I said it several times, on the way home.",
+      ]),
     ],
   },
   {
@@ -1082,20 +1023,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What use is it?",
-        [
-          "Ask {who.him}. {who.He} read the bottom of {who.his} lease. {office} has gone away for his health.",
-          "None that I ever noticed. But then I wouldn't have, would I?",
-        ],
-      ),
-      r(
-        "What did people say?",
-        [
-          "They laughed, till {who.he} read out what was written on {who2}'s back.",
-          "Some said it was too late. {who.He} wrote them down.",
-        ],
-      ),
+      r("What use is it?", [
+        "Ask {who.him}. {who.He} read the bottom of {who.his} lease. {office} has gone away for his health.",
+        "None that I ever noticed. But then I wouldn't have, would I?",
+      ]),
+      r("What did people say?", [
+        "They laughed, till {who.he} read out what was written on {who2}'s back.",
+        "Some said it was too late. {who.He} wrote them down.",
+      ]),
     ],
   },
   {
@@ -1108,13 +1043,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s {food}",
     gist: "your {food} is the best in town",
     replies: [
-      r(
-        "What's so good about it?",
-        [
-          "{who.He} puts something in it. I asked {who.him} and {who.he} said 'patience', and then laughed until {who.he} had to sit down.",
-          "It tastes like someone's pleased you came. I can't put it any better.",
-        ],
-      ),
+      r("What's so good about it?", [
+        "{who.He} puts something in it. I asked {who.him} and {who.he} said 'patience', and then laughed until {who.he} had to sit down.",
+        "It tastes like someone's pleased you came. I can't put it any better.",
+      ]),
       r(
         "I'll look for {who.him}.",
         [
@@ -1165,20 +1097,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "How does {who.he} know when to eat?",
-        [
-          "When {who.he} can smell mine.",
-          "{who.He} leans out and asks whoever's going by. It's {who.his} way of having visitors.",
-        ],
-      ),
-      r(
-        "I could do with that.",
-        [
-          "Couldn't we all? I tried it for a morning. I was late for {few} things, and only one of them minded.",
-          "You'd need a clock first. You look like someone who goes by the light.",
-        ],
-      ),
+      r("How does {who.he} know when to eat?", [
+        "When {who.he} can smell mine.",
+        "{who.He} leans out and asks whoever's going by. It's {who.his} way of having visitors.",
+      ]),
+      r("I could do with that.", [
+        "Couldn't we all? I tried it for a morning. I was late for {few} things, and only one of them minded.",
+        "You'd need a clock first. You look like someone who goes by the light.",
+      ]),
     ],
   },
   {
@@ -1203,13 +1129,10 @@ export const news: Topic[] = [
     thing: "whether {claim}",
     gist: "you'll fight anybody who says it isn't so that {claim}",
     replies: [
-      r(
-        "{who.first}'s right.",
-        [
-          "Oh, don't tell {who.him} that. {who.He}'ll be unbearable, and I'll owe {who2} {sum}.",
-          "You as well? That makes {many} of you. I'm starting to doubt what I've seen.",
-        ],
-      ),
+      r("{who.first}'s right.", [
+        "Oh, don't tell {who.him} that. {who.He}'ll be unbearable, and I'll owe {who2} {sum}.",
+        "You as well? That makes {many} of you. I'm starting to doubt what I've seen.",
+      ]),
       r(
         "{who.first}'s wrong.",
         [
@@ -1223,19 +1146,13 @@ export const news: Topic[] = [
             undefined,
             { mood: 1 },
           ),
-          r(
-            "How did the stool come into it?",
-            "From the left.",
-          ),
+          r("How did the stool come into it?", "From the left."),
         ],
       ),
-      r(
-        "Does it matter?",
-        [
-          "Not a bit. That's why it's safe to fight about. You should see us when something matters. You could hear a pin.",
-          "It keeps us off the rent.",
-        ],
-      ),
+      r("Does it matter?", [
+        "Not a bit. That's why it's safe to fight about. You should see us when something matters. You could hear a pin.",
+        "It keeps us off the rent.",
+      ]),
     ],
   },
   {
@@ -1285,20 +1202,14 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Where had {who.he} been?",
-        [
-          "The sea, then the south, then some trouble over a {beast}. After that {who.he} says it's a blur till {place}.",
-          "{othertown}, the whole time. One day's walk. We'd all pictured something grander.",
-        ],
-      ),
-      r(
-        "Nobody forgets a loaf that long.",
-        [
-          "I've known people forget longer. I've known people forget on purpose, every day, and never leave the house.",
-          "No. But somebody might have been glad of a reason that sounded like a loaf.",
-        ],
-      ),
+      r("Where had {who.he} been?", [
+        "The sea, then the south, then some trouble over a {beast}. After that {who.he} says it's a blur till {place}.",
+        "{othertown}, the whole time. One day's walk. We'd all pictured something grander.",
+      ]),
+      r("Nobody forgets a loaf that long.", [
+        "I've known people forget longer. I've known people forget on purpose, every day, and never leave the house.",
+        "No. But somebody might have been glad of a reason that sounded like a loaf.",
+      ]),
     ],
   },
   {
@@ -1324,13 +1235,10 @@ export const news: Topic[] = [
     thing: "the prize for the {event}",
     gist: "you've won the {event} {few} years running",
     replies: [
-      r(
-        "What sort of talk?",
-        [
-          "That {who.he} cheats. I don't know how you'd cheat at the {event}. {who2} has a diagram.",
-          "That {office} is {who.his} cousin. He says that has nothing to do with it. He said it before anybody'd asked.",
-        ],
-      ),
+      r("What sort of talk?", [
+        "That {who.he} cheats. I don't know how you'd cheat at the {event}. {who2} has a diagram.",
+        "That {office} is {who.his} cousin. He says that has nothing to do with it. He said it before anybody'd asked.",
+      ]),
       r(
         "What's the prize?",
         [
@@ -1350,13 +1258,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It takes all sorts.",
-        [
-          "It does, and on {day} they'll all be there, in one place, with {drink}.",
-          "You should see the ones who come second.",
-        ],
-      ),
+      r("It takes all sorts.", [
+        "It does, and on {day} they'll all be there, in one place, with {drink}.",
+        "You should see the ones who come second.",
+      ]),
     ],
   },
   {
@@ -1370,13 +1275,10 @@ export const news: Topic[] = [
     thing: "what I saw {who.first} doing",
     gist: "you were seen {secretly}",
     replies: [
-      r(
-        "How long did you watch?",
-        [
-          "Not long. An hour. I'd lost something. I found it, after about an hour.",
-          "Only till my foot went to sleep. The second time.",
-        ],
-      ),
+      r("How long did you watch?", [
+        "Not long. An hour. I'd lost something. I found it, after about an hour.",
+        "Only till my foot went to sleep. The second time.",
+      ]),
       r(
         "That's rather sweet.",
         [
@@ -1428,13 +1330,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s cure",
     gist: "you were cured by {cure}",
     replies: [
-      r(
-        "That can't have been it.",
-        [
-          "That's what the doctors say. They're very put out. They've asked {who.him} to have it again.",
-          "Maybe it wore off by itself. But you'll notice that I've bought an onion.",
-        ],
-      ),
+      r("That can't have been it.", [
+        "That's what the doctors say. They're very put out. They've asked {who.him} to have it again.",
+        "Maybe it wore off by itself. But you'll notice that I've bought an onion.",
+      ]),
       r(
         "Who thought of it?",
         [
@@ -1454,13 +1353,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Is it catching?",
-        [
-          "I stood upwind. And I've had {cure}, twice, in case.",
-          "Only the cure is. There's {many} of them at it now, round by {place}.",
-        ],
-      ),
+      r("Is it catching?", [
+        "I stood upwind. And I've had {cure}, twice, in case.",
+        "Only the cure is. There's {many} of them at it now, round by {place}.",
+      ]),
     ],
   },
   {
@@ -1483,13 +1379,10 @@ export const news: Topic[] = [
     thing: "{who.first}'s first week",
     gist: "you {did} in your first week",
     replies: [
-      r(
-        "Will they keep {who.him}?",
-        [
-          "They daren't let {who.him} go. Nobody else understands what {who.he}'s done.",
-          "The master says {who.he} reminds him of somebody. He says it with his head in his hands.",
-        ],
-      ),
+      r("Will they keep {who.him}?", [
+        "They daren't let {who.him} go. Nobody else understands what {who.he}'s done.",
+        "The master says {who.he} reminds him of somebody. He says it with his head in his hands.",
+      ]),
       r(
         "We all start somewhere.",
         [
@@ -1499,13 +1392,10 @@ export const news: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "I'd have boxed {who.his} ears.",
-        [
-          "They tried. {who.He}'s got a helmet now. {who.He} made it. It's the first good thing {who.he}'s made.",
-          "Then you'd be a {who2.trade} short, and we've only the one.",
-        ],
-      ),
+      r("I'd have boxed {who.his} ears.", [
+        "They tried. {who.He}'s got a helmet now. {who.He} made it. It's the first good thing {who.he}'s made.",
+        "Then you'd be a {who2.trade} short, and we've only the one.",
+      ]),
     ],
   },
   {
@@ -1529,13 +1419,10 @@ export const news: Topic[] = [
     thing: "the missing things at {who.first}'s",
     gist: "somebody's been thieving from you",
     replies: [
-      r(
-        "Who'd want that?",
-        [
-          "That's what's so frightening. A thief who wants money, you know where you are.",
-          "{who2} has been smiling. That's not evidence. But {who2.he} never smiled before {when}.",
-        ],
-      ),
+      r("Who'd want that?", [
+        "That's what's so frightening. A thief who wants money, you know where you are.",
+        "{who2} has been smiling. That's not evidence. But {who2.he} never smiled before {when}.",
+      ]),
       r(
         "Don't look at me.",
         [
@@ -1543,10 +1430,7 @@ export const news: Topic[] = [
           "I looked at your hands already, when you came up. You'd have done it more neatly.",
         ],
         [
-          r(
-            "I'm hurt.",
-            "You're flattered. I can tell the difference.",
-          ),
+          r("I'm hurt.", "You're flattered. I can tell the difference."),
           r(
             "What if I found it?",
             "Then there's {sum} in it from {who.first}, and I'd stop checking my own every hour.",
@@ -1555,13 +1439,10 @@ export const news: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What do the guards say?",
-        [
-          "They asked for a drawing of it. {who.first} did one. It's up at {place2}, and it looks like nothing on earth.",
-          "They've taken a description. Of {who.first}. I don't think they followed.",
-        ],
-      ),
+      r("What do the guards say?", [
+        "They asked for a drawing of it. {who.first} did one. It's up at {place2}, and it looks like nothing on earth.",
+        "They've taken a description. Of {who.first}. I don't think they followed.",
+      ]),
     ],
   },
   {

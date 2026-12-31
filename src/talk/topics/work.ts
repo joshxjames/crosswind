@@ -67,13 +67,10 @@ export const work: Topic[] = [
     ],
     thing: "the trouble you'd had with {trade.bane}",
     replies: [
-      r(
-        "Can it be mended?",
-        [
-          "Everything can be mended. It's whether you can stand to look at it after.",
-          "With a {trade.tool}, a free afternoon and nobody talking to me. No, stay. I've not got the afternoon.",
-        ],
-      ),
+      r("Can it be mended?", [
+        "Everything can be mended. It's whether you can stand to look at it after.",
+        "With a {trade.tool}, a free afternoon and nobody talking to me. No, stay. I've not got the afternoon.",
+      ]),
       r(
         "What do you do when it goes wrong?",
         [
@@ -145,20 +142,14 @@ export const work: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Does {who.he} pay?",
-        [
-          "In stories. I've had {many} stories off {who.him}, and I can't get {food} for any of them.",
-          "On {day}. {who.He} always says on {day}. {who.He} has never said which one.",
-        ],
-      ),
-      r(
-        "The customer's always right.",
-        [
-          "Whoever said that was a customer.",
-          "I'll carve that on something and drop it on {who.him}.",
-        ],
-      ),
+      r("Does {who.he} pay?", [
+        "In stories. I've had {many} stories off {who.him}, and I can't get {food} for any of them.",
+        "On {day}. {who.He} always says on {day}. {who.He} has never said which one.",
+      ]),
+      r("The customer's always right.", [
+        "Whoever said that was a customer.",
+        "I'll carve that on something and drop it on {who.him}.",
+      ]),
     ],
   },
   {
@@ -171,13 +162,10 @@ export const work: Topic[] = [
     ],
     thing: "the price of {trade.ware}",
     replies: [
-      r(
-        "Who can afford it?",
-        [
-          "{trade.buyers}. And only just. They've started counting it out twice, in case it's come down while they were doing it.",
-          "Nobody. That's what I can't fathom. Nobody can afford it, and I've sold {many} since {when}.",
-        ],
-      ),
+      r("Who can afford it?", [
+        "{trade.buyers}. And only just. They've started counting it out twice, in case it's come down while they were doing it.",
+        "Nobody. That's what I can't fathom. Nobody can afford it, and I've sold {many} since {when}.",
+      ]),
       r(
         "It'll come down again.",
         [
@@ -197,13 +185,10 @@ export const work: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You could charge less.",
-        [
-          "I tried. They thought that there was something wrong with them. I put it up again, and they said, 'Ah, that's more like it.'",
-          "I could eat less, too. I've been practising. It's a skill like any other.",
-        ],
-      ),
+      r("You could charge less.", [
+        "I tried. They thought that there was something wrong with them. I put it up again, and they said, 'Ah, that's more like it.'",
+        "I could eat less, too. I've been practising. It's a skill like any other.",
+      ]),
     ],
   },
   {
@@ -312,19 +297,17 @@ export const work: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "Get a barrow.",
-        [
-          "I had a barrow. {who} borrowed it. That's its own story, and I'd need both hands for it.",
-          "A barrow. {many} years, and it takes a stranger. A barrow. What'd I do with my arms?",
-        ],
-      ),
+      r("Get a barrow.", [
+        "I had a barrow. {who} borrowed it. That's its own story, and I'd need both hands for it.",
+        "A barrow. {many} years, and it takes a stranger. A barrow. What'd I do with my arms?",
+      ]),
     ],
   },
   {
     id: "k-stall",
     about: "work",
-    when: (s, me) => s.speaker.stall && !s.speaker.carry && me.kind === "folk" && 3,
+    when: (s, me) =>
+      s.speaker.stall && !s.speaker.carry && me.kind === "folk" && 3,
     open: [
       "I'm only looking. I've been only looking at this stall since {when}. {who} is getting anxious.",
       "They want {sum} for {food}. I've come here to be angry at it. I do it every {day}.",
@@ -360,13 +343,10 @@ export const work: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "I'd take it when they're not looking.",
-        [
-          "I expect you would. But {who} knows my mother.",
-          "Then you'd have it. But you'd not have had the wanting. That's most of it.",
-        ],
-      ),
+      r("I'd take it when they're not looking.", [
+        "I expect you would. But {who} knows my mother.",
+        "Then you'd have it. But you'd not have had the wanting. That's most of it.",
+      ]),
     ],
   },
   {
@@ -401,20 +381,14 @@ export const work: Topic[] = [
           ),
         ],
       ),
-      r(
-        "It's a good day for it.",
-        [
-          "It is, isn't it? That's what I told {who}. {who.He} said, 'For what?' And I said, 'That's just it.'",
-          "You can't save them up. That's what nobody tells you. I saved {few2} good days, once, and it rained on all of them.",
-        ],
-      ),
-      r(
-        "{who.first}'s coming.",
-        [
-          "Where? Oh, you're wicked. My heart. I've {few} fewer years now.",
-          "Then I'm buying it. I'm buying whatever it is. How much? No, don't tell me, look at the sky. We're discussing the sky.",
-        ],
-      ),
+      r("It's a good day for it.", [
+        "It is, isn't it? That's what I told {who}. {who.He} said, 'For what?' And I said, 'That's just it.'",
+        "You can't save them up. That's what nobody tells you. I saved {few2} good days, once, and it rained on all of them.",
+      ]),
+      r("{who.first}'s coming.", [
+        "Where? Oh, you're wicked. My heart. I've {few} fewer years now.",
+        "Then I'm buying it. I'm buying whatever it is. How much? No, don't tell me, look at the sky. We're discussing the sky.",
+      ]),
     ],
   },
   {
@@ -456,13 +430,10 @@ export const work: Topic[] = [
           ),
         ],
       ),
-      r(
-        "He'll grow out of it.",
-        [
-          "That's what worries me. I did.",
-          "They do. You can see it go, about {few2} summers in. One day they ask what's for dinner, and that's that.",
-        ],
-      ),
+      r("He'll grow out of it.", [
+        "That's what worries me. I did.",
+        "They do. You can see it go, about {few2} summers in. One day they ask what's for dinner, and that's that.",
+      ]),
       r(
         "Children should be quiet.",
         [
@@ -492,13 +463,10 @@ export const work: Topic[] = [
     ],
     thing: "the people who come to the counter",
     replies: [
-      r(
-        "Which am I?",
-        [
-          "You stand where you can see the door. I only get {few2} of those a year, and they always pay.",
-          "You're the sort who asks. I'd put you between {who} and the weather.",
-        ],
-      ),
+      r("Which am I?", [
+        "You stand where you can see the door. I only get {few2} of those a year, and they always pay.",
+        "You're the sort who asks. I'd put you between {who} and the weather.",
+      ]),
       r(
         "What's the strangest thing you've been asked for?",
         [
@@ -518,13 +486,10 @@ export const work: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You must be sick of people.",
-        [
-          "By supper, every day. And I'm at the door again by dawn, looking up the street to see if there's any coming. You explain it.",
-          "Only in the plural.",
-        ],
-      ),
+      r("You must be sick of people.", [
+        "By supper, every day. And I'm at the door again by dawn, looking up the street to see if there's any coming. You explain it.",
+        "Only in the plural.",
+      ]),
     ],
   },
 ];

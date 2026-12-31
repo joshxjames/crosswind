@@ -105,10 +105,17 @@ export class Book {
     if (had) return had;
     const keys = Object.keys(people);
     if (keys.length >= limits.people) {
-      const oldest = keys.reduce((a, b) => (people[b].at < people[a].at ? b : a));
+      const oldest = keys.reduce((a, b) =>
+        people[b].at < people[a].at ? b : a,
+      );
       delete people[oldest];
     }
-    return (people[key] = { times: 0, hour: this.known.hours, at: this.n, mood: 0 });
+    return (people[key] = {
+      times: 0,
+      hour: this.known.hours,
+      at: this.n,
+      mood: 0,
+    });
   }
   carry(m: Message) {
     const { messages } = this.known;
@@ -127,7 +134,12 @@ export class Book {
     Object.assign(this.known, nobody());
   }
   voice(): Voice {
-    return { seed: this.seed, n: this.n, seen: { ...this.seen }, ...this.ledger.save() };
+    return {
+      seed: this.seed,
+      n: this.n,
+      seen: { ...this.seen },
+      ...this.ledger.save(),
+    };
   }
 }
 export const freshSeed = () => Math.floor(Math.random() * 0xffffffff);
@@ -135,7 +147,8 @@ export const freshSeed = () => Math.floor(Math.random() * 0xffffffff);
 // ---- Reading a save ----
 const text = (v: unknown, most = 200): v is string =>
     typeof v === "string" && v.length > 0 && v.length <= most,
-  num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v),
+  num = (v: unknown): v is number =>
+    typeof v === "number" && Number.isFinite(v),
   whole = (v: unknown): v is number => num(v) && Number.isInteger(v) && v >= 0,
   obj = (v: unknown): v is { [k: string]: unknown } =>
     !!v && typeof v === "object" && !Array.isArray(v);
@@ -196,7 +209,14 @@ export function parseKnown(raw: unknown): Known {
       if (!obj(m)) continue;
       const from = named(m.from),
         to = named(m.to);
-      if (from && to && text(m.id) && whole(m.seed) && text(m.text) && whole(m.n))
+      if (
+        from &&
+        to &&
+        text(m.id) &&
+        whole(m.seed) &&
+        text(m.text) &&
+        whole(m.n)
+      )
         out.messages.push({
           id: m.id,
           seed: m.seed,

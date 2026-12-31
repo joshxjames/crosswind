@@ -229,7 +229,12 @@ export class Parley {
     if (!this.able(p, c)) return;
     let best: Mark | undefined,
       least = Infinity;
-    const consider = (at: Point, reach: number, tall: number, make: () => Mark) => {
+    const consider = (
+      at: Point,
+      reach: number,
+      tall: number,
+      make: () => Mark,
+    ) => {
       const dx = at.x - p.x,
         dz = at.z - p.z;
       if (Math.abs(dx) > reach || Math.abs(dz) > reach) return;
@@ -316,9 +321,7 @@ export class Parley {
       out = !!agent?.trek && road.from < p.z && p.z < road.to,
       held = agent?.carry.replace("prop.", "") ?? "";
     // Whoever was standing talking to them already.
-    const beside =
-      agent &&
-      patrol?.crowd?.routines.get(agent)?.partner;
+    const beside = agent && patrol?.crowd?.routines.get(agent)?.partner;
     return {
       town: me.town,
       road: out,
@@ -449,6 +452,14 @@ export class Parley {
   get turn() {
     return this.talk?.talk.turn;
   }
+  // Which way to look to have both of them in view, the other in the middle
+  // and the player to the side the shoulder is on.
+  facing(p: Player, shoulder: number) {
+    const t = this.talk;
+    if (!t) return;
+    const at = t.mark.at();
+    return Math.atan2(at.x - p.x, at.z - p.z) - 0.42 * Math.sign(shoulder);
+  }
   get name() {
     const me = this.talk?.mark.me;
     if (!me) return "";
@@ -457,7 +468,10 @@ export class Parley {
     return (
       name[0].toUpperCase() +
       name.slice(1) +
-      (known && !me.known ? ", " + (isGuard(me.kind) ? looks[me.kind]!.replace(/^an? /, "") : me.trade.n) : "")
+      (known && !me.known
+        ? ", " +
+          (isGuard(me.kind) ? looks[me.kind]!.replace(/^an? /, "") : me.trade.n)
+        : "")
     );
   }
   choose(i: number) {

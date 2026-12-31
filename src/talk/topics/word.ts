@@ -73,7 +73,8 @@ export const errands: Errand[] = [
       "You don't know {who}, do you? Good. You could say it, then. Say that {first} says sorry. {who.He} knows what for. I've been trying for {few} years, and my mouth goes sideways.",
       "Would you tell {who} something? Tell {who.him} I was wrong about {place}. That's the whole of it. I'll be round this corner. No, I won't. But tell {who.him}.",
     ],
-    message: "{from} says sorry, and to tell you that it was a mistake about {place}",
+    message:
+      "{from} says sorry, and to tell you that it was a mistake about {place}",
     react: [
       "{from} said that? Said sorry? ...I'll need a minute. It's the dust. {few} years. It was my fault, you know. I'd never have said.",
       "Well. Well, you can tell {from}... no. No, I'll put the kettle on, and leave the door open. {from} will see it. That's how we do things.",
@@ -83,7 +84,14 @@ export const errands: Errand[] = [
   {
     id: "found-it",
     with: {
-      lost: ["{thing}", "reading glass", "other glove", "{beast}", "house key", "good hat"],
+      lost: [
+        "{thing}",
+        "reading glass",
+        "other glove",
+        "{beast}",
+        "house key",
+        "good hat",
+      ],
     },
     open: [
       "If you pass {who}, tell {who.him} that I've found the {lost}. It was in with the {food}. Don't say that bit.",

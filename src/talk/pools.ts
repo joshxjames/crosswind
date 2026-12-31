@@ -3,7 +3,11 @@ import type { Pool } from "./scene";
 // Things to put into what people say, each list of a kind that will go
 // wherever its name does. {beast} in a template is one of these, the same
 // one all through a topic; {beast2} is another.
-const list = (text: string): Pool => text.split("\n").join(" ").split(/\s*;\s*/);
+const list = (text: string): Pool =>
+  text
+    .split("\n")
+    .join(" ")
+    .split(/\s*;\s*/);
 export const pools: { [name: string]: Pool } = {
   // Somebody's animal, that can get out, be lost or be won.
   beast: list(

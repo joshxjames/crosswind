@@ -228,6 +228,9 @@ const good: Reply[] = [
       "You? ...You. Well. You're shorter than {who} said. Stand still. I want to be able to say what you looked like.",
       "Get away. No. It was, wasn't it? It's how you said it. You said it like you were owning up.",
       "Then you'll take {food} off me, and you'll not argue. {who} would never forgive me.",
+      "I'd a feeling. I said to {kin}, 'It'll be somebody quiet, with awful boots.' No offence. They're lovely, now.",
+      "Say that again. No. Don't, somebody'll hear. I'll just stand here knowing it.",
+      "And you've been walking about? Like this? Just in the street, with people?",
     ],
     [
       r(
@@ -239,29 +242,29 @@ const good: Reply[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "It paid well.",
-        [
-          "Did it? Good. I never trusted the ones who did it for nothing.",
-          "I'd hope so. I'd have paid you myself, if I'd had {sum}, or known that you were coming.",
-        ],
-      ),
+      r("It paid well.", [
+        "Did it? Good. I never trusted the ones who did it for nothing.",
+        "I'd hope so. I'd have paid you myself, if I'd had {sum}, or known that you were coming.",
+      ]),
     ],
     { mood: 2 },
   ),
-  r(
-    "Who do they think did it?",
-    [
-      "{who2} says it was {who2.him}. {who2.He} was at {place} the whole time, with me, asleep.",
-      "Nobody knows. There's {few2} stories, and in one of them it's a horse.",
-      "Somebody with good knees. That's as far as we've got. That rules out most of {place}.",
-    ],
-  ),
+  r("Who do they think did it?", [
+    "{who2} says it was {who2.him}. {who2.He} was at {place} the whole time, with me, asleep.",
+    "Nobody knows. There's {few2} stories, and in one of them it's a horse.",
+    "Somebody with good knees. That's as far as we've got. That rules out most of {place}.",
+    "I've heard it was {few2} brothers. I've heard it was a nun. {who2} says that it was the nun's brothers.",
+    "{office} says he's got a name. He won't say it. I think that he wants us to guess, and give him one.",
+    "They've had a drawing made. It's a hood. It's a very good hood.",
+    "The children say it's a ghost. I've stopped correcting them. The ghost's had more done in a week than the council.",
+  ]),
   r(
     "It won't last.",
     [
       "No. But it was one good night, and I was there for it. How many d'you think that you get?",
       "That's what {who2} says. I said, neither will you, {who2.first}, and we still ask you round.",
+      "Let me have it till {day}. I'll be sensible again by {day}.",
+      "It doesn't have to. It's like a good dinner. You don't ask it to stay.",
     ],
     undefined,
     { mood: -1 },
@@ -274,6 +277,8 @@ const bad: Reply[] = [
       "I'd not go about saying so. I'd not say it to me. ...I wish that you hadn't.",
       "Was it? You don't look it. That's the worst of it. You look like somebody I'd have asked to hold the ladder.",
       "Why tell me? What am I to do with it? I've got to have {food} tonight, with {who}, and look at {who.him}.",
+      "I see. ...I'm going to go on standing here, because my legs have stopped. But I'd like you to know I'm walking away.",
+      "Did you know them? No. You'd have to not know them, I suppose.",
     ],
     [
       r(
@@ -297,13 +302,10 @@ const bad: Reply[] = [
     ],
     { mood: -2 },
   ),
-  r(
-    "People have to eat.",
-    [
-      "They do. I've noticed that it's always the ones who've eaten who tell me.",
-      "So did they, the ones it was done to.",
-    ],
-  ),
+  r("People have to eat.", [
+    "They do. I've noticed that it's always the ones who've eaten who tell me.",
+    "So did they, the ones it was done to.",
+  ]),
   r(
     "Somebody ought to put it right.",
     [
@@ -324,20 +326,14 @@ const plain: Reply[] = [
     undefined,
     { mood: 1 },
   ),
-  r(
-    "Is that allowed?",
-    [
-      "I looked it up. Well, I looked up. It's all the law I could find.",
-      "Nobody's ever thought to say not. {office} is having a think about it, and he's asked for a chair.",
-    ],
-  ),
-  r(
-    "What a waste of time.",
-    [
-      "Most of the good things are. You should see what I do with mine.",
-      "Whose, though? Nobody's asked for it back.",
-    ],
-  ),
+  r("Is that allowed?", [
+    "I looked it up. Well, I looked up. It's all the law I could find.",
+    "Nobody's ever thought to say not. {office} is having a think about it, and he's asked for a chair.",
+  ]),
+  r("What a waste of time.", [
+    "Most of the good things are. You should see what I do with mine.",
+    "Whose, though? Nobody's asked for it back.",
+  ]),
 ];
 const topic = (id: string, side: keyof Told, open: string[]): Topic => ({
   id: "d-" + id + (side === "bad" ? "-bad" : ""),
@@ -349,7 +345,7 @@ const topic = (id: string, side: keyof Told, open: string[]): Topic => ({
     !s.road &&
     (id.startsWith("l-") ? s.town === "leeward" : s.town === "crosswind") &&
     !isGuard(me.kind) &&
-    5,
+    2.5,
   open,
   thing: side === "bad" ? "that bad business" : "that good turn somebody did",
   replies: side === "good" ? good : side === "bad" ? bad : plain,

@@ -9,12 +9,7 @@ import { fresh, level, maxRank, spent, type Profile } from "./progression";
 import { spellIds } from "./spells";
 import type { Run } from "./checkpoint";
 import { parseTutorial, type TutorialSave } from "./tutorial";
-import {
-  parseKnown,
-  parseVoice,
-  type Known,
-  type Voice,
-} from "./talk/book";
+import { parseKnown, parseVoice, type Known, type Voice } from "./talk/book";
 import {
   defaults as defaultBindings,
   sanitise,

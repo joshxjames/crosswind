@@ -141,7 +141,12 @@ export class Conversation {
   }
 
   // ---- Choosing words ----
-  private weave(seed: number, pools?: Topic["with"], extra?: Extra, scene = this.scene) {
+  private weave(
+    seed: number,
+    pools?: Topic["with"],
+    extra?: Extra,
+    scene = this.scene,
+  ) {
     return new Weave(seed, this.me, scene, pools, extra);
   }
   private seed() {
@@ -172,9 +177,18 @@ export class Conversation {
     return;
   }
   // The same, trying other names and numbers till one comes out new.
-  private anyFresh(templates: readonly string[], extra: Extra = {}, tries = 12) {
+  private anyFresh(
+    templates: readonly string[],
+    extra: Extra = {},
+    tries = 12,
+  ) {
     for (let i = 0; i < tries; i++) {
-      const s = this.fresh(templates, this.weave(this.seed(), {}, extra), this.seen, i < 2);
+      const s = this.fresh(
+        templates,
+        this.weave(this.seed(), {}, extra),
+        this.seen,
+        i < 2,
+      );
       if (s) return s;
     }
     return;
@@ -183,7 +197,8 @@ export class Conversation {
     for (const s of said) {
       if (!s) continue;
       const { ledger } = this.book;
-      for (const mark of [s.text, s.key]) if (!ledger.has(mark)) ledger.add(mark);
+      for (const mark of [s.text, s.key])
+        if (!ledger.has(mark)) ledger.add(mark);
       this.seen = new Set([...this.seen, ...s.seen]);
     }
   }
@@ -191,7 +206,8 @@ export class Conversation {
   private speak(parts: string[], options: Option[]) {
     let said = parts.filter(Boolean);
     // Straight to it, if there is a good deal to say.
-    while (said.length > 1 && said.join(" ").length > longest) said = said.slice(1);
+    while (said.length > 1 && said.join(" ").length > longest)
+      said = said.slice(1);
     const line = tidy(said.join(" "));
     this.script.push(line);
     this.options = options;
@@ -216,15 +232,24 @@ export class Conversation {
             : turned(m.thing)
           : undefined,
     });
-    const w = this.weave(this.seed(), {}, {
-      ...(m.thing ? { matter: m.theirs ? m.thing : turned(m.thing) } : {}),
-    });
+    const w = this.weave(
+      this.seed(),
+      {},
+      m.thing ? { matter: m.theirs ? m.thing : turned(m.thing) } : {},
+    );
     // A greeting is the one thing that may be used twice: there are only so
     // many ways to say hello, and what follows it is always new.
     const hello =
       this.fresh(g, w, this.seen, false, 130) ??
       (() => {
-        const t = pick(greetings(this.me, this.scene, { times: m.times, since, mood: m.mood }), this.rand),
+        const t = pick(
+            greetings(this.me, this.scene, {
+              times: m.times,
+              since,
+              mood: m.mood,
+            }),
+            this.rand,
+          ),
           l = w.line(t, this.rand, this.seen);
         return { ...l, key: templateKey(t) };
       })();
@@ -245,7 +270,7 @@ export class Conversation {
       const when = t.when ? Number(t.when(scene, me)) : 1;
       if (!when) continue;
       const at = book.seen[t.id];
-      const rest = at === undefined ? 1 : Math.min(0.5, (book.n - at) / 400);
+      const rest = at === undefined ? 1 : Math.min(0.2, (book.n - at) / 1500);
       if (at !== undefined && book.n - at < 8) continue;
       // Drawn in an order that favours the heavier (Efraimidis, Spirakis).
       out.push({ t, w: Math.pow(this.rand(), 1 / (when * rest)) });
@@ -257,9 +282,16 @@ export class Conversation {
   private ready(about?: About[], most = longest) {
     const list = this.subjects(about);
     const { book } = this,
-      unsaid = (t: Topic) => listed(t.open).some((o) => !book.used(templateKey(o)));
-    for (const unused of [true, false])
-      for (const t of unused ? list.filter(unsaid) : list) {
+      unsaid = (t: Topic) =>
+        listed(t.open).some((o) => !book.used(templateKey(o)));
+    // What has never come up, then a new way into what has, then the rest.
+    for (const pass of [0, 1, 2])
+      for (const t of pass === 0
+        ? list.filter((t) => book.seen[t.id] === undefined)
+        : pass === 1
+          ? list.filter(unsaid)
+          : list) {
+        const unused = pass < 2;
         // One there was nothing left to say about is let lie for a while.
         if ((book.spent.get(t.id) ?? 0) > book.n) continue;
         for (let i = 0; i < (unused ? 2 : 6); i++) {
@@ -274,7 +306,11 @@ export class Conversation {
       }
     return;
   }
-  private startTopic(lead: (Said | undefined)[], about?: About[], most = longest) {
+  private startTopic(
+    lead: (Said | undefined)[],
+    about?: About[],
+    most = longest,
+  ) {
     const room = lead.reduce((n, s) => n - (s ? s.text.length + 1 : 0), most);
     const got = this.ready(about, Math.max(room, 90));
     if (!got) return false;
@@ -302,10 +338,18 @@ export class Conversation {
         text: lower(w, t.gist, open.seen),
         n: this.book.n,
       });
-    this.speak([...lead.map((s) => s?.text ?? ""), open.text], this.around(replies));
+    this.speak(
+      [...lead.map((s) => s?.text ?? ""), open.text],
+      this.around(replies),
+    );
   }
   // What can be said to that, each with its answer ready.
-  private replies(list: readonly Reply[], w: Weave, t: Topic, seen: Mentioned): Option[] {
+  private replies(
+    list: readonly Reply[],
+    w: Weave,
+    t: Topic,
+    seen: Mentioned,
+  ): Option[] {
     const out: Option[] = [];
     for (const r of list) {
       const answer = this.fresh(r.answer, w, seen);
@@ -316,7 +360,10 @@ export class Conversation {
         act: () => {
           this.feel(r.mood);
           if (r.tell)
-            this.book.known.told[r.tell[0]] = { value: r.tell[1], to: this.me.key };
+            this.book.known.told[r.tell[0]] = {
+              value: r.tell[1],
+              to: this.me.key,
+            };
           this.commit(answer);
           const next = r.then ? this.replies(r.then, w, t, this.seen) : [];
           this.answered(answer, next);
@@ -358,10 +405,17 @@ export class Conversation {
     // Sometimes they are the one who goes on to the next thing.
     if (!aside && answer.text.length < 130 && this.rand() < 0.3) {
       const bridge = pick(bridges, this.rand),
-        got = this.ready(undefined, longest - answer.text.length - bridge.length - 2);
+        got = this.ready(
+          undefined,
+          longest - answer.text.length - bridge.length - 2,
+        );
       if (got) {
         this.take(got, [
-          { text: answer.text + " " + bridge, seen: answer.seen, key: answer.key },
+          {
+            text: answer.text + " " + bridge,
+            seen: answer.seen,
+            key: answer.key,
+          },
         ]);
         return;
       }
@@ -382,16 +436,23 @@ export class Conversation {
     this.exchanges++;
     const own = replies.slice(0, 3);
     const more = this.menu(own.length >= 3 ? 1 : 2, this.exchanges > 1, false);
-    return [...own, ...more, this.leave()];
+    const all = [...own, ...more].filter(
+      (o, i, list) => list.findIndex((q) => q.say === o.say) === i,
+    );
+    return [...all, this.leave(all)];
   }
   private menu(most: number, turn: boolean, out = true): Option[] {
     const list = [...this.errandsHere(), ...this.about()];
     if (turn) {
       const { me } = this,
+        // Things there is something new to hear about before the rest.
         kinds = shuffle(
           abouts.filter((a) => !this.asked.has(a)),
           this.rand,
-        );
+        )
+          .map((a) => ({ a, stale: this.stale(a) }))
+          .sort((a, b) => +a.stale - +b.stale)
+          .map((k) => k.a);
       for (const a of kinds) {
         if (list.length >= most) break;
         const guard = isGuard(me.kind),
@@ -405,10 +466,17 @@ export class Conversation {
                 ? undefined
                 : asks[a];
         if (!say) continue;
-        const got = this.ready([a, ...(a === "news" ? (["deed"] as const) : [])]);
+        const got = this.ready([
+          a,
+          ...(a === "news" ? (["deed"] as const) : []),
+        ]);
         if (!got) continue;
         list.push({
-          say: this.weave(this.seed()).line(pick(say, this.rand), this.rand, this.seen).text,
+          say: this.weave(this.seed()).line(
+            pick(say, this.rand),
+            this.rand,
+            this.seen,
+          ).text,
           act: () => {
             this.asked.add(a);
             this.take(got, []);
@@ -417,7 +485,17 @@ export class Conversation {
       }
     }
     const some = list.slice(0, most);
-    return out ? [...some, this.leave()] : some;
+    return out ? [...some, this.leave(some)] : some;
+  }
+  // Whether everything they could say of something has come up before.
+  private stale(about: About) {
+    const { scene, me, book } = this;
+    return !topics.some(
+      (t) =>
+        t.about === about &&
+        book.seen[t.id] === undefined &&
+        (!t.when || t.when(scene, me)),
+    );
   }
   // Things the player might ask or tell anybody: their name, what they
   // spoke of last time, where somebody is, what is being said of them.
@@ -435,7 +513,11 @@ export class Conversation {
       const answer = this.anyFresh(answers, extra);
       if (!answer) return;
       out.push({
-        say: this.weave(this.seed(), {}, extra).line(pick(say, this.rand), this.rand, new Set()).text,
+        say: this.weave(this.seed(), {}, extra).line(
+          pick(say, this.rand),
+          this.rand,
+          new Set(),
+        ).text,
         act: () => {
           this.asked.add(id);
           then?.();
@@ -456,12 +538,13 @@ export class Conversation {
           rumours.splice(rumours.indexOf(rumour), 1);
         },
       );
-    const sought = book.known.messages.find((m) =>
+    const sought = book.known.messages.find(
+      (m) =>
         !m.told &&
         m.to.key !== me.key &&
         scene.folk.some((p) => p.key === m.to.key),
     );
-    if (sought && sought.from.key !== me.key && this.rand() < 0.7) {
+    if (sought && sought.from.key !== me.key && this.rand() < 0.4) {
       const at = scene.whereabouts?.(sought.to.key),
         x = refBack(sought.to);
       add("where", whereAsks, at ? wheres : lost, { x, ...(at ? { at } : {}) });
@@ -474,9 +557,13 @@ export class Conversation {
       add("matter", recalls, cameOf, { matter: this.before.thing });
     return out;
   }
-  private leave(): Option {
+  private leave(others: Option[] = []): Option {
+    const said = others.map((o) => o.say);
     return {
-      say: pick(leaves, this.rand),
+      say: pick(
+        leaves.filter((l) => !said.includes(l)),
+        this.rand,
+      ),
       act: () => this.close(),
     };
   }
@@ -517,7 +604,13 @@ export class Conversation {
     // The same wherever it is told.
     return { ...this.scene, here: "" };
   }
-  private chapter(arc: Arc, seed: number, c: Chapter, stage: number, lead?: Said) {
+  private chapter(
+    arc: Arc,
+    seed: number,
+    c: Chapter,
+    stage: number,
+    lead?: Said,
+  ) {
     const w = this.weave(seed, arc.with, {}, this.arcScene());
     const open = this.fresh(c.open, w);
     if (!open) return false;
@@ -655,13 +748,15 @@ export class Conversation {
       const id = "word:" + m.seed;
       if (this.asked.has(id)) continue;
       const e = errandOf.get(m.id),
-        done = () => book.known.messages.splice(book.known.messages.indexOf(m), 1);
+        done = () =>
+          book.known.messages.splice(book.known.messages.indexOf(m), 1);
       if (!e) continue;
       if (!m.told && m.to.key === me.key) {
         const from = refBack(m.from),
           w = this.weave(m.seed, e.with, { from }),
           known = new Set([...this.seen, from.first + " " + from.last]);
-        const answer = this.fresh(e.react, w, known) ?? this.anyFresh(caught, { by: from });
+        const answer =
+          this.fresh(e.react, w, known) ?? this.anyFresh(caught, { by: from });
         if (!answer) continue;
         out.push({
           say: tidy(m.text + "."),
@@ -678,7 +773,11 @@ export class Conversation {
           answer = this.anyFresh(reported, { x });
         if (!answer) continue;
         out.push({
-          say: this.weave(m.seed, {}, { x }).line(pick(reports, this.rand), this.rand, new Set()).text,
+          say: this.weave(m.seed, {}, { x }).line(
+            pick(reports, this.rand),
+            this.rand,
+            new Set(),
+          ).text,
           act: () => {
             this.asked.add(id);
             done();
@@ -695,7 +794,10 @@ export class Conversation {
   // ---- What the player has told somebody else ----
   private startHeard(lead: Said) {
     const { book, me } = this;
-    for (const [what, t] of shuffle(Object.entries(book.known.told), this.rand)) {
+    for (const [what, t] of shuffle(
+      Object.entries(book.known.told),
+      this.rand,
+    )) {
       const h = heard[what];
       if (!h || t.to === me.key || this.had.has("heard-" + what)) continue;
       const w = this.weave(this.seed(), {}, { told: t.value }),

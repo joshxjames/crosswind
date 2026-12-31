@@ -6,7 +6,8 @@ export const law: Topic[] = [
   {
     id: "w-bully",
     about: "law",
-    when: (s, me) => s.town === "crosswind" && !isGuard(me.kind) && !s.road && 1,
+    when: (s, me) =>
+      s.town === "crosswind" && !isGuard(me.kind) && !s.road && 1,
     open: [
       "Keep your purse in your boot round {place}. Not for the thieves. For the watch. They had {sum} off {who} for walking crooked.",
       "The watch pushed {who} over yesterday, by {place}. For a toll. There's no toll there. There is now.",
@@ -34,20 +35,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "How's {who.first} now?",
-        [
-          "Sore, and cross, and making {food} for {many} people so {who.he} doesn't have to sit still.",
-          "{who.He} laughed. That's how I knew that it was bad.",
-        ],
-      ),
-      r(
-        "Some of them must be decent.",
-        [
-          "Some are. There's one who looks at the ground when the others are at it. I can't decide if that's better.",
-          "Oh, by themselves, off duty, holding a baby. It's the helmet. You put it on and it makes the decisions.",
-        ],
-      ),
+      r("How's {who.first} now?", [
+        "Sore, and cross, and making {food} for {many} people so {who.he} doesn't have to sit still.",
+        "{who.He} laughed. That's how I knew that it was bad.",
+      ]),
+      r("Some of them must be decent.", [
+        "Some are. There's one who looks at the ground when the others are at it. I can't decide if that's better.",
+        "Oh, by themselves, off duty, holding a baby. It's the helmet. You put it on and it makes the decisions.",
+      ]),
     ],
   },
   {
@@ -60,13 +55,10 @@ export const law: Topic[] = [
     ],
     thing: "the Wardens",
     replies: [
-      r(
-        "Do they ever smile?",
-        [
-          "Who'd know? There's the visor. {who} swears that one hummed.",
-          "My {kin.rel}'s one. {kin.He} smiled at my wedding. We've a drawing of it.",
-        ],
-      ),
+      r("Do they ever smile?", [
+        "Who'd know? There's the visor. {who} swears that one hummed.",
+        "My {kin.rel}'s one. {kin.He} smiled at my wedding. We've a drawing of it.",
+      ]),
       r(
         "Do you feel safe?",
         [
@@ -86,13 +78,10 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "What do they do with thieves?",
-        [
-          "Write to their mothers. It's worse than the cells. {who}'s came. From {othertown}. On foot.",
-          "They ask you to explain it. Slowly. In front of everyone, by the pump, with a chair for you and none for them.",
-        ],
-      ),
+      r("What do they do with thieves?", [
+        "Write to their mothers. It's worse than the cells. {who}'s came. From {othertown}. On foot.",
+        "They ask you to explain it. Slowly. In front of everyone, by the pump, with a chair for you and none for them.",
+      ]),
     ],
   },
   // ---- What the guards themselves say ----
@@ -187,20 +176,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "They went that way.",
-        [
-          "Did they? Then I'll go this way. No offence. It's nearly dinner time.",
-          "Which way? You didn't point. You're the {few}th person today who's said that without pointing.",
-        ],
-      ),
-      r(
-        "Could it be me?",
-        [
-          "It could. It could be me. I've looked at that drawing until it's started to look like {kin}.",
-          "Turn to the side. No. You've a chin. It says nothing about a chin.",
-        ],
-      ),
+      r("They went that way.", [
+        "Did they? Then I'll go this way. No offence. It's nearly dinner time.",
+        "Which way? You didn't point. You're the {few}th person today who's said that without pointing.",
+      ]),
+      r("Could it be me?", [
+        "It could. It could be me. I've looked at that drawing until it's started to look like {kin}.",
+        "Turn to the side. No. You've a chin. It says nothing about a chin.",
+      ]),
     ],
   },
   {
@@ -233,20 +216,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Is it dangerous?",
-        [
-          "There's a cat at {place}. We've an arrangement now. It was dangerous, before the arrangement.",
-          "It's the ones who say good evening too nicely. You said it about right.",
-        ],
-      ),
-      r(
-        "I should be getting on.",
-        [
-          "Mind how you go. Walk in the light, and hum. We don't stop people who hum. It's not a rule. It's just never the hummers.",
-          "They all should, at this hour. Nobody's ever told me where.",
-        ],
-      ),
+      r("Is it dangerous?", [
+        "There's a cat at {place}. We've an arrangement now. It was dangerous, before the arrangement.",
+        "It's the ones who say good evening too nicely. You said it about right.",
+      ]),
+      r("I should be getting on.", [
+        "Mind how you go. Walk in the light, and hum. We don't stop people who hum. It's not a rule. It's just never the hummers.",
+        "They all should, at this hour. Nobody's ever told me where.",
+      ]),
     ],
   },
   {
@@ -279,20 +256,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You could just do it badly.",
-        [
-          "I do. It's harder than it looks. You've got to do it badly in a way that takes up the whole shift.",
-          "That's what {who} did. They made {who.him} a sergeant.",
-        ],
-      ),
-      r(
-        "Rather you than me.",
-        [
-          "That's what my {kin.rel} said. {kin.He}'s got a boat.",
-          "It generally is me. I've noticed that.",
-        ],
-      ),
+      r("You could just do it badly.", [
+        "I do. It's harder than it looks. You've got to do it badly in a way that takes up the whole shift.",
+        "That's what {who} did. They made {who.him} a sergeant.",
+      ]),
+      r("Rather you than me.", [
+        "That's what my {kin.rel} said. {kin.He}'s got a boat.",
+        "It generally is me. I've noticed that.",
+      ]),
     ],
   },
   {
@@ -307,13 +278,10 @@ export const law: Topic[] = [
     ],
     thing: "your leave",
     replies: [
-      r(
-        "I was just going to pay.",
-        [
-          "Then you were going the wrong way. It happens. It happens {many} times a day.",
-          "Good. I'll watch you do it. It isn't that I don't trust you. No. It is that.",
-        ],
-      ),
+      r("I was just going to pay.", [
+        "Then you were going the wrong way. It happens. It happens {many} times a day.",
+        "Good. I'll watch you do it. It isn't that I don't trust you. No. It is that.",
+      ]),
       r(
         "What if I've no silver?",
         [
@@ -348,9 +316,9 @@ export const law: Topic[] = [
     when: (s, me) =>
       (me.kind === "warden" || me.kind === "lookout") && !!s.player.leave && 2,
     open: [
-      "Your leave's in order. {ok}",
-      "You're in the book. {ok}",
-      "Papers. No, I remember you. {ok}",
+      "Your leave's in order. {ok}.",
+      "You're in the book. {ok}.",
+      "Papers. No, I remember you. {ok}.",
     ],
     with: {
       ok: [
@@ -364,13 +332,10 @@ export const law: Topic[] = [
     },
     thing: "your papers",
     replies: [
-      r(
-        "Is it always this strict?",
-        [
-          "This is festival rules. You should see us on a {day}.",
-          "It's strict so that it can be short. In Crosswind they argue for an hour and hit somebody. Here it's a stamp.",
-        ],
-      ),
+      r("Is it always this strict?", [
+        "This is festival rules. You should see us on a {day}.",
+        "It's strict so that it can be short. In Crosswind they argue for an hour and hit somebody. Here it's a stamp.",
+      ]),
       r(
         "What's the oddest thing you've stopped?",
         [
@@ -390,13 +355,10 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Do you ever get a day off?",
-        [
-          "Every {few}th. I stand in the kitchen. {kin} asks me to stop looking at the door.",
-          "I had one in {season}. I walked round the outside.",
-        ],
-      ),
+      r("Do you ever get a day off?", [
+        "Every {few}th. I stand in the kitchen. {kin} asks me to stop looking at the door.",
+        "I had one in {season}. I walked round the outside.",
+      ]),
     ],
   },
   {
@@ -430,20 +392,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "I dropped something.",
-        [
-          "Up? You dropped something up?",
-          "They all did. I've got a list. a {thing}, a hat, 'my balance'. It's quite a good list.",
-        ],
-      ),
-      r(
-        "I'm just leaving.",
-        [
-          "Good. By the ridge, not the edge. That gutter's got one nail in it, and I've been meaning to report it.",
-          "Take your time. No, that's not what I'm supposed to say. Get down. There.",
-        ],
-      ),
+      r("I dropped something.", [
+        "Up? You dropped something up?",
+        "They all did. I've got a list. a {thing}, a hat, 'my balance'. It's quite a good list.",
+      ]),
+      r("I'm just leaving.", [
+        "Good. By the ridge, not the edge. That gutter's got one nail in it, and I've been meaning to report it.",
+        "Take your time. No, that's not what I'm supposed to say. Get down. There.",
+      ]),
     ],
   },
   {
@@ -476,20 +432,14 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "Have you ever shot anyone?",
-        [
-          "I've shot a {thing}. It was in a window, and it moved. We don't bring it up.",
-          "I've loosed {few} arrows in {many} months. Two of them at a wasp.",
-        ],
-      ),
-      r(
-        "Don't fall asleep.",
-        [
-          "I tie my belt to the chimney. {who2.first} doesn't mind.",
-          "I did once. I woke up with a pigeon on me. It'd been standing my watch. It did it better.",
-        ],
-      ),
+      r("Have you ever shot anyone?", [
+        "I've shot a {thing}. It was in a window, and it moved. We don't bring it up.",
+        "I've loosed {few} arrows in {many} months. Two of them at a wasp.",
+      ]),
+      r("Don't fall asleep.", [
+        "I tie my belt to the chimney. {who2.first} doesn't mind.",
+        "I did once. I woke up with a pigeon on me. It'd been standing my watch. It did it better.",
+      ]),
     ],
   },
   {
@@ -504,13 +454,10 @@ export const law: Topic[] = [
     ],
     thing: "the drawing in the guardroom",
     replies: [
-      r(
-        "I've one of those faces.",
-        [
-          "You have. And {few} of us have seen it going the other way, quite fast.",
-          "You'd be surprised how many people have 'one of those faces' and also my sergeant's keys.",
-        ],
-      ),
+      r("I've one of those faces.", [
+        "You have. And {few} of us have seen it going the other way, quite fast.",
+        "You'd be surprised how many people have 'one of those faces' and also my sergeant's keys.",
+      ]),
       r(
         "What does the drawing say?",
         [
@@ -530,13 +477,10 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "You're mistaken.",
-        [
-          "I often am. It's what's kept me so long at this rank.",
-          "Then you'll not mind if I remember you. For next time I'm mistaken.",
-        ],
-      ),
+      r("You're mistaken.", [
+        "I often am. It's what's kept me so long at this rank.",
+        "Then you'll not mind if I remember you. For next time I'm mistaken.",
+      ]),
     ],
   },
   {
@@ -550,13 +494,10 @@ export const law: Topic[] = [
     ],
     thing: "the alarm",
     replies: [
-      r(
-        "What happened?",
-        [
-          "Depends who you ask. {who} says thieves. {who2} says a bear. I've been in a crowd before, I'd say it was a hat.",
-          "Nobody knows. That's why they're running. If they knew, they'd walk.",
-        ],
-      ),
+      r("What happened?", [
+        "Depends who you ask. {who} says thieves. {who2} says a bear. I've been in a crowd before, I'd say it was a hat.",
+        "Nobody knows. That's why they're running. If they knew, they'd walk.",
+      ]),
       r(
         "I saw nothing.",
         [
@@ -566,13 +507,10 @@ export const law: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "I hope they catch them.",
-        [
-          "Do you? I always hope that it's a near thing. Close enough to be worth telling, and then a window.",
-          "They'll catch someone. They generally do. It's not generally the same one.",
-        ],
-      ),
+      r("I hope they catch them.", [
+        "Do you? I always hope that it's a near thing. Close enough to be worth telling, and then a window.",
+        "They'll catch someone. They generally do. It's not generally the same one.",
+      ]),
     ],
   },
   {
@@ -624,13 +562,10 @@ export const law: Topic[] = [
         undefined,
         { mood: 1 },
       ),
-      r(
-        "Guards don't retire.",
-        [
-          "They don't, do they? I've noticed that. {few} have gone in {many} years. We had a whip-round and bought the same clock.",
-          "No. We're like the lamps. One day you just notice somebody else has got the pole.",
-        ],
-      ),
+      r("Guards don't retire.", [
+        "They don't, do they? I've noticed that. {few} have gone in {many} years. We had a whip-round and bought the same clock.",
+        "No. We're like the lamps. One day you just notice somebody else has got the pole.",
+      ]),
     ],
   },
   {
@@ -654,13 +589,10 @@ export const law: Topic[] = [
     ],
     thing: "that case of yours",
     replies: [
-      r(
-        "What does the law say?",
-        [
-          "I looked. There's nothing between 'sheep' and 'sorcery'. So I've told everyone to go home, and I've written 'resolved'.",
-          "It says {sum}. It always says {sum}. I think whoever wrote it had a bill to pay.",
-        ],
-      ),
+      r("What does the law say?", [
+        "I looked. There's nothing between 'sheep' and 'sorcery'. So I've told everyone to go home, and I've written 'resolved'.",
+        "It says {sum}. It always says {sum}. I think whoever wrote it had a bill to pay.",
+      ]),
       r(
         "How will you settle it?",
         [
@@ -680,13 +612,10 @@ export const law: Topic[] = [
           ),
         ],
       ),
-      r(
-        "And real crime?",
-        [
-          "Oh, that. That's upstairs. That's people with desks.",
-          "I'd not know it if I saw it. It'd have better clothes than I've been told to look for.",
-        ],
-      ),
+      r("And real crime?", [
+        "Oh, that. That's upstairs. That's people with desks.",
+        "I'd not know it if I saw it. It'd have better clothes than I've been told to look for.",
+      ]),
     ],
   },
 ];
