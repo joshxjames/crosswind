@@ -168,6 +168,7 @@ import { createAnimals } from "./animalVisuals";
 import { wildLand } from "./wild";
 import { createMeadow } from "./meadowVisuals";
 import { createUndergrowth } from "./undergrowthVisuals";
+import { createWoodland } from "./woodlandVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
 import { createFarTowns } from "./farTowns";
@@ -751,6 +752,9 @@ export async function create(
   // Ferns, ivy, dead leaves and toadstools on the floor of the woods
   // (src/undergrowth.ts).
   const undergrowth = createUndergrowth(scene);
+  // Beams of light between the crowns, falling leaves, gnats and fireflies
+  // (src/woodland.ts).
+  const woodland = createWoodland(scene, country.sizeOf, undergrowth);
   // Rooks, starlings and pigeons about the fields, the parks and the trees
   // (src/birds.ts).
   const birds = createBirds(scene, () => birdCountry(country.perches));
@@ -871,6 +875,7 @@ export async function create(
     rocks.quality(q);
     meadow.quality(q);
     undergrowth.quality(q);
+    woodland.quality(q);
     birds.quality(q);
     animals.quality(q);
     riverView.quality(q);
@@ -1253,6 +1258,11 @@ export async function create(
         dusk = (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
       birds.update(seconds, p, about, { night: now.night, rain: wet, dusk });
       animals.update(seconds, p, about, { night: now.night, dusk });
+      woodland.update(
+        seconds,
+        { night: now.night, rain: wet, daylight: now.daylight },
+        p,
+      );
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
       anglerView.update(anglers, v, seconds, now.daylight);
