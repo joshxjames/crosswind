@@ -1,9 +1,11 @@
-import { Horses } from "./horses";
+import { Places, spawnOf } from "./place";
+import { crosswind, play as playing } from "./realm";
 import { riverLife } from "./riverLife";
 import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
 import { Survey, districtSpawn, landmarks } from "./district";
+import { leewardLandmarks } from "./leeward";
 import { fixture as nearFixture, surface } from "./traversal";
 import { installProps, resetProps, stepProps } from "./props";
 import { Weather } from "./weather";
@@ -485,7 +487,11 @@ async function launch() {
     frames = 0,
     last = previous,
     fps = 0;
+  // The towns and the road between them, while the city is being played.
+  let places: Places | undefined;
   function reset() {
+    places?.home();
+    places = undefined;
     magic.clear();
     combat.build.clear();
     view.sync?.(combat.build);
@@ -518,9 +524,9 @@ async function launch() {
       Object.assign(p, districtSpawn);
       pitch = 0.16;
       arm(15, 0);
-      // The busy city: crowds, the watch and roof sentries (src/crowd.ts).
-      combat.patrol = new Patrol(combat, true).populate(districtSpawn);
-      combat.horses = new Horses(combat).populate(districtSpawn);
+      // The busy city: crowds, the watch and roof sentries (src/crowd.ts),
+      // and the road to the next one (src/place.ts).
+      places = new Places(combat).begin();
     }
     if (stealthStart) {
       p.x = trainingStart.x;
@@ -654,14 +660,11 @@ async function launch() {
     else if (mode !== "range") combat.pack.settle();
     combat.horses?.release(p);
     combat.horses = undefined;
+    places?.home();
+    places = undefined;
     combat.patrol =
-      mode === "stealth"
-        ? new Patrol(combat, false, true)
-        : mode === "city"
-          ? new Patrol(combat, true).populate(districtSpawn)
-          : undefined;
-    if (mode === "city")
-      combat.horses = new Horses(combat).populate(districtSpawn);
+      mode === "stealth" ? new Patrol(combat, false, true) : undefined;
+    if (mode === "city") places = new Places(combat).begin();
     survey = new Survey();
   }
   function remember(done = !!vault.save.tutorial?.done) {
@@ -1607,6 +1610,7 @@ async function launch() {
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;
       ticks++;
+      places?.step(p);
       if (pushing && p.grounded && !p.tr.action && !p.tr.grip) p.state = "Push";
       // Weather turns only where there are enemies to notice it.
       const hour = day.step(),
@@ -1673,9 +1677,17 @@ async function launch() {
       if (!p.health || before !== p.respawns) {
         const run = tracker?.status === "active" ? vault.save.run : undefined;
         // The controller respawns a fatal fall itself, so say why it happened.
-        const fell = airborne && before !== p.respawns;
+        const fell = airborne && before !== p.respawns,
+          where = playing.town;
         if (run) resume(run);
-        else reset();
+        else {
+          reset();
+          // Whoever falls in the other city comes round outside its gate.
+          if (places && where !== crosswind) {
+            Object.assign(p, spawnOf(where));
+            places.go(where);
+          }
+        }
         p.respawns = before + 1;
         combat.notify(
           (fell ? "Fell too far - " : "") +
@@ -1690,7 +1702,7 @@ async function launch() {
         audio.play({ name: "objective" });
       }
       if (cityStart)
-        for (const l of landmarks) {
+        for (const l of [...landmarks, ...leewardLandmarks]) {
           if (Math.hypot(l.x - p.x, l.z - p.z) > 6) continue;
           const gain = discover(profile(), l.name);
           if (gain) announce(credit(gain, "Discovered " + l.name));

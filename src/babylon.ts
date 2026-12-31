@@ -1,6 +1,7 @@
 import { createHood } from "./hoodVisual";
 import { figureCloth } from "./clothVisuals";
 import { createHorses, rideAlong, sitting } from "./horseVisuals";
+import { createCarts } from "./cartVisuals";
 import { bodyPitch } from "./camera";
 import {
   Mesh,
@@ -648,7 +649,8 @@ export async function create(
   const twoHands = new TwoHands();
   atmosphere.cast(hero.mesh);
   if (hood) atmosphere.cast(hood.mesh);
-  const renderHorses = createHorses(scene, (m) => atmosphere.cast(m));
+  const renderHorses = createHorses(scene, (m) => atmosphere.cast(m)),
+    renderCarts = createCarts(scene, paint, (m) => atmosphere.cast(m));
   water.wade(hero.mesh);
   // The sheaths fitted to the hero's own body, and the sword's baldric laid
   // on it (src/holster.ts, src/baldric.ts).
@@ -1172,6 +1174,7 @@ export async function create(
       const m = mount.weight * mount.weight * (3 - 2 * mount.weight);
       // Horses first, for the saddle the figure sits in.
       renderHorses(combat.horses, v, seconds);
+      renderCarts(combat.horses, v);
       const horse = combat.horses?.mine,
         saddle = horse && sitting(horse, combat.horses!.lift),
         tilt = saddle ? saddle.tilt : mount.tilt * m;

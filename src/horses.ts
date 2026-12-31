@@ -7,8 +7,8 @@ import { clearAt } from "./controller";
 import { solids } from "./world";
 import { waterAt } from "./waterBody";
 import { trunkAt } from "./nature";
-import { inRealm } from "./realm";
-import { terrainAt, terrainSlope } from "./terrain";
+import { inRealm, leeward, play, type Settlement } from "./realm";
+import { groundAt, terrainAt, terrainSlope } from "./terrain";
 
 // The city's horses: some tied up by their owners, some ridden about the
 // main roads. The player can take any of them, pulling a rider off if there
@@ -49,6 +49,24 @@ export const horseTuning = {
   amble: 1.9,
   hack: 3.6,
 };
+// Horses with a cart behind them: how much slower than on their own, and how
+// quickly they can be turned with it.
+export const cartTuning = { pace: 0.72, turn: 0.6 };
+// A light two wheeled cart (src/cartVisuals.ts). It is drawn by a point
+// behind the horse, `hitch` from its middle; the axle is `pole` behind that,
+// and follows it round. The bed is `long` and `wide`, the driver's bench
+// `ahead` of the axle and `bench` off the ground.
+export const cartShape = {
+  hitch: 1.05,
+  pole: 2.55,
+  long: 2.1,
+  wide: 1.5,
+  ahead: 0.72,
+  bench: 1.02,
+  wheel: 0.56,
+  // As far as the horse can turn against it, radians.
+  lock: 1.2,
+};
 // Ticks to get up, to get down, and that someone pulled off lies there.
 export const mountTicks = 56,
   dismountTicks = 44,
@@ -60,7 +78,54 @@ export const horseShape = { half: 0.78, radius: 0.36, flank: 0.78 };
 export const seat = 0.63;
 export const coats = ["bay", "chestnut", "black", "grey", "dun"] as const;
 export type Coat = (typeof coats)[number];
+export class Cart {
+  // Its axle, on the ground, and the way it points.
+  pos: Point;
+  yaw: number;
+  // The rise of its shafts, radians, and how far its wheels have rolled.
+  pitch = 0;
+  rolled = 0;
+  constructor(h: { pos: Point; yaw: number }) {
+    const back = cartShape.hitch + cartShape.pole;
+    this.yaw = h.yaw;
+    this.pos = {
+      x: h.pos.x - Math.sin(h.yaw) * back,
+      y: h.pos.y,
+      z: h.pos.z - Math.cos(h.yaw) * back,
+    };
+  }
+  // Where it would come to behind a horse standing there.
+  after(x: number, z: number, yaw: number) {
+    const S = cartShape,
+      hx = x - Math.sin(yaw) * S.hitch,
+      hz = z - Math.cos(yaw) * S.hitch,
+      off = wrap(Math.atan2(hx - this.pos.x, hz - this.pos.z) - yaw),
+      way = yaw + Math.max(-S.lock, Math.min(S.lock, off));
+    return {
+      x: hx - Math.sin(way) * S.pole,
+      z: hz - Math.cos(way) * S.pole,
+      yaw: wrap(way),
+    };
+  }
+  // The middle of the driver's bench.
+  get seat() {
+    return {
+      x: this.pos.x + Math.sin(this.yaw) * cartShape.ahead,
+      z: this.pos.z + Math.cos(this.yaw) * cartShape.ahead,
+    };
+  }
+}
 export class Horse {
+  // The town it lives in, or none for the horses of the road, which wait by
+  // the gates of both (src/place.ts), and the cart it draws, if any.
+  town?: Settlement;
+  cart?: Cart;
+  // Out on the road between the towns with its rider (src/travellers.ts).
+  trek = false;
+  // Where it is kept, for one anybody may take, and ticks left standing
+  // away from there with nobody about.
+  post?: { x: number; z: number; yaw: number };
+  loose = 0;
   // Ground speed, below zero backing up, and the climb of a leap.
   speed = 0;
   vy = 0;
@@ -130,25 +195,51 @@ function about(h: Horse, p: { x: number; z: number }) {
     c = Math.cos(h.yaw);
   return { ahead: dx * s + dz * c, right: dx * c - dz * s };
 }
+// How far a point is from the bed of its cart.
+function cartGap(h: Horse, p: { x: number; z: number }) {
+  const c = h.cart;
+  if (!c) return Infinity;
+  const dx = p.x - c.pos.x,
+    dz = p.z - c.pos.z,
+    s = Math.sin(c.yaw),
+    k = Math.cos(c.yaw);
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * s + dz * k) - cartShape.long / 2),
+    Math.max(0, Math.abs(dx * k - dz * s) - cartShape.wide / 2),
+  );
+}
+// Where whoever has the reins sits, and which way they face.
+export const saddleOf = (h: Horse) =>
+  h.cart
+    ? { ...h.cart.seat, y: h.cart.pos.y, yaw: h.cart.yaw, flank: 1.3 }
+    : { ...h.pos, yaw: h.yaw, flank: horseShape.flank };
 // How far a point is from its body's middle line.
 function gap(h: Horse, p: { x: number; z: number }) {
   const q = about(h, p);
   return Math.hypot(Math.max(0, Math.abs(q.ahead) - horseShape.half), q.right);
 }
 // The three circles its body covers, along it from the middle.
-const circles = [0.86, 0, -0.82];
+const body = [0.86, 0, -0.82];
+// And the two a cart's bed does, about its axle.
+const wheels = [0.55, -0.55];
 // The ground under a horse, no higher than it can step, or nothing when a
 // wall, a beam too low for the rider or a pool is in the way.
-export function footing(x: number, z: number, yaw: number, y: number) {
+export function footing(
+  x: number,
+  z: number,
+  yaw: number,
+  y: number,
+  circles = body,
+  r = 0.4,
+) {
   const s = Math.sin(yaw),
-    c = Math.cos(yaw),
-    r = 0.4;
+    c = Math.cos(yaw);
   // Out in the open country it keeps to ground it can climb, clear of
   // trees and inside the edge of the world (src/terrain.ts).
   let floor = -Infinity;
   if (!inRealm(x, z, 2)) return;
   // What is under each part of it.
-  const under = [-Infinity, -Infinity, -Infinity];
+  const under = circles.map(() => -Infinity);
   for (const [i, k] of circles.entries()) {
     const cx = x + s * k,
       cz = z + c * k,
@@ -158,7 +249,7 @@ export function footing(x: number, z: number, yaw: number, y: number) {
     if (h > y + horseTuning.step + Math.abs(k) * horseTuning.climb) return;
     const t = trunkAt(cx, cz, r);
     if (t && y < t.y + 5) return;
-    if (k) continue;
+    if (i !== 1) continue;
     const slope = terrainSlope(cx, cz);
     if (Math.hypot(slope.x, slope.z) > horseTuning.climb) return;
     floor = h;
@@ -237,6 +328,30 @@ const rounds: [number, number][][] = [
     [-119, 0],
   ],
 ];
+// Leeward's (src/leeward.ts), from the middle of the town: the Wardens' beat
+// round the edge of it, two of them on it, and its two main streets.
+const leewardRounds: [number, number][][] = [
+  [
+    [-94.2, -94.4],
+    [94.2, -94.4],
+    [94.2, 94.2],
+    [-94.2, 94.2],
+  ],
+  [
+    [94.2, 94.2],
+    [-94.2, 94.2],
+    [-94.2, -94.4],
+    [94.2, -94.4],
+  ],
+  [
+    [1.6, -78],
+    [1.6, -24],
+  ],
+  [
+    [26, 1.6],
+    [90, 1.6],
+  ],
+];
 export class Horses {
   list: Horse[] = [];
   // The one the player is on or getting onto or off.
@@ -261,7 +376,10 @@ export class Horses {
   }
   populate(from: Point) {
     const patrol = this.combat.patrol!,
-      crowd = patrol.crowd!;
+      crowd = patrol.crowd!,
+      town = play.town,
+      away = town === leeward,
+      first = this.list.length;
     // Tied up along the walls, spread over the city, with one near where
     // the player sets out.
     const places: { x: number; z: number; yaw: number }[] = [],
@@ -272,7 +390,7 @@ export class Horses {
     for (let i = 0; i < spots.length;) {
       const s = spots[i];
       i += places.length ? stride : 1;
-      if (places.length >= horseTuning.tied) break;
+      if (places.length >= (away ? 4 : horseTuning.tied)) break;
       if (flat(s, from) < 7 || places.some((q) => flat(q, s) < 32)) continue;
       // Along the wall it stands by, not across the street.
       const yaw = [s.face + Math.PI / 2, s.face - Math.PI / 2].find((y) => {
@@ -292,10 +410,10 @@ export class Horses {
     }
     for (const [i, q] of places.entries()) {
       const h = new Horse(
-          i,
+          first + i,
           { x: q.x, y: 0, z: q.z },
           q.yaw,
-          coats[i % coats.length],
+          coats[(i + (away ? 2 : 0)) % coats.length],
         ),
         // The owner stands by its head on whichever side is open.
         side = [1, -1].map((k) => ({
@@ -316,10 +434,11 @@ export class Horses {
       owner.look = 7919 * (i + 3);
       owner.yaw = Math.atan2(q.x - at.x, q.z - at.z) + (i % 3) * 2;
       h.owner = owner;
+      h.town = town;
       this.list.push(h);
     }
-    for (const [i, line] of rounds.entries()) {
-      const pts = line.map(([x, z]) => ({ x, y: 0, z })),
+    for (const [i, line] of (away ? leewardRounds : rounds).entries()) {
+      const pts = line.map(([x, z]) => ({ x: x + town.x, y: 0, z: z + town.z })),
         open =
           pts.length === 2
             ? passable(pts[0], pts[1])
@@ -333,13 +452,14 @@ export class Horses {
           Math.atan2(b.x - a.x, b.z - a.z),
           coats[(i * 2 + 1) % coats.length],
         ),
-        rider = patrol.recruit("Civilian", [a, b]);
+        rider = patrol.recruit(away && i < 2 ? "Watchman" : "Civilian", [a, b]);
       rider.look = 104729 * (i + 2);
       h.round = pts;
       h.next = 1;
       h.pace = i % 2 ? horseTuning.hack : horseTuning.amble;
       h.tied = false;
       h.owner = h.rider = rider;
+      h.town = town;
       rider.mount = h;
       this.carry(h);
       this.list.push(h);
@@ -350,6 +470,11 @@ export class Horses {
   blocking(o: Point, next: Point) {
     const near = horseShape.radius + 0.34;
     for (const h of this.list) {
+      if (h.cart) {
+        const d = cartGap(h, next);
+        if (d < 0.32 && d < cartGap(h, o) && Math.abs(h.pos.y - next.y) < 1.5)
+          return true;
+      }
       if (Math.abs(h.pos.x - next.x) > 2 || Math.abs(h.pos.z - next.z) > 2)
         continue;
       if (Math.abs(h.pos.y - next.y) > 1.2) continue;
@@ -378,10 +503,13 @@ export class Horses {
     let best: Horse | undefined,
       near = horseTuning.reach;
     for (const h of this.list) {
-      if (Math.abs(h.pos.y - p.y) > 0.6 || h.speed > 5) continue;
-      const d = gap(h, p),
-        dx = h.pos.x - p.x,
-        dz = h.pos.z - p.z,
+      if (Math.abs(h.pos.y - p.y) > 1 || h.speed > 5) continue;
+      // By its flank, or by the side of its cart.
+      const cart = cartGap(h, p) < gap(h, p),
+        d = cart ? cartGap(h, p) : gap(h, p),
+        to = cart ? h.cart!.pos : h.pos,
+        dx = to.x - p.x,
+        dz = to.z - p.z,
         l = Math.hypot(dx, dz) || 1;
       if (d >= near || dx * Math.sin(yaw) + dz * Math.cos(yaw) < 0.1 * l)
         continue;
@@ -392,19 +520,29 @@ export class Horses {
   }
   prompt(p: Player, yaw: number) {
     if (this.mounted)
-      return "G  Dismount   /   Space  Jump   /   Hold Shift to gallop";
+      return this.mine!.cart
+        ? "G  Get down   /   Hold Shift to hurry the horse"
+        : "G  Dismount   /   Space  Jump   /   Hold Shift to gallop";
     const h = this.opening(p, yaw);
     if (!h) return "";
-    if (h.rider) return "G  Pull the rider off and take the horse";
-    return h.stolen || !h.owner?.target.hp
-      ? "G  Mount the horse"
-      : "G  Steal the horse";
+    if (h.rider)
+      return h.cart
+        ? "G  Pull the driver off and take the cart"
+        : "G  Pull the rider off and take the horse";
+    const free = h.stolen || !h.owner?.target.hp;
+    if (h.cart)
+      return free ? "G  Climb up and drive the cart" : "G  Steal the cart";
+    return free ? "G  Mount the horse" : "G  Steal the horse";
   }
   private take(p: Player, h: Horse) {
     const c = this.combat,
       patrol = c.patrol!,
+      at = saddleOf(h),
       // Up on the side the player is on.
-      side = about(h, p).right > 0 ? 1 : -1;
+      side =
+        (p.x - at.x) * Math.cos(at.yaw) - (p.z - at.z) * Math.sin(at.yaw) > 0
+          ? 1
+          : -1;
     this.mine = h;
     this.act = {
       kind: "mount",
@@ -415,7 +553,8 @@ export class Horses {
     this.leaving = false;
     this.stuck = 0;
     h.ridden = true;
-    h.tied = false;
+    h.tied = h.trek = false;
+    h.loose = 0;
     p.tr.action = "Ride";
     const rider = h.rider,
       owner = h.owner;
@@ -443,11 +582,13 @@ export class Horses {
     if (!a) return;
     h.rider = a.mount = undefined;
     h.round = [];
-    const spot = [side, -side]
+    h.trek = false;
+    const at = saddleOf(h),
+      spot = [side, -side]
       .map((k) => ({
-        x: h.pos.x + Math.cos(h.yaw) * k * 1.05,
-        y: h.pos.y,
-        z: h.pos.z - Math.sin(h.yaw) * k * 1.05,
+        x: at.x + Math.cos(at.yaw) * k * (at.flank + 0.27),
+        y: at.y,
+        z: at.z - Math.sin(at.yaw) * k * (at.flank + 0.27),
       }))
       .find((q) => clearAt({ ...q, y: q.y + 0.02 }));
     a.pos = spot ?? { ...h.pos };
@@ -466,24 +607,64 @@ export class Horses {
     a.waypoint = 0;
     Object.assign(a.target.body, { ...a.pos, y: a.pos.y + 0.91 });
   }
+  // A rider gets down of their own accord, to see to something on foot.
+  alight(a: Agent) {
+    const h = a.mount;
+    if (h) this.unseat(h, 1);
+  }
   // Puts its rider in the saddle for everything that looks at them.
-  private carry(h: Horse) {
-    const a = h.rider!;
-    a.pos = { ...h.pos };
-    a.yaw = h.yaw;
+  carry(h: Horse) {
+    const a = h.rider!,
+      at = saddleOf(h);
+    a.pos = { x: at.x, y: at.y, z: at.z };
+    a.yaw = at.yaw;
     a.travelled = h.travelled;
     Object.assign(a.target.body, {
-      x: h.pos.x,
-      y: h.pos.y + 0.91 + seat,
-      z: h.pos.z,
+      x: at.x,
+      y: at.y + 0.91 + (h.cart ? 0.2 : seat),
+      z: at.z,
     });
   }
-  private free(p: Player, h: Horse, k: number) {
-    const q = {
-      x: h.pos.x + Math.cos(h.yaw) * k * horseShape.flank,
-      y: h.pos.y,
-      z: h.pos.z - Math.sin(h.yaw) * k * horseShape.flank,
+  // A horse with nobody on it for anyone to take, standing where it is kept.
+  post(x: number, z: number, yaw: number, coat: Coat, cart = false) {
+    const y = groundAt(x, z),
+      h = new Horse(200 + this.list.length, { x, y, z }, yaw, coat);
+    h.post = { x, z, yaw };
+    if (cart) {
+      h.cart = new Cart(h);
+      this.haul(h);
+    }
+    this.list.push(h);
+    return h;
+  }
+  // Brings its cart round behind it.
+  haul(h: Horse) {
+    const c = h.cart;
+    if (!c) return;
+    const next = c.after(h.pos.x, h.pos.z, h.yaw),
+      gone =
+        (next.x - c.pos.x) * Math.sin(next.yaw) +
+        (next.z - c.pos.z) * Math.cos(next.yaw),
+      // What its wheels stand on: a street or a quay, else the land.
+      y =
+        footing(next.x, next.z, next.yaw, c.pos.y + 0.1, wheels, 0.5) ??
+        groundAt(next.x, next.z);
+    c.rolled += gone;
+    c.yaw = next.yaw;
+    c.pos = {
+      x: next.x,
+      y: Number.isFinite(y) ? c.pos.y + (y - c.pos.y) * 0.5 : c.pos.y,
+      z: next.z,
     };
+    c.pitch = Math.atan2(c.pos.y - h.pos.y, cartShape.pole + cartShape.hitch);
+  }
+  private free(p: Player, h: Horse, k: number) {
+    const at = saddleOf(h),
+      q = {
+        x: at.x + Math.cos(at.yaw) * k * at.flank,
+        y: at.y,
+        z: at.z - Math.sin(at.yaw) * k * at.flank,
+      };
     return clearAt({ ...q, y: q.y + 0.02 }, p.height) ? q : undefined;
   }
   private down(p: Player) {
@@ -498,7 +679,7 @@ export class Horses {
       kind: "dismount",
       side,
       tick: 0,
-      from: { ...h.pos, facing: h.yaw },
+      from: { ...saddleOf(h), facing: saddleOf(h).yaw },
     };
   }
   // Lets go of the horse at once: a death, a reset or a checkpoint.
@@ -550,9 +731,10 @@ export class Horses {
     const up = a.kind === "mount",
       ticks = up ? mountTicks : dismountTicks,
       u = a.tick / ticks,
+      at = saddleOf(h),
       flank = {
-        x: h.pos.x + Math.cos(h.yaw) * a.side * horseShape.flank,
-        z: h.pos.z - Math.sin(h.yaw) * a.side * horseShape.flank,
+        x: at.x + Math.cos(at.yaw) * a.side * at.flank,
+        z: at.z - Math.sin(at.yaw) * a.side * at.flank,
       };
     h.speed = 0;
     // To its side, then across; or across and off.
@@ -564,10 +746,10 @@ export class Horses {
       z: a.from.z + (flank.z - a.from.z) * m,
     };
     if (!up) Object.assign(side, flank);
-    p.x = side.x + (h.pos.x - side.x) * across;
-    p.z = side.z + (h.pos.z - side.z) * across;
-    p.y = h.pos.y;
-    p.facing = up ? a.from.facing + wrap(h.yaw - a.from.facing) * m : h.yaw;
+    p.x = side.x + (at.x - side.x) * across;
+    p.z = side.z + (at.z - side.z) * across;
+    p.y = at.y;
+    p.facing = up ? a.from.facing + wrap(at.yaw - a.from.facing) * m : at.yaw;
     p.vx = p.vy = p.vz = 0;
     p.grounded = true;
     p.height = 1.81;
@@ -615,6 +797,7 @@ export class Horses {
       const round = Math.abs(off);
       if (round > 0.7) want = Math.min(want, round > 1.9 ? 0.9 : t.trot);
     }
+    if (h.cart) want *= cartTuning.pace;
     // Against something, it backs off from where it was asked to go.
     if (this.stuck > 14 && asked) want = -t.back;
     if (h.grounded) {
@@ -627,28 +810,36 @@ export class Horses {
     const quick = Math.min(1, Math.abs(h.speed) / t.gallop),
       most =
         ((t.turn + (t.turnFast - t.turn) * Math.sqrt(quick)) / 60) *
-        (h.grounded ? 1 : 0.3),
+        (h.grounded ? 1 : 0.3) *
+        (h.cart ? cartTuning.turn : 1),
       by = asked ? Math.max(-most, Math.min(most, off * 0.16)) : 0;
     h.turning += (by * 60 - h.turning) * 0.15;
-    if (h.speed > 10.5) p.stamina = Math.max(0, p.stamina - t.effort / 60);
+    if (h.speed > 10.5 * (h.cart ? cartTuning.pace : 1)) p.stamina = Math.max(0, p.stamina - t.effort / 60);
     else p.stamina = Math.min(100, p.stamina + t.rest / 60);
     if (!p.stamina) this.winded = true;
     else if (p.stamina > 25) this.winded = false;
-    if (jump && h.grounded && h.speed > t.leapFrom && !this.leaving) {
+    if (
+      jump &&
+      !h.cart &&
+      h.grounded &&
+      h.speed > t.leapFrom &&
+      !this.leaving
+    ) {
       h.vy = t.leap;
       h.grounded = false;
       this.combat.cue("jump", h.pos, 0.8);
     }
     this.go(h, by);
     this.trample(h);
+    const at = saddleOf(h);
     Object.assign(p, {
-      x: h.pos.x,
-      y: h.pos.y,
-      z: h.pos.z,
+      x: at.x,
+      y: at.y,
+      z: at.z,
       vx: Math.sin(h.yaw) * h.speed,
       vy: h.vy,
       vz: Math.cos(h.yaw) * h.speed,
-      facing: h.yaw,
+      facing: at.yaw,
       grounded: h.grounded,
       height: 1.81,
       state: "Ride",
@@ -674,6 +865,7 @@ export class Horses {
       if (!mx && !mz) continue;
       const f = footing(h.pos.x + mx, h.pos.z + mz, h.yaw, y);
       if (f === undefined || this.jostles(h, mx, mz)) continue;
+      if (h.cart && !this.follows(h, mx, mz)) continue;
       h.pos.x += mx;
       h.pos.z += mz;
       floor = f;
@@ -685,6 +877,7 @@ export class Horses {
       h.speed =
         Math.sign(before) * Math.min(Math.abs(before), moved * 60 + 0.3);
     h.travelled += moved;
+    if (h.cart) this.haul(h);
     if (h === this.mine) {
       if (h.speed < 0 && moved) this.stuck -= 0.35;
       else if (!moved && Math.abs(d) > 1e-6) this.stuck++;
@@ -707,15 +900,34 @@ export class Horses {
       this.combat.cue("land", h.pos);
     }
   }
+  // Whether its cart can come after it: its bed clear of walls and trees, or
+  // no further into them than it is.
+  private follows(h: Horse, mx: number, mz: number) {
+    const c = h.cart!,
+      n = c.after(h.pos.x + mx, h.pos.z + mz, h.yaw),
+      fits = (x: number, z: number, yaw: number) =>
+        footing(x, z, yaw, c.pos.y + 0.1, wheels, 0.62) !== undefined;
+    return fits(n.x, n.z, n.yaw) || !fits(c.pos.x, c.pos.z, c.yaw);
+  }
   // Whether a move would press a horse further into another.
   private jostles(h: Horse, mx: number, mz: number) {
     const from = { x: h.pos.x + mx, z: h.pos.z + mz };
     return this.list.some((o) => {
-      if (o === h || flat(o.pos, from) > 2.6) return false;
+      if (o === h) return false;
+      if (o.cart && Math.abs(o.pos.y - h.pos.y) < 1.5) {
+        const ahead = Math.sign(h.speed || 1) * 0.8,
+          nose = (q: { x: number; z: number }) => ({
+            x: q.x + Math.sin(h.yaw) * ahead,
+            z: q.z + Math.cos(h.yaw) * ahead,
+          }),
+          then = cartGap(o, nose(from));
+        if (then < 0.4 && then < cartGap(o, nose(h.pos))) return true;
+      }
+      if (flat(o.pos, from) > 2.6) return false;
       if (Math.abs(o.pos.y - h.pos.y) > 1.5) return false;
       let now = Infinity,
         then = Infinity;
-      for (const k of circles) {
+      for (const k of body) {
         const x = Math.sin(h.yaw) * k,
           z = Math.cos(h.yaw) * k;
         now = Math.min(now, gap(o, { x: h.pos.x + x, z: h.pos.z + z }));
@@ -777,9 +989,29 @@ export class Horses {
       }
     }
   }
+  // Left standing out of the way, it finds its own way back to its post
+  // while nobody is looking.
+  private stray(h: Horse, p: Player) {
+    const post = h.post!;
+    if (flat(h.pos, post) < 6) return;
+    if (flat(h.pos, p) < 130) {
+      h.loose = 0;
+      return;
+    }
+    if (++h.loose < 3600 || flat(post, p) < 130) return;
+    h.loose = 0;
+    h.pos = { x: post.x, y: groundAt(post.x, post.z), z: post.z };
+    h.yaw = post.yaw;
+    h.speed = 0;
+    if (h.cart) {
+      h.cart = new Cart(h);
+      this.haul(h);
+    }
+  }
   // A horse going about its own business.
   private live(h: Horse, p: Player) {
     const a = h.rider;
+    if (!a && h.post) this.stray(h, p);
     if (!a) {
       // Rider killed or gone, or left standing: it stays where it is.
       h.speed = Math.max(0, h.speed - 0.1);
@@ -798,6 +1030,8 @@ export class Horses {
       this.combat.cue("neigh", h.pos);
       return;
     }
+    // The road's own keep it moving (src/travellers.ts).
+    if (h.trek || !h.round.length) return;
     const goal = h.round[h.next],
       d = flat(h.pos, goal);
     if (d < 1.6) {
@@ -823,7 +1057,7 @@ export class Horses {
     h.travelled += h.speed / 60;
     this.carry(h);
   }
-  private ahead(h: Horse, p: Player) {
+  ahead(h: Horse, p: Player) {
     const near = (q: Point) => {
       if (Math.abs(q.x - h.pos.x) > 4 || Math.abs(q.z - h.pos.z) > 4)
         return false;
@@ -840,11 +1074,33 @@ export class Horses {
         return true;
     return false;
   }
+  // Nor through a cart: out by the nearest side of it.
+  private fend(p: Player, c: Cart) {
+    const dx = p.x - c.pos.x,
+      dz = p.z - c.pos.z;
+    if (Math.abs(dx) > 2.5 || Math.abs(dz) > 2.5) return;
+    if (p.y > c.pos.y + 1.3 || p.y < c.pos.y - 1.5) return;
+    const s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw),
+      ahead = dx * s + dz * k,
+      right = dx * k - dz * s,
+      long = cartShape.long / 2 + 0.32 - Math.abs(ahead),
+      wide = cartShape.wide / 2 + 0.32 - Math.abs(right);
+    if (long <= 0 || wide <= 0) return;
+    const a = long < wide ? Math.sign(ahead || 1) * long : 0,
+      r = long < wide ? 0 : Math.sign(right || 1) * wide,
+      x = p.x + a * s + r * k,
+      z = p.z + a * k - r * s;
+    if (!clearAt({ x, y: p.y + 0.01, z }, p.height)) return;
+    p.x = x;
+    p.z = z;
+  }
   // Someone on foot cannot walk through one.
   private shoulder(p: Player) {
     if (p.tr.grip || p.tr.ride) return;
     const r = horseShape.radius + 0.3;
     for (const h of this.list) {
+      if (h.cart) this.fend(p, h.cart);
       if (Math.abs(h.pos.x - p.x) > 2 || Math.abs(h.pos.z - p.z) > 2) continue;
       if (p.y > h.pos.y + 1.45 || p.y < h.pos.y - 1.5) continue;
       const q = about(h, p),

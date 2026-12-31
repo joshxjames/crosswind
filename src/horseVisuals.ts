@@ -19,9 +19,9 @@ import {
   strideOf,
   type HorsePose,
 } from "./horseFigure";
-import { seat, type Horse, type Horses } from "./horses";
+import { cartShape, seat, type Horse, type Horses } from "./horses";
 import { scatter } from "./scatter";
-import { ride } from "./riding";
+import { drive, ride } from "./riding";
 import { euler, type Pose, type Rig } from "./skeleton";
 
 // Horses are drawn within this many metres, and those further than `near`
@@ -185,9 +185,18 @@ export function createHorses(scene: Scene, cast: (m: AbstractMesh) => void) {
     }
   };
 }
+// On a cart they sit upright on the bench, their feet on the board below it:
+// how far their hips are above that.
+const perch = 0.47;
 // Where a rider's figure is put about the horse: up, ahead and tipped with
 // its back. `k` is how far into the saddle they are.
 export function sitting(h: Horse, k = 1) {
+  if (h.cart)
+    return {
+      y: k * (cartShape.bench - perch + 0.1),
+      ahead: 0,
+      tilt: h.cart.pitch * k,
+    };
   const s = saddles.get(h) ?? { rise: 0, pitch: 0 },
     tilt = s.pitch * k,
     pivot = horseRig[0].at[1],
@@ -202,6 +211,10 @@ export function sitting(h: Horse, k = 1) {
 // The rest of a rider: hands on the reins and feet in the stirrups
 // (src/riding.ts), once the horse has been posed.
 export function rideAlong(rig: Rig, pose: Pose, h: Horse, k = 1, hands = true) {
+  if (h.cart) {
+    drive(rig, pose, k, hands);
+    return;
+  }
   const s = saddles.get(h);
   if (s) ride(rig, pose, s.pose, sitting(h, k), k, hands);
 }

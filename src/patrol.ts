@@ -2,7 +2,9 @@ import type { Combat, Target } from "./combat";
 import { blowStrength, noteBlow } from "./ragdoll";
 import type { Player, Point } from "./controller";
 import { box, type Box } from "./world";
-import { eastRoof, Navigation, type Node } from "./navigation";
+import { eastRoof, Navigation, wildAt, type Node } from "./navigation";
+import { crosswind, play, type Settlement } from "./realm";
+import { terrainAt } from "./terrain";
 import {
   begin,
   climb,
@@ -57,6 +59,9 @@ const roles = {
   Elite: { colour: "#9357da", hp: 155, speed: 4, range: 2.2, damage: 24 },
   Watchman: { colour: "#b08a5a", hp: 100, speed: 3.4, range: 1.9, damage: 12 },
 };
+// Leeward's Wardens (src/wardens.ts) are drilled men in good steel: harder
+// to put down than any city's watch and quicker on their feet.
+const warden = { ...roles.Watchman, hp: 135, speed: 3.9, range: 2.1, damage: 17 };
 export class Agent {
   state: State = "Idle";
   age = 0;
@@ -167,8 +172,17 @@ export class Agent {
   // off it (src/horses.ts).
   mount?: import("./horses").Horse;
   thrown = 0;
+  // Somebody on the road between the towns, and how far along it they have
+  // come (src/travellers.ts): they walk it rather than the town's grid.
+  trek?: import("./travellers").Trek;
+  // One of Leeward's Wardens, not Crosswind's watch.
+  warden = false;
   get profile() {
-    return roles[this.role];
+    return this.warden && this.role === "Watchman" ? warden : roles[this.role];
+  }
+  // What the player reads them called.
+  get title() {
+    return this.warden ? "Warden" : this.role;
   }
   get group() {
     if (
@@ -235,8 +249,11 @@ import { keepers, shopFolk } from "./interiors";
 import { along, Takedowns } from "./takedown";
 import { SightGrid } from "./sightGrid";
 import { deckAt } from "./riverside";
+// Up on a bridge or out on a hillside is off the height of the streets, but
+// still walked to.
 const onBridge = (p: Point) =>
-  p.z < -126 && Math.abs((deckAt(p.x, p.z) ?? -9) - p.y) < 0.6;
+  (p.z < -126 && Math.abs((deckAt(p.x, p.z) ?? -9) - p.y) < 0.6) ||
+  Math.abs(terrainAt(p.x, p.z) - p.y) < 0.8;
 // Stealth training: where the player starts, in the foliage behind the first
 // guard, and the ticks the guards hold still when it opens.
 export const trainingStart = pt(0, -7.25);
@@ -296,6 +313,8 @@ const patience = (a: Agent) =>
 const firstGuardPause = 420,
   openingHold = 600;
 export class Patrol {
+  // The town it keeps.
+  readonly town: Settlement = play.town;
   agents = [
     new Agent("Guard", [pt(0, -9), pt(0, -15), pt(4, -15), pt(4, -9)]),
     new Agent("Civilian", [pt(-4, -13), pt(-9, -13), pt(-9, -18)]),
@@ -303,8 +322,8 @@ export class Patrol {
     new Agent("Archer", [pt(14, -8), pt(13, -16), pt(18, -10)]),
     new Agent("Elite", [pt(7, -11), pt(9, 5, 4), pt(10, 9, 4)]),
   ];
-  nav = new Navigation();
-  scaling = new Scaling(this.nav);
+  nav: Navigation;
+  scaling: Scaling;
   // Lines of sight through the city's solids, filed for speed.
   sight = new SightGrid();
   frame = 0;
@@ -345,7 +364,16 @@ export class Patrol {
     cityMode = false,
     training = false,
     watch = cityMode,
+    // The grid over the town, when it has been laid out already.
+    nav = new Navigation(),
   ) {
+    this.nav = nav;
+    this.scaling = new Scaling(nav);
+    // Another town's people are all its crowd's and its Wardens'.
+    if (this.town !== crosswind) {
+      this.agents = [];
+      return;
+    }
     if (cityMode)
       this.agents = this.agents.map(
         (a, i) =>
@@ -828,7 +856,7 @@ export class Patrol {
         )
           b.noise = copy(a.last);
       this.raiseAlarm();
-      this.combat.notify(a.role + " raises the alarm");
+      this.combat.notify(a.title + " raises the alarm");
       this.combat.cue("alarm", a.pos);
     }
     // Melee fighters cover the last stretch in a burst of speed.
@@ -980,7 +1008,7 @@ export class Patrol {
     this.combat.cue("td.alarm", a.pos, gain);
     if (dist(a.pos, p) <= watchTuning.earshot)
       this.combat.notify(
-        a.role + ": " + lines[Math.floor(this.rand() * lines.length)],
+        a.title + ": " + lines[Math.floor(this.rand() * lines.length)],
       );
   }
   // Townsfolk run from noise, blows and the player close by (further when a
@@ -1199,6 +1227,7 @@ export class Patrol {
   private provoke(p: Player, guards: Agent[]) {
     for (const b of guards) {
       if (b.victim) this.release(b);
+      if (b.mount) this.combat.horses?.alight(b);
       b.hostile = true;
       b.wary = b.alert = 1;
       b.last = copy(p);
@@ -1208,7 +1237,9 @@ export class Patrol {
     const [first] = guards;
     if (first) {
       this.bark(first, p, barks.hostile, 0.8);
-      this.combat.notify("The watch turns on you");
+      this.combat.notify(
+        first.warden ? "The Wardens turn on you" : "The watch turns on you",
+      );
       this.raiseAlarm();
       this.combat.cue("alarm", first.pos, 0.6);
     }
@@ -1313,7 +1344,7 @@ export class Patrol {
       }
       c.cue(blocked ? "block" : "hurt", p);
     }
-    c.notify(a.role + "  -" + damage + " HP");
+    c.notify(a.title + "  -" + damage + " HP");
   }
   // `ticks` steps at once, for agents far off that move less often.
   private walk(a: Agent, p: Player, ticks = 1) {
@@ -1661,6 +1692,10 @@ export class Patrol {
   recruit(role: Role, points: Point[]) {
     const a = new Agent(role, points);
     a.lod = true;
+    if (this.town !== crosswind && role !== "Civilian") {
+      a.warden = true;
+      a.target.hp = a.profile.hp;
+    }
     this.agents.push(a);
     this.combat.targets.push(a.target);
     if (role === "Watchman") this.watchmen.push(a);
@@ -1689,6 +1724,30 @@ export class Patrol {
     const a = this.agents.find((x) => x.target === t);
     if (a) a.staggered = Math.max(a.staggered, ticks);
   }
+  // Out of town the feet follow the lie of the land.
+  private settle(a: Agent) {
+    if (a.roof || a.perch || a.climb || a.traversing) return;
+    if (wildAt(a.pos.x, a.pos.z)) {
+      this.out.add(a);
+      a.pos.y = terrainAt(a.pos.x, a.pos.z);
+    } else if (this.out.delete(a)) a.pos.y = 0;
+    else return;
+    a.target.body.y = a.pos.y + 0.91;
+  }
+  private out = new Set<Agent>();
+  // Moves someone on the road along it. True when that is all there is to do
+  // for them this tick. Set by src/travellers.ts.
+  travel?: (a: Agent, p: Player) => boolean;
+  // Left behind for the other town: whoever was after the player gives up.
+  rest() {
+    this.alarm = 0;
+    for (const a of this.agents) {
+      a.alert = a.wary = 0;
+      a.visible = a.warned = false;
+      if (a.lawful) a.hostile = false;
+      if (a.target.hp && a.group !== "Routine" && !a.climb) a.enter("Return");
+    }
+  }
   // Set by the developer tools to hold every agent still.
   frozen = false;
   step(p: Player, yaw: number) {
@@ -1714,6 +1773,8 @@ export class Patrol {
       if (!a.target.hp || a.inside || this.takedowns.holds(a)) continue;
       // In the saddle its horse carries it (src/horses.ts).
       if (a.mount) continue;
+      // On the road between the towns (src/travellers.ts).
+      if (a.trek && this.travel?.(a, p)) continue;
       if (a.thrown) {
         a.thrown--;
         continue;
@@ -1753,6 +1814,7 @@ export class Patrol {
       if (!a.path.length) a.going = 0;
       if (a.tier < 2) this.walk(a, p);
       else if ((this.frame + i) % 3 === 0) this.walk(a, p, 3);
+      this.settle(a);
       a.turn(
         a.group === "Engaged"
           ? steerTuning.engaged

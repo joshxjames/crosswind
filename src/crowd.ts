@@ -1,8 +1,10 @@
 import type { Point } from "./controller";
 import type { Agent, Patrol } from "./patrol";
-import { solids, type Box } from "./world";
+import type { Box } from "./world";
 import { landmarks } from "./district";
-import { cellKey, type Navigation, type Node } from "./navigation";
+import { leewardLandmarks } from "./leeward";
+import { crosswind, outOf, play, type Settlement } from "./realm";
+import { cellKey, finish, type Navigation, type Node } from "./navigation";
 import { deckAt, farBank, onLand, quarter, quayWatch } from "./riverside";
 // Whether two places are on the same side of the river: across it the way
 // is over a bridge, which only the long routes know.
@@ -53,6 +55,11 @@ export const crowdTuning = {
 // The West Arcade is being made into shops (src/interiors.ts): nobody is
 // placed there, though people may walk through.
 const arcade = { x0: -100, x1: -30, z0: -28, z1: 28 };
+// The landmarks of the town being played in.
+const marks = () =>
+  play.town === crosswind ? landmarks : (leewardLandmarks as typeof landmarks);
+// How many live in a town the size of Leeward, against Crosswind's.
+export const leewardCrowd = { townsfolk: 120, pairs: 5, sentries: 8 };
 const inArcade = (x: number, z: number) =>
   x >= arcade.x0 && x <= arcade.x1 && z >= arcade.z0 && z <= arcade.z1;
 
@@ -126,7 +133,7 @@ function buckets(boxes: Box[]) {
     return out;
   };
 }
-let cached: { count: number; survey: Survey } | undefined;
+const cached = new Map<Settlement, { count: number; survey: Survey }>();
 const around8 = [
   [1, 0],
   [-1, 0],
@@ -140,23 +147,39 @@ const around8 = [
 // Where people can be in the city as it is built now: places on the
 // ground joined to `from`, and roofs a sentry can keep. Worked out once for
 // a layout.
-export function survey(nav: Navigation, from: Point): Survey {
-  if (cached?.count === solids.length) return cached.survey;
-  const fixed = solids.filter((b) => !b.built && !b.angle),
+export const survey = (nav: Navigation, from: Point) =>
+  finish(surveying(nav, from));
+// The same a little at a time (src/place.ts).
+export function* surveying(
+  nav: Navigation,
+  from: Point,
+): Generator<void, Survey> {
+  const town = play.town,
+    count = nav.boxes.length,
+    known = cached.get(town);
+  if (known?.count === count) return known.survey;
+  const fixed = nav.boxes.filter((b) => !b.built && !b.angle),
     near = buckets(fixed);
-  const reach = nav.reach(from);
+  const reach = yield* nav.reaching(from);
   const spots: Spot[] = [];
   const step = crowdTuning.lattice;
-  const sites = landmarks.filter((l) => l.kind !== "park");
+  const sites = marks().filter((l) => l.kind !== "park");
   // The town's lattice, and on the same lines the riverside quarter out
   // of the South Gate (src/riverside.ts), off the bridges' decks.
   const lattice: [number, number][] = [];
-  for (let x = -120; x <= 120; x += step)
-    for (let z = -120; z <= 120; z += step) lattice.push([x, z]);
-  for (let x = -120; x <= quarter.x1; x += step)
-    for (let z = -120 - step; z >= quarter.south; z -= step)
-      if (onLand(x, z, 0.8) && deckAt(x, z) === undefined) lattice.push([x, z]);
-  for (const [x, z] of lattice) {
+  // In whole steps from the middle of the world, as `route` looks for them.
+  const inner = town.half - 8,
+    first = (m: number) => Math.ceil((m - inner) / step) * step;
+  for (let x = first(town.x); x <= town.x + inner; x += step)
+    for (let z = first(town.z); z <= town.z + inner; z += step)
+      lattice.push([x, z]);
+  if (town === crosswind)
+    for (let x = -120; x <= quarter.x1; x += step)
+      for (let z = -120 - step; z >= quarter.south; z -= step)
+        if (onLand(x, z, 0.8) && deckAt(x, z) === undefined)
+          lattice.push([x, z]);
+  for (const [i, [x, z]] of lattice.entries()) {
+    if (i % 200 === 199) yield;
     if (!reach.has(cellKey(x, z)) || inArcade(x, z)) continue;
     let stall: { x: number; z: number; d: number } | undefined,
       wall: { x: number; z: number; d: number } | undefined;
@@ -195,11 +218,14 @@ export function survey(nav: Navigation, from: Point): Survey {
         face: plaza ? Math.atan2(plaza.x - x, plaza.z - z) : 0,
       });
   }
+  yield;
   const roofs = findRoofs(fixed, near, spots);
+  yield;
   const at = new Map<number, number>();
   spots.forEach((s, i) => at.set(cellKey(s.x, s.z), i));
   const links = new Int32Array(spots.length * 8).fill(-1);
-  spots.forEach((s, i) => {
+  for (const [i, s] of spots.entries()) {
+    if (i % 60 === 59) yield;
     let k = 0;
     for (const [dx, dz] of around8) {
       const j = at.get(cellKey(s.x + dx * step, s.z + dz * step));
@@ -213,9 +239,10 @@ export function survey(nav: Navigation, from: Point): Survey {
       if (nav.straight(pt(s.x, s.z), pt(spots[j].x, spots[j].z)))
         links[i * 8 + k++] = j;
     }
-  });
-  cached = { count: solids.length, survey: { spots, roofs, links, at } };
-  return cached.survey;
+  }
+  const done = { spots, roofs, links, at };
+  cached.set(town, { count, survey: done });
+  return done;
 }
 // Flat tops four to sixteen metres up, wide enough to walk round, with
 // nothing standing in the way of the walk and streets below to watch.
@@ -246,8 +273,7 @@ function findRoofs(
     const e = extent(b),
       y = top(b);
     if (y < 4 || y > 16 || e.w < 5 || e.d < 5 || e.w > 40 || e.d > 40) continue;
-    if ((Math.abs(b.x) > 120 || Math.abs(b.z) > 120) && !onLand(b.x, b.z, 4))
-      continue;
+    if (outOf(play.town, b.x, b.z) > -8 && !onLand(b.x, b.z, 4)) continue;
     if (inArcade(b.x, b.z)) continue;
     let walk: Roof | undefined;
     for (const inset of [0.8, 1.5]) {
@@ -368,7 +394,11 @@ export class Crowd {
       Pick<typeof crowdTuning, "townsfolk" | "pairs" | "sentries">
     > = {},
   ) {
-    const t = { ...crowdTuning, ...counts },
+    const t = {
+        ...crowdTuning,
+        ...(play.town === crosswind ? {} : leewardCrowd),
+        ...counts,
+      },
       patrol = this.patrol,
       found = survey(patrol.nav, from);
     this.spots = found.spots;
@@ -405,7 +435,7 @@ export class Crowd {
       if (r.rank >= out) this.hide(a, home, Infinity, "home");
     }
     // The watch in pairs, walking rounds through the quarters.
-    const anchors = landmarks.filter(
+    const anchors = marks().filter(
       (l) => l.kind !== "park" && !inArcade(l.x, l.z),
     );
     for (let i = 0; i < t.pairs; i++) {
@@ -424,7 +454,7 @@ export class Crowd {
       side.spite = 900 + i * 300;
     }
     // And a pair walking the north quay outside the South Gate.
-    if (t.pairs > 0) {
+    if (t.pairs > 0 && play.town === crosswind) {
       const route = quayWatch.map(([x, z]) => pt(x, z)),
         lead = patrol.recruit("Watchman", route),
         side = patrol.recruit(
@@ -438,7 +468,7 @@ export class Crowd {
       side.spite = 1200;
     }
     // Posts: two at each gate, one in each square.
-    for (const l of landmarks) {
+    for (const l of marks()) {
       if (l.kind === "park" || inArcade(l.x, l.z)) continue;
       const n = l.kind === "guard" ? 2 : l.kind === "plaza" ? 1 : 0;
       for (let k = 0; k < n; k++) {

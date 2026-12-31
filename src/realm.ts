@@ -32,6 +32,20 @@ export const leeward: Settlement = {
   half: 96,
 };
 export const settlements = [crosswind, leeward];
+// The town being played in: whose boxes are the game's `solids`, whose
+// people are about, and which the walkers' grid and the crowd are laid out
+// over. Set by src/place.ts as the player goes from one to the other.
+export const play = { town: crosswind };
+// Works something out for a town as if it were the one played in.
+export function within<T>(town: Settlement, work: () => T): T {
+  const was = play.town;
+  play.town = town;
+  try {
+    return work();
+  } finally {
+    play.town = was;
+  }
+}
 // Metres out from a town's edge, measured square to it. Zero or less is in it.
 export const outOf = (s: Settlement, x: number, z: number) =>
   Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.half;
@@ -125,6 +139,16 @@ export const spurDistance = (x: number, z: number) =>
       Math.hypot(Math.max(s.x0 - x, x - s.x1, 0), Math.abs(z - s.z)),
     ),
   );
+// Where horses and carts are kept by the gates (src/travellers.ts): level
+// ground that nothing grows on.
+export const yards = [
+  { x: -14, z: 148 },
+  { x: -153, z: 11 },
+  { x: 153, z: -10 },
+  { x: 139, z: 740 },
+];
+export const yardDistance = (x: number, z: number) =>
+  Math.min(...yards.map((y) => Math.hypot(x - y.x, z - y.z)));
 export type Way = { x: number; y: number; z: number };
 // Points along the road from one z to the other, `apart` metres of z, each
 // `side` metres to the right of someone walking that way.

@@ -3,6 +3,9 @@ import { solids, type Box } from "./world";
 import { shifting } from "./props";
 import type { Ascent } from "./scaling";
 import { deckAt, quarter, walkable, walkways } from "./riverside";
+import { riverDistance, river, trunkAt } from "./nature";
+import { inRealm, outOf, play, crosswind } from "./realm";
+import { steepest, terrainAt, terrainSlope } from "./terrain";
 
 // Boxes that move: the vault gate and the pushable crates. Their clearance
 // is tested live like built pieces, never cached.
@@ -13,28 +16,58 @@ const live = (b: Box) => b.built || moving.has(b);
 const still = (b: Box) => !live(b) && !walkways.has(b);
 
 // `climb` is a wall to climb once there (src/scaling.ts). `deck` marks a
-// cell on a bridge: off the ground, but walked like it.
+// cell on a bridge: off the ground, but walked like it. `wild` marks one in
+// the fields about the town, at the height of the land there.
 export type Node = Point & {
   link?: "Vault" | "Stairs";
   climb?: Ascent;
   deck?: boolean;
+  wild?: boolean;
 };
-// The ground the grid covers: the town inside its walls, and out of the
-// South Gate the riverside quarter, its quays and bridges, but not the
-// river between them.
+// How far out of town the grid goes: as far as the guards will chase.
+export const outskirts = 60;
+const inTown = (x: number, z: number) => outOf(play.town, x, z) <= 0;
+// Fields and tracks round the town that can be walked over: not the
+// riverside quarter, which has ground of its own, the river, a crag or a
+// tree.
+function fields(x: number, z: number) {
+  const e = outOf(play.town, x, z);
+  if (e <= 0 || e > outskirts || !inRealm(x, z, 2)) return false;
+  if (
+    play.town === crosswind &&
+    z < quarter.top + 3 &&
+    x > quarter.x0 - 4 &&
+    x < quarter.x1 + 4
+  )
+    return false;
+  if (riverDistance(x, z) < river.half + 4) return false;
+  const s = terrainSlope(x, z);
+  return Math.hypot(s.x, s.z) < steepest && !trunkAt(x, z, 0.4);
+}
+// Out in the open country, on neither a town's paving nor a quay or bridge.
+export const wildAt = (x: number, z: number) =>
+  terrainAt(x, z) > -Infinity && !walkable(x, z);
+// The ground the grid covers: the town being played in, the fields about
+// it, and out of Crosswind's South Gate the riverside quarter, its quays and
+// bridges, but not the river between them.
 export const inWorld = (x: number, z: number) =>
-  (Math.abs(x) <= 126 && Math.abs(z) <= 126) || walkable(x, z);
+  inTown(x, z) || walkable(x, z) || fields(x, z);
 // Up off the ground for good: on the yard's terrace or its stairs. A
 // bridge deck counts as ground.
 const raised = (n: Node) => !!n.y && !n.deck;
-// The grid's extent, for the arrays the long routes use.
-const grid = {
-  x0: -128,
-  z0: Math.floor(quarter.south) - 2,
-  w: Math.ceil(quarter.x1) + 3 + 128 + 1,
-  d: 128 - (Math.floor(quarter.south) - 2) + 1,
-};
-const key = (x: number, z: number) => x * 512 + z;
+// The grid's extent about a town, for the arrays the long routes use.
+function extent() {
+  const { x, z, half } = play.town,
+    out = half + outskirts + 2,
+    home = play.town === crosswind,
+    x0 = x - out,
+    z0 = home ? Math.floor(quarter.south) - 2 : z - out,
+    x1 = home ? Math.max(x + out, Math.ceil(quarter.x1) + 3) : x + out;
+  return { x0, z0, w: x1 - x0 + 1, d: z + out - z0 + 1 };
+}
+// A cell's place in the maps, counted from the middle of the town.
+const key = (x: number, z: number) =>
+  (x - play.town.x + 512) * 1024 + z - play.town.z + 512;
 // The terrace reached by the yard stairs.
 export const eastRoof = (x: number, z: number) =>
   x >= 7 && x <= 11 && z >= 3 && z <= 11;
@@ -43,6 +76,8 @@ function cell(x: number, z: number): Node {
     const deck = deckAt(x, z);
     if (deck !== undefined) return { x, z, y: deck, deck: true };
   }
+  if (!inTown(x, z) && !walkable(x, z))
+    return { x, z, y: terrainAt(x, z), deck: true, wild: true };
   const stairs = x === 9 && z >= -3 && z <= 2;
   return {
     x,
@@ -117,9 +152,21 @@ class Heap {
     return top;
   }
 }
+// Runs work that comes in pieces through to its end.
+export function finish<T>(work: Generator<void, T>): T {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
 // Cache static edge clearance. Runtime geometry is tested separately per route.
 export class Navigation {
-  private fixed = solids.filter(still);
+  // Laid over the town being played in, among `boxes`.
+  constructor(public boxes: readonly Box[] = solids) {
+    this.fixed = boxes.filter(still);
+  }
+  private fixed: Box[];
+  private grid = extent();
   private nearby = new Map<number, Box[]>();
   // The boxes that never move and were not built.
   get still(): readonly Box[] {
@@ -158,11 +205,11 @@ export class Navigation {
   private version = -1;
   private count = -1;
   sync(revision: number) {
-    if (revision === this.version && this.count === solids.length) return false;
+    if (revision === this.version && this.count === this.boxes.length) return false;
     this.version = revision;
-    this.count = solids.length;
-    this.runtime = solids.filter(live);
-    const fixed = solids.filter(still);
+    this.count = this.boxes.length;
+    this.runtime = this.boxes.filter(live);
+    const fixed = this.boxes.filter(still);
     if (
       fixed.length !== this.fixed.length ||
       fixed.some((b, i) => b !== this.fixed[i])
@@ -189,8 +236,9 @@ export class Navigation {
       if (a.link || b.link) {
         if (dx || Math.abs(a.y - b.y) > 0.8) continue;
       } else if (a.deck || b.deck) {
-        // Up and down a bridge's ramps a step at a time.
-        if (Math.abs(a.y - b.y) > 0.45) continue;
+        // Up and down a bridge's ramps a step at a time, or a hillside.
+        if (Math.abs(a.y - b.y) > (a.wild || b.wild ? steepest : 0.45))
+          continue;
       } else if (a.y !== b.y) continue;
       if (
         this.local(a).some((o) => {
@@ -276,18 +324,25 @@ export class Navigation {
   // Ground cells joined to `from` without links, as keys (see `cellKey`),
   // up to `limit` of them.
   reach(from: Point, limit = 140000) {
+    return finish(this.reaching(from, limit));
+  }
+  // The same a little at a time, for a town got ready while the player is on
+  // the way there (src/place.ts).
+  *reaching(from: Point, limit = 140000): Generator<void, Set<number>> {
     const start = this.nearest(from, false),
       seen = new Set<number>();
     if (!start) return seen;
     const queue: Node[] = [start];
     seen.add(key(start.x, start.z));
-    for (let i = 0; i < queue.length && seen.size < limit; i++)
+    for (let i = 0; i < queue.length && seen.size < limit; i++) {
+      if (i % 150 === 149) yield;
       for (const n of this.adjacent(queue[i])) {
         const id = key(n.x, n.z);
-        if (raised(n) || n.link || seen.has(id)) continue;
+        if (raised(n) || n.link || n.wild || seen.has(id)) continue;
         seen.add(id);
         queue.push(n);
       }
+    }
     return seen;
   }
   // A straight walk on the ground from `a` to `b` touches nothing fixed or
@@ -298,6 +353,8 @@ export class Navigation {
     const length = Math.hypot(b.x - a.x, b.z - a.z),
       steps = Math.max(1, Math.ceil(length / 0.45));
     const at = (x: number, z: number): Node => {
+      if (!inTown(x, z) && !walkable(x, z) && terrainAt(x, z) > -Infinity)
+        return { x, y: terrainAt(x, z), z, wild: true };
       const deck = z < -126 ? deckAt(x, z) : undefined;
       return { x, y: deck ?? 0, z, deck: deck !== undefined };
     };
@@ -309,8 +366,8 @@ export class Navigation {
       );
       if (
         next.deck ||
-        ((Math.abs(next.x) > 127.5 || next.z < -127.5) &&
-          !inWorld(next.x, next.z))
+        (!inTown(next.x, next.z) && !inWorld(next.x, next.z)) ||
+        (next.wild && Math.abs(next.y - last.y) > 0.5)
       )
         return false;
       if (
@@ -328,15 +385,16 @@ export class Navigation {
   // along the grid.
   // Costs and the way back by grid cell for `far`, reused between calls:
   // a cell's entries count only when stamped with the current call.
-  private costs = new Float32Array(grid.w * grid.d);
-  private back = new Int32Array(grid.w * grid.d);
-  private stamps = new Uint32Array(grid.w * grid.d);
+  private costs = new Float32Array(this.grid.w * this.grid.d);
+  private back = new Int32Array(this.grid.w * this.grid.d);
+  private stamps = new Uint32Array(this.grid.w * this.grid.d);
   private stamp = 0;
   far(start: Point, goal: Point, budget = 24000) {
     const from = this.nearest(start, false),
       to = this.nearest(goal, false);
     if (!from || !to) return [];
-    const index = (n: Point) => (n.x - grid.x0) * grid.d + n.z - grid.z0;
+    const { grid } = this,
+      index = (n: Point) => (n.x - grid.x0) * grid.d + n.z - grid.z0;
     // Leaning on the distance left a little, which looks at far fewer
     // cells in the open for routes barely longer; they are pulled straight
     // afterwards in any case.
@@ -397,7 +455,11 @@ export class Navigation {
     // On from the last cell to the goal itself, when it can be stood on.
     const end = {
       x: goal.x,
-      y: (goal.z < -126 ? deckAt(goal.x, goal.z) : undefined) ?? 0,
+      y:
+        (goal.z < -126 ? deckAt(goal.x, goal.z) : undefined) ??
+        (inTown(goal.x, goal.z) || walkable(goal.x, goal.z)
+          ? 0
+          : terrainAt(goal.x, goal.z)),
       z: goal.z,
     };
     if (

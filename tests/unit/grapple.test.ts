@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { anchors, candidate, installRides } from "../../src/rides";
-import { cityAnchors, riversideAnchors } from "../../src/anchors";
+import {
+  cityAnchors,
+  leewardAnchors,
+  riversideAnchors,
+} from "../../src/anchors";
+import { leewardSolids } from "../../src/leeward";
 import {
   castTicks,
   glint,
@@ -78,7 +83,11 @@ it("hangs thirty to sixty hoists about the town, apart and off the yard", () => 
   expect(cityAnchors.length).toBeLessThanOrEqual(60);
   expect(anchors[0].kind).toBe("gallows");
   // The town's, then the riverside quarter's out of the South Gate.
-  expect(anchors.slice(1)).toEqual([...cityAnchors, ...riversideAnchors]);
+  const ours = 1 + cityAnchors.length + riversideAnchors.length;
+  expect(anchors.slice(1, ours)).toEqual([...cityAnchors, ...riversideAnchors]);
+  // And the next city's (src/leeward.ts).
+  expect(anchors.slice(ours)).toEqual(leewardAnchors);
+  expect(leewardAnchors.length).toBeGreaterThanOrEqual(8);
   for (const [i, a] of cityAnchors.entries()) {
     expect(a.kind).toBe("hoist");
     expect(Math.max(Math.abs(a.x), Math.abs(a.z))).toBeLessThan(120);
@@ -107,8 +116,21 @@ it("hangs thirty to sixty hoists about the town, apart and off the yard", () => 
   expect(new Set(cityAnchors.map((a) => a.land.y)).size).toBeGreaterThan(3);
 });
 
+// Only the town being played in has its boxes in play (src/place.ts).
+function inTown(a: (typeof anchors)[number], work: () => void) {
+  if (!leewardAnchors.includes(a)) return work();
+  const held = solids.slice();
+  solids.length = 0;
+  for (const b of leewardSolids) solids.push(b);
+  try {
+    work();
+  } finally {
+    solids.length = 0;
+    for (const b of held) solids.push(b);
+  }
+}
 it("lands every hoist on a roof, past clear air, from a clear throw", () => {
-  for (const [i, a] of anchors.entries()) {
+  const check = (i: number, a: (typeof anchors)[number]) => {
     const name = "anchor " + i + " at " + [a.x, a.z].map((v) => v.toFixed(1));
     // The landing stands on top of a solid, clear of everything else.
     const under = solids.filter(
@@ -129,7 +151,7 @@ it("lands every hoist on a roof, past clear air, from a clear throw", () => {
       sweep(a.via, { ...a.land, y: a.land.y + 0.02 }),
       name,
     ).toBeUndefined();
-    if (a.kind === "gallows") continue;
+    if (a.kind === "gallows") return;
     // A throw from the street (or a lower roof) the grapple is offered at,
     // in a straight line to the hanging point.
     const from = a.from!;
@@ -140,13 +162,14 @@ it("lands every hoist on a roof, past clear air, from a clear throw", () => {
     const found = candidate(p, yawTo(from, a));
     expect(found?.kind, name).toBe("grapple");
     expect(found?.index, name).toBe(i);
-  }
+  };
+  for (const [i, a] of anchors.entries()) inTown(a, () => check(i, a));
 });
 
 it("reels in from a standstill at the hoists and stands on the roof", () => {
   // A sample of them: the controller's collision is slow to run for all.
   const picked = anchors.filter((_, i) => i % 6 === 1);
-  for (const a of picked) {
+  const reel = (a: (typeof anchors)[number]) => {
     const name = "hoist at " + [a.x, a.z].map((v) => v.toFixed(1));
     const p = at(a.from!.x, a.from!.y, a.from!.z),
       yaw = yawTo(p, a);
@@ -163,7 +186,8 @@ it("reels in from a standstill at the hoists and stands on the roof", () => {
     expect(p.y, name).toBeCloseTo(a.land.y, 2);
     // A wind-up and a throw first, then the pull.
     expect(ticks, name).toBeGreaterThan(windTicks() + castTicks(4));
-  }
+  };
+  for (const a of picked) inTown(a, () => reel(a));
 });
 
 it("swings on a run at the hoists and still comes up onto the roof", () => {

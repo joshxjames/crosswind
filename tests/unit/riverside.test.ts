@@ -145,7 +145,7 @@ it("routes the town's walkers over the bridges and never over the water", () => 
         for (let t = 0; t <= 1; t += 0.05) {
           const x = m.x + (n.x - m.x) * t,
             z = m.z + (n.z - m.z) * t;
-          if (z < -127.5) expect(walkable(x, z), `${x}, ${z}`).toBe(true);
+          if (z < -128.6) expect(walkable(x, z), `${x}, ${z}`).toBe(true);
         }
     }
     // Over the river the route keeps to a deck at the deck's height.

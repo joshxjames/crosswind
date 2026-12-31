@@ -10,6 +10,7 @@ import {
   roadDistance,
   roadHeight,
   spurDistance,
+  yardDistance,
 } from "./realm";
 
 // The countryside around the towns and the planting inside them. Pure
@@ -135,6 +136,12 @@ export function heightAt(x: number, z: number) {
   if (way < 150) h = mix(roadHeight(z), h, smooth(road.half + 5, 150, way));
   const spur = spurDistance(x, z);
   if (spur < 60) h = mix(0, h, smooth(road.half + 5, 60, spur));
+  // And the horse yards beside them are as level.
+  const yard = yardDistance(x, z);
+  if (yard < 40) {
+    const flat = z > 100 ? roadHeight(z) : 0;
+    h = mix(flat, h, smooth(11, 40, yard));
+  }
   // The river valley.
   const dr = riverDistance(x, z);
   // A gentle shelf from each bank a swimmer can wade out on, then a
@@ -270,6 +277,7 @@ function treeIn(i: number, j: number): Tree | undefined {
     return;
   // Nor on the road, the side tracks and the horse lines at their ends.
   if (roadDistance(x, z) < 10 || spurDistance(x, z) < 14) return;
+  if (yardDistance(x, z) < 17) return;
   const dr = riverDistance(x, z);
   if (dr < river.half + 3) return;
   const land = landAt(x, z);

@@ -100,3 +100,38 @@ function level(pose: Pose, foot: number, turn: Quat, w: number) {
   );
   pose.q[foot] = nlerp(pose.q[foot], multiply(conjugate(shin), turn), w);
 }
+// A carter on the bench: hips on it, knees bent over the edge and feet flat
+// on the board, both hands before them on the reins.
+export function drive(rig: Rig, pose: Pose, k = 1, hands = true) {
+  const w = Math.max(0, (k - 0.5) / 0.5);
+  if (w <= 0) return;
+  const to = (bone: number, q: Quat) => {
+    pose.q[bone] = nlerp(pose.q[bone], q, w);
+  };
+  pose.root = [
+    pose.root[0] * (1 - w),
+    pose.root[1] * (1 - w) + (0.47 - rig.offsets[0][1]) * w,
+    pose.root[2] * (1 - w),
+  ];
+  to(index.Hips, euler(0));
+  to(index.Spine, euler(5));
+  to(index.Chest, euler(4));
+  for (const side of [-1, 1]) {
+    const left = side < 0;
+    to(
+      left ? index.LeftUpperLeg : index.RightUpperLeg,
+      euler(-80, side * 9, side * 4),
+    );
+    to(left ? index.LeftLowerLeg : index.RightLowerLeg, euler(66));
+    to(left ? index.LeftFoot : index.RightFoot, euler(14));
+    if (hands)
+      reach(
+        rig,
+        pose,
+        left ? index.LeftHand : index.RightHand,
+        [side * 0.12, 0.78, 0.4],
+        [side * 0.5, -1, -0.4],
+        w,
+      );
+  }
+}

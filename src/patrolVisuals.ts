@@ -2,7 +2,7 @@ import { drawing, handToBelt, held, palm, Sidearm, worn } from "./sidearms";
 import { sheathMesh } from "./combatVisuals";
 import { usual } from "./manner";
 import { rideAlong, sitting } from "./horseVisuals";
-import { seat } from "./horses";
+import { cartShape, seat } from "./horses";
 import {
   Mesh,
   Quaternion,
@@ -98,6 +98,17 @@ const dress: { [role: string]: Dress } = {
     look: { wear: ["hair"], dye: murrey },
     helm: "kettle",
   },
+  // Leeward's Wardens (src/wardens.ts): slate blue, visored.
+  Warden: {
+    model: "ranger",
+    look: { wear: ["hair"], dye: { hue: 0.6, saturation: 0.6, value: 0.5 } },
+    helm: "sallet",
+  },
+  // Their archers.
+  Lookout: {
+    model: "rangerf",
+    look: { wear: ["hood"], dye: { hue: 0.6, saturation: 0.6, value: 0.5 } },
+  },
   // The watch's archers on the roofs.
   Sentry: { model: "rangerf", look: { wear: ["hood"], dye: murrey } },
 };
@@ -179,14 +190,17 @@ export function variantOf(a: Agent, n: number): Variant {
       n: look,
     };
   }
-  const d =
-    a.civic && a.role === "Archer"
+  const d = a.warden
+    ? a.role === "Archer"
+      ? dress.Lookout
+      : dress.Warden
+    : a.civic && a.role === "Archer"
       ? dress.Sentry
       : a.civic && a.role === "Guard"
         ? dress.Watchman
         : dress[a.role];
   return {
-    key: a.role + (a.civic ? ".civic" : ""),
+    key: a.role + (a.warden ? ".warden" : a.civic ? ".civic" : ""),
     role: a.role,
     dress: d,
     height: builds[a.role].height,
@@ -794,7 +808,7 @@ function standIns(
         m[o + 10] = c;
         m[o + 11] = 0;
         m[o + 12] = a.pos.x;
-        m[o + 13] = a.pos.y + (a.mount ? seat : 0);
+        m[o + 13] = a.pos.y + (!a.mount ? 0 : a.mount.cart ? cartShape.bench - 0.47 : seat);
         m[o + 14] = a.pos.z;
         m[o + 15] = 1;
       }
