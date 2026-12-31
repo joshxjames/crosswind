@@ -148,6 +148,7 @@ import { createEffects } from "./effects";
 import { createSpellVisuals } from "./spellVisuals";
 import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
+import { kitMaterial } from "./kitMaterials";
 import { interiorVisuals } from "./interiorVisuals";
 import { riversideVisuals } from "./riversideVisuals";
 import { sky } from "./daylight";
@@ -461,6 +462,7 @@ export async function create(
       pieces,
       (at) => atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
     );
+    water.soak(town.materials);
     yield;
     water.wells(pieces);
   }
@@ -660,6 +662,8 @@ export async function create(
   // caustics under them (src/waterVisuals.ts). The carried cell and the
   // ropes are drawn each frame from gameplay state.
   const water = createWater(scene, waters);
+  // The street props' own, which some of the first things drawn share.
+  water.soak([kitMaterial(scene, "atlas"), kitMaterial(scene, "vine")]);
   mark("water");
   // The castle and the windmill, and grass, flowers, moss and
   // shrubs in town (src/natureVisuals.ts).

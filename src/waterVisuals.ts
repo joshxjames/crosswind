@@ -1,8 +1,8 @@
 import {
   Color3,
   Constants,
-  InstancedMesh,
   MaterialPluginBase,
+  InstancedMesh,
   Mesh,
   MeshBuilder,
   MirrorTexture,
@@ -594,6 +594,13 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     if (!(material instanceof PBRBaseMaterial)) return;
     dressed.add(material);
     new Caustics(material, pattern);
+    // Where it had been drawn already, what was compiled for it no longer
+    // fits its uniforms and was thrown away for every mesh in the scene, but
+    // not for the originals of the loaded models, which are kept out of the
+    // scene: their copies came out pure white.
+    for (const m of scene.meshes)
+      if (m instanceof InstancedMesh && m.sourceMesh.material === material)
+        m.sourceMesh.resetDrawCache();
   }
   const checked = new WeakSet<AbstractMesh>();
   function scan() {
@@ -651,6 +658,12 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
   return {
     meshes: sheets,
     wells,
+    // Gives materials the light under water before they are first drawn, for
+    // what is only put up later: given to them in play, every one of their
+    // shaders would have to be built again.
+    soak(materials: Iterable<Material>) {
+      for (const m of materials) attach(m);
+    },
     // Caustics on a moving figure (the hero) that may swim.
     wade(m: AbstractMesh) {
       attach(m.material);

@@ -631,6 +631,7 @@ export function dressingVisuals(
   const lost = 70;
   return {
     count: pieces.length,
+    materials: Object.values(finishes),
     // Everything that can be seen from about a point, made a few
     // milliseconds at a time behind the loading screen. True once done.
     ready: (at: { x: number; z: number }, ms = 12) =>
