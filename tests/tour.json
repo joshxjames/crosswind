@@ -23,8 +23,8 @@
   { "name": "22-mountains-dusk", "x": 96, "z": 520, "face": -70, "tilt": 0.0, "hour": 17.4, "plain": true, "frames": 9 },
   { "name": "23-meadow-night", "x": 60, "z": 334, "face": 200, "tilt": 0.08, "hour": 22, "plain": true, "frames": 9 },
   { "name": "24-morning", "x": 60, "z": 420, "face": 200, "tilt": 0.05, "hour": 7.2, "plain": true, "frames": 9 },
-  { "name": "25-rooks-feeding", "x": 40, "z": 300, "face": 0, "tilt": 0.2, "birds": { "kind": "rook", "on": "ground", "off": 6 }, "plain": true, "frames": 10 },
-  { "name": "26-starlings", "x": 40, "z": 420, "face": 0, "tilt": 0.2, "birds": { "kind": "starling", "on": "ground", "off": 5 }, "plain": true, "frames": 10 },
+  { "name": "25-rooks-feeding", "x": 40, "z": 300, "face": 0, "tilt": 0.2, "birds": { "kind": "rook", "on": "ground", "off": 9 }, "plain": true, "frames": 10 },
+  { "name": "26-starlings", "x": 40, "z": 420, "face": 0, "tilt": 0.2, "birds": { "kind": "starling", "on": "ground", "off": 6 }, "plain": true, "frames": 10 },
   { "name": "27-birds-up", "x": 40, "z": 300, "face": 0, "tilt": -0.05, "birds": { "kind": "rook", "on": "ground", "off": 5 }, "keys": ["Space"], "plain": true, "frames": 24 },
   { "name": "28-roost", "x": 40, "z": 250, "face": 0, "tilt": -0.25, "birds": { "kind": "starling", "on": "tree", "off": 12 }, "plain": true, "frames": 10 }
 ]

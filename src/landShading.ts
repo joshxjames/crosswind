@@ -190,7 +190,7 @@ export const landFragment = `
  // Under standing blades the ground is thatch in their shade; where they
  // stop it takes the colour of their tops.
  float under=sward*(1.-bare)*(1.-smoothstep(natureBlow.z*.45,max(natureBlow.z,.01),dist))*step(.5,natureBlow.z);
- col=mix(col,col*vec3(.86,.85,.78)*(.72+.56*natNoise(P.xz*19.)),under);
+ col=mix(col,col*vec3(.86,.85,.78)*(.8+.24*natNoise(P.xz*21.)+.16*natNoise(P.xz*47.)),under);
  // Waves of light over the far grass where a gust lays it down.
  float comb=sward*(1.-bare)*smoothstep(18.,55.,dist)*(1.-smoothstep(420.,900.,dist));
  if(comb>.01) col*=1.+(natGust(P.xz)-.42)*.3*comb*natureBlow.z/max(natureBlow.z,1.);

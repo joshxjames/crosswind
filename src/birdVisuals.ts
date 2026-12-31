@@ -67,12 +67,12 @@ const looks: Record<BirdKind, Look> = {
     fingers: 1,
     body: (_z, up, r) => {
       const k = 0.115 + 0.035 * up + 0.03 * r;
-      return [k, k * 1.02, k * 1.2];
+      return [k, k * 1.01, k * 1.1];
     },
     crown: (_up, r) => [0.11 + 0.03 * r, 0.11 + 0.03 * r, 0.14 + 0.03 * r],
     wing: (_s, c, r) => {
       const k = 0.1 + 0.03 * r + 0.03 * c;
-      return [k, k * 1.03, k * 1.22];
+      return [k, k * 1.02, k * 1.12];
     },
     tailColour: () => [0.1, 0.1, 0.125],
     bill: [0.46, 0.44, 0.42],
