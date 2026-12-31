@@ -15,7 +15,7 @@ import { bowSlot } from "../../src/inventory";
 import { solids, waters } from "../../src/world";
 import { mission, Tracker } from "../../src/missions";
 import { baseClip } from "../../src/animator";
-import { clips } from "../../src/clips";
+import { clips, liveClips } from "../../src/clips";
 import { PlayerDriver, gripHands, swingMount } from "../../src/characterMotion";
 import { index, makeRig, restPose, solve } from "../../src/skeleton";
 
@@ -330,7 +330,7 @@ it("can finish the salvage mission from the stairs to the pedestal", () => {
 it("animates swimming, the rope and carrying", () => {
   for (const state of ["Swim", "Tread", "Underwater", "Rope"]) {
     const name = baseClip({ state, speed: 2 });
-    expect(clips[name], state).toBeDefined();
+    expect(clips[name] ?? liveClips[name], state).toBeDefined();
     expect(name, state).not.toBe("idle");
   }
   expect(clips.carry).toBeDefined();

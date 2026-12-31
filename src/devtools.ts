@@ -5,6 +5,7 @@ import type { Weather } from "./weather";
 import { layerNames, layers, type Layer } from "./debugShapes";
 import { landmarks, town } from "./district";
 import { cityAnchors } from "./anchors";
+import { bridges, mill, northFace, quarter, southFace } from "./riverside";
 import { weapons } from "./catalog";
 import { bombCap, ids } from "./inventory";
 import { powers } from "./powers";
@@ -32,6 +33,40 @@ export const places: { name: string; at: Point; yaw?: number }[] = [
   { name: "Grapple landing", at: { x: 28.9, y: 5.2, z: 14 } },
   { name: "Water tank deck", at: { x: -20.8, y: 2.8, z: 9.5 } },
   { name: "Vault plate", at: { x: -21.5, y: 0, z: 21 } },
+  // Out of the South Gate (src/riverside.ts): through the gate, along the
+  // north quay, on the Gate Bridge, by the mill and on a warehouse roof.
+  { name: "Riverside: gate", at: { x: 0, y: 0, z: -126 }, yaw: Math.PI },
+  {
+    name: "Riverside: quay",
+    at: { x: 60, y: 0, z: northFace(60) + 4 },
+    yaw: -Math.PI / 2,
+  },
+  {
+    name: "Riverside: bridge",
+    at: {
+      x: 0,
+      y: bridges[0].deck,
+      z: (bridges[0].north + bridges[0].south) / 2,
+    },
+    yaw: Math.PI / 2,
+  },
+  {
+    name: "Riverside: mill",
+    at: { x: mill.x - 9, y: 0, z: southFace(mill.x) - 4 },
+    yaw: 0.6,
+  },
+  ...town.ladders
+    .filter((l) => l.z < quarter.top)
+    .slice(0, 1)
+    .map((l) => ({
+      name: "Riverside: rooftop",
+      at: {
+        x: l.x + l.nx * 2.5,
+        y: l.top,
+        z: l.z + l.nz * 2.5,
+      },
+      yaw: Math.atan2(l.nx, l.nz),
+    })),
   ...landmarks.map((l) => ({
     name: "City: " + l.name,
     at: { x: l.x, y: l.height ?? 0, z: l.z },
@@ -125,11 +160,12 @@ export function devTools(h: DevHooks) {
     const [x, y, z] = axis.map((i) => Number(i.value));
     if (
       ![x, y, z].every(Number.isFinite) ||
-      Math.max(Math.abs(x), Math.abs(z)) > 126 ||
-      y < 0 ||
-      y > 60
+      Math.max(Math.abs(x), Math.abs(z)) > 600 ||
+      y < -8 ||
+      y > 150
     )
-      return "Coordinates must be within the world: x and z from -126 to 126, y from 0 to 60";
+      // Out past the walls too, down to the river bed.
+      return "Coordinates must be within the world: x and z from -600 to 600, y from -8 to 150";
     h.teleport({ x, y, z });
     return "Teleported";
   });

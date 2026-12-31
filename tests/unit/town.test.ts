@@ -91,6 +91,8 @@ it("keeps every landmark, with the North Gate in the north wall", () => {
       "South Works",
       "West Arcade",
       "Salt Tower",
+      "South Gate",
+      "Riverside",
     ].sort(),
   );
   const gate = landmarks.find((l) => l.name === "North Gate")!;

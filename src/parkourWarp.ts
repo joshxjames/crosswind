@@ -286,16 +286,20 @@ export function handWeight(w: Warp, k: number) {
 // `ahead` m of it still to run along and `tall` m of it above the feet.
 export const wallRunTuning = {
   least: 0.04,
-  most: 0.72,
+  // Up to about 67 degrees into the wall.
+  most: 0.92,
   speed: 3.5,
-  reach: 1.05,
+  // How far off the wall a jump can still take to it.
+  reach: 2.2,
   ahead: 1.5,
   tall: 2.2,
   // Closer than this to the face, running straight along it is enough.
-  touch: 0.5,
+  touch: 1.4,
   // Ticks of the run (src/traversal.ts keeps 40), and how far it holds
   // the body from the face.
   standoff: 0.42,
+  // Most the body is drawn in towards the face each tick.
+  pull: 0.07,
 };
 export function runWall(p: Point & { vx: number; vz: number }) {
   const W = wallRunTuning,
@@ -333,9 +337,9 @@ export function runWall(p: Point & { vx: number; vz: number }) {
   return best;
 }
 // How far the body leans out from the wall while running along it, in
-// degrees: 25 at a jog, up to 40 at a sprint.
+// degrees: 35 at a jog, up to 55 at a sprint.
 export function wallRoll(speed: number) {
-  return 25 + 15 * Math.min(1, Math.max(0, (speed - 4) / 5));
+  return 35 + 20 * Math.min(1, Math.max(0, (speed - 4) / 5));
 }
 // The clip phase of a warped move or an aerial, for the animator to scrub
 // by instead of the clock, or nothing (src/characterMotion.ts).

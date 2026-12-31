@@ -70,7 +70,7 @@ const cyl = (
   shape: "cylinder",
   ...shape,
 });
-// A round bar lying along X or along Z: length, then the diameter.
+// A round bar lying along X: length, then the diameter.
 const alongX = (
   x: number,
   y: number,
@@ -86,16 +86,6 @@ const alongX = (
     yaw: quarter,
     ...shape,
   });
-const alongZ = (
-  x: number,
-  y: number,
-  z: number,
-  length: number,
-  d: number,
-  colour: string,
-  shape: Shape = {},
-  tall = d,
-) => cyl(x, y, z, d, length, tall, colour, { pitch: quarter, ...shape });
 // Recentre a model over the origin, standing on the ground.
 const grounded = (parts: Part[]) => {
   const b = bounds(parts);
@@ -200,61 +190,6 @@ const listed: Source[] = [
         part(s * 0.68, 0.72, 0.62, 0.09, 1.44, 0.09, c.oak),
       ),
       part(0, 1.39, 0.62, 1.45, 0.1, 0.09, c.oak),
-    ],
-  },
-  {
-    id: "prop.lift",
-    category: "props",
-    description:
-      "Wooden lift: timber deck boards on oak bearers with an iron rim and corner rings. Origin at the centre of its base.",
-    collision: [3, 0.24, 3],
-    parts: [
-      ...Array.from({ length: 7 }, (_, i) =>
-        part(
-          0,
-          0.19,
-          -1.29 + i * 0.43,
-          2.88,
-          0.1,
-          0.4,
-          i % 2 ? c.timber : c.plankWorn,
-        ),
-      ),
-      ...[-1.1, 0, 1.1].map((x) => part(x, 0.07, 0, 0.16, 0.14, 2.9, c.oak)),
-      ...[-1, 1].flatMap((s) => [
-        part(0, 0.12, s * 1.47, 3, 0.24, 0.06, c.iron),
-        part(s * 1.47, 0.12, 0, 0.06, 0.24, 2.88, c.iron),
-      ]),
-      ...[-1, 1].flatMap((x) =>
-        [-1, 1].map((z) =>
-          part(x * 1.32, 0.23, z * 1.32, 0.16, 0.02, 0.16, c.ironWorn),
-        ),
-      ),
-    ],
-  },
-  {
-    id: "prop.raft",
-    category: "props",
-    description:
-      "Ferry raft: eight lashed logs with rope bindings. Origin at the centre of its base.",
-    collision: [2.4, 0.3, 2.4],
-    parts: [
-      ...Array.from({ length: 8 }, (_, i) =>
-        alongZ(
-          -1.05 + i * 0.3,
-          0.15,
-          0,
-          2.4 - (i % 2) * 0.12,
-          0.3,
-          i % 3 ? c.bark : c.oak,
-          {
-            segments: 8,
-          },
-        ),
-      ),
-      ...[-0.8, 0.8].map((z) =>
-        alongX(0, 0.15, z, 2.38, 0.31, c.rope, { segments: 8 }, 0.3),
-      ),
     ],
   },
   {

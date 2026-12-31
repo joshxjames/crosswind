@@ -45,7 +45,8 @@ it("dresses the yard, the city, the gates and the town wall", () => {
   expect(count("masonry")).toBeGreaterThanOrEqual(8);
   // The market gate, the Watch Keep's, and the four in the town wall.
   expect(count("gate")).toBe(6);
-  expect(count("wall")).toBe(4);
+  // The south wall in two lengths either side of the South Gate.
+  expect(count("wall")).toBe(5);
   // Every building of the training yard is dressed too.
   const bare = solids
     .slice(0, before)

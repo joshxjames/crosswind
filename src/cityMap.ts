@@ -3,6 +3,7 @@ import type { Point } from "./controller";
 import { ids, sites } from "./inventory";
 import { counters } from "./interiors";
 import { shop } from "./shops";
+import { inChannel, quarter } from "./riverside";
 // The counters of the shops that sell bombs, marked on the map since the
 // shops are the only place to get them.
 export const bombShops = counters.filter((c) =>
@@ -13,30 +14,62 @@ export function cityMap(say = (text: string) => text) {
   const panel = document.querySelector<HTMLElement>("#survey")!;
   const canvas = document.querySelector<HTMLCanvasElement>("#atlas")!;
   const ctx = canvas.getContext("2d")!;
-  const base = document.createElement("canvas");
-  base.width = base.height = 768;
-  const ink = base.getContext("2d")!;
-  ink.translate(384, 384);
-  ink.scale(3, -3);
-  ink.fillStyle = "#102335";
-  ink.fillRect(-128, -128, 256, 256);
-  ink.fillStyle = "#213a4d";
-  for (let i = -96; i <= 96; i += 32) {
-    ink.fillRect(i - 3, -128, 6, 256);
-    ink.fillRect(-128, i - 3, 256, 6);
-  }
-  ink.fillStyle = "#496171";
-  for (const c of city.values())
-    for (const b of c.solid)
-      ink.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
-  ink.fillStyle = "#90caff";
-  for (const s of sites) ink.fillRect(s.x - 1, s.z - 1, 2, 2);
-  ink.fillStyle = "#ffac37";
-  for (const c of bombShops) {
-    ink.beginPath();
-    ink.arc(c.customer.x, c.customer.z, 1.6, 0, Math.PI * 2);
-    ink.fill();
-  }
+  // Two sheets: the town inside its walls, and out of the South Gate the
+  // riverside quarter (src/riverside.ts), each with its own scale.
+  const sheets = [
+    { x: 0, z: 0, k: 3 },
+    {
+      x: (quarter.x0 + quarter.x1) / 2,
+      z: (quarter.top + quarter.south) / 2 + 8,
+      k: 768 / (quarter.x1 - quarter.x0 + 24),
+    },
+  ].map((f) => {
+    const base = document.createElement("canvas");
+    base.width = base.height = 768;
+    const ink = base.getContext("2d")!;
+    ink.translate(384 - f.x * f.k, 384 + f.z * f.k);
+    ink.scale(f.k, -f.k);
+    ink.fillStyle = "#0b1a28";
+    ink.fillRect(f.x - 400, f.z - 400, 800, 800);
+    ink.fillStyle = "#102335";
+    ink.fillRect(-128, -128, 256, 256);
+    ink.fillRect(
+      quarter.x0,
+      quarter.south,
+      quarter.x1 - quarter.x0,
+      quarter.top - quarter.south,
+    );
+    ink.fillStyle = "#213a4d";
+    for (let i = -96; i <= 96; i += 32) {
+      ink.fillRect(i - 3, -128, 6, 256);
+      ink.fillRect(-128, i - 3, 256, 6);
+    }
+    // The river between the quays.
+    ink.fillStyle = "#1d4f6e";
+    for (let x = quarter.x0; x < quarter.x1; x += 1)
+      for (let z = quarter.south; z < quarter.top; z += 1)
+        if (inChannel(x + 0.5, z + 0.5)) ink.fillRect(x, z, 1.05, 1.05);
+    ink.fillStyle = "#496171";
+    for (const c of city.values())
+      for (const b of c.solid)
+        if (b.y + b.h / 2 > 0.05)
+          ink.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    ink.fillStyle = "#90caff";
+    for (const s of sites) ink.fillRect(s.x - 1, s.z - 1, 2, 2);
+    ink.fillStyle = "#ffac37";
+    for (const c of bombShops) {
+      ink.beginPath();
+      ink.arc(c.customer.x, c.customer.z, 1.6, 0, Math.PI * 2);
+      ink.fill();
+    }
+    return {
+      base,
+      at: (x: number, z: number): [number, number] => [
+        384 + (x - f.x) * f.k,
+        384 - (z - f.z) * f.k,
+      ],
+    };
+  });
   return (
     p: Point,
     yaw: number,
@@ -71,11 +104,11 @@ export function cityMap(say = (text: string) => text) {
           : "M  MAP   /   3/3   Survey complete   +30 timber",
       ) + (deeds ? "\n" + deeds.mapLine() : "");
     if (!expanded) return;
+    const { base, at } = sheets[p.z < quarter.top ? 1 : 0];
     ctx.drawImage(base, 0, 0);
     ctx.font = "bold 17px sans-serif";
     for (const l of landmarks) {
-      const x = 384 + l.x * 3,
-        y = 384 - l.z * 3;
+      const [x, y] = at(l.x, l.z);
       ctx.fillStyle = s.visited.has(l.name)
         ? "#62f5cd"
         : l.kind === "guard"
@@ -91,12 +124,12 @@ export function cityMap(say = (text: string) => text) {
       ctx.strokeText(l.name, tx, y + 6);
       ctx.fillText(l.name, tx, y + 6);
     }
-    deeds?.drawMap(ctx, (x, z) => [384 + x * 3, 384 - z * 3]);
+    deeds?.drawMap(ctx, at);
     ctx.textAlign = "left";
     ctx.fillStyle = "#90caff";
     ctx.fillText("N ↑     BLUE   Supplies", 20, 32);
     ctx.save();
-    ctx.translate(384 + p.x * 3, 384 - p.z * 3);
+    ctx.translate(...at(p.x, p.z));
     ctx.rotate(yaw);
     ctx.beginPath();
     ctx.moveTo(0, -14);

@@ -3,7 +3,6 @@ import type { Point, Player } from "./controller";
 import type { Combat, Target } from "./combat";
 
 import { materials } from "./catalog";
-import { sweeps } from "./rides";
 import { gateTravel } from "./props";
 export { materials } from "./catalog";
 type Part = [number, number, number, number, number, number, number?];
@@ -328,10 +327,8 @@ export class Builder {
     const others = solids.filter((b) => !old?.bodies.includes(b));
     if (parts.some((a) => others.some((b) => clash(a, b))))
       return "Space occupied";
-    // Nothing in the path of the lift, the ferry or the vault gate.
-    if (
-      parts.some((a) => [...sweeps(), gateTravel()].some((b) => overlap(a, b)))
-    )
+    // Nothing in the path of the vault gate.
+    if (parts.some((a) => overlap(a, gateTravel())))
       return "In the way of moving parts";
     if (plan.rule === "ground" && d.y !== 0) return "Ground only";
     const onTop = others.some(

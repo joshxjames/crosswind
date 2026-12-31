@@ -203,6 +203,9 @@ import { patrolRoutes } from "./district";
 import { keepers, shopFolk } from "./interiors";
 import { along, Takedowns } from "./takedown";
 import { SightGrid } from "./sightGrid";
+import { deckAt } from "./riverside";
+const onBridge = (p: Point) =>
+  p.z < -126 && Math.abs((deckAt(p.x, p.z) ?? -9) - p.y) < 0.6;
 // Stealth training: where the player starts, in the foliage behind the first
 // guard, and the ticks the guards hold still when it opens.
 export const trainingStart = pt(0, -7.25);
@@ -548,7 +551,11 @@ export class Patrol {
       a.retry = 0;
       return;
     }
-    if ((a.perch || goal.y >= scalingTuning.low) && this.clamber(a, goal))
+    // Up on a bridge is still the ground's to reach (src/riverside.ts).
+    if (
+      (a.perch || (goal.y >= scalingTuning.low && !onBridge(goal))) &&
+      this.clamber(a, goal)
+    )
       return;
     // Near by in plain view it walks straight there.
     if (

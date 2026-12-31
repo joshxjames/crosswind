@@ -1,6 +1,7 @@
 import { solids } from "./world";
 import type { Player, Point } from "./controller";
 import { roomAt } from "./interiors";
+import { beyond, heightAt } from "./nature";
 
 // How far the view can pitch, in radians (positive looks down): nearly
 // straight up and well down. The body follows the pitch only within
@@ -68,6 +69,22 @@ export function camera(
   }
   if (dy < 0 && start.y > cameraFloor && start.y + dy * reach < cameraFloor)
     reach = Math.max(0.05, (start.y - cameraFloor) / -dy);
+  // Out past the walls the hills and the river bed stop it the same way:
+  // the boom comes in until its end clears the ground.
+  const clear = (k: number) =>
+    beyond(start.x + dx * k, start.z + dz * k) <= 0 ||
+    start.y + dy * k >=
+      heightAt(start.x + dx * k, start.z + dz * k) + cameraFloor;
+  if (!clear(reach) && clear(0)) {
+    let lo = 0,
+      hi = reach;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      if (clear(mid)) lo = mid;
+      else hi = mid;
+    }
+    reach = Math.max(0.05, lo);
+  }
   return {
     x: start.x + dx * reach,
     y: start.y + dy * reach,

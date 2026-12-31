@@ -1,17 +1,15 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   anchors,
   candidate,
   installRides,
   ladders,
-  movers,
-  resetMovers,
-  stepMovers,
   zips,
 } from "../../src/rides";
 import { move, spawn, type Player } from "../../src/controller";
 import { fixture } from "../../src/traversal";
 import { solids } from "../../src/world";
+import { parkTrees } from "../../src/nature";
 import { Combat } from "../../src/combat";
 import { ids, recipes, Inventory } from "../../src/inventory";
 import { mission, Tracker } from "../../src/missions";
@@ -25,7 +23,6 @@ beforeAll(() => installRides());
 afterAll(() => {
   solids.splice(before);
 });
-beforeEach(() => resetMovers());
 const east = Math.PI / 2,
   north = 0,
   south = Math.PI;
@@ -36,7 +33,6 @@ const at = (x: number, y: number, z: number): Player => ({
   z,
 });
 function step(p: Player, keys: string[], yaw: number, jump = false) {
-  stepMovers(p);
   move(p, new Set(keys), yaw, jump);
 }
 // Hold keys until the condition is met. Returns the ticks used, or -1.
@@ -214,43 +210,33 @@ it("blinks forward once per jump on a second press in mid-air", () => {
   step(tired, [], north, true);
   expect(tired.tr.warps).toBe(0);
 });
-it("carries riders on the lift and the ferry", () => {
-  const [lift, ferry] = movers;
-  const p = at(27, 0.24, -1.6);
-  step(p, [], north);
-  expect(p.grounded).toBe(true);
-  until(p, [], north, () => lift.box.y >= 7.8799, 600);
-  expect(p.y).toBeCloseTo(8);
-  expect(p.grounded).toBe(true);
-  // Walk off onto the tower roof at the top.
-  until(p, ["KeyW"], north, () => p.z > 0.5, 120);
-  expect(p.y).toBeCloseTo(8);
-  // The ferry moves its rider sideways.
-  resetMovers();
-  const q = at(29.5, 5.2, 16.8);
-  step(q, [], north);
-  until(q, [], north, () => ferry.box.z >= 24.699, 600);
-  expect(q.z).toBeCloseTo(24.7, 1);
-  expect(q.y).toBeCloseTo(5.2);
-  expect(q.grounded).toBe(true);
-  // Both return to where they started.
-  const cycle = 2 * (ferry.travel + ferry.dwell) * 60;
-  resetMovers();
-  for (let i = 0; i < cycle; i++) stepMovers();
-  expect(ferry.box.z).toBeCloseTo(16.8);
-});
-it("holds a platform rather than move it into the player", () => {
-  const [lift] = movers;
-  for (let i = 0; i < 60 * 7; i++) stepMovers();
-  expect(lift.box.y).toBeGreaterThan(7.8);
-  const p = at(27, 0, -1.6);
-  for (let i = 0; i < 60 * 12; i++) step(p, [], north);
-  expect(lift.box.y - lift.box.h / 2).toBeGreaterThan(p.y + p.height - 0.1);
-  expect(p.y).toBe(0);
-  // Once the player steps clear it comes down.
-  p.x = 20;
-  for (let i = 0; i < 60 * 2.5; i++) step(p, [], north);
-  expect(lift.box.y).toBeLessThan(1);
+it("leaves no moving or far platforms on the course", () => {
+  // The lift beside the tower and the ferry with its far deck are gone;
+  // the grapple perch and the tower stand.
+  const at = (x: number, y: number, z: number) =>
+    solids.filter(
+      (b) =>
+        Math.abs(b.x - x) < 0.01 &&
+        Math.abs(b.y - y) < 0.01 &&
+        Math.abs(b.z - z) < 0.01,
+    );
+  expect(at(27, 0.12, -1.6)).toEqual([]);
+  expect(at(29.5, 5.05, 16.8)).toEqual([]);
+  expect(at(29.5, 5, 27.5)).toEqual([]);
+  expect(at(29.5, 5, 14).length).toBe(1);
+  expect(at(27, 4, 2).length).toBe(1);
+  // The perch's deck stands on posts, and is not mistaken for a park tree.
+  const posts = solids.filter(
+    (b) =>
+      Math.abs(b.x - 29.5) < 1.5 &&
+      Math.abs(b.z - 14) < 1.5 &&
+      b.y - b.h / 2 < 0.01 &&
+      Math.abs(b.y + b.h / 2 - 4.8) < 0.01,
+  );
+  expect(posts.length).toBe(4);
+  expect(parkTrees().some((t) => Math.hypot(t.x - 29.5, t.z - 14) < 2)).toBe(
+    false,
+  );
 });
 it("brings down pieces that lose their support", () => {
   const c = new Combat(),
@@ -401,29 +387,11 @@ it("can complete the gadget course from start to finish", () => {
   go([], ring, () => !p.tr.ride && p.grounded);
   expect(t.done(2)).toBe(true);
   expect(p.y).toBeCloseTo(5.2);
-  // Wait for the ferry to dock, board, ride and step off.
-  const ferry = movers[1].box;
-  go(
-    ["KeyW"],
-    () => face(29.5, 15),
-    () => p.z > 14.8,
-  );
-  go([], north, () => ferry.z < 16.81 && Math.hypot(p.vx, p.vz) < 0.1);
-  go(
-    ["KeyW"],
-    () => face(29.5, 16.8),
-    () => p.z > 16.6,
-  );
-  go([], north, () => ferry.z > 24.69);
-  go(
-    ["KeyW"],
-    () => face(29.5, 27.5),
-    () => t.done(3),
-  );
-  expect(p.y).toBeCloseTo(5.2);
-  // Step off the west edge, then press jump in the air to blink.
+  go([], ring, () => t.done(3), 30);
+  // Step off the west edge, press jump in the air to blink, and land.
   go(["KeyW"], -east, () => !p.grounded);
   step(p, ["KeyW"], -east, true);
   go(["KeyW"], -east, () => t.status === "complete");
+  expect(p.y).toBeLessThan(1.2);
   expect(t.reward).toBe(200);
 });

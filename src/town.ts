@@ -75,6 +75,8 @@ export const quarters: { name: string; kind: Quarter; rect: Rect }[] = [
   { name: "Rag Row", kind: "poor", rect: rect(-128, -36, -128, -28) },
   { name: "Rag Row", kind: "poor", rect: rect(-128, -100, -28, 128) },
   { name: "Old Town", kind: "common", rect: rect(-128, 128, -128, 128) },
+  // Outside the South Gate, down to the river (src/riverside.ts).
+  { name: "Riverside", kind: "crafts", rect: rect(-48, 240, -264, -128) },
 ];
 export function quarterAt(x: number, z: number) {
   return quarters.find((q) => inside(q.rect, x, z))!;

@@ -2,7 +2,8 @@ import { takedown, distract } from "./stealth";
 import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
-import { box, solids, waters, type Box } from "./world";
+import { box, solids, type Box } from "./world";
+import { waterAt } from "./waterBody";
 import { barrels, breakables, nudge, pushables } from "./props";
 import { blastPush } from "./blast";
 import { timed } from "./traversal";
@@ -313,7 +314,6 @@ import { Builder } from "./building";
 import { Sling, carried as putAway, slingTuning } from "./sling";
 import { Hood } from "./hood";
 import { Pockets } from "./pickpocket";
-import { onMover } from "./rides";
 import { blowStrength, noteBlow } from "./ragdoll";
 // Putting a drawn weapon away by itself: after `idle` ticks unused with
 // nobody engaging the player, or `sprint` ticks into a sprint. Engaging
@@ -580,8 +580,7 @@ export class Combat {
     return this.weapon.name !== "Fists" && this.sling.ready;
   }
   discard(p: Player, id: number, all = false) {
-    // Nothing is left behind in mid-air when the platform moves on.
-    if (onMover(p) || !this.pack.drop(p, id, all)) return false;
+    if (!this.pack.drop(p, id, all)) return false;
     if (id === this.slot) this.equip(0);
     return true;
   }
@@ -999,7 +998,7 @@ export class Combat {
   // then holds the player still on that spot, the gait stopped, while the
   // move lasts: its feet pivot and step on the ground they stand on.
   private planted(p: Player, m: Move) {
-    if (!p.grounded || onMover(p)) {
+    if (!p.grounded) {
       this.anchor = undefined;
       return;
     }
@@ -1592,14 +1591,8 @@ export class Combat {
       }
     }
     if (a.wet) return;
-    const w = waters.find(
-      (w) =>
-        o.y >= w.surface &&
-        to.y < w.surface &&
-        Math.abs(to.x - w.x) < w.w / 2 &&
-        Math.abs(to.z - w.z) < w.d / 2,
-    );
-    if (w) {
+    const w = waterAt(to.x, to.z, to.y);
+    if (w && o.y >= w.surface && to.y < w.surface) {
       a.wet = true;
       const k = (o.y - w.surface) / Math.max(1e-6, o.y - to.y);
       this.cue("arrow.water", {

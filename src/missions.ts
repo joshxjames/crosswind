@@ -396,7 +396,7 @@ missions.push({
   kind: "Side",
   category: "Traversal gadgets",
   brief:
-    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple, then take the ferry across. Once the witch's mist is yours, jump off and press Space again in the air to blink forward.",
+    "Run the gadget course east of the yard. Press E at the tower ladder, ride the zip line from the roof, face the gold ring and press E to grapple up to the perch, then drop from the perch to the ground below. Once the witch's mist is yours, jump off and press Space again in the air to blink forward.",
   mode: "yard",
   xp: 200,
   requires: "first-run",
@@ -417,12 +417,22 @@ missions.push({
     {
       on: "reach",
       x: 29.5,
-      z: 27.5,
+      z: 14,
       y: 5.2,
       radius: 1.6,
-      text: "Ride the ferry to the far platform",
+      text: "Stand on the perch",
       stage: 3,
       checkpoint: true,
+    },
+    // Then anywhere on the ground round the perch, a blink off it included.
+    {
+      on: "reach",
+      x: 29.5,
+      z: 14,
+      y: 0,
+      radius: 9,
+      text: "Drop from the perch to the ground",
+      stage: 4,
     },
     {
       on: "state",

@@ -2,7 +2,6 @@ import type { Point } from "./controller";
 import { intersect, type Target } from "./combat";
 import { solids, type Box } from "./world";
 import { shifting } from "./props";
-import { movers } from "./rides";
 
 // Lines of sight for a city full of eyes. A cast against every solid costs
 // thousands of box tests; the busy city (src/crowd.ts) has dozens of agents
@@ -13,8 +12,7 @@ import { movers } from "./rides";
 // The answer is the same as Combat.cast's for whether, and where, a ray is
 // stopped (by solids and the bodies of bots and agents).
 const cell = 8;
-const live = (b: Box) =>
-  b.built || shifting.includes(b) || movers.some((m) => m.box === b);
+const live = (b: Box) => b.built || shifting.includes(b);
 export class SightGrid {
   private cells = new Map<number, Box[]>();
   // Boxes too big to file (the ground, the city walls) and ones that move.

@@ -33,6 +33,8 @@ import { city, installCity, visibleChunks } from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { box, solids, decor, waters, type Box } from "./world";
+import { submerged, waterAt } from "./waterBody";
+import { underwaterVeil } from "./underwaterVeil";
 import {
   characterConditions,
   characterDetail,
@@ -123,7 +125,7 @@ import { bombArc } from "./bombArc";
 import { bombTuning, fuseTip, gripBall, inHand } from "./bombThrow";
 import { bots, burning, crates, fuseTicks, type LitBomb } from "./combat";
 import { dt, type View } from "./controller";
-import { hangHeight, movers, ropes } from "./rides";
+import { hangHeight, ropes } from "./rides";
 import { createGrappleVisuals } from "./grappleVisuals";
 import { cell } from "./pool";
 import { barrels, breakables, gate, pushables, shifting } from "./props";
@@ -138,6 +140,7 @@ import { createSpellVisuals } from "./spellVisuals";
 import { blinkCore, blinkFigure, blinkTarget, blinkTimes } from "./blinkLook";
 import { dressingVisuals } from "./dressingVisuals";
 import { interiorVisuals } from "./interiorVisuals";
+import { riversideVisuals } from "./riversideVisuals";
 import { sky } from "./daylight";
 import { floorAt } from "./characterMotion";
 import { FootLock, lockable } from "./footLock";
@@ -148,6 +151,8 @@ import { LadderLimbs, ladderPhase } from "./ladderLimbs";
 import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
 import { createNature } from "./natureVisuals";
+import { riverLife } from "./riverLife";
+import { createRiverLifeVisuals } from "./riverLifeVisuals";
 import { createWater } from "./waterVisuals";
 import { presets, type Quality } from "./quality";
 import { hdrTarget, installSoftBloom, setGlowLayer } from "./glow";
@@ -378,15 +383,14 @@ export async function create(
   );
   const renderCombat = combatVisuals(mesh, scene, library, flare, paint),
     renderArc = bombArc(scene);
-  // Moving platforms are drawn each frame and carry no static physics body.
-  // The controller supports the player on them geometrically.
-  const riding = [...movers.map((m) => m.box), ...shifting];
+  // Crates that are pushed and the vault gate are drawn each frame and carry
+  // no static physics body. The controller supports the player on them
+  // geometrically.
+  const riding = [...shifting];
   const platforms = riding.map((b) => ({ b, m: mesh(b) }));
   for (const { b, m } of platforms)
     if (pushables.includes(b)) dress(m, b, "prop.crate");
     else if (b === gate) dress(m, b, "prop.portcullis");
-    else if (b === movers[0]?.box) dress(m, b, "prop.lift");
-    else if (b === movers[1]?.box) dress(m, b, "prop.raft");
   const moving = new Set([...bots, ...crates, ...breakables, ...riding]);
   // With the decoration, and the storey ledges climbers hold on to.
   batch(
@@ -435,6 +439,9 @@ export async function create(
     light: (at, o) => atmosphere.addTorchLight(at, o),
     effects,
   });
+  // The riverside quarter's mill wheel and moored boats
+  // (src/riversideVisuals.ts).
+  riversideVisuals(scene, { paint, cast: atmosphere.cast });
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
   // town (src/dressing.ts).
   const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
@@ -544,6 +551,12 @@ export async function create(
   // Countryside beyond the walls, and grass, flowers, moss, shrubs and
   // ivy in town (src/natureVisuals.ts).
   const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
+  // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
+  const riverView = createRiverLifeVisuals(scene, {
+    cast: (m) => atmosphere.cast(m),
+    paint,
+    models: { peasant, peasantf },
+  });
   const cellMesh = mesh(cell.box);
   dress(cellMesh, cell.box, "prop.cell");
   // The relic's heart glows, so it reads at the bottom of the tank.
@@ -636,6 +649,7 @@ export async function create(
   let stood = 0;
   function configure(q: Quality) {
     nature.quality(q);
+    riverView.quality(q);
     blobs.enable(!q.shadows);
     water.quality(q);
     // Low settings (no shadows, no grass) burst half the particles.
@@ -757,7 +771,11 @@ export async function create(
   const seenBlasts = new WeakSet<object>(),
     seenTraces = new WeakSet<object>();
   let wasSwimming = false,
-    sparkTurn = 0;
+    sparkTurn = 0,
+    // How far the swimming figure pitches, eased from the simulation's.
+    swimTilt = 0;
+  // The tint and light shafts over the picture with the camera under water.
+  const veil = underwaterVeil(canvas);
   return {
     name: "Babylon.js / Havok",
     sync: buildings.sync,
@@ -794,6 +812,7 @@ export async function create(
     warm(p) {
       stream(p);
       let ready = water.warm();
+      riverView.warm(riverLife);
       warmAt.set(p.x, p.y, p.z);
       for (const m of scene.meshes)
         // Not the debug lines either: they are made anew each frame, so
@@ -898,12 +917,10 @@ export async function create(
       const wet = combat.conditions.rain;
       rain(wet, v, seconds);
       // Sky, light, fog and materials all follow the hour and the weather.
-      const underwater = waters.some(
-        (w) =>
-          v.y < w.surface &&
-          Math.abs(v.x - w.x) < w.w / 2 &&
-          Math.abs(v.z - w.z) < w.d / 2,
-      );
+      // The camera under a surface: a tank is clear, the river murky.
+      const dunked = submerged(v),
+        underwater = dunked ? (dunked.tank ? true : "murky") : false;
+      veil.update(underwater, seconds);
       const now = sky(combat.conditions.hour, wet);
       atmosphere.update(now, p, underwater, wet);
       // Smoke and dust are unlit sprites: dim them after dark.
@@ -920,6 +937,7 @@ export async function create(
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
       water.update(now, wet, seconds, p, p.tr.swim);
+      riverView.update(riverLife, v, seconds, now.daylight);
       cellMesh.position.set(cell.box.x, cell.box.y, cell.box.z);
       library.tick(v);
       ropes.forEach((r, i) => {
@@ -1044,9 +1062,7 @@ export async function create(
         );
       }
       if (p.tr.swim && !wasSwimming) {
-        const pool = waters.find(
-          (w) => Math.abs(p.x - w.x) < w.w / 2 && Math.abs(p.z - w.z) < w.d / 2,
-        );
+        const pool = waterAt(p.x, p.z, p.y);
         if (pool)
           effects.burst("splash", { x: p.x, y: pool.surface, z: p.z }, 40);
       }
@@ -1113,8 +1129,19 @@ export async function create(
         origin.y += saddle.y;
         origin.z += Math.cos(p.facing) * saddle.ahead;
       }
+      // Swimming under water the body pitches down into a dive or up to
+      // the surface, about its middle rather than its feet.
+      swimTilt += (p.swimPitch - swimTilt) * Math.min(1, seconds * 8);
+      if (Math.abs(swimTilt) > 0.001) {
+        // Turning about the feet would swing the hips; put them back.
+        const hips = 0.95,
+          back = Math.sin(swimTilt) * hips;
+        origin.x -= Math.sin(p.facing) * back;
+        origin.y += (1 - Math.cos(swimTilt)) * hips;
+        origin.z -= Math.cos(p.facing) * back;
+      }
       hero.root.position.set(origin.x, origin.y, origin.z);
-      hero.root.rotation.set(tilt, p.facing, parkour.roll);
+      hero.root.rotation.set(tilt + swimTilt, p.facing, parkour.roll);
       hood?.update(combat.hood.pos);
       hero.root.scaling.set(figure.wide, figure.tall, figure.wide);
       // Hidden while it is a speck in a blink, and when the camera is
@@ -1193,7 +1220,7 @@ export async function create(
       // The weapon rides in the right palm.
       const solved = solve(rig, pose),
         facing = euler(
-          saddle ? (tilt * 180) / Math.PI : 0,
+          (((saddle ? tilt : 0) + swimTilt) * 180) / Math.PI,
           (p.facing * 180) / Math.PI,
           (parkour.roll * 180) / Math.PI,
         ),
@@ -1287,6 +1314,7 @@ export async function create(
       else scene.render();
     },
     dispose() {
+      veil.dispose();
       engine.dispose();
     },
   };

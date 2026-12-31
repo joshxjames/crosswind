@@ -109,6 +109,10 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     attackKnob = el("div", "knob", attack);
   attackKnob.textContent = "Attack";
   const made = new Map<string, HTMLButtonElement>();
+  // In the water Jump becomes Rise and Crouch becomes Dive, held rather
+  // than latched, so a thumb can sink and come up again.
+  let swimming = false;
+  const crouchOff: (() => void)[] = [];
   const button = (b: Button, cls: string, parent = root) => {
     const e = el("button", "pad " + cls, parent) as HTMLButtonElement;
     e.textContent = b.text;
@@ -116,14 +120,17 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     e.type = "button";
     made.set(b.id, e);
     let pointer = -1,
-      latched = false;
+      latched = false,
+      // This press latches (a toggle on land) rather than holds.
+      latching = false;
     e.onpointerdown = (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       if (pointer >= 0) return;
       capture(e, ev);
       pointer = ev.pointerId;
-      if (b.toggle) {
+      latching = !!b.toggle && !swimming;
+      if (latching) {
         latched = !latched;
         e.classList.toggle("on", latched);
         if (latched) hooks.press(b.token);
@@ -136,11 +143,18 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
     const lift = (ev: PointerEvent) => {
       if (ev.pointerId !== pointer) return;
       pointer = -1;
-      if (b.toggle) return;
+      if (latching) return;
       e.classList.remove("on");
       hooks.release(b.token);
     };
     e.onpointerup = e.onpointercancel = lift;
+    if (b.toggle)
+      crouchOff.push(() => {
+        if (!latched) return;
+        latched = false;
+        e.classList.remove("on");
+        hooks.release(b.token);
+      });
     e.oncontextmenu = (ev) => ev.preventDefault();
     return e;
   };
@@ -318,6 +332,15 @@ export function touchControls(root: HTMLElement, hooks: TouchHooks) {
       if (!visible && !root.hidden) letGo();
       root.hidden = !visible;
       skip.hidden = !tutorial;
+    },
+    // Swimming or not: relabel Jump and Crouch as Rise and Dive, and let go
+    // of a latched crouch going in so it does not drag the swimmer down.
+    swimming(on: boolean) {
+      if (on === swimming) return;
+      swimming = on;
+      if (on) for (const off of crouchOff) off();
+      made.get("jump")!.textContent = on ? "Rise" : "Jump";
+      made.get("crouch")!.textContent = on ? "Dive" : "Crouch";
     },
     // The spell chosen, shown on the Spell button; none hides both.
     spell(name: string) {

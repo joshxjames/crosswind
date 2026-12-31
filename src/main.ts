@@ -1,4 +1,5 @@
 import { Horses } from "./horses";
+import { riverLife } from "./riverLife";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
 import { Survey, districtSpawn, landmarks } from "./district";
@@ -7,7 +8,7 @@ import { installProps, resetProps, stepProps } from "./props";
 import { Weather } from "./weather";
 import { DayCycle, clock, sky, skyLabel, startHour } from "./daylight";
 import { carryPrompt, installPool, resetPool, stepCarry } from "./pool";
-import { installRides, resetMovers, stepMovers } from "./rides";
+import { installRides } from "./rides";
 import type { GameEvent } from "./catalog";
 import { Governor, Profiler } from "./profile";
 import { climbable, collect, count, type Layer } from "./debugShapes";
@@ -31,7 +32,8 @@ import { minimap, type Blip } from "./minimap";
 import { Toasts, resources } from "./hud";
 import { Keymap, normalise } from "./bindings";
 import { controlsScreen } from "./controlsScreen";
-import { solids, waters } from "./world";
+import { solids } from "./world";
+import { submerged } from "./waterBody";
 import { covered, shake, soundSpeed } from "./blast";
 import {
   mission as findMission,
@@ -481,7 +483,6 @@ async function launch() {
     combat.build.clear();
     view.sync?.(combat.build);
     restoreRange();
-    resetMovers();
     resetProps();
     resetPool();
     weather = new Weather();
@@ -1531,7 +1532,6 @@ async function launch() {
       for (const t of touch?.extras() ?? []) input.add(t);
       const before = p.respawns,
         airborne = !p.grounded && !p.tr.swim && !p.tr.grip && !p.tr.ride;
-      stepMovers(p);
       const pushing = stepProps(p, input, yaw);
       const carried = stepCarry(p, input);
       // No damage: health high enough that one fall cannot empty it.
@@ -1562,7 +1562,11 @@ async function launch() {
           yaw,
           jump && !held?.busy && !combat.pluck && !combat.pockets.job,
           view.ground,
+          pitch,
         );
+      // Fish and canoes on the river; a swimmer is pushed off a hull
+      // (src/riverLife.ts).
+      riverLife.step(dt, p);
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;
       ticks++;
@@ -1735,6 +1739,7 @@ async function launch() {
     foot.hidden = !active || !keys.has("Controls");
     drawLesson(tutor, active && pack.root.hidden, actionLabel, p, !!touch);
     touch?.update(active && pack.root.hidden && career.root.hidden, !!tutor);
+    touch?.swimming(p.tr.swim);
     tabHint.hidden =
       !active || !foot.hidden || !pack.root.hidden || !(tutor || played < 60);
     if (!tabHint.hidden) {
@@ -1863,12 +1868,7 @@ async function launch() {
       outdoors: patrolStart || cityStart,
       rain: combat.conditions.rain,
       night: sky(day.hour).night,
-      underwater: waters.some(
-        (w) =>
-          eye.y < w.surface &&
-          Math.abs(eye.x - w.x) < w.w / 2 &&
-          Math.abs(eye.z - w.z) < w.d / 2,
-      ),
+      underwater: !!submerged(eye),
       tension: agents.some(
         (a) => a.role !== "Civilian" && a.group === "Engaged",
       )
@@ -1928,7 +1928,8 @@ async function launch() {
           ? "W / S  Climb   /   Space  Jump off"
           : "Space  Let go"
         : p.tr.swim
-          ? carryPrompt(p) || "C  Sink   /   Space  Rise"
+          ? carryPrompt(p) ||
+            "C  Sink   /   Space  Rise   /   Look down + W  Dive"
           : carryPrompt(p) || counter || (nearFixture(p, yaw)?.prompt ?? "");
     const patrol = combat.patrol;
     intel.hidden = !active || !patrol;

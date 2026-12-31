@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from "vitest";
 import manifest from "../../assets/manifest.json";
 import { installSites, sites } from "../../src/inventory";
-import { installRides, ladders, ropes, zips, sweeps } from "../../src/rides";
+import { installRides, ladders, ropes, zips } from "../../src/rides";
 import { installProps, plate } from "../../src/props";
 import { installPool } from "../../src/pool";
 import { plantCover } from "../../src/stealth";
@@ -31,6 +31,7 @@ import {
   variants,
   type Piece,
 } from "../../src/dressing";
+import { onLand } from "../../src/riverside";
 
 let pieces: Piece[];
 beforeAll(() => {
@@ -182,14 +183,6 @@ it("keeps clear of spawns, sites, mission marks and the rides", () => {
         rope.length + 1.5,
       );
     expect(toPoint(r, plate.x, plate.z), where).toBeGreaterThanOrEqual(2);
-    for (const s of sweeps())
-      expect(
-        r.x1 <= s.x - s.w / 2 - 1 ||
-          r.x0 >= s.x + s.w / 2 + 1 ||
-          r.z1 <= s.z - s.d / 2 - 1 ||
-          r.z0 >= s.z + s.d / 2 + 1,
-        where,
-      ).toBe(true);
     for (const w of waters)
       expect(
         r.x1 <= w.x - w.w / 2 ||
@@ -226,9 +219,16 @@ it("keeps off the patrol routes and the routes the browser test runs", () => {
 it("stays off the roads, inside the walls, and in the yard only where placed by hand", () => {
   for (const p of pieces) {
     const r = rect(p);
-    expect(
-      Math.max(Math.abs(r.x0), Math.abs(r.x1), Math.abs(r.z0), Math.abs(r.z1)),
-    ).toBeLessThanOrEqual(124);
+    // Inside the walls, or on the riverside quarter's ground.
+    if (!(onLand(r.x0, r.z0, 1) && onLand(r.x1, r.z1, 1)))
+      expect(
+        Math.max(
+          Math.abs(r.x0),
+          Math.abs(r.x1),
+          Math.abs(r.z0),
+          Math.abs(r.z1),
+        ),
+      ).toBeLessThanOrEqual(124);
     if (!ground(p)) continue;
     expect(onRoad(r), p.kind + " at " + p.x + ", " + p.z).toBe(false);
     const corners = [

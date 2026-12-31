@@ -1,12 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import {
-  anchors,
-  candidate,
-  installRides,
-  resetMovers,
-  stepMovers,
-} from "../../src/rides";
-import { cityAnchors } from "../../src/anchors";
+import { anchors, candidate, installRides } from "../../src/rides";
+import { cityAnchors, riversideAnchors } from "../../src/anchors";
 import {
   castTicks,
   glint,
@@ -62,7 +56,6 @@ const at = (x: number, y: number, z: number): Player => ({
 const yawTo = (p: { x: number; z: number }, a: { x: number; z: number }) =>
   Math.atan2(a.x - p.x, a.z - p.z);
 function step(p: Player, keys: string[], yaw: number, jump = false) {
-  stepMovers(p);
   move(p, new Set(keys), yaw, jump);
 }
 // The body swept along a straight line is clear of every solid.
@@ -84,7 +77,8 @@ it("hangs thirty to sixty hoists about the town, apart and off the yard", () => 
   expect(cityAnchors.length).toBeGreaterThanOrEqual(30);
   expect(cityAnchors.length).toBeLessThanOrEqual(60);
   expect(anchors[0].kind).toBe("gallows");
-  expect(anchors.slice(1)).toEqual(cityAnchors);
+  // The town's, then the riverside quarter's out of the South Gate.
+  expect(anchors.slice(1)).toEqual([...cityAnchors, ...riversideAnchors]);
   for (const [i, a] of cityAnchors.entries()) {
     expect(a.kind).toBe("hoist");
     expect(Math.max(Math.abs(a.x), Math.abs(a.z))).toBeLessThan(120);
@@ -210,7 +204,6 @@ it("swings on a run at the hoists and still comes up onto the roof", () => {
 });
 
 it("keeps the gadget course grapple, and lets a jump put the hook away", () => {
-  resetMovers();
   const p = at(27, 0, 24),
     south = Math.PI;
   step(p, [], south);

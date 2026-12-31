@@ -3,6 +3,11 @@ import type { Agent, Patrol } from "./patrol";
 import { solids, type Box } from "./world";
 import { landmarks } from "./district";
 import { cellKey, type Navigation, type Node } from "./navigation";
+import { deckAt, farBank, onLand, quarter, quayWatch } from "./riverside";
+// Whether two places are on the same side of the river: across it the way
+// is over a bridge, which only the long routes know.
+const sameBank = (a: { x: number; z: number }, b: { x: number; z: number }) =>
+  farBank(a.x, a.z) === farBank(b.x, b.z);
 
 // The busy city: townsfolk going about their errands, the city watch walking
 // its rounds in pairs and standing its posts, and sentries on the roofs
@@ -143,47 +148,53 @@ export function survey(nav: Navigation, from: Point): Survey {
   const spots: Spot[] = [];
   const step = crowdTuning.lattice;
   const sites = landmarks.filter((l) => l.kind !== "park");
+  // The town's lattice, and on the same lines the riverside quarter out
+  // of the South Gate (src/riverside.ts), off the bridges' decks.
+  const lattice: [number, number][] = [];
   for (let x = -120; x <= 120; x += step)
-    for (let z = -120; z <= 120; z += step) {
-      if (!reach.has(cellKey(x, z)) || inArcade(x, z)) continue;
-      let stall: { x: number; z: number; d: number } | undefined,
-        wall: { x: number; z: number; d: number } | undefined;
-      for (const b of near(x, z, 2)) {
-        const t = top(b),
-          bottom = b.y - b.h / 2,
-          e = extent(b);
-        if (bottom > 0.3) continue;
-        const o = nearestOn(b, x, z),
-          d = Math.hypot(o.x - x, o.z - z);
-        // A counter: waist high, the size of a stall or a table.
-        if (t > 0.6 && t < 1.3 && e.w * e.d < 30 && d < 1.5) {
-          if (!stall || d < stall.d) stall = { ...o, d };
-        } else if (t >= 3 && d < 1.7 && (!wall || d < wall.d))
-          wall = { ...o, d };
-      }
-      const plaza = sites.find((l) => Math.hypot(l.x - x, l.z - z) < 16);
-      if (stall)
-        spots.push({
-          x,
-          z,
-          kind: "stall",
-          face: Math.atan2(stall.x - x, stall.z - z),
-        });
-      else if (wall && wall.d > 0.01)
-        spots.push({
-          x,
-          z,
-          kind: "wall",
-          face: Math.atan2(x - wall.x, z - wall.z),
-        });
-      else
-        spots.push({
-          x,
-          z,
-          kind: plaza ? "plaza" : "street",
-          face: plaza ? Math.atan2(plaza.x - x, plaza.z - z) : 0,
-        });
+    for (let z = -120; z <= 120; z += step) lattice.push([x, z]);
+  for (let x = -120; x <= quarter.x1; x += step)
+    for (let z = -120 - step; z >= quarter.south; z -= step)
+      if (onLand(x, z, 0.8) && deckAt(x, z) === undefined) lattice.push([x, z]);
+  for (const [x, z] of lattice) {
+    if (!reach.has(cellKey(x, z)) || inArcade(x, z)) continue;
+    let stall: { x: number; z: number; d: number } | undefined,
+      wall: { x: number; z: number; d: number } | undefined;
+    for (const b of near(x, z, 2)) {
+      const t = top(b),
+        bottom = b.y - b.h / 2,
+        e = extent(b);
+      if (bottom > 0.3) continue;
+      const o = nearestOn(b, x, z),
+        d = Math.hypot(o.x - x, o.z - z);
+      // A counter: waist high, the size of a stall or a table.
+      if (t > 0.6 && t < 1.3 && e.w * e.d < 30 && d < 1.5) {
+        if (!stall || d < stall.d) stall = { ...o, d };
+      } else if (t >= 3 && d < 1.7 && (!wall || d < wall.d)) wall = { ...o, d };
     }
+    const plaza = sites.find((l) => Math.hypot(l.x - x, l.z - z) < 16);
+    if (stall)
+      spots.push({
+        x,
+        z,
+        kind: "stall",
+        face: Math.atan2(stall.x - x, stall.z - z),
+      });
+    else if (wall && wall.d > 0.01)
+      spots.push({
+        x,
+        z,
+        kind: "wall",
+        face: Math.atan2(x - wall.x, z - wall.z),
+      });
+    else
+      spots.push({
+        x,
+        z,
+        kind: plaza ? "plaza" : "street",
+        face: plaza ? Math.atan2(plaza.x - x, plaza.z - z) : 0,
+      });
+  }
   const roofs = findRoofs(fixed, near, spots);
   const at = new Map<number, number>();
   spots.forEach((s, i) => at.set(cellKey(s.x, s.z), i));
@@ -235,8 +246,9 @@ function findRoofs(
     const e = extent(b),
       y = top(b);
     if (y < 4 || y > 16 || e.w < 5 || e.d < 5 || e.w > 40 || e.d > 40) continue;
-    if (Math.abs(b.x) > 120 || Math.abs(b.z) > 120 || inArcade(b.x, b.z))
+    if ((Math.abs(b.x) > 120 || Math.abs(b.z) > 120) && !onLand(b.x, b.z, 4))
       continue;
+    if (inArcade(b.x, b.z)) continue;
     let walk: Roof | undefined;
     for (const inset of [0.8, 1.5]) {
       const r = {
@@ -411,6 +423,20 @@ export class Crowd {
       lead.spite = 600 + i * 300;
       side.spite = 900 + i * 300;
     }
+    // And a pair walking the north quay outside the South Gate.
+    if (t.pairs > 0) {
+      const route = quayWatch.map(([x, z]) => pt(x, z)),
+        lead = patrol.recruit("Watchman", route),
+        side = patrol.recruit(
+          "Watchman",
+          route.map((p) => pt(p.x, p.z - 1)),
+        );
+      side.escort = lead;
+      side.pace = 1.12;
+      lead.pace = 0.95;
+      lead.spite = 900;
+      side.spite = 1200;
+    }
     // Posts: two at each gate, one in each square.
     for (const l of landmarks) {
       if (l.kind === "park" || inArcade(l.x, l.z)) continue;
@@ -515,6 +541,7 @@ export class Crowd {
         if (nav.straight(p, pt(g.spots[i].x, g.spots[i].z))) return i;
       return -1;
     };
+    if (!sameBank(from, to)) return undefined;
     const start = enter(from),
       end = enter(to);
     if (start < 0 || end < 0) return undefined;
@@ -834,7 +861,8 @@ export class Crowd {
           (s.errand === "stand" || s.errand === "browse") &&
           b.dwell - b.age > 400 &&
           d > 3 &&
-          d < 35
+          d < 35 &&
+          sameBank(a.pos, b.pos)
         )
           near.push(b);
       }
@@ -866,9 +894,16 @@ export class Crowd {
       : this.spots;
     let goal = this.pick(list);
     const [lo, hi] = crowdTuning.errand;
+    // Over the river now and then, by a bridge; mostly on this side of it.
+    const across = this.rand() < 0.2;
     for (let i = 0; i < 10; i++) {
       const d = flat(goal, a.pos);
-      if (d >= lo && d <= hi) break;
+      if (
+        d >= lo &&
+        d <= (across ? hi * 2 : hi) &&
+        (across || sameBank(goal, a.pos))
+      )
+        break;
       goal = this.pick(list);
     }
     r.errand = "walk";

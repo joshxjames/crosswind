@@ -12,6 +12,7 @@ import {
   type Layer,
 } from "../../src/debugShapes";
 import { places } from "../../src/devtools";
+import { onLand, walkable } from "../../src/riverside";
 import { box, solids } from "../../src/world";
 import { camera } from "../../src/camera";
 import { Combat, restoreRange } from "../../src/combat";
@@ -170,8 +171,11 @@ it("lists teleport places inside the world and clear of geometry", () => {
       );
     });
     expect(inside, place.name).toEqual([]);
-    expect(Math.abs(place.at.x)).toBeLessThan(126);
-    expect(Math.abs(place.at.z)).toBeLessThan(126);
+    // Inside the walls, or out of the South Gate in the riverside quarter.
+    if (!walkable(x, z) && !onLand(x, z, 1)) {
+      expect(Math.abs(place.at.x), place.name).toBeLessThan(126);
+      expect(Math.abs(place.at.z), place.name).toBeLessThan(126);
+    }
     expect(place.at.y).toBeGreaterThanOrEqual(0);
   }
   expect(new Set(places.map((p) => p.name)).size).toBe(places.length);

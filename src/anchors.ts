@@ -4,6 +4,7 @@ import { shopRow } from "./interiors";
 import { sites } from "./inventory";
 import { solids, type Box } from "./world";
 import { extent, type Extent } from "./grapple";
+import { onLand, quarter } from "./riverside";
 
 // Grapple anchors about the town, made from the buildings rather than
 // placed by hand: an iron hoist beam jutting out over the street from the
@@ -142,7 +143,13 @@ type Place = {
   keepout: { x0: number; x1: number; z0: number; z1: number }[];
   // Ground no hook may be in grapple range of (the yard's practice areas).
   quiet?: { x0: number; x1: number; z0: number; z1: number }[];
+  // Where the tops and the throws may be: inside the town walls unless
+  // given (the riverside quarter gives its own ground).
+  topsAt?: (x: number, z: number) => boolean;
+  throwsAt?: (x: number, z: number) => boolean;
 };
+const inTown = (r: number) => (x: number, z: number) =>
+  Math.max(Math.abs(x), Math.abs(z)) < r;
 // Hoists on the edges of the flat roofs, each tested in the space of the
 // solid boxes: the landing stands on the roof, the hanging point and the
 // air under the hook are clear, and a straight throw from the street
@@ -150,6 +157,8 @@ type Place = {
 export function placeAnchors(o: Place, limit = most): Anchor[] {
   const s = space(o.boxes);
   const placed: Anchor[] = [];
+  const topsIn = o.topsAt ?? inTown(116),
+    throwsIn = o.throwsAt ?? inTown(120);
   const tops = o.tops
     .map((b) => ({ b, e: extent(b) }))
     .filter(
@@ -159,7 +168,7 @@ export function placeAnchors(o: Place, limit = most): Anchor[] {
         e.y1 >= 5.9 &&
         e.x1 - e.x0 >= 3.5 &&
         e.z1 - e.z0 >= 3.5 &&
-        Math.max(Math.abs(b.x), Math.abs(b.z)) < 116 &&
+        topsIn(b.x, b.z) &&
         !o.keepout.some((k) => inside(k, b.x, b.z, 4)),
     )
     .sort((a, b) => b.e.y1 - a.e.y1 || hash(a.b.x, a.b.z) - hash(b.b.x, b.b.z));
@@ -249,7 +258,7 @@ export function placeAnchors(o: Place, limit = most): Anchor[] {
               dz = g.nz * c + g.nx * sn;
             const x = hook.x + dx * D,
               z = hook.z + dz * D;
-            if (Math.max(Math.abs(x), Math.abs(z)) > 120) continue;
+            if (!throwsIn(x, z)) continue;
             if (o.keepout.some((k) => inside(k, x, z, 1))) continue;
             const y = s.floor(x, z, T - 1.3);
             const spot = { x, y, z };
@@ -294,3 +303,18 @@ export const cityAnchors = placeAnchors({
   keepout: [shopRow, yard],
   quiet: [yard],
 });
+// A few more out of the South Gate, on the riverside quarter's warehouses
+// and houses (src/riverside.ts), thrown from its own ground.
+const riverBoxes = cityBoxes.filter((b) => b.z < quarter.top);
+export const riversideAnchors = placeAnchors(
+  {
+    tops: riverBoxes,
+    boxes: riverBoxes,
+    ladders: town.ladders,
+    avoid: [],
+    keepout: [],
+    topsAt: (x, z) => onLand(x, z, 6),
+    throwsAt: (x, z) => onLand(x, z, 1.2),
+  },
+  8,
+);

@@ -128,7 +128,7 @@ async function run() {
     // Models from the asset pipeline are loaded before play starts.
     assert.match(
       await status(),
-      /ASSETS {2}48 models \/ 57 files \/ 4 figures/,
+      /ASSETS {2}46 models \/ 54 files \/ 4 figures/,
     );
     // The graphics preset and the time of day are on the telemetry panel.
     assert.match(

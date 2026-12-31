@@ -10,12 +10,13 @@ import {
 } from "./district";
 import { sites } from "./inventory";
 import { missions } from "./missions";
-import { anchors, ladders, ropes, sweeps, zips } from "./rides";
+import { anchors, ladders, ropes, zips } from "./rides";
 import { plate } from "./props";
 import { bots, crates } from "./combat";
 import { architecture, GLASS, PLANK } from "./architecture";
 import { parkLawns } from "./nature";
 import { quarterAt, type Quarter } from "./town";
+import { onLand } from "./riverside";
 
 // Town dressing: barrels, sacks, stalls, carts, wells, fences, lanterns,
 // torches, braziers and banners laid out around the town. None of it
@@ -268,7 +269,6 @@ export function keepClear(dressed = ornament()) {
   points.push({ x: plate.x, z: plate.z, r: 2 });
   for (const t of [...bots, ...crates]) points.push({ x: t.x, z: t.z, r: 3 });
   const areas: Rect[] = [
-    ...sweeps().map((s) => toRect({ ...s, w: s.w + 2, d: s.d + 2 })),
     ...waters.map((w) => toRect({ ...w, w: w.w + 2, d: w.d + 2 })),
     // The vault and the yard the pushable crate is moved about in.
     { x0: -32, x1: -17, z0: 17, z1: 32 },
@@ -467,9 +467,12 @@ export function dressing(seed = 4127) {
     const piece: Piece = { kind, model, x, y, z, yaw, ...f, ...extra };
     const r = toRect(piece),
       ground = y < 0.5;
+    // Inside the town walls, or on the riverside quarter's ground clear of
+    // its quay edges (src/riverside.ts).
     if (
       Math.max(Math.abs(r.x0), Math.abs(r.x1), Math.abs(r.z0), Math.abs(r.z1)) >
-      124
+        124 &&
+      !(onLand(r.x0, r.z0, 1) && onLand(r.x1, r.z1, 1))
     )
       return;
     if (ground && inYard(r) && !authored) return;

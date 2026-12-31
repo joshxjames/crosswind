@@ -1,6 +1,6 @@
 import type { Player, Point } from "./controller";
 import { box, decor, solids, type Box } from "./world";
-import { cityAnchors, hoist, type Anchor } from "./anchors";
+import { cityAnchors, hoist, riversideAnchors, type Anchor } from "./anchors";
 import {
   grappleTick,
   sightClear,
@@ -20,9 +20,9 @@ import {
   stepOn,
 } from "./ladder";
 
-// Authored traversal fixtures: ladders, zip lines, grapple anchors and moving
-// platforms. All are data. The course stands on the open strip east of the yard.
-// The ferry perches are oak decks on oak posts.
+// Authored traversal fixtures: ladders, zip lines, grapple anchors and the
+// rope swing. All are data. The course stands on the open strip east of the
+// yard. The grapple perch is an oak deck on oak posts.
 const pillar = "#4a3423",
   deck = "#7a5a3a",
   gold = "#ffcf70";
@@ -65,40 +65,24 @@ export const anchors: Anchor[] = [
     kind: "gallows",
   },
   ...cityAnchors,
+  // Out of the South Gate (src/riverside.ts).
+  ...riversideAnchors,
 ];
 // A rope hangs from an anchor. The swinger's feet are the bob of a pendulum.
 export const ropes = [{ x: -26, y: 9.5, z: 6.5, length: 4 }];
 // Height of the hands above the feet when hanging at full stretch.
 export const hangHeight = 1.93;
-export type Mover = {
-  box: Box;
-  a: Point;
-  b: Point;
-  // Seconds to travel one way, and to wait at each end.
-  travel: number;
-  dwell: number;
-  clock: number;
-};
-const mover = (b: Box, to: Partial<Point>, travel: number, dwell: number) => ({
-  box: b,
-  a: { x: b.x, y: b.y, z: b.z },
-  b: { x: b.x, y: b.y, z: b.z, ...to },
-  travel,
-  dwell,
-  clock: 0,
-});
-export const movers: Mover[] = [
-  // Lift beside the tower: floor level up to the 8 m roof.
-  mover(box(27, 0.12, -1.6, 3, 0.24, 3, gold), { y: 7.88 }, 4, 2.5),
-  // Ferry between the grapple perch and the far platform.
-  mover(box(29.5, 5.05, 16.8, 2.4, 0.3, 2.4, gold), { z: 24.7 }, 4, 2),
-];
+// The perch stands on four corner posts. (On one middle post it read as a
+// park tree, a trunk under a square crown, and was drawn with leaves:
+// src/nature.ts parkTrees.)
 const fixtures = [
   box(27, 4, 2, 4, 8, 4, "#8ca0af"),
   box(29.5, 5, 14, 3, 0.4, 3, deck),
-  box(29.5, 2.4, 14, 0.6, 4.8, 0.6, pillar),
-  box(29.5, 5, 27.5, 3, 0.4, 3, deck),
-  box(29.5, 2.4, 27.5, 0.6, 4.8, 0.6, pillar),
+  ...[-1, 1].flatMap((sx) =>
+    [-1, 1].map((sz) =>
+      box(29.5 + sx * 1.3, 2.4, 14 + sz * 1.3, 0.24, 4.8, 0.24, pillar),
+    ),
+  ),
 ];
 const trim: Box[] = [];
 for (const l of ladders) {
@@ -212,84 +196,8 @@ for (const a of anchors) {
   );
 }
 export function installRides() {
-  for (const b of [...fixtures, ...movers.map((m) => m.box)])
-    if (!solids.includes(b)) solids.push(b);
+  for (const b of fixtures) if (!solids.includes(b)) solids.push(b);
   for (const b of trim) if (!decor.includes(b)) decor.push(b);
-}
-// The whole space each platform moves through, for keeping it clear.
-export function sweeps() {
-  return movers.map((m) => ({
-    x: (m.a.x + m.b.x) / 2,
-    y: (m.a.y + m.b.y) / 2,
-    z: (m.a.z + m.b.z) / 2,
-    w: m.box.w + Math.abs(m.b.x - m.a.x),
-    h: m.box.h + Math.abs(m.b.y - m.a.y),
-    d: m.box.d + Math.abs(m.b.z - m.a.z),
-    colour: "",
-    angle: 0,
-  }));
-}
-// Whether the player is standing on a moving platform.
-export const onMover = (p: Player) =>
-  movers.some(
-    ({ box: b }) =>
-      p.grounded &&
-      Math.abs(p.x - b.x) <= b.w / 2 + 0.1 &&
-      Math.abs(p.z - b.z) <= b.d / 2 + 0.1 &&
-      Math.abs(p.y - (b.y + b.h / 2)) < 0.06,
-  );
-export function resetMovers() {
-  for (const m of movers) {
-    m.clock = 0;
-    Object.assign(m.box, m.a);
-  }
-}
-const smooth = (t: number) => t * t * (3 - 2 * t);
-function position(m: Mover, clock: number) {
-  const cycle = 2 * (m.travel + m.dwell),
-    t = (clock / 60) % cycle;
-  const k =
-    t < m.dwell
-      ? 0
-      : t < m.dwell + m.travel
-        ? smooth((t - m.dwell) / m.travel)
-        : t < 2 * m.dwell + m.travel
-          ? 1
-          : 1 - smooth((t - 2 * m.dwell - m.travel) / m.travel);
-  return {
-    x: m.a.x + (m.b.x - m.a.x) * k,
-    y: m.a.y + (m.b.y - m.a.y) * k,
-    z: m.a.z + (m.b.z - m.a.z) * k,
-  };
-}
-// Advance every platform one simulation tick, carrying a rider with it.
-// A platform waits rather than move into a player who is not riding it.
-export function stepMovers(p?: Player) {
-  for (const m of movers) {
-    const b = m.box,
-      next = position(m, m.clock + 1);
-    const over =
-      p &&
-      Math.abs(p.x - b.x) <= b.w / 2 + 0.1 &&
-      Math.abs(p.z - b.z) <= b.d / 2 + 0.1;
-    const riding = over && p.grounded && Math.abs(p.y - (b.y + b.h / 2)) < 0.06;
-    if (p && !riding) {
-      const reach = 0.34;
-      const hit =
-        Math.abs(p.x - next.x) < b.w / 2 + reach &&
-        Math.abs(p.z - next.z) < b.d / 2 + reach &&
-        p.y < next.y + b.h / 2 - 0.01 &&
-        p.y + p.height > next.y - b.h / 2;
-      if (hit) continue;
-    }
-    if (riding) {
-      p.x += next.x - b.x;
-      p.z += next.z - b.z;
-      p.y = next.y + b.h / 2;
-    }
-    m.clock++;
-    Object.assign(b, next);
-  }
 }
 export type Ride = {
   kind: "ladder" | "zip" | "grapple" | "rope";

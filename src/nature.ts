@@ -1,5 +1,7 @@
 import { decor, solids, type Box } from "./world";
 import { city, lawns } from "./district";
+import { river, riverDistance, riverSlope, riverZ } from "./riverCourse";
+import { quarter as riverside, riversideGround } from "./riverside";
 
 // The countryside around the town and the planting inside it. Pure
 // arithmetic, kept free of the renderer so placement can be unit tested:
@@ -86,14 +88,10 @@ function ridged(x: number, z: number, octaves: number, seed = 0) {
   }
   return sum / total;
 }
-// A river winds east to west through the valley south of the town.
-export const river = { level: -1.6, half: 9 };
-export const riverZ = (x: number) =>
-  -238 + 34 * Math.sin(x / 190 + 0.6) + 14 * Math.sin(x / 71 + 2.1);
-const riverSlope = (x: number) =>
-  (34 / 190) * Math.cos(x / 190 + 0.6) + (14 / 71) * Math.cos(x / 71 + 2.1);
-export const riverDistance = (x: number, z: number) =>
-  Math.abs(z - riverZ(x)) / Math.sqrt(1 + riverSlope(x) ** 2);
+// A river winds east to west through the valley south of the town. Its
+// course lives in src/riverCourse.ts, so the riverside quarter can follow
+// its banks.
+export { river, riverZ, riverSlope, riverDistance };
 // A castle stands on a crag to the north west, high enough to show over
 // the town walls, and a windmill on a rise to the north east.
 export const castle = { x: -290, z: 395, top: 112, radius: 36 };
@@ -123,10 +121,17 @@ export function heightAt(x: number, z: number) {
   h = Math.max(h, 62 * (1 - smooth(10, 160, dw)));
   // The river valley.
   const dr = riverDistance(x, z);
-  const bed = river.level - 2.4 * (1 - clamp(dr / river.half));
+  // A gentle shelf from each bank a swimmer can wade out on, then a
+  // channel down the middle deep enough to dive in: 4.5 m at the deepest.
+  const bed =
+    river.level -
+    1.1 * (1 - clamp(dr / river.half)) -
+    3.4 * smooth(river.half * 0.72, river.half * 0.2, dr);
   h = mix(bed, h, smooth(river.half - 2, river.half + 90, dr));
-  // The foot of the walls stays level with the town ground.
-  return h * smooth(0, 8, e);
+  // The foot of the walls stays level with the town ground, and the
+  // riverside quarter's land and dredged channel lie under its paving and
+  // quays (src/riverside.ts).
+  return riversideGround(x, z, h * smooth(0, 8, e));
 }
 // Steepness: rise per metre.
 export function slopeAt(x: number, z: number, h = heightAt(x, z)) {
@@ -235,6 +240,14 @@ export function landscapeTrees(density = 1, seed = 7): Tree[] {
       if (beyond(x, z) < treeMargin || Math.hypot(x, z) > treeReach) continue;
       if (Math.hypot(x - castle.x, z - castle.z) < castle.radius + 6) continue;
       if (Math.hypot(x - windmill.x, z - windmill.z) < 14) continue;
+      // Nothing grows through the riverside quarter or over its walls.
+      if (
+        x > riverside.x0 - treeMargin &&
+        x < riverside.x1 + treeMargin &&
+        z > riverside.south - treeMargin &&
+        z < riverside.top + treeMargin
+      )
+        continue;
       const dr = riverDistance(x, z);
       if (dr < river.half + 3) continue;
       const land = landAt(x, z);
@@ -554,6 +567,8 @@ export function ivy(density = 1, seed = 11): Leaf[] {
               ly = y + (next() - 0.5) * 0.1;
             const [x, z] = f.at(along, off(along, ly));
             if (Math.abs(f.nx ? z : x) > wallInner - 0.3) continue;
+            // None over the open South Gate.
+            if (f.nz > 0 && Math.abs(x) < 4.6) continue;
             leaves.push({
               x,
               y: ly,

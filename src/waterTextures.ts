@@ -118,3 +118,29 @@ export function causticLine(edge: number, width: number) {
   const t = Math.min(1, Math.max(0, edge / width));
   return 1 - t * t * (3 - 2 * t);
 }
+// The river's foam in one RGBA texture: red is a lace of bubbles (bright on
+// the edges between Voronoi cells, dark inside them), green and blue are
+// smooth tiling noise for patches and for where standing waves break. The
+// shader stretches it along the flow, so the lace streams downstream.
+export function foamTile(size = 128, cells = 10) {
+  const out = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = x / size,
+        v = y / size;
+      const i = (y * size + x) * 4;
+      const edge = Math.min(
+        causticEdge(u, v, cells, 23),
+        causticEdge(u, v, cells * 2, 29) * 1.6,
+      );
+      out[i] = Math.round(Math.max(0, 1 - edge * 3.2) * 255);
+      out[i + 1] = Math.round(
+        (tilingNoise(u, v, 4, 31) * 0.6 + tilingNoise(u, v, 9, 37) * 0.4) * 255,
+      );
+      out[i + 2] = Math.round(
+        (tilingNoise(u, v, 3, 41) * 0.5 + tilingNoise(u, v, 6, 43) * 0.5) * 255,
+      );
+      out[i + 3] = 255;
+    }
+  return out;
+}

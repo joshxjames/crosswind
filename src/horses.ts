@@ -3,7 +3,8 @@ import type { Combat } from "./combat";
 import type { Player, Point } from "./controller";
 import type { Agent } from "./patrol";
 import { clearAt } from "./controller";
-import { solids, waters } from "./world";
+import { solids } from "./world";
+import { waterAt } from "./waterBody";
 
 // The city's horses: some tied up by their owners, some ridden about the
 // main roads. The player can take any of them, pulling a rider off if there
@@ -154,14 +155,9 @@ export function footing(x: number, z: number, yaw: number, y: number) {
       if (top > floor) floor = top;
     }
   }
-  if (
-    waters.some(
-      (w) =>
-        y < w.surface &&
-        Math.abs(x - w.x) < w.w / 2 + 0.6 &&
-        Math.abs(z - w.z) < w.d / 2 + 0.6,
-    )
-  )
+  // A horse wades into shallows but will not go in over its belly.
+  const wet = waterAt(x, z, y, 0.6);
+  if (wet && y < wet.surface && (wet.tank || wet.surface - wet.floor > 0.9))
     return;
   return floor;
 }

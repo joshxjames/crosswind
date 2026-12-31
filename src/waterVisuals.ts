@@ -32,6 +32,8 @@ import { causticTile, rippleNormals } from "./waterTextures";
 import type { Water } from "./world";
 import { dressing } from "./dressing";
 import { props } from "./interiors";
+import { river } from "./nature";
+import { createRiver, riverGlsl } from "./riverVisuals";
 
 // Water: the tank's surface and the wells' (src/water.ts for the rules).
 //
@@ -49,7 +51,11 @@ import { props } from "./interiors";
 // a body of water (the bed, the walls, the swimmer), lights what lies under
 // the surface with two scrolling layers of a Voronoi caustic pattern
 // projected down along the sun, and throws a faint dance of reflected light
-// on walls just above it.
+// on walls just above it. It knows the river's course too, and so lights
+// the river bed (the terrain) and anyone swimming in it.
+//
+// The river south of the town is drawn by src/riverVisuals.ts, created and
+// driven from here so it shares the ripples, the sky and the warm-up.
 type Point = { x: number; y: number; z: number };
 // The meshes round the tank drawn into its mirror: anything this near,
 // small pieces (props, figures, dressing) only nearer still. Nothing wholly
@@ -330,7 +336,7 @@ class Caustics extends MaterialPluginBase {
     return this.pattern.isReady();
   }
   override getUniforms() {
-    const names = ["cauSun", "cauLight"];
+    const names = ["cauSun", "cauLight", "cauRiver"];
     for (let i = 0; i < volumeCount; i++)
       names.push("cauBox" + i, "cauLevel" + i);
     return {
@@ -353,6 +359,7 @@ class Caustics extends MaterialPluginBase {
       shared.light[2],
       shared.time,
     );
+    ubo.updateFloat4("cauRiver", river.level, river.half + 1, 0, 1);
     for (let i = 0; i < volumeCount; i++) {
       const w = shared.volumes[i];
       if (w) {
@@ -419,6 +426,21 @@ float cauVolume(vec4 box, vec4 level, vec3 n) {
   }
   return 0.;
 }
+${riverGlsl}
+// Under the river: what lies below its level within its banks.
+float cauRiverAt(vec3 n) {
+  vec3 p = vPositionW;
+  float depth = cauRiver.x - p.y;
+  if (cauRiver.w < .5 || depth < 0. || depth > 8.) return 0.;
+  if (riverAcross(p.xz) > cauRiver.y) return 0.;
+  float t = cauLight.w;
+  vec3 l = cauSun.xyz;
+  vec2 q = p.xz + l.xz / max(l.y, .25) * depth;
+  float w = mix(.12, .28, clamp(depth / 3., 0., 1.));
+  float facing = clamp(dot(n, l) * .75 + .25, 0., 1.);
+  // Murkier than the tank, and faint in the last few centimetres.
+  return cauWeb(q * .8, t * 1.3, w) * facing * smoothstep(0., .25, depth) * (1.1 - .22 * min(depth, 4.));
+}
 #endif
 `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
@@ -427,6 +449,7 @@ float cauVolume(vec4 box, vec4 level, vec3 n) {
 if (cauSun.w > .001) {
   float cauI = 0.;
   ${volumes}
+  cauI += cauRiverAt(normalW);
   if (cauI > 0.) {
     // Sunlight, so it falls only where the sun does: the sun's share of the
     // lights' shadow.
@@ -538,6 +561,23 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     sheets.push(wells);
   }
   const watery = new Set<AbstractMesh>(sheets);
+  // The river, flowing south of the town.
+  const riverView = createRiver(scene, {
+    normals,
+    mirrorReady: (m, list) => mirrorReady(scene, m, list),
+    skip: (m) => watery.has(m),
+  });
+  const wet = (m: AbstractMesh) => watery.has(m) || riverView.has(m);
+  // The river bed is the terrain, too large for the scan below: caustics
+  // go on it once it is made.
+  let bed = false;
+  function dressBed() {
+    const terrain = bed ? undefined : riverView.terrain();
+    if (terrain) {
+      attach(terrain.material);
+      bed = true;
+    }
+  }
   shared.volumes = waters.slice(0, volumeCount);
   // Caustics go on the materials that reach into the water.
   const dressed = new WeakSet<Material>();
@@ -555,7 +595,7 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
   const checked = new WeakSet<AbstractMesh>();
   function scan() {
     for (const m of scene.meshes) {
-      if (checked.has(m) || watery.has(m) || !m.getTotalVertices()) continue;
+      if (checked.has(m) || wet(m) || !m.getTotalVertices()) continue;
       checked.add(m);
       const box = m.getBoundingInfo().boundingBox;
       // Not the countryside's terrain and forests, which only skirt it.
@@ -615,7 +655,9 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     quality(q: Quality) {
       setMirror(q);
       caustics = q.caustics;
+      riverView.quality(q);
     },
+    river: riverView,
     update(
       s: Sky,
       rain: number,
@@ -637,6 +679,18 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
       shared.zenith = lin(s.zenith);
       wake.step(shared.time, player, swimming, seconds);
       shared.rings = wake.rings;
+      dressBed();
+      // Sun glints on the river, in daylight and out of the rain.
+      const glint = s.daylight * (1 - 0.8 * rain) * 14;
+      riverView.update({
+        time: shared.time,
+        rain,
+        horizon: shared.horizon,
+        zenith: shared.zenith,
+        sun: [s.sun[0], s.sun[1], s.sun[2], s.sun[1] > 0 ? glint : 0],
+        sunColour: [c[0] * sl, c[1] * sl, c[2] * sl],
+        rings: wake.rings,
+      });
       // Draw the mirror only while its water is near, in view and seen
       // from above; fade to the captured sky further out.
       const camera = scene.activeCamera,
@@ -677,45 +731,16 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     warm() {
       const target = planar[0],
         camera = scene.activeCamera;
-      if (!mirror || !target || !camera) return true;
-      const engine = scene.getEngine(),
-        pass = engine.currentRenderPassId,
-        clip = scene.clipPlane,
-        eye = scene._mirroredCameraPosition;
-      engine.currentRenderPassId = mirror.renderPassId;
-      scene.clipPlane = mirror.mirrorPlane;
-      scene._mirroredCameraPosition = camera.globalPosition;
-      let ready = true;
-      try {
-        for (const m of reflected(target.water)) {
-          const source = m instanceof InstancedMesh ? m.sourceMesh : m,
-            many =
-              m !== source ||
-              (source instanceof Mesh &&
-                (source.hasThinInstances || source.instances.length > 0));
-          for (const sub of m.subMeshes ?? []) {
-            const mat = sub.getMaterial();
-            if (
-              mat &&
-              !(mat._storeEffectOnSubMeshes
-                ? mat.isReadyForSubMesh(source, sub, many)
-                : mat.isReady(source, many))
-            )
-              ready = false;
-          }
-        }
-      } finally {
-        engine.currentRenderPassId = pass;
-        scene.clipPlane = clip;
-        scene._mirroredCameraPosition = eye;
-      }
-      return ready;
+      dressBed();
+      const banks = riverView.warm();
+      if (!mirror || !target || !camera) return banks;
+      return mirrorReady(scene, mirror, reflected(target.water)) && banks;
     },
   };
   function reflected(w: Water) {
     tmp.set(w.x, w.surface, w.z);
     return scene.meshes.filter((m) => {
-      if (watery.has(m) || !m.isEnabled() || !m.isVisible) return false;
+      if (wet(m) || !m.isEnabled() || !m.isVisible) return false;
       if (m.infiniteDistance) return true;
       const bounds = m.getBoundingInfo(),
         sphere = bounds.boundingSphere;
@@ -727,3 +752,46 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
   }
 }
 export type WaterView = ReturnType<typeof createWater>;
+// Whether a mirror's own shader variants (clip plane, mirrored) are
+// compiled for the given meshes, starting any that are not. Only the
+// materials: the mirror draws no shadows of its own.
+function mirrorReady(
+  scene: Scene,
+  mirror: MirrorTexture,
+  meshes: AbstractMesh[],
+) {
+  const camera = scene.activeCamera;
+  if (!camera) return true;
+  const engine = scene.getEngine(),
+    pass = engine.currentRenderPassId,
+    clip = scene.clipPlane,
+    eye = scene._mirroredCameraPosition;
+  engine.currentRenderPassId = mirror.renderPassId;
+  scene.clipPlane = mirror.mirrorPlane;
+  scene._mirroredCameraPosition = camera.globalPosition;
+  let ready = true;
+  try {
+    for (const m of meshes) {
+      const source = m instanceof InstancedMesh ? m.sourceMesh : m,
+        many =
+          m !== source ||
+          (source instanceof Mesh &&
+            (source.hasThinInstances || source.instances.length > 0));
+      for (const sub of m.subMeshes ?? []) {
+        const mat = sub.getMaterial();
+        if (
+          mat &&
+          !(mat._storeEffectOnSubMeshes
+            ? mat.isReadyForSubMesh(source, sub, many)
+            : mat.isReady(source, many))
+        )
+          ready = false;
+      }
+    }
+  } finally {
+    engine.currentRenderPassId = pass;
+    scene.clipPlane = clip;
+    scene._mirroredCameraPosition = eye;
+  }
+  return ready;
+}

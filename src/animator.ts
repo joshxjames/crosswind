@@ -1,5 +1,5 @@
 import { guardClips } from "./guardMotions";
-import { clips, compile, type Clip } from "./clips";
+import { clips, compile, liveClips, type Clip } from "./clips";
 import { smoothSample } from "./moves/smooth";
 import { Inertia, copyInto } from "./inertialize";
 import { chainPlan, chainSample, driveHips } from "./kineticChain";
@@ -130,7 +130,7 @@ const table: { [state: string]: string } = {
   Push: "push",
   Rope: "swing",
   Swim: "swim",
-  Underwater: "swim",
+  Underwater: "underwater",
   Tread: "tread",
   Defeat: "defeat",
   Fallen: "guardDeath",
@@ -158,6 +158,8 @@ export const jogBelow = 4.8;
 export function baseClip(m: Motion) {
   if (m.strafe && (m.state === "Walk" || m.state === "Run")) return "strafe";
   if (m.state === "Balance" && m.speed < 0.3) return "idle";
+  // Hanging still under water the swimmer treads.
+  if (m.state === "Underwater" && m.speed < 0.4) return "tread";
   // Guards walk and run on the same procedural gaits as everyone else,
   // fitted to their own rig (their baked clips are kept for fighting).
   if (m.ready && m.state === "Idle") return "guardStance";
@@ -476,7 +478,8 @@ export class Animator {
     const rig = this.rig;
     // Base layer: whole-body movement, paced to the ground speed.
     const name = baseClip(m),
-      base = this.own[name] ?? clips[name] ?? guardClips[name];
+      base =
+        this.own[name] ?? clips[name] ?? liveClips[name] ?? guardClips[name];
     // Stride warping (src/stride.ts): a procedural gait plays at its
     // family's cadence for the speed with its steps stretched to cover the
     // rest; other paced clips play faster or slower.

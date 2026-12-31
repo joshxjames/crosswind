@@ -149,13 +149,9 @@ The figure is animated from the movement and combat state. Press F3 to read the 
 The gadget course stands on the east side of the yard, past the construction area. A prompt appears on the right when E can be used.
 
 - Ladder: press E at the foot or from the roof above it. W and S climb, Space jumps off backwards and E lets go. Ladders cost no stamina.
-- Lift: the gold platform beside the tower rises to the roof and returns. Step on and wait.
 - Zip line: press E near the post on the tower roof. Space or E lets go early and keeps your speed.
 - Grapple: face the gold ring from 4 to 18 metres away and press E. You are pulled up to the perch beside it. Space cuts the line. When a climbable wall is directly in front, E climbs instead.
-- Ferry: the gold platform between the two high perches carries you across. It waits at each end.
 - Blink (an earned power, hidden until then): Mother Hesk, the witch of the Crooked Cauldron down the crooked lane off the West Arcade, brews a draught of mist from four rooftop herbs. Once you have drunk it, press Space again while already in the air. You vanish in a puff of mist and reappear up to five metres ahead, where the camera faces, stopping short of any wall. It costs 15 stamina and works once per jump; landing or grabbing a ledge gives it back.
-
-Moving platforms stop rather than move into you.
 
 # Shop Row
 

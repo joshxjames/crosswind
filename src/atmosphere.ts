@@ -371,7 +371,9 @@ export function createAtmosphere(scene: Scene) {
       });
       return light;
     },
-    update(s: Sky, focus: Point, underwater: boolean, rain: number) {
+    // Under water the fog closes in: a clear blue in a tank, a short murky
+    // green in the river ("murky").
+    update(s: Sky, focus: Point, underwater: boolean | "murky", rain: number) {
       const seconds = Math.min(0.1, engine.getDeltaTime() / 1000);
       time += seconds;
       const v = skyLook(s, rain);
@@ -412,12 +414,18 @@ export function createAtmosphere(scene: Scene) {
         focus.z + s.light[2] * 110,
       );
       // Fog takes the colour of the horizon. Babylon reads it as sRGB.
-      const haze: Rgb = underwater ? [0.16, 0.45, 0.58] : v.horizon;
+      const haze: Rgb =
+        underwater === "murky"
+          ? [0.09, 0.25, 0.22]
+          : underwater
+            ? [0.16, 0.45, 0.58]
+            : v.horizon;
       scene.fogColor.set(haze[0], haze[1], haze[2]);
       scene.clearColor.set(haze[0], haze[1], haze[2], 1);
       // Haze aloft and mist in the streets (src/fog.ts).
       const layers = fogLayers(s, rain, v.density);
-      aerial.density = underwater ? 0.12 : layers.haze;
+      aerial.density =
+        underwater === "murky" ? 0.24 : underwater ? 0.12 : layers.haze;
       aerial.falloff = underwater ? 0 : layers.hazeFalloff;
       aerial.mist = underwater ? 0 : layers.mist;
       aerial.mistFalloff = layers.mistFalloff;

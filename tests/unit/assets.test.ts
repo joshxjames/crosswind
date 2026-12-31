@@ -35,7 +35,6 @@ import { kits } from "../../tools/asset-pipeline/kits";
 import { sample } from "../../src/animator";
 import { barrels, gate, pushables } from "../../src/props";
 import { bots, crates } from "../../src/combat";
-import { movers } from "../../src/rides";
 import { cell } from "../../src/pool";
 import manifestFile from "../../assets/manifest.json";
 
@@ -120,8 +119,6 @@ it("produces every model within the contract", () => {
     "prop.shield",
     "prop.cell",
     "prop.butt",
-    "prop.lift",
-    "prop.raft",
     "prop.portcullis",
     "prop.logs",
     "prop.stones",
@@ -168,8 +165,6 @@ it("dresses each prop to exactly fill its gameplay collision box", () => {
     ["prop.cell", cell.box],
     ["prop.dummy", bots[0]],
     ["prop.butt", crates[0]],
-    ["prop.lift", movers[0].box],
-    ["prop.raft", movers[1].box],
     ["prop.portcullis", gate],
   ] as const) {
     const e = entry(id);
@@ -255,8 +250,8 @@ it("generates simpler stand-ins only where they help", () => {
   expect(butt.lods[0].distance).toBeGreaterThan(10);
   expect(entry("weapon.sword").lods).toEqual([]);
   expect(simplify(sources[0].parts.slice(0, 1))).toBeUndefined();
-  const lift = sources.find((s) => s.id === "prop.lift")!;
-  expect(simplify(lift.parts)!.length).toBeLessThan(lift.parts.length);
+  const bales = sources.find((s) => s.id === "prop.butt")!;
+  expect(simplify(bales.parts)!.length).toBeLessThan(bales.parts.length);
 });
 it("imports the CC0 props whole, textured from one atlas", () => {
   for (const k of kits) {

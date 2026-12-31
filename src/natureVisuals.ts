@@ -25,8 +25,6 @@ import {
   landscapeTrees,
   noise,
   parkTrees,
-  river,
-  riverZ,
   townPlanting,
   windmill,
   yardLawn,
@@ -380,6 +378,14 @@ function plantMaterial(
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
   return m;
+}
+
+// The countryside's aerial haze and far-plane clamp on a material drawn
+// elsewhere (the river, src/riverVisuals.ts), so it fades into the
+// distance exactly as the land around it does.
+export function hazeLike(material: PBRMaterial) {
+  material.fogEnabled = false;
+  new PlantPlugin(material, { haze: true, far: true });
 }
 
 // Geometry assembled in code: positions, normals, vertex colours and a
@@ -784,35 +790,8 @@ export function createNature(
     terrain.alwaysSelectAsActiveMesh = true;
     terrain.freezeWorldMatrix();
   }
-  // The river, a ribbon of water down the valley.
-  const riverMat = plantMaterial(
-    scene,
-    "nature.river",
-    {
-      water: true,
-      haze: true,
-      far: true,
-    },
-    0.06,
-  );
-  riverMat.albedoColor = new Color3(0.03, 0.08, 0.09);
-  riverMat.backFaceCulling = false;
-  riverMat.environmentIntensity = 1;
-  {
-    const g = new Geo();
-    let prev = -1;
-    for (let x = -2700; x <= 2700; x += 8) {
-      const z = riverZ(x),
-        w = river.half + 1.5;
-      const a = g.v([x, river.level, z - w], [0, 1, 0], [1, 1, 1], 3, 0),
-        b = g.v([x, river.level, z + w], [0, 1, 0], [1, 1, 1], 3, 0);
-      if (prev >= 0) g.quad(prev, prev + 1, b, a);
-      prev = a;
-    }
-    const m = keep(g.apply(new Mesh("nature.river", scene)));
-    m.material = riverMat;
-    m.alwaysSelectAsActiveMesh = true;
-  }
+  // The river is drawn by src/riverVisuals.ts, hazed like the land
+  // through hazeLike below.
   // The castle on its crag and the windmill on its rise.
   const stoneMat = plantMaterial(
     scene,

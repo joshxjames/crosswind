@@ -14,14 +14,7 @@ import {
   pedestal,
   tank,
 } from "../../src/pool";
-import {
-  candidate,
-  installRides,
-  movers,
-  resetMovers,
-  stepMovers,
-  onMover,
-} from "../../src/rides";
+import { candidate, installRides } from "../../src/rides";
 import { bowSlot, ids, installSites } from "../../src/inventory";
 import { DayCycle, sky, skyLabel, startHour } from "../../src/daylight";
 import { Governor } from "../../src/profile";
@@ -279,17 +272,6 @@ function describe_building() {
     expect(b.pieces.includes(wall)).toBe(true);
     b.clear();
   });
-  it("keeps building out of the lift's path", () => {
-    installRides();
-    const c = new Combat(),
-      m = movers[0];
-    const p = { ...spawn(), x: m.a.x + 3, z: m.a.z };
-    const reason = c.build.check(
-      { slot: 0, turn: 0, mat: 0, x: m.a.x, y: 0, z: m.a.z },
-      p,
-    );
-    expect(reason).toMatch(/moving parts|occupied|support|reach/i);
-  });
 }
 it("does not count dropped and recollected supplies as gathering", () => {
   installSites();
@@ -320,23 +302,6 @@ it("heals by the health shown and pays the loot bonus fairly", () => {
   }
   expect(total).toBe(5);
 });
-it("refuses to drop items while riding a moving platform", () => {
-  installRides();
-  resetMovers();
-  const m = movers[0];
-  const p = {
-    ...spawn(),
-    x: m.box.x,
-    z: m.box.z,
-    y: m.box.y + m.box.h / 2,
-    grounded: true,
-  };
-  expect(onMover(p)).toBe(true);
-  const c = new Combat();
-  expect(c.discard(p, ids.wood)).toBe(false);
-  stepMovers();
-  resetMovers();
-});
 it("stores whole health in a checkpoint", () => {
   const c = new Combat(),
     p = { ...spawn(), health: 0.4 },
@@ -361,7 +326,7 @@ it("gives back one resolution step, not all of them, when a step did not help", 
   expect(Math.max(...scales)).toBeGreaterThan(1);
   scales = new Set();
 });
-it("plays no footsteps while standing still on a moving platform", () => {
+it("plays no footsteps while standing still and carried along", () => {
   const cues = new Cues(),
     p: Player = { ...spawn(), state: "Idle" };
   const heard: string[] = [];

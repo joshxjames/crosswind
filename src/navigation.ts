@@ -1,21 +1,48 @@
 import type { Point } from "./controller";
 import { solids, type Box } from "./world";
 import { shifting } from "./props";
-import { movers } from "./rides";
 import type { Ascent } from "./scaling";
+import { deckAt, quarter, walkable, walkways } from "./riverside";
 
-// Boxes that move: the vault gate, the pushable crates and the platforms.
-// Their clearance is tested live like built pieces, never cached.
-const moving = new Set<Box>([...shifting, ...movers.map((m) => m.box)]);
+// Boxes that move: the vault gate and the pushable crates. Their clearance
+// is tested live like built pieces, never cached.
+const moving = new Set<Box>(shifting);
 const live = (b: Box) => b.built || moving.has(b);
+// The bridges' decks and ramps are walked on, never in the way: a cell on
+// them takes its height from the deck (src/riverside.ts).
+const still = (b: Box) => !live(b) && !walkways.has(b);
 
-// `climb` is a wall to climb once there (src/scaling.ts).
-export type Node = Point & { link?: "Vault" | "Stairs"; climb?: Ascent };
+// `climb` is a wall to climb once there (src/scaling.ts). `deck` marks a
+// cell on a bridge: off the ground, but walked like it.
+export type Node = Point & {
+  link?: "Vault" | "Stairs";
+  climb?: Ascent;
+  deck?: boolean;
+};
+// The ground the grid covers: the town inside its walls, and out of the
+// South Gate the riverside quarter, its quays and bridges, but not the
+// river between them.
+export const inWorld = (x: number, z: number) =>
+  (Math.abs(x) <= 126 && Math.abs(z) <= 126) || walkable(x, z);
+// Up off the ground for good: on the yard's terrace or its stairs. A
+// bridge deck counts as ground.
+const raised = (n: Node) => !!n.y && !n.deck;
+// The grid's extent, for the arrays the long routes use.
+const grid = {
+  x0: -128,
+  z0: Math.floor(quarter.south) - 2,
+  w: Math.ceil(quarter.x1) + 3 + 128 + 1,
+  d: 128 - (Math.floor(quarter.south) - 2) + 1,
+};
 const key = (x: number, z: number) => x * 512 + z;
 // The terrace reached by the yard stairs.
 export const eastRoof = (x: number, z: number) =>
   x >= 7 && x <= 11 && z >= 3 && z <= 11;
 function cell(x: number, z: number): Node {
+  if (z < -126) {
+    const deck = deckAt(x, z);
+    if (deck !== undefined) return { x, z, y: deck, deck: true };
+  }
   const stairs = x === 9 && z >= -3 && z <= 2;
   return {
     x,
@@ -92,7 +119,7 @@ class Heap {
 }
 // Cache static edge clearance. Runtime geometry is tested separately per route.
 export class Navigation {
-  private fixed = solids.filter((b) => !live(b));
+  private fixed = solids.filter(still);
   private nearby = new Map<number, Box[]>();
   // The boxes that never move and were not built.
   get still(): readonly Box[] {
@@ -135,7 +162,7 @@ export class Navigation {
     this.version = revision;
     this.count = solids.length;
     this.runtime = solids.filter(live);
-    const fixed = solids.filter((b) => !live(b));
+    const fixed = solids.filter(still);
     if (
       fixed.length !== this.fixed.length ||
       fixed.some((b, i) => b !== this.fixed[i])
@@ -158,9 +185,12 @@ export class Navigation {
       [-1, 0],
     ]) {
       const b = cell(a.x + dx, a.z + dz);
-      if (Math.abs(b.x) > 126 || Math.abs(b.z) > 126) continue;
+      if (!inWorld(b.x, b.z)) continue;
       if (a.link || b.link) {
         if (dx || Math.abs(a.y - b.y) > 0.8) continue;
+      } else if (a.deck || b.deck) {
+        // Up and down a bridge's ramps a step at a time.
+        if (Math.abs(a.y - b.y) > 0.45) continue;
       } else if (a.y !== b.y) continue;
       if (
         this.local(a).some((o) => {
@@ -191,8 +221,7 @@ export class Navigation {
     for (let dx = -3; dx <= 3; dx++)
       for (let dz = -3; dz <= 3; dz++) {
         const n = cell(Math.round(p.x) + dx, Math.round(p.z) + dz);
-        if (Math.abs(n.x) > 126 || Math.abs(n.z) > 126 || (!advanced && n.y))
-          continue;
+        if (!inWorld(n.x, n.z) || (!advanced && raised(n))) continue;
         const dist = Math.hypot(n.x - p.x, n.z - p.z, n.y - p.y);
         if (
           dist >= score ||
@@ -223,7 +252,7 @@ export class Navigation {
         const id = key(n.x, n.z);
         if (
           seen.has(id) ||
-          (!advanced && (n.y || n.link)) ||
+          (!advanced && (raised(n) || n.link)) ||
           this.runtime.some((o) => overlaps(a, n, o))
         )
           continue;
@@ -238,8 +267,7 @@ export class Navigation {
   // boxes and anything built, with at least `ways` ways out of it.
   open(x: number, z: number, ways = 1) {
     const n = cell(Math.round(x), Math.round(z));
-    if (n.y || n.link || Math.abs(n.x) > 126 || Math.abs(n.z) > 126)
-      return false;
+    if (n.y || n.link || !inWorld(n.x, n.z)) return false;
     return (
       this.adjacent(n).filter((b) => !b.y && !b.link).length >= ways &&
       !this.runtime.some((o) => overlaps(n, n, o))
@@ -247,7 +275,7 @@ export class Navigation {
   }
   // Ground cells joined to `from` without links, as keys (see `cellKey`),
   // up to `limit` of them.
-  reach(from: Point, limit = 70000) {
+  reach(from: Point, limit = 140000) {
     const start = this.nearest(from, false),
       seen = new Set<number>();
     if (!start) return seen;
@@ -256,24 +284,35 @@ export class Navigation {
     for (let i = 0; i < queue.length && seen.size < limit; i++)
       for (const n of this.adjacent(queue[i])) {
         const id = key(n.x, n.z);
-        if (n.y || n.link || seen.has(id)) continue;
+        if (raised(n) || n.link || seen.has(id)) continue;
         seen.add(id);
         queue.push(n);
       }
     return seen;
   }
   // A straight walk on the ground from `a` to `b` touches nothing fixed or
-  // built: tested in steps of under half a metre.
+  // built and keeps to the ground the grid covers, not the river: tested in
+  // steps of under half a metre. A bridge is walked cell by cell, up its
+  // ramps and over, so no straight walk goes on to one.
   straight(a: Point, b: Point) {
     const length = Math.hypot(b.x - a.x, b.z - a.z),
       steps = Math.max(1, Math.ceil(length / 0.45));
-    let last: Node = { x: a.x, y: 0, z: a.z };
+    const at = (x: number, z: number): Node => {
+      const deck = z < -126 ? deckAt(x, z) : undefined;
+      return { x, y: deck ?? 0, z, deck: deck !== undefined };
+    };
+    let last: Node = at(a.x, a.z);
     for (let i = 1; i <= steps; i++) {
-      const next: Node = {
-        x: a.x + ((b.x - a.x) * i) / steps,
-        y: 0,
-        z: a.z + ((b.z - a.z) * i) / steps,
-      };
+      const next = at(
+        a.x + ((b.x - a.x) * i) / steps,
+        a.z + ((b.z - a.z) * i) / steps,
+      );
+      if (
+        next.deck ||
+        ((Math.abs(next.x) > 127.5 || next.z < -127.5) &&
+          !inWorld(next.x, next.z))
+      )
+        return false;
       if (
         this.local(last).some((o) => overlaps(last, next, o)) ||
         this.runtime.some((o) => overlaps(last, next, o))
@@ -289,15 +328,15 @@ export class Navigation {
   // along the grid.
   // Costs and the way back by grid cell for `far`, reused between calls:
   // a cell's entries count only when stamped with the current call.
-  private costs = new Float32Array(257 * 257);
-  private back = new Int32Array(257 * 257);
-  private stamps = new Uint32Array(257 * 257);
+  private costs = new Float32Array(grid.w * grid.d);
+  private back = new Int32Array(grid.w * grid.d);
+  private stamps = new Uint32Array(grid.w * grid.d);
   private stamp = 0;
   far(start: Point, goal: Point, budget = 24000) {
     const from = this.nearest(start, false),
       to = this.nearest(goal, false);
     if (!from || !to) return [];
-    const index = (n: Point) => (n.x + 128) * 257 + n.z + 128;
+    const index = (n: Point) => (n.x - grid.x0) * grid.d + n.z - grid.z0;
     // Leaning on the distance left a little, which looks at far fewer
     // cells in the open for routes barely longer; they are pulled straight
     // afterwards in any case.
@@ -322,7 +361,7 @@ export class Navigation {
         break;
       }
       for (const n of this.adjacent(nodes.get(ia) ?? a)) {
-        if (n.y || n.link) continue;
+        if (raised(n) || n.link) continue;
         const i = index(n),
           gn = ga + 1;
         if (stamps[i] === stamp && gn >= costs[i]) continue;
@@ -356,7 +395,11 @@ export class Navigation {
       i = j + 1;
     }
     // On from the last cell to the goal itself, when it can be stood on.
-    const end = { x: goal.x, y: 0, z: goal.z };
+    const end = {
+      x: goal.x,
+      y: (goal.z < -126 ? deckAt(goal.x, goal.z) : undefined) ?? 0,
+      z: goal.z,
+    };
     if (
       Math.hypot(end.x - anchor.x, end.z - anchor.z) > 0.05 &&
       this.straight(anchor, end)
@@ -371,7 +414,7 @@ export class Navigation {
       cz = Math.round(p.z);
     for (let x = cx - radius; x <= cx + radius; x++)
       for (let z = cz - radius; z <= cz + radius; z++) {
-        if (Math.abs(x) > 126 || Math.abs(z) > 126) continue;
+        if (!inWorld(x, z)) continue;
         const a = cell(x, z);
         for (const b of this.adjacent(a))
           // Each link once, except one-way and authored ones.

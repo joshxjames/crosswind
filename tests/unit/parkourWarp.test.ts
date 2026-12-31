@@ -137,8 +137,8 @@ it("warps a mantle from the run onto a deep top too low to hang from", () => {
 });
 
 it("leans the body out from a wall run along the wall's normal", () => {
-  expect(wallRoll(3)).toBe(25);
-  expect(wallRoll(9)).toBe(40);
+  expect(wallRoll(3)).toBe(35);
+  expect(wallRoll(9)).toBe(55);
   // A wall on each side of the yard, run along both ways.
   for (const [x, z] of [
     [1, 0],
@@ -178,8 +178,8 @@ it("leans the body out from a wall run along the wall's normal", () => {
       const up = toWorld({ x: 0, y: 0, z: 0 }, p.facing, at.roll, [0, 1, 0]),
         out = -(up[0] * x + up[2] * z),
         tilt = (Math.asin(out) * 180) / Math.PI;
-      expect(tilt).toBeGreaterThan(24);
-      expect(tilt).toBeLessThan(41);
+      expect(tilt).toBeGreaterThan(34);
+      expect(tilt).toBeLessThan(56);
       expect(tilt).toBeCloseTo(wallRoll(speed), 0);
       expect(Math.abs(up[0] * along.x + up[2] * along.z)).toBeLessThan(1e-9);
       // The lower foot is set on the face, the wall-side hand closer to it
@@ -215,6 +215,42 @@ it("leans the body out from a wall run along the wall's normal", () => {
         )[1],
       ).toBeCloseTo(0.2, 9);
     }
+});
+
+it("takes a wall run from up to 2 m off the wall and at a steep angle", () => {
+  for (const [gap, degrees] of [
+    [1.8, 15],
+    [0.9, 55],
+    [1.2, 0],
+  ]) {
+    solids.splice(1);
+    // The face `gap` from the middle of the player along +x.
+    solids.push(box(gap + 2, 3, 0, 4, 6, 30, "#fff"));
+    const p: Player = { ...spawn(), x: 0, z: -6 };
+    const a = (degrees * Math.PI) / 180,
+      speed = 6.5;
+    p.vx = speed * Math.sin(a);
+    p.vz = speed * Math.cos(a);
+    p.facing = Math.atan2(p.vx, p.vz);
+    move(p, keys("KeyW"), 0, true);
+    expect(p.state, `${gap} m at ${degrees}`).toBe("WallRun");
+    for (let i = 0; i < 30; i++) move(p, keys("KeyW"), 0, false);
+    expect(p.state).toBe("WallRun");
+  }
+  // Too far off, or heading nearly straight at the wall, it is no run.
+  for (const [gap, degrees] of [
+    [2.6, 15],
+    [0.9, 75],
+  ]) {
+    solids.splice(1);
+    solids.push(box(gap + 2, 3, 0, 4, 6, 30, "#fff"));
+    const p: Player = { ...spawn(), x: 0, z: -6 };
+    const a = (degrees * Math.PI) / 180;
+    p.vx = 6.5 * Math.sin(a);
+    p.vz = 6.5 * Math.cos(a);
+    move(p, keys("KeyW"), 0, true);
+    expect(p.state, `${gap} m at ${degrees}`).not.toBe("WallRun");
+  }
 });
 
 it("still runs a wall with the grab key, sprint and a sidestep", () => {

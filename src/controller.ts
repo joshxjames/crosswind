@@ -1,4 +1,6 @@
-import { solids, waters, type Box, type Water } from "./world";
+import { solids, type Box } from "./world";
+import { waterAt, type WaterHere } from "./waterBody";
+import { heightAt } from "./nature";
 import { tick, traversal, surface, timed, rollTuning } from "./traversal";
 import { powers } from "./powers";
 import { anticipation, gravity, jumpTuning, ticksTo } from "./jumpArc";
@@ -56,6 +58,9 @@ export const spawn = () => ({
   // A flying attack holds the speed it was carried at through the air: the
   // steering leaves it be until the feet are down.
   coast: false,
+  // Swimming, how steeply the body heads down (positive) or up, radians,
+  // for the figure to pitch with it.
+  swimPitch: 0,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -141,10 +146,42 @@ function slide(p: Player, axis: "x" | "z", amount: number) {
 }
 // Swimming replaces walking and falling while the player is in deep water.
 // The body floats at the surface. C sinks, Space rises, and the breath runs
-// down while the head is under.
+// down while the head is under. With the head under, swimming forward
+// follows the view: look down and W dives, look up and it surfaces. From
+// the surface a steep enough look down dives too. A river carries the
+// swimmer with its current.
 const afloat = 1.45,
   breathSeconds = 20;
-function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
+// The view's pitch (positive looks down) turned into the angle the body
+// heads down at. Near the camera's resting pitch it swims level; past that
+// slack the angle grows, to `most` at the steepest look.
+export const diveTuning = {
+  rest: 0.2,
+  slack: 0.15,
+  gain: 1.6,
+  most: 1.2,
+  // From the surface, the angle a look down must reach to dive.
+  from: 0.45,
+  // How much of the current reaches a swimmer under the surface.
+  undertow: 0.8,
+  // The buoyancy left while swimming along the look, metres a second.
+  lift: 0.2,
+};
+export function diveAngle(pitch: number) {
+  const D = diveTuning,
+    off = pitch - D.rest;
+  return (
+    Math.sign(off) *
+    Math.min(D.most, Math.max(0, Math.abs(off) - D.slack) * D.gain)
+  );
+}
+function swim(
+  p: Player,
+  keys: Set<string>,
+  yaw: number,
+  pool: WaterHere,
+  look?: number,
+) {
   const t = p.tr;
   t.swim = true;
   t.dive = t.blinked = false;
@@ -154,30 +191,49 @@ function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
   const side = +keys.has("KeyD") - +keys.has("KeyA"),
     forward = +keys.has("KeyW") - +keys.has("KeyS");
   const float = pool.surface - afloat,
-    under = p.y + 1.6 < pool.surface;
+    under = p.y + 1.6 < pool.surface,
+    sink = keys.has("KeyC") || keys.has("Prone"),
+    rise = keys.has("Space");
   const pace =
     (under ? 2.6 : 3.2) *
     (keys.has("ShiftLeft") && p.stamina > 0 && !t.carry ? 1.35 : 1) *
     (t.carry ? 0.75 : 1);
-  const scale = pace / Math.max(1, Math.hypot(side, forward));
-  const wantX = scale * (side * Math.cos(yaw) + forward * Math.sin(yaw)),
-    wantZ = scale * (forward * Math.cos(yaw) - side * Math.sin(yaw));
+  // Swimming forward along the look, under the surface or diving from it.
+  const angle = look === undefined ? 0 : diveAngle(look),
+    steer =
+      forward > 0 &&
+      !sink &&
+      !rise &&
+      !t.carry &&
+      look !== undefined &&
+      (under || angle > diveTuning.from);
+  const scale = pace / Math.max(1, Math.hypot(side, forward)),
+    ahead = forward * (steer ? Math.cos(angle) : 1);
+  const wantX = scale * (side * Math.cos(yaw) + ahead * Math.sin(yaw)),
+    wantZ = scale * (ahead * Math.cos(yaw) - side * Math.sin(yaw));
   p.vx += (wantX - p.vx) * 0.12;
   p.vz += (wantZ - p.vz) * 0.12;
   // Water takes the speed out of a fall, then buoyancy lifts to the surface.
-  const wantY =
-    keys.has("KeyC") || keys.has("Prone")
-      ? -2.2
-      : keys.has("Space")
-        ? 2.4
+  const wantY = sink
+    ? -2.2
+    : rise
+      ? 2.4
+      : steer
+        ? // A little lift is left, so a level stroke drifts slowly up.
+          diveTuning.lift - scale * Math.sin(angle)
         : Math.max(-1.2, Math.min(1.6, (float - p.y) * 3));
   p.vy += (wantY - p.vy) * 0.14;
+  // The current carries the swimmer on top of their own stroke; a little
+  // less of it reaches below the surface.
+  const carry = under ? diveTuning.undertow : 1;
   // Feet can find a submerged step, which is how the swimmer walks out.
   p.grounded = true;
-  slide(p, "x", p.vx * dt);
-  slide(p, "z", p.vz * dt);
+  slide(p, "x", (p.vx + pool.flow.x * carry) * dt);
+  slide(p, "z", (p.vz + pool.flow.z * carry) * dt);
   p.grounded = false;
-  let bed = pool.floor,
+  // The bed where the stroke arrived: a river's rises towards its banks.
+  const here = waterAt(p.x, p.z, p.y);
+  let bed = here ? here.floor : pool.tank ? pool.floor : heightAt(p.x, p.z),
     next = p.y + p.vy * dt;
   for (const b of solids) {
     const span = bounds(p, b);
@@ -187,8 +243,15 @@ function swim(p: Player, keys: Set<string>, yaw: number, pool: Water) {
   }
   p.y = Math.max(bed, Math.min(Math.max(float, bed), next));
   if (p.y === bed || p.y === float) p.vy = 0;
-  const moving = Math.hypot(p.vx, p.vz) > 0.4;
+  const level = Math.hypot(p.vx, p.vz),
+    moving = level > 0.4;
   if (moving) p.facing += shortest(Math.atan2(p.vx, p.vz) - p.facing) * 0.2;
+  // Under the surface and on the move the body pitches with its heading.
+  const pitch =
+    under && moving
+      ? Math.max(-1.1, Math.min(1.1, Math.atan2(-p.vy, level)))
+      : 0;
+  p.swimPitch += (pitch - p.swimPitch) * 0.15;
   breathe(p, under);
   if (keys.has("ShiftLeft") && moving && !t.carry)
     p.stamina = Math.max(0, p.stamina - 8 * dt);
@@ -207,14 +270,10 @@ function breathe(p: Player, under: boolean) {
   p.breath = Math.max(0, p.breath - 100 / (breathSeconds * 60));
   if (!p.breath && ++p.choke % 6 === 0) p.health = Math.max(0, p.health - 1);
 }
-const headUnder = (p: Player) =>
-  waters.some(
-    (w) =>
-      Math.abs(p.x - w.x) < w.w / 2 &&
-      Math.abs(p.z - w.z) < w.d / 2 &&
-      p.y + 1.6 < w.surface &&
-      p.y > w.floor - 0.5,
-  );
+const headUnder = (p: Player) => {
+  const w = waterAt(p.x, p.z, p.y);
+  return !!w && p.y + 1.6 < w.surface;
+};
 // A soft pad under any part of the player's footprint, not just the centre,
 // matching what collision lets the player stand on.
 const softUnder = (p: Player) =>
@@ -376,6 +435,9 @@ export function move(
   yaw: number,
   jump: boolean,
   ground?: (p: Player) => number | undefined,
+  // The view's pitch, positive looking down: swimming under water heads
+  // where the camera looks. Left out, swimming stays level.
+  pitch?: number,
 ) {
   if (p.tr.blink) p.tr.blink--;
   if (p.flip > 0) p.flip--;
@@ -413,22 +475,18 @@ export function move(
   }
   const t = p.tr;
   // Deep enough to float: the surface is above the chest.
-  const pool = waters.find(
-    (w) =>
-      Math.abs(p.x - w.x) < w.w / 2 &&
-      Math.abs(p.z - w.z) < w.d / 2 &&
-      p.y < w.surface - 1.05 &&
-      p.y > w.floor - 0.5,
-  );
+  const water = waterAt(p.x, p.z, p.y),
+    pool = water && p.y < water.surface - 1.05 ? water : undefined;
   if (pool) {
     p.coast = false;
     p.windup = 0;
     endSlide(p);
     settle(p);
     if (prone(p)) t.action = "";
-    return swim(p, keys, yaw, pool);
+    return swim(p, keys, yaw, pool, pitch);
   }
   t.swim = false;
+  p.swimPitch = 0;
   breathe(p, false);
   // Already in the air, a jump press is a blink, once the mist is earned
   // (src/powers.ts). It cuts a flip short.

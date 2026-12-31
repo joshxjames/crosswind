@@ -16,14 +16,19 @@ afterAll(() => {
   solids.splice(before);
 });
 it("preserves the same layout per seed and changes peripheral blocks", () => {
-  expect(city.size).toBe(64);
+  // The town's 64 chunks and the riverside quarter's out of the South Gate.
+  expect([...city.values()].filter((c) => c.z >= -4 && c.x < 4).length).toBe(
+    64,
+  );
+  expect(city.size).toBeGreaterThan(64);
   expect(generate(812)).toEqual(city);
   expect(generate(813)).not.toEqual(city);
 });
 it("streams different neighbourhoods and clips to the perimeter", () => {
   const start = visibleChunks({ x: 0, z: 0, y: 0 });
   expect(start.length).toBe(25);
-  const edge = visibleChunks({ x: -127, y: 0, z: -127 });
+  // The north-west corner: nothing beyond the walls there.
+  const edge = visibleChunks({ x: -127, y: 0, z: 127 });
   expect(edge.length).toBe(9);
   expect(edge.some((c) => !start.includes(c))).toBe(true);
 });

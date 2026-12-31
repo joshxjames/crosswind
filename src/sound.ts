@@ -1,5 +1,6 @@
 import type { Player, Point } from "./controller";
-import { waters, type Box } from "./world";
+import type { Box } from "./world";
+import { waterAt } from "./waterBody";
 import { materials } from "./catalog";
 import { lawns } from "./district";
 import { turnsMade } from "./grapple";
@@ -30,15 +31,8 @@ const metal = ["#ff672d", "#497c93"],
   soft = "#38bba7";
 // The material underfoot, from the box stood on and the place.
 export function surfaceUnder(p: Point, b?: Box): Surface {
-  if (
-    waters.some(
-      (w) =>
-        p.y < w.surface - 0.05 &&
-        Math.abs(p.x - w.x) < w.w / 2 &&
-        Math.abs(p.z - w.z) < w.d / 2,
-    )
-  )
-    return "water";
+  const wet = waterAt(p.x, p.z, p.y);
+  if (wet && p.y < wet.surface - 0.05) return "water";
   if (b?.feature === "soft" || b?.colour === soft) return "soft";
   if (b?.built) {
     const i = materials.findIndex((m) => m.colour === b.colour);
@@ -838,15 +832,8 @@ const built: ArrowMaterial[] = ["wood", "stone", "metal"];
 // what it is given and the fixed world data (water, lawns, build stock).
 export function arrowMaterial(s: ArrowStruck): ArrowMaterial {
   const p = s.at;
-  if (
-    waters.some(
-      (w) =>
-        p.y < w.surface + 0.05 &&
-        Math.abs(p.x - w.x) < w.w / 2 &&
-        Math.abs(p.z - w.z) < w.d / 2,
-    )
-  )
-    return "water";
+  const wet = waterAt(p.x, p.z, p.y);
+  if (wet && p.y < wet.surface + 0.05) return "water";
   if (s.player) return playerMaterial;
   if (s.target) return materialOf(s.target);
   const b = s.box;

@@ -1010,7 +1010,10 @@ export function tick(
       p.facing = Math.atan2(z * dir, -x * dir);
       const wall =
           (b.x - p.x) * x + (b.z - p.z) * z - Math.abs(x * b.w + z * b.d) / 2,
-        pull = Math.max(-0.03, Math.min(0.03, wall - wallRunTuning.standoff));
+        pull = Math.max(
+          -wallRunTuning.pull,
+          Math.min(wallRunTuning.pull, wall - wallRunTuning.standoff),
+        );
       if (
         advance(
           point(

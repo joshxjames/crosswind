@@ -1,6 +1,7 @@
 import { box, skin, type Box, solids } from "./world";
 import type { Point } from "./controller";
 import { buildTown, gutter, rect, slab, TILE, type Rect } from "./town";
+import { buildRiverside, riversideLandmarks, southGate } from "./riverside";
 
 export const size = 256,
   chunkSize = 32;
@@ -18,6 +19,8 @@ export const landmarks = [
   { name: "South Works", x: 0, z: -88, kind: "plaza" },
   { name: "West Arcade", x: -64, z: 0, kind: "plaza" },
   { name: "Salt Tower", x: 0, z: 80, kind: "plaza" },
+  // Out of the South Gate: the riverside quarter (src/riverside.ts).
+  ...riversideLandmarks,
 ];
 // Grass grows in the parks and south of the yard. n is the blade count.
 export const lawns = [
@@ -349,14 +352,31 @@ function plan(seed = 812) {
   ])
     stall(x, z, [rust, woad][Math.round(x + z) % 2 === 0 ? 0 : 1]);
   // The town wall's gates. The North Gate leads out of the region; the
-  // others are barred.
+  // South Gate stands open on the riverside quarter; the others are barred.
   gate(-27, 124.5);
   add(-27, 3, 126.1, 7, 6, 0.4, leaves);
   tower(-36, 122.5, 16);
   tower(-18, 122.5, 16);
   gate(0, -124.5);
-  add(0, 3, -126.1, 7, 6, 0.4, leaves);
   for (const x of [-9, 9]) tower(x, -122.5, 16);
+  // Its leaves swung back against the passage, and the arch through the
+  // wall itself: jambs proud of both faces, too slight to climb, and a
+  // lintel the arch is drawn under (src/architecture.ts).
+  for (const s of [-1, 1]) {
+    paint(s * 3.25, 3, -126.35, 0.3, 6, 1.9, leaves);
+    add(s * (southGate.half + 0.24), 3, -128, 0.48, 6, 1.4, slate);
+  }
+  add(0, 6.3, -128, 2 * southGate.half + 1.56, 0.6, 1.4, rust);
+  // The arch under it, on both faces: voussoirs on a curve from the jambs
+  // up to the lintel, drawn only.
+  for (let i = 0, n = 22; i < n; i++) {
+    const a = -southGate.half + (2 * southGate.half * i) / n,
+      w = (2 * southGate.half) / n,
+      m = (a + w / 2) / southGate.half,
+      curve = 4.4 + 1.3 * Math.sqrt(Math.max(0, 1 - m * m));
+    for (const z of [-128.72, -127.28])
+      paint(a + w / 2, (curve + 6) / 2, z, w, 6 - curve, 0.12, stoneTrim);
+  }
   gateZ(-124.5, 0, -1);
   for (const z of [-9, 9]) tower(-122.5, z, 16);
   gateZ(124.5, 1, 1);
@@ -440,6 +460,9 @@ function plan(seed = 812) {
       return rect(b.x - w / 2, b.x + w / 2, b.z - d / 2, b.z + d / 2);
     });
   const town = buildTown({ random, add, paint, taken });
+  // Out of the South Gate, down to the river and over it. Its own random
+  // stream, so the town keeps its layout.
+  buildRiverside({ add, paint, town });
   // Cobbles on the streets, the main roads and the lane inside the wall.
   for (const s of [...town.streets, ...roads]) {
     const x0 = Math.max(s.x0, -127.5),
@@ -501,10 +524,21 @@ export function installCity() {
   for (const c of city.values())
     for (const b of c.solid) if (!solids.includes(b)) solids.push(b);
 }
+// The town wall hides what is on its other side, but for the view through
+// the South Gate: from the gate road on either side of it the chunks
+// beyond show too.
+const walled = (i: number, j: number) => i >= -4 && i < 4 && j >= -4 && j < 4;
+const throughGate = (i: number, j: number) =>
+  (i === -1 || i === 0) && j >= -6 && j <= -3;
 export function visibleChunks(p: Point) {
   const x = Math.floor(p.x / 32),
-    z = Math.floor(p.z / 32);
+    z = Math.floor(p.z / 32),
+    inside = walled(x, z),
+    gate = throughGate(x, z);
   return [...city.values()].filter(
-    (c) => Math.abs(c.x - x) <= 2 && Math.abs(c.z - z) <= 2,
+    (c) =>
+      Math.abs(c.x - x) <= 2 &&
+      Math.abs(c.z - z) <= 2 &&
+      (gate || walled(c.x, c.z) === inside),
   );
 }
