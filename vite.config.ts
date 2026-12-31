@@ -12,5 +12,8 @@ export default {
     // bundler's resolver cannot follow; nothing here is a real symlink.
     preserveSymlinks: true,
   },
+  // Some tests play minutes of a street or a flock through; on a busy machine
+  // the slowest take longer than the usual five seconds.
+  test: { testTimeout: 20_000 },
   optimizeDeps: { exclude: ["@babylonjs/havok"] },
 };
