@@ -39,7 +39,7 @@ export type ActorSpec = {
 export type Challenge = Mission & {
   quarter: string;
   moral: Moral;
-  // On the story chain to the North Gate.
+  // On the story chain to the writ of passage.
   story?: boolean;
   giver: Spot & { name: string; line: string };
   silver: number;
@@ -603,11 +603,11 @@ export const challenges: Challenge[] = [
     moral: "neutral",
     category: "Stealth infiltration",
     brief:
-      "Nobody leaves Crosswind without a writ sealed at the gatehouse. Take a blank writ from the captain's table by the North Gate without being seen, then have Sergeant Brask in Bell Court stamp it - or lean on him with a blade drawn.",
+      "The road is open to anyone, but the Wardens of Leeward turn back whoever has no writ sealed at our gatehouse or silver to pay. Take a blank writ from the captain's table by the North Gate without being seen, then have Sergeant Brask in Bell Court stamp it - or lean on him with a blade drawn.",
     giver: giver(
       at("North Gate", 0, -12),
       "Tomas the gate clerk",
-      "A writ, a seal, and the gate is yours.",
+      "A writ, a seal, and Leeward has to let you in.",
     ),
     actors: [sergeant],
     xp: 400,
