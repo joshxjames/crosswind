@@ -423,6 +423,11 @@ function floorUnder(
   }
   return floor;
 }
+// Floors that move and are not among the solids, the canoes on the river:
+// their height comes in through `move`'s ground probe, and `keep`, set by
+// the game loop, holds a walker on the standable part after each step.
+// The mover carries its rider itself, after `move` (src/riverLife.ts).
+export const footing: { keep?: (p: Player) => void } = {};
 // Back on the ground, holding on or swimming: the next airtime starts afresh.
 function settle(p: Player) {
   p.arc = "";
@@ -733,6 +738,9 @@ export function move(
     startY = p.y;
   slide(p, "x", p.vx * dt);
   slide(p, "z", p.vz * dt);
+  // On a floor that moves and is not a solid, a canoe's hull, the feet
+  // are kept on its free part (src/riverLife.ts `keep`).
+  if (p.grounded) footing.keep?.(p);
   // A wall square across the slide stops it dead.
   if (t.action === "Slide" && Math.hypot(p.vx, p.vz) < skid * 0.5) {
     endSlide(p);

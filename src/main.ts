@@ -1,5 +1,6 @@
 import { Horses } from "./horses";
 import { riverLife } from "./riverLife";
+import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
 import { Survey, districtSpawn, landmarks } from "./district";
@@ -35,6 +36,7 @@ import { controlsScreen } from "./controlsScreen";
 import { solids } from "./world";
 import { submerged } from "./waterBody";
 import { covered, shake, soundSpeed } from "./blast";
+import { airStrain, airVeil } from "./airVeil";
 import {
   mission as findMission,
   Tracker,
@@ -54,7 +56,7 @@ import { materials, plans } from "./building";
 import { Combat, restoreRange, weapons } from "./combat";
 import { create } from "./babylon";
 import { prepareSurfaces } from "./surfaces";
-import { spawn, dt, move } from "./controller";
+import { spawn, dt, move, footing } from "./controller";
 import { gait, stepGait } from "./gait";
 import { Rig, edgePush, lookPitch, mouseDelta } from "./camera";
 import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
@@ -98,7 +100,11 @@ window.addEventListener(
   },
   true,
 );
+// A canoe's deck keeps a walker on its free part (src/riverLife.ts).
+footing.keep = (q) => riverLife.keep(q);
 const canvas = document.querySelector("canvas")!;
+// The red that closes in as the air runs out under water.
+const air = airVeil(canvas);
 const menu = document.querySelector("section")!;
 const title = document.querySelector("h1")!;
 const blurb = document.querySelector("p")!;
@@ -1555,18 +1561,24 @@ async function launch() {
         keys.delete("KeyG");
         taps.delete("KeyG");
       }
-      if (!riding)
+      // Climbing aboard a canoe, the river does the moving.
+      if (!riding && !riverLife.boarding)
         move(
           p,
           combat.holdStill(held?.filter(input) ?? input),
           yaw,
           jump && !held?.busy && !combat.pluck && !combat.pockets.job,
-          view.ground,
+          riverLife.ground(view.ground),
           pitch,
         );
-      // Fish and canoes on the river; a swimmer is pushed off a hull
+      // Fish and canoes on the river: a swimmer is pushed off a hull or
+      // climbs aboard with the climb key, and a rider is carried with the
+      // canoe they stand in, after the step that walked them about on it
       // (src/riverLife.ts).
-      riverLife.step(dt, p);
+      riverLife.step(dt, p, riding ? undefined : input);
+      // Anglers on the quays, looking up at someone close and keeping
+      // them out of where they sit (src/anglers.ts).
+      anglers.step(dt, p, riverLife);
       if (dev.god) p.health = 100;
       if (dev.stamina) p.stamina = 100;
       ticks++;
@@ -1619,7 +1631,8 @@ async function launch() {
       // Sound: what the movement did this tick, then what combat reported.
       for (const cue of cues.watch(
         p,
-        surfaceUnder(p, surface(p)),
+        // A canoe's bottom boards sit a little below the river outside.
+        riverLife.aboard(p) ? "wood" : surfaceUnder(p, surface(p)),
         combat.patrol?.agents.filter((a) => a.target.hp && !a.traversing),
       ))
         audio.play(cue);
@@ -1718,6 +1731,13 @@ async function launch() {
         d / soundSpeed,
       );
     }
+    // Out of air, the view trembles and reddens (src/airVeil.ts); a
+    // reduced-motion setting keeps a little of the tremble.
+    const strain = active
+      ? airStrain(p.breath, p.health)
+      : { red: 0, shake: 0, beat: 0 };
+    rig.strain = strain.shake * (calm.matches ? 0.25 : 1);
+    air.update(strain.red, strain.beat, active ? elapsed : 0);
     const eye = rig.follow(
       p,
       yaw,
@@ -1929,7 +1949,9 @@ async function launch() {
           : "Space  Let go"
         : p.tr.swim
           ? carryPrompt(p) ||
-            "C  Sink   /   Space  Rise   /   Look down + W  Dive"
+            (riverLife.boardable(p)
+              ? "E  Climb aboard"
+              : "C  Sink   /   Space  Rise   /   Look down + W  Dive")
           : carryPrompt(p) || counter || (nearFixture(p, yaw)?.prompt ?? "");
     const patrol = combat.patrol;
     intel.hidden = !active || !patrol;

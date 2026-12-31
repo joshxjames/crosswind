@@ -166,6 +166,9 @@ export class Rig {
   // Camera shake from blasts: a sharp kick that dies away. `jolt` is the
   // turn it adds to the view this frame, in radians.
   jolt = { yaw: 0, pitch: 0 };
+  // A steady tremble held while it is set, as when drowning
+  // (src/airVeil.ts), under any blast's kick.
+  strain = 0;
   private tremor = 0;
   private clock = 0;
   private kicks: { in: number; k: number }[] = [];
@@ -183,7 +186,7 @@ export class Rig {
     });
     this.tremor *= Math.exp(-4.2 * seconds);
     if (this.tremor < 0.002) this.tremor = 0;
-    const a = this.tremor,
+    const a = Math.max(this.tremor, this.strain),
       t = this.clock;
     this.jolt.pitch =
       a * 0.045 * (Math.sin(t * 53) + 0.5 * Math.sin(t * 97 + 0.7));

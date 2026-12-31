@@ -26,6 +26,7 @@ import type { Quality } from "./quality";
 import {
   canoeSway,
   hulls,
+  seatsOf,
   strokeSide,
   type Canoe,
   type RiverLife,
@@ -211,6 +212,8 @@ export function paddlePose(
   side: number,
   cross = 0,
   effort = 1,
+  // Degrees the head turns to the right, to glance at someone aboard.
+  look = 0,
 ) {
   const k = rig.height / 1.68;
   const pulling = phase < strokePull,
@@ -236,8 +239,8 @@ export function paddlePose(
     lean = 6 + 14 * sweep * reachIn;
   pose.q[index.Spine] = euler(lean * 0.5, twist * 0.45);
   pose.q[index.Chest] = euler(lean * 0.5, twist * 0.55);
-  // The head keeps looking ahead.
-  pose.q[index.Neck] = euler(-lean * 0.6, -twist * 0.7);
+  // The head keeps looking ahead, or glances aside.
+  pose.q[index.Neck] = euler(-lean * 0.6, -twist * 0.7 + look);
   // The lower hand near the gunwale, the upper on the grip over it.
   const z = (-0.3 + 0.72 * sweep * (0.75 + 0.25 * reachIn)) * k,
     low: Vec = [
@@ -270,6 +273,8 @@ type Crew = {
   paddle: InstancedMesh;
   seat: number;
   z: number;
+  // Degrees the head is turned towards a rider, eased.
+  look: number;
 };
 type Boat = {
   canoe: Canoe;
@@ -333,8 +338,6 @@ export function createRiverLifeVisuals(
   const birch = paint("#b59a72"),
     dugout = paint("#6a4a2e"),
     ash = paint("#8a6a45");
-  const seatsOf = (crew: 1 | 2, length: number) =>
-    crew === 2 ? [-length * 0.3, length * 0.27] : [-length * 0.08];
   const hullMesh = (kind: "double" | "single") => {
     const h = hulls[kind],
       g = hullGeometry(
@@ -469,7 +472,17 @@ export function createRiverLifeVisuals(
     paddle.rotationQuaternion = new Quaternion();
     cast(paddle);
     mine.push(paddle);
-    return { root, meshes, apply, rig, pose: restPose(), paddle, seat, z };
+    return {
+      root,
+      meshes,
+      apply,
+      rig,
+      pose: restPose(),
+      paddle,
+      seat,
+      z,
+      look: 0,
+    };
   }
   let made = 0;
   const boats = new Map<Canoe, Boat>();
@@ -553,9 +566,23 @@ export function createRiverLifeVisuals(
       t.m.thinInstanceBufferUpdated("color");
     }
   }
-  function drawCrew(b: Boat, posed: boolean) {
-    const c = b.canoe;
+  function drawCrew(b: Boat, posed: boolean, life: RiverLife, seconds: number) {
+    const c = b.canoe,
+      rider = life.rider?.id === c.id ? life.rider : undefined;
     for (const p of b.crew) {
+      // Someone standing in the canoe draws a glance now and then, as far
+      // round as a neck goes; one behind is looked at over the shoulder
+      // on their side.
+      let want = 0;
+      if (rider) {
+        const a = (Math.atan2(rider.v, rider.u - p.z) * 180) / Math.PI,
+          side = Math.sign(rider.v) || (p.seat ? -1 : 1),
+          now = Math.sin(life.time * 0.45 + p.seat * 2.1 + c.id);
+        want =
+          (Math.abs(a) > 75 ? side * 75 : a) *
+          Math.min(1, Math.max(0, now * 2.5 + 0.3));
+      }
+      p.look += (want - p.look) * Math.min(1, seconds * 4);
       // The bow paddler a moment behind the stern, near enough
       // together; a lone paddler carries the paddle across when changing.
       const stroke = c.stroke - p.seat * 0.04,
@@ -571,6 +598,7 @@ export function createRiverLifeVisuals(
         side,
         cross,
         Math.min(1, c.effort),
+        p.look,
       );
       p.apply(p.pose);
       // The paddle from the upper hand through the lower.
@@ -652,7 +680,8 @@ export function createRiverLifeVisuals(
         for (const p of b.crew) p.root.setEnabled(crewShown);
         for (const p of b.crew) p.paddle.setEnabled(crewShown);
         b.frame++;
-        if (crewShown) drawCrew(b, d < reach.pose || b.frame % 3 === 0);
+        if (crewShown)
+          drawCrew(b, d < reach.pose || b.frame % 3 === 0, life, seconds);
         // Rings: a steady trail from the stern, and one where each stroke
         // dips in.
         if (wakeOn && d < reach.wake) {

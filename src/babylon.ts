@@ -153,6 +153,8 @@ import { JumpPose, playerCue } from "./jumpPose";
 import { createNature } from "./natureVisuals";
 import { riverLife } from "./riverLife";
 import { createRiverLifeVisuals } from "./riverLifeVisuals";
+import { anglers } from "./anglers";
+import { createAnglerVisuals } from "./anglerVisuals";
 import { createWater } from "./waterVisuals";
 import { presets, type Quality } from "./quality";
 import { hdrTarget, installSoftBloom, setGlowLayer } from "./glow";
@@ -557,6 +559,13 @@ export async function create(
     paint,
     models: { peasant, peasantf },
   });
+  // Townsfolk fishing from the quays, the stages and the Gate Bridge
+  // (src/anglerVisuals.ts).
+  const anglerView = createAnglerVisuals(scene, {
+    cast: (m) => atmosphere.cast(m),
+    paint,
+    models: { peasant, peasantf },
+  });
   const cellMesh = mesh(cell.box);
   dress(cellMesh, cell.box, "prop.cell");
   // The relic's heart glows, so it reads at the bottom of the tank.
@@ -650,6 +659,7 @@ export async function create(
   function configure(q: Quality) {
     nature.quality(q);
     riverView.quality(q);
+    anglerView.quality(q);
     blobs.enable(!q.shadows);
     water.quality(q);
     // Low settings (no shadows, no grass) burst half the particles.
@@ -813,6 +823,7 @@ export async function create(
       stream(p);
       let ready = water.warm();
       riverView.warm(riverLife);
+      anglerView.warm(anglers);
       warmAt.set(p.x, p.y, p.z);
       for (const m of scene.meshes)
         // Not the debug lines either: they are made anew each frame, so
@@ -938,6 +949,7 @@ export async function create(
       scatterConditions(now, wet, p);
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
+      anglerView.update(anglers, v, seconds, now.daylight);
       cellMesh.position.set(cell.box.x, cell.box.y, cell.box.z);
       library.tick(v);
       ropes.forEach((r, i) => {

@@ -1,3 +1,4 @@
+import { clearAt, type Player } from "./controller";
 import { river, riverDistance, riverZ } from "./nature";
 import { current, downstream, riverWater } from "./river";
 import {
@@ -29,6 +30,15 @@ import {
 // quays. A swimmer who meets a hull is pushed off it; one deep enough
 // passes under. Fish keep to their side of the quarter's water gates,
 // whose grilles boats pass over.
+//
+// A canoe is also a floor that moves. The player can land on one from a
+// jump or climb aboard from the water with the climb key, and stands,
+// walks and crouches on the free part of its hull, clear of the paddlers.
+// Standing aboard is found from the hulls as they were before they move,
+// and the rider is carried to the same place on the hull once it has
+// moved, turned, bobbed and rolled, within the same tick, so there is no
+// lag and no slide. The canoe sits a little lower, and leans towards the
+// side the rider stands on.
 
 // The stretch of river the canoes ply, in x (the river runs east to west):
 // from the open river west of the riverside quarter to its east wall.
@@ -149,6 +159,14 @@ export type Canoe = {
   vz: number;
   // Each canoe's own pace, a few percent either way.
   pace: number;
+  // A rider's weight: how much of it is aboard (eased, 0 to 1), where on
+  // the hull it stands (along and across, metres), and the heave it set
+  // going when it landed, metres and metres a second.
+  load: number;
+  loadU: number;
+  loadV: number;
+  heave: number;
+  heaveV: number;
 };
 // Anyone in the water who may meet a canoe or frighten fish.
 export type Body = { x: number; y: number; z: number; vx: number; vz: number };
@@ -343,6 +361,11 @@ export class RiverLife {
         vx: 0,
         vz: 0,
         pace: 0.92 + r() * 0.16,
+        load: 0,
+        loadU: 0,
+        loadV: 0,
+        heave: 0,
+        heaveV: 0,
       });
     }
   }
@@ -354,12 +377,46 @@ export class RiverLife {
       y = w ? w.floor + (w.surface - w.floor) * s.depth : river.level - 1;
     return { x: p.x, y, z: p.z };
   }
-  step(dt: number, body?: Body) {
+  // The canoe the player stands in, and where on it, as last carried: the
+  // standing area they keep to while walking about.
+  rider?: Aboard;
+  // A climb aboard from the water under way.
+  boarding?: Boarding;
+  // Whether the climb key was down last tick, to see it pressed.
+  private held = false;
+  // One tick of the river. `body` is the player (or any swimmer), and
+  // `keys` what they hold, for climbing aboard.
+  step(dt: number, body?: Body | Player, keys?: Set<string>) {
+    const p = body && "tr" in body ? body : undefined,
+      press = !!keys?.has("KeyE") && !this.held;
+    this.held = !!keys?.has("KeyE");
+    // A climb aboard ends if the climber was taken away (a respawn, a
+    // teleport).
+    const b0 = this.boarding;
+    if (
+      b0 &&
+      (!p ||
+        Math.hypot(p.x - this.canoes[b0.id].x, p.z - this.canoes[b0.id].z) > 5)
+    )
+      this.boarding = undefined;
+    // Who stands in which canoe, found from the hulls before they move.
+    const aboard = p && !this.boarding ? this.standing(p) : undefined,
+      landed = !!aboard && aboard.id !== this.rider?.id,
+      b = this.boarding,
+      // A swimmer climbing aboard already hangs on the gunwale.
+      weight = aboard ?? (b && { id: b.id, u: b.u1, v: b.v0 * 0.8 });
+    for (const c of this.canoes)
+      this.weigh(c, weight, landed && p ? p.impact : undefined, dt);
     this.time += dt;
     const wet = body && inWater(body) ? body : undefined;
     for (const c of this.canoes) this.paddle(c, dt);
     this.keepApart();
-    if (body) for (const c of this.canoes) pushOff(c, body);
+    this.rider = undefined;
+    if (aboard && p) this.carry(aboard, p);
+    if (p && this.boarding) this.climb(p);
+    else if (p && press) this.board(p);
+    if (body && !this.rider && !this.boarding)
+      for (const c of this.canoes) pushOff(c, body);
     for (const s of this.schools) {
       const h = this.home(s),
         near =
@@ -375,6 +432,193 @@ export class RiverLife {
         s.owed = 0;
       }
     }
+  }
+  // The canoe and the place on it a player stands, or nothing: on their
+  // feet, inside a hull's outline, at its deck.
+  standing(p: Player): Aboard | undefined {
+    if (!p.grounded || p.tr.swim) return;
+    for (const c of this.canoes) {
+      const f = frame(c, this.time),
+        { u, v } = toHull(f, p.x, p.z);
+      if (Math.abs(u) > c.length / 2 - deckTuning.tip) continue;
+      if (Math.abs(v) > halfBeam(c, u) + 0.02) continue;
+      if (Math.abs(p.y - deckY(f, u, v)) < 0.08)
+        return { id: c.id, u, v, yaw: f.yaw };
+    }
+  }
+  // The deck under a player, as the controller's ground probe finds the
+  // ground: no higher than a step above the feet while standing, and none
+  // above them in the air.
+  deck(p: Player) {
+    let best: number | undefined;
+    for (const c of this.canoes) {
+      if (Math.abs(p.x - c.x) > 3.5 || Math.abs(p.z - c.z) > 3.5) continue;
+      const f = frame(c, this.time),
+        { u, v } = toHull(f, p.x, p.z);
+      if (Math.abs(u) > c.length / 2 - deckTuning.tip) continue;
+      if (Math.abs(v) > halfBeam(c, u)) continue;
+      const y = deckY(f, u, v);
+      if (y <= p.y + (p.grounded ? 0.28 : 0.001) && (best ?? -Infinity) < y)
+        best = y;
+    }
+    return best;
+  }
+  // The game's ground probe with the decks added to it.
+  ground(probe?: (p: Player) => number | undefined) {
+    return (p: Player) => {
+      const a = probe?.(p),
+        b = this.deck(p);
+      return a === undefined ? b : b === undefined ? a : Math.max(a, b);
+    };
+  }
+  // Whether the player stands in a canoe, for the footsteps on its wood.
+  aboard(p: Player) {
+    return !!this.rider && !!this.standing(p);
+  }
+  // Called by the controller between a walking step and the ground check
+  // (src/controller.ts `footing`): a rider walking about keeps to the free
+  // part of the hull. The paddlers stand in the way along it; the
+  // gunwales keep in a careful walker, while one going across at a run or
+  // more goes over the side, and an open end of the hull can be walked
+  // off.
+  keep(p: Player) {
+    const r = this.rider;
+    if (!r || !p.grounded) return;
+    const c = this.canoes[r.id],
+      f = frame(c, this.time),
+      at = toHull(f, p.x, p.z),
+      zone = zoneOf(c, r.u);
+    let { u, v } = at;
+    // The stride's speed along the hull and across it (the hull's own
+    // motion is carried separately).
+    const vu = p.vx * f.fx + p.vz * f.fz,
+      vv = p.vx * f.fz - p.vz * f.fx;
+    if (!zone.openFrom && u < zone.from) u = zone.from;
+    if (!zone.openTo && u > zone.to) u = zone.to;
+    const limit = Math.max(0.03, halfBeam(c, u) - deckTuning.margin);
+    if (Math.abs(v) > limit && Math.abs(vv) < deckTuning.lip)
+      v = Math.sign(v) * limit;
+    if (u === at.u && v === at.v) return;
+    const w = fromHull(f, u, v);
+    p.x = w.x;
+    p.z = w.z;
+    // No speed left into a paddler. Against the gunwale the stride keeps
+    // its speed, so a run built up across the hull carries over it.
+    if (u !== at.u) {
+      p.vx -= vu * f.fx;
+      p.vz -= vu * f.fz;
+    }
+  }
+  // A canoe takes a rider's weight: it settles lower as they step aboard,
+  // heaves with the landing and leans to their side.
+  private weigh(
+    c: Canoe,
+    a: { id: number; u: number; v: number } | undefined,
+    landed: number | undefined,
+    dt: number,
+  ) {
+    const on = a?.id === c.id;
+    if (on && landed !== undefined)
+      c.heaveV -= Math.min(0.45, 0.04 + landed * 0.05);
+    if (on) {
+      c.loadU += (a.u - c.loadU) * Math.min(1, dt * 6);
+      c.loadV += (a.v - c.loadV) * Math.min(1, dt * 6);
+    }
+    c.load += (+on - c.load) * Math.min(1, dt * 3);
+    // A damped spring back to where the hull floats.
+    c.heaveV += (-c.heave * 38 - c.heaveV * 5) * dt;
+    c.heave += c.heaveV * dt;
+  }
+  // The rider goes where the hull took the spot they stood on, keeps
+  // facing the same way on it, and is eased off a paddler's seat they
+  // landed on. Something solid in the way (a low arch, say) leaves them
+  // behind.
+  private carry(a: Aboard, p: Player) {
+    const c = this.canoes[a.id],
+      f = frame(c, this.time),
+      zone = zoneOf(c, a.u);
+    let u = a.u;
+    if (u < zone.from) u = Math.min(zone.from, u + deckTuning.ease);
+    if (u > zone.to) u = Math.max(zone.to, u - deckTuning.ease);
+    const w = fromHull(f, u, a.v),
+      y = deckY(f, u, a.v);
+    if (!clearAt({ x: w.x, y, z: w.z }, p.height)) return;
+    p.x = w.x;
+    p.z = w.z;
+    p.y = y;
+    p.facing += wrap(f.yaw - a.yaw);
+    this.rider = { id: c.id, u, v: a.v, yaw: f.yaw };
+  }
+  // Pressing the climb key in the water beside a canoe, anywhere along
+  // its sides short of the tips, starts a climb aboard, onto the nearest
+  // free deck.
+  boardable(p: Player) {
+    if (!p.tr.swim || p.tr.grip || p.tr.ride || this.boarding) return;
+    const w = riverWater(p.x, p.z);
+    if (!w || p.y < w.surface - 1.9) return;
+    for (const c of this.canoes) {
+      if (Math.abs(p.x - c.x) > 4 || Math.abs(p.z - c.z) > 4) continue;
+      const f = frame(c, this.time),
+        { u, v } = toHull(f, p.x, p.z),
+        zone = zoneOf(c, u);
+      if (Math.abs(u) > c.length / 2 - 0.35) continue;
+      const edge = halfBeam(c, u);
+      if (Math.abs(v) < edge + deckTuning.reach && Math.abs(v) > edge - 0.2)
+        return { c, u, v, zone };
+    }
+  }
+  private board(p: Player) {
+    const b = this.boardable(p);
+    if (!b) return;
+    const f = frame(b.c, this.time),
+      u = clamp(b.u, b.zone.from, b.zone.to);
+    this.boarding = {
+      id: b.c.id,
+      u0: b.u,
+      v0: b.v,
+      dy: p.y - deckY(f, b.u, b.v),
+      u1: u,
+      tick: 0,
+    };
+    this.climb(p);
+  }
+  // The climb aboard: hands on the gunwale and up out of the water, a knee
+  // over, and onto the feet in the middle of the hull, all in the canoe's
+  // own frame as it moves. The figure plays its mantle.
+  private climb(p: Player) {
+    const b = this.boarding!,
+      c = this.canoes[b.id],
+      f = frame(c, this.time),
+      k = Math.min(1, ++b.tick / deckTuning.board),
+      smooth = (t: number) => t * t * (3 - 2 * t),
+      up = smooth(Math.min(1, k / 0.55)),
+      over = smooth(Math.max(0, (k - 0.35) / 0.65)),
+      u = b.u0 + (b.u1 - b.u0) * over,
+      v = b.v0 * (1 - over),
+      w = fromHull(f, u, v),
+      // Up past the gunwale, then down onto the deck.
+      y =
+        deckY(f, u, v) +
+        b.dy * (1 - up) +
+        0.3 * Math.sin(Math.PI * Math.min(1, k * 1.3)) * up;
+    p.x = w.x;
+    p.z = w.z;
+    p.y = y;
+    p.vx = p.vy = p.vz = 0;
+    // Facing in across the hull.
+    p.facing = Math.atan2(-Math.sign(b.v0) * f.fz, Math.sign(b.v0) * f.fx);
+    p.grounded = false;
+    p.height = 1.81;
+    p.state = "Mantle";
+    p.tr.swim = false;
+    p.swimPitch = 0;
+    if (k < 1) return;
+    this.boarding = undefined;
+    p.y = deckY(f, u, 0);
+    p.grounded = true;
+    p.impact = 0;
+    p.state = "Crouch";
+    this.rider = { id: c.id, u, v: 0, yaw: f.yaw };
   }
   // The home wanders: along the river with the drift, turning back at the
   // ends of the stretch, and across it. A school stepped lazily goes with
@@ -736,13 +980,15 @@ export function inWater(b: Body) {
 // How the swimmer meets a hull: within its outline (an ellipse, the
 // swimmer's own breadth added) and at its height, they are put back on its
 // edge and lose the speed they had into it, taking the canoe's along. A
-// swimmer whose head is under the keel passes beneath.
+// swimmer whose head is under the keel passes beneath. Feet as high as
+// the deck are not in the water: someone coming down into the hull, or
+// standing in it.
 export const swimmerBreadth = 0.35;
 export function pushOff(c: Canoe, b: Body) {
   const w = riverWater(b.x, b.z);
   if (!w) return false;
-  // The body's span against the hull's, from keel to gunwale.
-  if (b.y + 1.75 < w.surface - 0.35 || b.y > w.surface + 0.3) return false;
+  // The body's span against the hull's, from keel to the deck.
+  if (b.y + 1.75 < w.surface - 0.35 || b.y > w.surface - 0.3) return false;
   const fx = Math.sin(c.yaw),
     fz = Math.cos(c.yaw),
     dx = b.x - c.x,
@@ -782,21 +1028,157 @@ export function pushOff(c: Canoe, b: Body) {
   }
   return true;
 }
-// How a canoe rides the water when drawn: a slow bob, a roll with each
-// stroke, a little yaw from side to side as the paddle pulls.
+// How a canoe rides the water, drawn and stood on: a slow bob, a roll
+// with each stroke, a little yaw from side to side as the paddle pulls,
+// and a rider's weight: lower in the water, heaving from a landing,
+// leaning to the side they stand on and down at the end they stand nearer.
 export function canoeSway(c: Canoe, time: number) {
   const stroke = c.stroke % 1,
     pull = stroke < 0.55 ? Math.sin((stroke / 0.55) * Math.PI) : 0,
-    side = strokeSide(c, 0);
+    side = strokeSide(c, 0),
+    d = deckTuning;
   return {
     lift:
       0.025 * Math.sin(time * 1.3 + c.id * 1.7) +
-      0.012 * Math.sin(time * 3.1 + c.id),
+      0.012 * Math.sin(time * 3.1 + c.id) -
+      d.dip * c.load +
+      c.heave,
     roll:
-      0.025 * Math.sin(time * 0.9 + c.id * 2.3) + 0.02 * pull * side * c.effort,
-    pitch: 0.012 * Math.sin(time * 1.1 + c.id * 0.6),
+      0.025 * Math.sin(time * 0.9 + c.id * 2.3) +
+      0.02 * pull * side * c.effort -
+      d.lean * c.load * c.loadV,
+    pitch:
+      0.012 * Math.sin(time * 1.1 + c.id * 0.6) + d.trim * c.load * c.loadU,
     yaw: 0.03 * pull * side * c.effort,
   };
+}
+
+// Standing in a canoe.
+export const deckTuning = {
+  // The feet stand this far above the waterline at the hull's middle, on
+  // the bottom boards (the hull's floor is at -0.07, src/riverLifeVisuals.ts
+  // `hullShape`).
+  rise: -0.05,
+  // How near the bow and stern tips one can stand, metres.
+  tip: 0.12,
+  // Kept this far in from the inside of the gunwale while walking about.
+  margin: 0.1,
+  // Going across faster than this, m/s, carries over the gunwale.
+  lip: 3.6,
+  // A paddler's room along the hull, behind their seat and ahead of it
+  // (their legs), and the player's own half breadth kept off it.
+  behind: 0.25,
+  ahead: 0.55,
+  body: 0.3,
+  // Standing places shorter than this are left out.
+  shortest: 0.45,
+  // Metres a tick a rider who landed on a seat is moved off it.
+  ease: 0.08,
+  // The weight: how much lower the hull sits with a rider, radians of lean
+  // a metre off the keel, and of trim a metre along it.
+  dip: 0.045,
+  lean: 0.12,
+  trim: 0.008,
+  // Climbing aboard: within this of the gunwale, taking this many ticks.
+  reach: 0.9,
+  board: 48,
+};
+export type Aboard = {
+  id: number;
+  // Along the hull (+ to the bow) and across it (+ to the right).
+  u: number;
+  v: number;
+  // The hull's heading when this was found.
+  yaw: number;
+};
+export type Boarding = {
+  id: number;
+  // From where in the water, in the hull's frame, to where on the deck.
+  u0: number;
+  v0: number;
+  dy: number;
+  u1: number;
+  tick: number;
+};
+// Where the paddlers sit along a hull, stern first.
+export const seatsOf = (crew: 1 | 2, length: number) =>
+  crew === 2 ? [-length * 0.3, length * 0.27] : [-length * 0.08];
+// A hull's inside half breadth at a place along it, as drawn.
+export function halfBeam(c: { length: number; beam: number }, u: number) {
+  const t = Math.min(1, Math.abs((2 * u) / c.length));
+  return (c.beam / 2) * Math.pow(Math.max(0, 1 - t ** 2.2), 0.55) - 0.03;
+}
+export type Zone = {
+  from: number;
+  to: number;
+  // Whether an end is the hull's own (walked off) or a paddler (a stop).
+  openFrom: boolean;
+  openTo: boolean;
+};
+const zoneCache = new Map<string, Zone[]>();
+// The free stretches of a hull to stand on, between and beyond the
+// paddlers.
+export function zones(c: { crew: 1 | 2; length: number }) {
+  const key = c.crew + ":" + c.length;
+  let out = zoneCache.get(key);
+  if (out) return out;
+  const d = deckTuning,
+    end = c.length / 2 - d.tip,
+    stops = [-end];
+  for (const s of seatsOf(c.crew, c.length))
+    stops.push(s - d.behind - d.body, s + d.ahead + d.body);
+  stops.push(end);
+  out = [];
+  for (let i = 0; i < stops.length; i += 2)
+    if (stops[i + 1] - stops[i] >= d.shortest)
+      out.push({
+        from: stops[i],
+        to: stops[i + 1],
+        openFrom: i === 0,
+        openTo: i === stops.length - 2,
+      });
+  zoneCache.set(key, out);
+  return out;
+}
+// The free stretch a place along the hull is in, or the nearest.
+export function zoneOf(c: Canoe, u: number) {
+  let best = zones(c)[0],
+    gap = Infinity;
+  for (const z of zones(c)) {
+    const d = u < z.from ? z.from - u : u > z.to ? u - z.to : 0;
+    if (d < gap) {
+      gap = d;
+      best = z;
+    }
+  }
+  return best;
+}
+type Frame = ReturnType<typeof frame>;
+// A hull as it rides the water now: its place, heading with the sway's
+// yaw in it, and the sway.
+export function frame(c: Canoe, time: number) {
+  const s = canoeSway(c, time),
+    yaw = c.yaw + s.yaw;
+  return { ...s, x: c.x, z: c.z, yaw, fx: Math.sin(yaw), fz: Math.cos(yaw) };
+}
+export function toHull(f: Frame, x: number, z: number) {
+  const dx = x - f.x,
+    dz = z - f.z;
+  return { u: dx * f.fx + dz * f.fz, v: dx * f.fz - dz * f.fx };
+}
+export function fromHull(f: Frame, u: number, v: number) {
+  return { x: f.x + f.fx * u + f.fz * v, z: f.z + f.fz * u - f.fx * v };
+}
+// The height of the deck at a place on the hull, rolled and pitched as
+// the view turns it (roll, then pitch, then heading).
+export function deckY(f: Frame, u: number, v: number) {
+  return (
+    river.level +
+    f.lift +
+    deckTuning.rise +
+    v * Math.sin(f.roll) * Math.cos(f.pitch) -
+    u * Math.sin(f.pitch)
+  );
 }
 // Which side a paddler pulls on (+1 right, -1 left) for a given stroke:
 // a lone paddler changes sides every eight strokes; of two, the stern
