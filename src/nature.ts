@@ -3,6 +3,8 @@ import { city, lawns } from "./district";
 import { river, riverDistance, riverSlope, riverZ } from "./riverCourse";
 import { quarter as riverside, riversideGround } from "./riverside";
 import { highland } from "./highland";
+import { lattice } from "./lattice";
+import { shaderNoise } from "./wind";
 import {
   crosswind,
   edge,
@@ -156,6 +158,28 @@ export type Land = {
   farm: number;
   wet: number;
 };
+// ---- Woodland ----
+// Within the forest the trees close over: everywhere but in its skirts, in
+// glades where old ones have come down, and along the trails that deer have
+// trodden. The shader of the land draws the same trails (src/landShading.ts),
+// so they are worked out with its own noise.
+export const trail = { scale: 78, half: 0.62 };
+// Metres to the middle of the nearest trail, near enough.
+export function trailDistance(x: number, z: number) {
+  const u = x / trail.scale + 40,
+    v = z / trail.scale - 17,
+    e = 0.01,
+    n = shaderNoise(u, v),
+    gu = (shaderNoise(u + e, v) - n) / e,
+    gv = (shaderNoise(u, v + e) - n) / e;
+  return (Math.abs(n - 0.5) / Math.max(0.3, Math.hypot(gu, gv))) * trail.scale;
+}
+// How far a place is a glade, 0..1.
+export const gladeAt = (x: number, z: number) =>
+  smooth(0.75, 0.86, shaderNoise(x / 43 + 9.7, z / 43 + 3.3));
+// How closed the wood is over a place, 0..1, by how much forest there is.
+export const woodAt = (x: number, z: number, forest: number) =>
+  forest < 0.3 ? 0 : smooth(0.3, 0.72, forest) * (1 - 0.94 * gladeAt(x, z));
 export function landAt(
   x: number,
   z: number,
@@ -233,7 +257,20 @@ export function cropIn(col: number, row: number): Crop {
 }
 
 // Planting outside the towns.
-export type TreeKind = "oak" | "beech" | "pine" | "poplar" | "bush";
+export type TreeKind =
+  | "oak"
+  | "beech"
+  | "pine"
+  | "poplar"
+  | "bush"
+  // Those that grew up in a wood, drawn up tall by the shade of the rest,
+  // and what grows under them.
+  | "highoak"
+  | "highbeech"
+  | "fir"
+  | "birch"
+  | "sapling"
+  | "hazel";
 export type Tree = {
   x: number;
   y: number;
@@ -243,6 +280,8 @@ export type Tree = {
   kind: TreeKind;
   // Its place in the order trees are left out in as the cover thins, 0..1.
   rank: number;
+  // Whether it is one of a wood, which thins less than the open country.
+  wood?: boolean;
 };
 // Trees keep this far beyond the towns, so no crown leans over into one.
 export const treeMargin = 9;
@@ -265,7 +304,15 @@ function random(seed: number) {
 export const treeStep = 8.5,
   treeTile = 16;
 export const treeSpan = treeStep * treeTile;
-function treeIn(i: number, j: number): Tree | undefined {
+// Asked again and again by what grows between them, so each is kept.
+const latticed = new Map<number, Tree | undefined>();
+function treeIn(i: number, j: number) {
+  const k = (i + 4096) * 8192 + j + 4096;
+  let t = latticed.get(k);
+  if (!t && !latticed.has(k)) latticed.set(k, (t = treeAt(i, j)));
+  return t;
+}
+function treeAt(i: number, j: number): Tree | undefined {
   const x = (i + 0.5 + (hash(i, j, 71) - 0.5) * 0.9) * treeStep,
     z = (j + 0.5 + (hash(i, j, 72) - 0.5) * 0.9) * treeStep,
     roll = hash(i, j, 73),
@@ -288,7 +335,16 @@ function treeIn(i: number, j: number): Tree | undefined {
   if (dr < river.half + 3) return;
   const land = landAt(x, z);
   if (land.slope > 1.2) return;
-  let chance = land.forest * 0.92,
+  const wood = woodAt(x, z, land.forest);
+  if (wood > 0.45) {
+    if (roll >= 0.94 || trailDistance(x, z) < 1.9) return;
+    return standingAt(x, z, land.h, woodKind(x, z, land.h, wood, pick), i, j);
+  }
+  // Few in a glade, and more in the skirts of a wood.
+  let chance = Math.min(
+      land.forest * 0.92,
+      0.12 + 0.8 * Math.max(wood, 1 - smooth(0.4, 0.7, land.forest)),
+    ),
     kind: TreeKind;
   const highland = smooth(45, 150, land.h);
   kind = pick < 0.15 + highland * 0.75 ? "pine" : pick < 0.6 ? "oak" : "beech";
@@ -305,17 +361,102 @@ function treeIn(i: number, j: number): Tree | undefined {
   // Lone trees in the meadows.
   chance = Math.max(chance, 0.012);
   if (roll >= chance) return;
+  return standingAt(x, z, land.h, kind, i, j);
+}
+const woodland = new Set<TreeKind>([
+  "highoak",
+  "highbeech",
+  "fir",
+  "birch",
+  "sapling",
+  "hazel",
+]);
+// Those too slight to be in anyone's way, or to perch in.
+export const slight = (k: TreeKind) =>
+  k === "bush" || k === "sapling" || k === "hazel";
+function standingAt(
+  x: number,
+  z: number,
+  h: number,
+  kind: TreeKind,
+  i: number,
+  j: number,
+): Tree {
+  const wood = woodland.has(kind);
   return {
     x,
     // Sunk a little further out in the hills, where the land is drawn more
     // coarsely.
-    y: land.h - (x < edge.x0 || x > edge.x1 || z < edge.z0 || z > edge.z1 ? 0.45 : 0.15),
+    y: h - (x < edge.x0 || x > edge.x1 || z < edge.z0 || z > edge.z1 ? 0.45 : 0.15),
     z,
-    scale: (kind === "bush" ? 0.7 : 0.75) + hash(i, j, 75) * 0.55,
+    scale:
+      kind === "bush"
+        ? 0.7 + hash(i, j, 75) * 0.55
+        : wood
+          ? 0.82 + hash(i, j, 75) * 0.36
+          : 0.75 + hash(i, j, 75) * 0.55,
     turn: hash(i, j, 76) * Math.PI * 2,
     kind,
     rank: hash(i, j, 77),
+    ...(wood && { wood }),
   };
+}
+// What grows at a place in a wood: conifers on the high ground and in dark
+// stands of their own, birch where the light gets in, oak and beech between.
+function woodKind(
+  x: number,
+  z: number,
+  h: number,
+  wood: number,
+  pick: number,
+): TreeKind {
+  const conifers =
+      smooth(0.56, 0.7, noise(x / 92, z / 92, 93)) * 0.9 +
+      smooth(45, 130, h) * 0.75,
+    light =
+      smooth(0.6, 0.74, noise(x / 34, z / 34, 94)) * 0.75 +
+      (1 - smooth(0.5, 0.95, wood)) * 0.35;
+  if (pick < conifers) return "fir";
+  const rest = (pick - conifers) / Math.max(0.01, 1 - conifers);
+  if (rest < light) return "birch";
+  const oaks = smooth(0.35, 0.65, noise(x / 70, z / 70, 95));
+  return (rest - light) / Math.max(0.01, 1 - light) < 0.2 + 0.6 * oaks
+    ? "highoak"
+    : "highbeech";
+}
+// Between them, on a lattice twice as fine, stands the rest of the wood.
+const woodStep = treeStep / 2;
+function treeBetween(i: number, j: number): Tree | undefined {
+  const x = (i + 0.5 + (hash(i, j, 171) - 0.5) * 0.52) * woodStep,
+    z = (j + 0.5 + (hash(i, j, 172) - 0.5) * 0.52) * woodStep,
+    roll = hash(i, j, 173);
+  if (roll >= 0.86 || beyond(x, z) < 24) return;
+  const { h, gx, gz } = lattice(x, z),
+    land = landAt(x, z, h, Math.hypot(gx, gz)),
+    wood = woodAt(x, z, land.forest);
+  if (wood <= 0.25 || roll >= 0.86 * smooth(0.2, 0.6, wood)) return;
+  const way = trailDistance(x, z);
+  if (way < 1.7) return;
+  // Trees that have made it to the light, and those waiting under them.
+  const tall = roll < 0.52 * wood,
+    room = tall ? 2.9 : 1.7,
+    a = Math.floor(x / treeStep),
+    b = Math.floor(z / treeStep);
+  for (let u = a - 1; u <= a + 1; u++)
+    for (let v = b - 1; v <= b + 1; v++) {
+      const t = treeIn(u, v);
+      if (t && Math.hypot(t.x - x, t.z - z) < room) return;
+    }
+  const pick = hash(i, j, 174),
+    kind = tall
+      ? woodKind(x, z, land.h, wood, pick)
+      : // Hazel likes the edges and the light; under firs little grows.
+        woodKind(x, z, land.h, 1, 0.35) === "fir" && pick < 0.6
+        ? undefined
+        : pick < 0.35 + 0.4 * (1 - wood)
+          ? "hazel"
+          : "sapling";
+  return kind && standingAt(x, z, land.h, kind, i + 40000, j - 40000);
 }
 const treeTiles = new Map<number, Tree[]>();
 const treeKey = (a: number, b: number) => (a + 512) * 1024 + b + 512;
@@ -332,6 +473,11 @@ export function treesOf(a: number, b: number) {
       const t = treeIn(i, j);
       if (t) list.push(t);
     }
+  for (let i = a * treeTile * 2; i < (a + 1) * treeTile * 2; i++)
+    for (let j = b * treeTile * 2; j < (b + 1) * treeTile * 2; j++) {
+      const t = treeBetween(i, j);
+      if (t) list.push(t);
+    }
   return list;
 }
 // Whether a trunk stands within `r` metres of a point, whatever the cover:
@@ -345,11 +491,26 @@ export function treeNear(x: number, z: number, r: number) {
       if (t && t.kind !== "bush" && Math.hypot(t.x - x, t.z - z) < r + 0.5)
         return true;
     }
+  const n = Math.ceil((r + 0.5) / woodStep),
+    u0 = Math.floor(x / woodStep),
+    v0 = Math.floor(z / woodStep);
+  for (let u = u0 - n; u <= u0 + n; u++)
+    for (let v = v0 - n; v <= v0 + n; v++) {
+      const t = treeBetween(u, v);
+      if (t && Math.hypot(t.x - x, t.z - z) < r + 0.5) return true;
+    }
   return false;
 }
 // How much of the forest stands, 0..1, by the graphics preset: what is not
 // drawn is not walked into either.
 export const cover = { density: 1 };
+// A wood is still a wood when the picture is made cheaper: it keeps more of
+// its trees than the hedges and the meadows do.
+export const woodShare = (density: number) =>
+  density <= 0 ? 0 : Math.min(1, 0.44 + 0.62 * density);
+// Whether a tree stands at the cover there is, or at another.
+export const stands = (t: Tree, density = cover.density) =>
+  t.rank < (t.wood ? woodShare(density) : density);
 // Every tree within `reach` of a point.
 export function landscapeTrees(density = 1, x = 0, z = 0, reach = treeReach) {
   const trees: Tree[] = [];
@@ -359,7 +520,7 @@ export function landscapeTrees(density = 1, x = 0, z = 0, reach = treeReach) {
     for (let b = Math.floor((z - reach) / t); b <= (z + reach) / t; b++)
       for (const tree of treesOf(a, b))
         if (
-          tree.rank < density &&
+          stands(tree, density) &&
           Math.hypot(tree.x - x, tree.z - z) <= reach
         )
           trees.push(tree);
@@ -385,25 +546,60 @@ const girth: { [k in TreeKind]: number } = {
   pine: 0.28,
   poplar: 0.26,
   bush: 0,
+  highoak: 0.4,
+  highbeech: 0.33,
+  fir: 0.29,
+  birch: 0.2,
+  sapling: 0,
+  hazel: 0,
 };
+export const girthOf = (t: Tree) => girth[t.kind] * t.scale;
+// The trees of a tile by squares the size of the lattice's, so that whoever
+// asks what is in the way is told of the few about them and not of a wood.
+const treeSquares = new Map<number, Tree[][]>();
+function squaresOf(a: number, b: number) {
+  const k = treeKey(a, b);
+  let s = treeSquares.get(k);
+  if (s) return s;
+  s = [];
+  for (const t of treesOf(a, b)) {
+    // A few stand a hand's breadth over the line.
+    const i = clamp(Math.floor(t.x / treeStep) - a * treeTile, 0, treeTile - 1),
+      j = clamp(Math.floor(t.z / treeStep) - b * treeTile, 0, treeTile - 1);
+    (s[i * treeTile + j] ??= []).push(t);
+  }
+  treeSquares.set(k, s);
+  return s;
+}
+// Calls back for each tree in the squares within `reach` of a point that
+// stands at the cover there is, until it is told to stop.
+export function treesAbout(
+  x: number,
+  z: number,
+  reach: number,
+  each: (t: Tree) => boolean | void,
+) {
+  if (cover.density <= 0) return;
+  const i1 = Math.floor((x + reach) / treeStep),
+    j1 = Math.floor((z + reach) / treeStep);
+  for (let i = Math.floor((x - reach) / treeStep); i <= i1; i++)
+    for (let j = Math.floor((z - reach) / treeStep); j <= j1; j++) {
+      const a = Math.floor(i / treeTile),
+        b = Math.floor(j / treeTile),
+        list = squaresOf(a, b)[(i - a * treeTile) * treeTile + j - b * treeTile];
+      if (list) for (const t of list) if (stands(t) && each(t)) return;
+    }
+}
 export function trunkAt(x: number, z: number, r: number) {
   if (cover.density <= 0 || beyond(x, z) < treeMargin - 2) return;
-  const reach = r + 0.65,
-    t = treeSpan;
-  for (let a = Math.floor((x - reach) / t); a <= (x + reach) / t; a++)
-    for (let b = Math.floor((z - reach) / t); b <= (z + reach) / t; b++)
-      for (const tree of treesOf(a, b)) {
-        const g = girth[tree.kind] * tree.scale;
-        if (
-          g &&
-          tree.rank < cover.density &&
-          Math.abs(tree.x - x) < g + r &&
-          Math.abs(tree.z - z) < g + r &&
-          Math.hypot(tree.x - x, tree.z - z) < g + r
-        )
-          return { x: tree.x, y: tree.y, z: tree.z, r: g };
-      }
-  return undefined;
+  let found: { x: number; y: number; z: number; r: number } | undefined;
+  treesAbout(x, z, r + 0.65, (t) => {
+    const g = girthOf(t);
+    if (!g || Math.hypot(t.x - x, t.z - z) >= g + r) return;
+    found = { x: t.x, y: t.y, z: t.z, r: g };
+    return true;
+  });
+  return found;
 }
 
 // Planting inside the town. Nothing here collides: grass, flowers,

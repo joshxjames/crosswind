@@ -83,7 +83,7 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
 ];
 
 // What one leaf looks like.
-type Leaf = {
+export type Leaf = {
   // Its half width along its length, both as shares of the length.
   half: (s: number) => number;
   // Length in pixels, at most and least.
@@ -99,7 +99,7 @@ const oval = (wide: number, peak: number) => (s: number) => {
   const k = s < peak ? s / peak : (1 - s) / (1 - peak);
   return wide * Math.sin((clamp(k) * Math.PI) / 2) ** 0.8;
 };
-const leaves: Record<Exclude<Species, "spruce" | "scots">, Leaf> = {
+export const leaves: Record<Exclude<Species, "spruce" | "scots">, Leaf> = {
   // Lobed, broadest past the middle.
   oak: {
     half: (s) =>
@@ -134,18 +134,20 @@ const leaves: Record<Exclude<Species, "spruce" | "scots">, Leaf> = {
 };
 
 // A patch of the picture being painted, clipped at its edges.
-class Canvas {
+export class Canvas {
   constructor(
     private data: Uint8Array,
     private x0: number,
     private y0: number,
     readonly w: number,
     readonly h: number,
+    // Pixels along the side of the whole picture.
+    private size = atlasSize,
   ) {}
   // Lays colour over what is there.
   dab(x: number, y: number, c: Rgb, a: number) {
     if (a <= 0 || x < 1 || y < 0 || x >= this.w - 1 || y >= this.h - 1) return;
-    const o = ((this.y0 + y) * atlasSize + this.x0 + x) * 4,
+    const o = ((this.y0 + y) * this.size + this.x0 + x) * 4,
       d = this.data,
       k = Math.min(1, a);
     for (let i = 0; i < 3; i++)
@@ -231,7 +233,7 @@ class Canvas {
   ground(c: Rgb) {
     for (let y = 0; y < this.h; y++)
       for (let x = 0; x < this.w; x++) {
-        const o = ((this.y0 + y) * atlasSize + this.x0 + x) * 4;
+        const o = ((this.y0 + y) * this.size + this.x0 + x) * 4;
         for (let i = 0; i < 3; i++) this.data[o + i] = c[i] * 255;
         this.data[o + 3] = 0;
       }
@@ -505,4 +507,10 @@ export const speciesOf: Record<TreeKind, Species[]> = {
   pine: ["spruce", "scots"],
   poplar: ["poplar"],
   bush: ["thorn"],
+  highoak: ["oak"],
+  highbeech: ["beech"],
+  fir: ["spruce", "scots"],
+  birch: ["poplar"],
+  sapling: ["beech"],
+  hazel: ["beech"],
 };

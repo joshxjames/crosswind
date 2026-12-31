@@ -17,6 +17,7 @@ import {
 import { lattice } from "./lattice";
 import { edge, roadDistance, spurDistance, yardDistance } from "./realm";
 import { quarter } from "./riverside";
+import { logsNear, logTop } from "./logs";
 
 // Rocks: their shapes, where they lie, and how high each stands over the
 // ground, so that it can be walked round, stood on and hidden behind. Pure
@@ -567,9 +568,10 @@ function topAt(r: Rock, x: number, z: number) {
         (h01 * (1 - fu) + h11 * fu) * fv)
   );
 }
-// The height of the rock over a point, or -Infinity where there is none.
+// The height of the rock over a point, or of a fallen tree (src/logs.ts), or
+// -Infinity where there is neither.
 export function rockTop(x: number, z: number) {
-  let best = -Infinity;
+  let best = logTop(x, z);
   for (const r of near(x, z)) best = Math.max(best, topAt(r, x, z));
   return best;
 }
@@ -601,7 +603,12 @@ export function rockAhead(
   if (l < 1e-7) return -Infinity;
   const ux = (dx / l) * r,
     uz = (dz / l) * r;
-  if (near(x1 + ux, z1 + uz) === nothing && near(x1, z1) === nothing)
+  if (
+    near(x1 + ux, z1 + uz) === nothing &&
+    near(x1, z1) === nothing &&
+    !logsNear(x1 + ux, z1 + uz).length &&
+    !logsNear(x1, z1).length
+  )
     return -Infinity;
   return Math.max(
     rockTop(x1 + ux, z1 + uz),

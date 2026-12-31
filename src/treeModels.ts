@@ -89,6 +89,12 @@ type Habit = {
   // Sprays to a twig's end.
   tuft: number;
   seed: number;
+  // The bark's own shade over the picture's, for a kind that has no strip of
+  // its own, and how many sprays go into one of the lighter model.
+  skin?: number;
+  spread?: number;
+  // Whether its thin wood is drawn close by, or left out as lost in leaves.
+  twiggy?: boolean;
 };
 // Where the wood of a broadleaved tree goes.
 function grow(h: Habit): Joint[] {
@@ -224,6 +230,7 @@ function clothe(
   shade: (at: Vec) => number,
   detail: Wood,
   flare: number,
+  skin = 1,
 ) {
   const { u0, u1 } = barkAt(bark),
     kids: number[][] = joints.map(() => []);
@@ -270,7 +277,8 @@ function clothe(
       let r = from >= 0 && k === 0 ? Math.min(joints[id].r, thick * 1.15) : joints[id].r;
       if (k === kept.length - 1) r *= 0.4;
       const start = g.p.length / 3,
-        dim = shade(at);
+        // A pale bark is only so on wood that has had time to turn.
+        dim = shade(at) * (r > 0.035 ? skin : 1);
       // The bark goes twice round: a corner more where each time ends.
       for (let q = 0; q < rounds + 2; q++) {
         const s = q <= half ? q : q - 1,
@@ -396,6 +404,8 @@ function assemble(
   sway: number,
   flare: number,
   spread: number,
+  skin = 1,
+  twiggy = false,
 ): Tree {
   const bend = swaying(height, sway),
     next = random(Math.round(height * 977) + sprays.length),
@@ -460,8 +470,9 @@ function assemble(
     bark,
     bend,
     dim,
-    { sides: (r) => (r > 0.2 ? 12 : r > 0.1 ? 8 : r > 0.06 ? 6 : 4), least: 0.026, skip: 1 },
+    { sides: (r) => (r > 0.2 ? 12 : r > 0.1 ? 8 : r > 0.06 ? 6 : r > 0.02 ? 4 : 2), least: twiggy ? 0.0125 : 0.026, skip: 1 },
     flare,
+    skin,
   );
   sprays.forEach((_, i) => leaf(near, i, 1, 0.12));
   clothe(
@@ -472,6 +483,7 @@ function assemble(
     dim,
     { sides: (r) => (r > 0.2 ? 6 : 4), least: 0.07, skip: 3 },
     flare * 0.8,
+    skin,
   );
   // One in so many, each as much larger as makes up for the rest.
   const every = spread;
@@ -539,12 +551,21 @@ function broadleaf(h: Habit): Tree {
     [h.wide, (h.height - h.clear) * 0.6, h.wide],
     h.stems > 1 ? 0.25 : 0.45,
     h.stems > 1 ? 0 : 0.75,
-    4,
+    h.spread ?? 4,
+    h.skin,
+    h.twiggy,
   );
 }
 // A spruce: whorls of boughs that droop under their own weight and turn up at
-// the ends, shorter to the top.
-function spruce(height: number, seed: number): Tree {
+// the ends, shorter to the top. In a wood the lower ones have died and gone:
+// `bare` metres of stem, `whorls` of boughs over it.
+function spruce(
+  height: number,
+  seed: number,
+  bare = 1.5,
+  whorls = 21,
+  reach = 3.25,
+): Tree {
   const next = random(seed),
     joints: Joint[] = [],
     sprays: Spray[] = [],
@@ -565,13 +586,26 @@ function spruce(height: number, seed: number): Tree {
     });
     stem.push(i);
   }
-  const from = 1.5,
-    whorls = 21;
+  // Dead stubs up the bare stem.
+  for (let w = 0; bare > 3 && w < 9; w++) {
+    const y = 1.7 + (w / 9) * (bare - 1.9),
+      a = next() * 6.3,
+      l = 0.35 + next() * 0.7,
+      parent = Math.max(0, Math.round(((y + 0.3) / (height + 0.2)) * steps));
+    joints.push({ at: [0, y, 0], from: parent, r: 0.032, tips: 1 });
+    joints.push({
+      at: [Math.cos(a) * l, y - 0.06 + next() * 0.1, Math.sin(a) * l],
+      from: joints.length - 1,
+      r: 0.027,
+      tips: 1,
+    });
+  }
+  const from = bare;
   for (let w = 0; w < whorls; w++) {
     const k = w / (whorls - 1),
       y = from + (height - from - 0.35) * k ** 0.93,
       // Uneven: here and there a bough is short or gone.
-      long = (3.25 * (1 - k) ** 0.8 + 0.28) * (0.9 + next() * 0.2),
+      long = (reach * (1 - k) ** 0.8 + 0.28) * (0.9 + next() * 0.2),
       n = Math.max(4, Math.round(7.5 - k * 3.5)),
       turn = next() * 6.3;
     for (let b = 0; b < n; b++) {
@@ -628,7 +662,7 @@ function spruce(height: number, seed: number): Tree {
     sprays,
     height,
     [0, height * 0.2, 0],
-    [2.6, height * 0.75, 2.6],
+    [reach * 0.8, height * 0.75, reach * 0.8],
     0.42,
     0.5,
     3,
@@ -745,6 +779,146 @@ const makers: Record<string, (() => Tree)[]> = {
         leafy: 1,
         tuft: 4,
         seed,
+      }),
+  ),
+  // Drawn up by the shade of their neighbours: a long clean stem under a high
+  // narrow crown, its leaves in fewer and larger sprays, since they are seen
+  // from below and there are many of them.
+  highoak: [131, 177, 212].map(
+    (seed, i) => () =>
+      broadleaf({
+        species: "oak",
+        bark: "rough",
+        height: 17.6 + i * 1.1,
+        girth: 0.4,
+        clear: 6.2 + i * 0.7,
+        wide: 4.3 - i * 0.2,
+        crown: (r, y) => r < Math.sin(Math.PI * clamp(y * 0.86 + 0.12) ** 0.85) ** 0.6,
+        light: 270,
+        step: 0.95,
+        reach: 1.3,
+        up: 0.3,
+        stems: 1,
+        spray: 2.5,
+        leafy: 0.62,
+        tuft: 2,
+        seed,
+      }),
+  ),
+  highbeech: [140, 158, 199].map(
+    (seed, i) => () =>
+      broadleaf({
+        species: "beech",
+        bark: "smooth",
+        height: 19.5 - i * 1.2,
+        girth: 0.33,
+        clear: 7.6 - i * 0.6,
+        wide: 3.9 + i * 0.2,
+        crown: (r, y) => r < Math.sin(Math.PI * clamp(y * 0.9 + 0.08) ** 0.8) ** 0.62,
+        light: 270,
+        step: 0.95,
+        reach: 1.3,
+        up: 0.5,
+        stems: 1,
+        spray: 2.5,
+        leafy: 0.62,
+        tuft: 2,
+        seed,
+      }),
+  ),
+  fir: [
+    () => spruce(18.5, 109, 5.6, 16, 2.75),
+    () => spruce(20.5, 117, 7.4, 16, 2.6),
+    () =>
+      broadleaf({
+        species: "scots",
+        bark: "scaly",
+        height: 18,
+        girth: 0.29,
+        clear: 10.4,
+        wide: 3.3,
+        crown: (r, y) => r < Math.sin(Math.PI * clamp(y * 0.8 + 0.2) ** 0.85) ** 0.6,
+        light: 230,
+        step: 0.75,
+        reach: 1.1,
+        up: 0.16,
+        stems: 1,
+        spray: 2,
+        leafy: 0.75,
+        tuft: 2,
+        seed: 121,
+      }),
+  ],
+  // White stems in the light, their small leaves hanging loose.
+  birch: [133, 145].map(
+    (seed, i) => () =>
+      broadleaf({
+        species: "poplar",
+        bark: "smooth",
+        height: 13.6 + i * 1.5,
+        girth: 0.17,
+        clear: 3.8 + i * 1.1,
+        wide: 2.5,
+        crown: (r, y) => r < Math.sin(Math.PI * clamp(y * 0.92 + 0.07) ** 0.7) ** 0.75,
+        light: 230,
+        step: 0.7,
+        reach: 0.95,
+        up: 0.55,
+        stems: 1,
+        spray: 1.9,
+        leafy: 0.6,
+        tuft: 2,
+        seed,
+        skin: 3.1,
+        spread: 3,
+      }),
+  ),
+  // A young one waiting under the rest.
+  sapling: [150, 163].map(
+    (seed, i) => () =>
+      broadleaf({
+        species: "beech",
+        bark: "smooth",
+        height: 4 + i * 1.4,
+        girth: 0.045,
+        clear: 0.7 + i * 0.4,
+        wide: 1.25 + i * 0.25,
+        crown: (r, y) => r < Math.sin(Math.PI * clamp(y * 0.92 + 0.06) ** 0.7) ** 0.8,
+        light: 150,
+        step: 0.36,
+        reach: 0.5,
+        up: 0.35,
+        stems: 1,
+        spray: 1.1,
+        leafy: 0.9,
+        tuft: 3,
+        seed,
+        spread: 3,
+        twiggy: true,
+      }),
+  ),
+  // Rods from one stool, arching out.
+  hazel: [170, 185].map(
+    (seed, i) => () =>
+      broadleaf({
+        species: "beech",
+        bark: "rough",
+        height: 3.1 + i * 0.6,
+        girth: 0.05,
+        clear: 0.5,
+        wide: 1.75 + i * 0.2,
+        crown: (r, y) => r < Math.sqrt(Math.max(0, 1 - (y - 0.5) ** 2 / (y > 0.5 ? 0.28 : 0.42))),
+        light: 130,
+        step: 0.45,
+        reach: 0.6,
+        up: 0.35,
+        stems: 7,
+        spray: 1.15,
+        leafy: 0.75,
+        tuft: 2,
+        seed,
+        spread: 3,
+        twiggy: true,
       }),
   ),
   // Limes in the towns' squares, kept to a round head over a clean trunk.
