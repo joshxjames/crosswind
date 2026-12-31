@@ -178,6 +178,7 @@ export class Birds {
   private night = 0;
   private rain = 0;
   private dusk = 0;
+  private eye: Point = { x: 0, y: 0, z: 0 };
   constructor(
     readonly country: Country,
     seed = 1,
@@ -187,6 +188,7 @@ export class Birds {
   private rand = () => hash(this.roll++, 7, 4111);
   // How many flocks there are, by the graphics preset. A share of 1 is five.
   populate(share: number, eye: Point) {
+    this.eye = { ...eye };
     const want = share <= 0 ? 0 : Math.max(1, Math.round(5 * share)),
       kinds: BirdKind[] = ["starling", "rook", "pigeon", "rook", "starling"];
     this.flocks.length = Math.min(this.flocks.length, want);
@@ -327,6 +329,16 @@ export class Birds {
     this.night = sky.night;
     this.rain = sky.rain;
     this.dusk = sky.dusk;
+    // The player set down somewhere new: birds are there already.
+    const moved = Math.hypot(eye.x - this.eye.x, eye.z - this.eye.z) > 60;
+    this.eye = { ...eye };
+    if (moved)
+      this.flocks = this.flocks.map((f) => {
+        const { x, z } = f.birds[0].pos;
+        return Math.hypot(x - eye.x, z - eye.z) > 130
+          ? (this.found(f.kind, eye) ?? f)
+          : f;
+      });
     for (let i = 0; i < this.flocks.length; i++) {
       const f = this.flocks[i],
         lead = f.birds[0].pos;

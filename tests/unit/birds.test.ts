@@ -141,12 +141,22 @@ describe("flocks", () => {
   it("come back in from out of sight when left behind", () => {
     const b = new Birds(field, 2);
     b.populate(0.4, eye);
-    const gone = { x: 900, y: 0, z: 0 };
-    b.step(1 / 60, gone, far, day);
+    const gone = { x: 0, y: 0, z: 0 };
+    for (; gone.x < 420; gone.x += 20) b.step(1 / 60, gone, far, day);
+    for (const f of b.flocks)
+      expect(
+        Math.hypot(f.birds[0].pos.x - gone.x, f.birds[0].pos.z),
+      ).toBeLessThan(275);
+  });
+  it("are there already when the player is set down somewhere new", () => {
+    const b = new Birds(field, 2);
+    b.populate(1, eye);
+    b.step(1 / 60, { x: 900, y: 0, z: 0 }, far, day);
     for (const f of b.flocks) {
-      const d = Math.hypot(f.birds[0].pos.x - 900, f.birds[0].pos.z);
-      expect(d).toBeGreaterThan(120);
-      expect(d).toBeLessThan(250);
+      expect(f.settled).toBe(true);
+      expect(
+        Math.hypot(f.birds[0].pos.x - 900, f.birds[0].pos.z),
+      ).toBeLessThan(130);
     }
   });
   it("mind the player more the faster they come", () => {

@@ -74,7 +74,7 @@ export function growthAt(x: number, z: number): Growth | undefined {
   tall *= mix(0.3, 1, trod);
   cover *= mix(0.45, 1, trod);
   cover *= 1 - smooth(0.5, 0.95, slope);
-  cover *= 1 - 0.62 * land.forest;
+  cover *= 1 - 0.35 * land.forest;
   tall *= 1 + 0.15 * land.forest;
   if (land.farm > 0.5) {
     const f = fieldAt(x, z);

@@ -277,7 +277,8 @@ float natGrown(vec3 root){
  natPush+=natAway/max(natNear,.05)*natTread*.75;
  // Coming up out of the ground with distance, one ring of detail as the
  // next goes down.
- float natGrow=natGrown(natRoot);
+ // And out of the way of the camera, when it comes down among them.
+ float natGrow=natGrown(natRoot)*smoothstep(.35,1.3,distance(natRoot+vec3(0.,.3,0.),natureEye.xyz));
  float natRise=length(finalWorld[1].xyz);
  worldPos.y-=position.y*natRise*(1.-natGrow);
  vec2 natMove=natPush*nature.y*natRise*natGrow;
@@ -463,6 +464,9 @@ export function plantMaterial(
   m.metallic = 0;
   m.roughness = roughness;
   m.environmentIntensity = 0.45;
+  // Leaves, blades and soil shade their own shine: without this a low sun
+  // lays a white glare over a wood or a field.
+  if (mode.leaf || mode.blade || mode.terrain) m.metallicF0Factor = 0.35;
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
   return m;
