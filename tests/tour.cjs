@@ -1,0 +1,127 @@
+// The picture tour: opens the production build in a browser, stands the
+// player at a list of places and saves what is seen from each, with the
+// time the page took to load and what each view costs to draw. Run with:
+// npm run build, then npm run tour. The pictures go to test-results/tour.
+// CI runs it for every branch it checks (.github/workflows/ci.yml), where the
+// drawing is done in software: the frame times there compare one build with
+// another, and say nothing about a player's machine.
+const { chromium } = require("playwright");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const dist = path.resolve(process.env.DIST || "dist"),
+  out = path.resolve(process.env.OUT || "test-results/tour");
+const server = http.createServer((req, res) => {
+  const url = req.url.split("?")[0];
+  const file = path.resolve(dist, url.slice(1) || "index.html");
+  if (!file.startsWith(dist + path.sep) || !fs.existsSync(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.setHeader(
+    "Content-Type",
+    {
+      ".js": "text/javascript",
+      ".wasm": "application/wasm",
+      ".html": "text/html",
+      ".css": "text/css",
+    }[path.extname(file)] || "application/octet-stream",
+  );
+  fs.createReadStream(file).pipe(res);
+});
+const deg = Math.PI / 180;
+// Where to stand, which way to face (degrees round from north), how far to
+// look down, the hour, and a height to stand at in place of the ground's.
+const stops = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "tour.json"), "utf8"),
+);
+const only = process.env.ONLY && process.env.ONLY.split(",");
+async function run() {
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({
+    channel: process.env.CHANNEL,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const errors = [],
+    rows = [];
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+    });
+    page.setDefaultTimeout(240000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    const began = Date.now();
+    await page.goto(
+      "http://127.0.0.1:" + server.address().port + "/?bench&hour=11",
+    );
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    const loaded = Date.now() - began;
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await page.selectOption("#graphics", process.env.PRESET || "medium");
+    await page.getByRole("tab", { name: "Play" }).click();
+    const pressed = Date.now();
+    // Skipping the tutorial starts in the city.
+    await page.locator("#skipTutorial").click();
+    await page.waitForTimeout(3000);
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    const entered = Date.now() - pressed;
+    console.log("Menu shown after", loaded, "ms; city after", entered, "ms");
+    await page.evaluate(() => window.crosswindBench.clear());
+    for (const s of stops) {
+      if (only && !only.includes(s.name)) continue;
+      await page.evaluate(
+        ([s, k]) => {
+          window.crosswindBench.hour(s.hour ?? 11);
+          window.crosswindBench.go(s.x, s.z, s.face * k, s.tilt, s.y);
+        },
+        [s, deg],
+      );
+      for (const k of s.keys ?? []) await page.keyboard.press(k);
+      await page.waitForTimeout(s.wait ?? 9000);
+      await page.evaluate(() => window.crosswindBench.reset());
+      await page.waitForTimeout(4000);
+      const r = await page.evaluate(() => ({
+        ...window.crosswindBench.report(),
+        at: window.crosswindBench.at(),
+      }));
+      await page.screenshot({
+        path: path.join(out, s.name + ".jpg"),
+        type: "jpeg",
+        quality: 82,
+      });
+      rows.push({
+        stop: s.name,
+        "frame ms": r.frame.mean,
+        sim: r.sim.mean,
+        draw: r.draw.mean,
+        calls: r.calls,
+        active: r.active,
+        meshes: r.meshes,
+        at: [r.at.x, r.at.y, r.at.z].map((v) => v.toFixed(1)).join(" "),
+        state: r.at.state,
+      });
+    }
+    console.table(rows);
+    fs.writeFileSync(
+      path.join(out, "tour.json"),
+      JSON.stringify({ loaded, entered, rows, errors }, null, 1),
+    );
+  } finally {
+    await browser.close();
+  }
+  if (errors.length) {
+    console.error("Page errors:", errors.slice(0, 10));
+    process.exitCode = 1;
+  }
+}
+server.listen(0, "127.0.0.1", () =>
+  run()
+    .catch((e) => {
+      console.error(e);
+      process.exitCode = 1;
+    })
+    .finally(() => server.close()),
+);

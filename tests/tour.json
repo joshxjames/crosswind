@@ -1,0 +1,11 @@
+[
+  { "name": "01-market", "x": 64, "z": -52, "face": 0, "tilt": 0.12 },
+  { "name": "02-north-road", "x": -27, "z": 90, "face": 0, "tilt": 0.1 },
+  { "name": "03-outside-gate", "x": -20, "z": 190, "face": 190, "tilt": 0.08 },
+  { "name": "04-moor-top", "x": 88, "z": 470, "face": 8, "tilt": 0.05 },
+  { "name": "05-moor-back", "x": 80, "z": 400, "face": 205, "tilt": 0.05 },
+  { "name": "06-leeward-approach", "x": 112, "z": 700, "face": 8, "tilt": 0.05 },
+  { "name": "07-fields-west", "x": -210, "z": 40, "face": 80, "tilt": 0.05 },
+  { "name": "08-rooftops", "x": 53, "z": -30, "face": -30, "tilt": 0.02, "y": 6 },
+  { "name": "09-night-moor", "x": 80, "z": 330, "face": 205, "tilt": 0.05, "hour": 22 }
+]

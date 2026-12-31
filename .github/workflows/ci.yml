@@ -38,6 +38,37 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  # Pictures of the game as a branch has it, and what the same walks cost to
+  # draw against main, both drawn in software on one machine.
+  pictures:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run tour
+      - name: Compare with main
+        continue-on-error: true
+        run: |
+          PRESETS=medium OUT=test-results/bench-after.json node tests/bench.cjs
+          git worktree add ../base origin/main
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build)
+          cd ../base
+          PRESETS=medium OUT=$GITHUB_WORKSPACE/test-results/bench-before.json node tests/bench.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: test-results/
+          if-no-files-found: ignore
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify

@@ -34,6 +34,7 @@ import { Toasts, resources } from "./hud";
 import { Keymap, normalise } from "./bindings";
 import { controlsScreen } from "./controlsScreen";
 import { solids } from "./world";
+import { groundAt } from "./terrain";
 import { submerged } from "./waterBody";
 import { covered, shake, soundSpeed } from "./blast";
 import { airStrain, airVeil } from "./airVeil";
@@ -1357,13 +1358,37 @@ async function launch() {
     devPanel.open();
   }
   let perf: string[] = [];
-  // ?bench exposes the measurements to the benchmark script.
+  // ?bench exposes the measurements to the benchmark script, and lets the
+  // picture tour (tests/tour.cjs) stand anywhere and look about.
   const bench = new URLSearchParams(location.search).has("bench");
   if (bench)
     Object.assign(window, {
       crosswindBench: {
         report: () => ({ ...profiler.report(), ...view.stats?.(true) }),
         reset: () => profiler.reset(),
+        go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
+          combat.horses?.release(p);
+          Object.assign(p, {
+            x,
+            z,
+            y: y ?? groundAt(x, z),
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            grounded: true,
+          });
+          yaw = p.facing = facing;
+          pitch = tilt;
+          p.tr = traversal();
+          rig = new Rig();
+        },
+        at: () => ({ x: p.x, y: p.y, z: p.z, state: p.state }),
+        hour(h: number) {
+          day.hour = h;
+        },
+        clear() {
+          weather.force = 0;
+        },
       },
     });
   // Live detail for the telemetry panel, worked out only while it shows.

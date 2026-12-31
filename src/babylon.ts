@@ -159,6 +159,7 @@ import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createFarTowns } from "./farTowns";
+import { leewardCity, leewardSolids } from "./leeward";
 import { riverLife } from "./riverLife";
 import { createRiverLifeVisuals } from "./riverLifeVisuals";
 import { anglers } from "./anglers";
@@ -464,12 +465,17 @@ export async function create(
     fronting = new Map<string, () => void>();
   // Every town's chunks, and all of them again as plain blocks for as long
   // as they are too far off to stand in detail (src/farTowns.ts).
-  const chunksAll = [...city.values()],
-    farTowns = createFarTowns(scene, [{ chunks: city.values() }]);
+  const chunksAll = [...city.values(), ...leewardCity.values()],
+    farTowns = createFarTowns(scene, [
+      { chunks: city.values() },
+      { chunks: leewardCity.values(), roof: "#5f6c76", slope: "#56636e" },
+    ]);
+  // Leeward's ground lies there whether or not anything on it is drawn.
+  batch([leewardSolids[0]]);
   // What a chunk's houses are fitted against: its own town's boxes, which
   // are not the ones in play while the player is in another.
   const home = solids.filter((b) => !moving.has(b)),
-    standing = (_: Chunk) => home;
+    standing = (c: Chunk) => (leewardCity.has(c.id) ? leewardSolids : home);
   let previousCell = "",
     wanted: Chunk[] = [];
   function build(c: Chunk) {
