@@ -260,7 +260,7 @@ export function createWoodland(
       const away = Math.hypot(eye.x - last.x, eye.z - last.z);
       last.set(eye.x, 0, eye.z);
       const dry = 1 - 0.9 * sky.rain,
-        many = Math.round((marched ? 14 : 26) * share),
+        many = Math.round((marched ? 26 : 42) * share),
         sees = (x: number, y: number, z: number) => sight.sees(x, y, z, 1.5);
       if (away > 25) {
         beams.settle(eye, toSun, many, sees);
@@ -272,7 +272,7 @@ export function createWoodland(
       n = 0;
       const sun = shared.sun,
         aslant = 0.55 + 0.45 * Math.min(1, Math.max(0, (0.95 - toSun.y) / 0.5)),
-        power = dry * aslant * (sky.night > 0.5 ? 1.1 : 1.6) * (marched ? 0.7 : 1);
+        power = dry * aslant * (sky.night > 0.5 ? 1.3 : 2) * (marched ? 0.7 : 1);
       for (const b of beams.list) {
         const lit = b.shown * power * (0.7 + 0.6 * b.seed);
         // A ray in dusty air is most seen looking towards the light.

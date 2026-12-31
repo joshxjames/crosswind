@@ -189,7 +189,7 @@ export function shape() {
 // nearly brown.
 export function colours(seed: number) {
   const out: number[] = [],
-    k = seed < 0.25 ? 0.62 : 0.88 + 0.24 * seed,
+    k = seed < 0.25 ? 0.78 : 1.08 + 0.2 * seed,
     red: Rgb = [0.52 * k, 0.31 * k, 0.19 * k],
     cream: Rgb = [0.86, 0.79, 0.68],
     brush: Rgb = [0.45 * k, 0.25 * k, 0.15 * k];

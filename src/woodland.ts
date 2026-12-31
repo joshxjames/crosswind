@@ -125,7 +125,7 @@ export class Beams {
         x,
         y,
         z,
-        r: (0.28 + 0.62 * this.roll() ** 1.6) * (over ? 0.55 : 1),
+        r: (0.32 + 0.85 * this.roll() ** 1.6) * (over ? 0.55 : 1),
         long: Math.min(26, 15 / Math.max(0.35, light.y)),
         shown: 0,
         seed: this.roll(),

@@ -386,12 +386,15 @@ function standingAt(
   i: number,
   j: number,
 ): Tree {
-  const wood = woodland.has(kind);
+  const wood = woodland.has(kind),
+    inside = x > edge.x0 && x < edge.x1 && z > edge.z0 && z < edge.z1;
+  // On the ground as it is drawn and walked on, where it is.
+  if (inside) h = lattice(x, z).h;
   return {
     x,
     // Sunk a little further out in the hills, where the land is drawn more
     // coarsely.
-    y: h - (x < edge.x0 || x > edge.x1 || z < edge.z0 || z > edge.z1 ? 0.45 : 0.15),
+    y: h - (inside ? 0.15 : 0.45),
     z,
     scale:
       kind === "bush"

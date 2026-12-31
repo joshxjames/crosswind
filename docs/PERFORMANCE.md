@@ -14,6 +14,26 @@ Measured on 28 December 2026 on a Ryzen 7 6800HS laptop on battery, in Windows' 
 - The half-second hitches came from the sky probe. Its linear mode flipped the scene's tone mapping switch round each capture, and each flip marked every material dirty. The probe no longer uses that mode.
 - Not measured: the same laptop on mains power, and a stretch longer than half a minute.
 
+## Living forests
+
+Measured on 31 December 2026 the same way as below: GitHub's runners, drawing in software at 320 by 180, one visit each, both builds on one machine. "Before" has talk to anyone and the old woods.
+
+| Level and place | A frame standing, s | A frame turning, s | A frame riding, s | Thousand triangles, standing | Geometry, MB |
+|---|---|---|---|---|---|
+| Low, Forest | 1.1 to 2.0 | 1.3 to 2.1 | 1.0 to 1.6 | 292 to 361 | 67 to 73 |
+| Low, Hills | 0.8 to 1.3 | 1.1 to 1.4 | 0.8 to 1.1 | 240 to 239 | 64 to 70 |
+| Low, Crosswind | 2.3 to 2.5 | 2.1 to 2.1 | 1.9 to 2.0 | 1658 to 1660 | 124 to 130 |
+| Low, Leeward | 2.7 to 2.8 | 2.8 to 2.9 | 2.5 to 2.6 | 1317 to 1319 | 100 to 109 |
+| Medium, Forest | 2.8 to 3.7 | 3.2 to 4.1 | 2.3 to 2.8 | 769 to 572 | 78 to 87 |
+| Medium, Hills | 2.4 to 2.8 | 2.8 to 3.3 | 1.8 to 2.3 | 799 to 770 | 76 to 84 |
+| Medium, Crosswind | 6.6 to 6.9 | 5.8 to 6.2 | 5.5 to 5.7 | 1679 to 1681 | 134 to 142 |
+| Medium, Leeward | 2.5 to 2.9 | 2.9 to 3.2 | 2.3 to 2.6 | 1344 to 1346 | 115 to 126 |
+
+- A forest costs more than the thin woods it takes the place of, a third more on Medium and four fifths more on Low, and still less than standing in Crosswind on either. The same build differs by a tenth or two between runs.
+- The time to the menu and into the city stayed within the spread between runs. Growing the trees, painting the floor and mapping the roof of leaves takes about 1 s more of work behind the menu.
+- Walking through a wood at Medium, setting out the trees, beams, leaves, squirrels and birds takes 2.4 ms a frame on the processor against 1.2 before, measured without a renderer.
+- Not measured: a real graphics card. Leaves over leaves cost a card more than software drawing at this size shows.
+
 ## Trees with leaves, rocks and wild animals
 
 Measured on 31 December 2026 the same way as below: GitHub's runners, drawing in software at 320 by 180, one visit each, both builds on one machine. "Before" draws what is in view and has the old trees.

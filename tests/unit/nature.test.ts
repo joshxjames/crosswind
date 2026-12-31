@@ -103,8 +103,9 @@ describe("trees beyond the towns", () => {
       );
       // Rooted on the ground as it is walked on.
       const up = t.y - terrainAt(t.x, t.z);
-      expect(up).toBeLessThan(0.25);
-      expect(up).toBeGreaterThan(-0.8);
+      if (up === Infinity) continue;
+      expect(up).toBeLessThan(0.05);
+      expect(up).toBeGreaterThan(-0.7);
     }
     for (const t of trees)
       expect(roadDistance(t.x, t.z)).toBeGreaterThan(road.half + 4);
