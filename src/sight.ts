@@ -44,6 +44,21 @@ export class Sight {
     }
     return true;
   }
+  // The same for someone or something standing at a point, up to `height` tall:
+  // itself, its shadow on the street or roof below, or its image in water,
+  // which lies as far under the surface as it stands over it.
+  shows(at: { x: number; y: number; z: number }, height: number, r: number) {
+    const mid = at.y + height / 2;
+    return (
+      this.sees(
+        at.x,
+        mid,
+        at.z,
+        r,
+        height / 2 + Math.max(0, Math.min(12, at.y)),
+      ) || this.sees(at.x, mid - height - 5, at.z, r + 3)
+    );
+  }
 }
 // The one the game's drawing shares.
 export const sight = new Sight();

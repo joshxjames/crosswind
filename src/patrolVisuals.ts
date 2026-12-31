@@ -162,16 +162,6 @@ export const figureTiers = {
   // How far from its middle a figure may reach, rolling or falling too.
   girth: 2,
 };
-// Whether someone, or the shadow they throw from a street or a roof, is in
-// view.
-const sees = (a: Agent, girth: number) =>
-  sight.sees(
-    a.pos.x,
-    a.pos.y + 1,
-    a.pos.z,
-    girth,
-    1 + Math.max(0, Math.min(12, a.pos.y)),
-  );
 // How many full figures have been made, are drawn now, and how many
 // stand-ins, for the telemetry and the benchmarks.
 export const figureStats = { made: 0, full: 0, standIns: 0 };
@@ -426,19 +416,19 @@ export function patrolVisuals(
         root.setEnabled(false);
       },
       // Posed only when `animate`; the time skipped is made up next time.
-      // `always`: drawn wherever its bounds are.
+      // Out of view it is left out of the scene altogether.
       update(
         seconds: number,
         fallen: number,
         near: boolean,
         animate: boolean,
-        always = near,
+        seen: boolean,
       ) {
         const a = agent!,
           t = a.target,
           alive = t.hp > 0;
         // A takedown leaves its body lying where it fell.
-        root.setEnabled(alive || fallen < linger || lying(a));
+        root.setEnabled(seen && (alive || fallen < linger || lying(a)));
         root.position.set(a.pos.x, a.pos.y, a.pos.z);
         root.rotation.set(0, a.yaw, 0);
         if (a.mount) {
@@ -451,7 +441,7 @@ export function patrolVisuals(
         }
         // The bind-pose bounds do not follow rolls and dives, so near
         // figures are always drawn; further out they are culled by them.
-        figure.mesh.alwaysSelectAsActiveMesh = always;
+        figure.mesh.alwaysSelectAsActiveMesh = near;
         pending += seconds;
         still = lying(a) ? still + 1 : 0;
         // A body still falling limp is posed until it comes to rest.
@@ -682,7 +672,7 @@ export function patrolVisuals(
           !patrol.crowd ||
           !a.target.hp ||
           patrol.takedowns.holds(a) ||
-          sees(a, figureTiers.girth);
+          sight.shows(a.pos, 2, figureTiers.girth);
       s.update(
         seconds,
         fallen.get(a) ?? 0,
@@ -690,7 +680,7 @@ export function patrolVisuals(
         seen
           ? near || !s.seen || (frame + s.id) % 2 === 0
           : (frame + s.id) % figureTiers.unseen === 0,
-        near && seen,
+        seen,
       );
       s.seen = seen;
     }
@@ -816,7 +806,7 @@ function standIns(
         if (!v || !a.target.hp) continue;
         // Only those in view are set out; where they had walked to is kept up
         // so that nobody seems to have just stopped.
-        if (!sees(a, figureTiers.girth + 1)) {
+        if (!sight.shows(a.pos, 2, figureTiers.girth + 1)) {
           walked.set(a, a.travelled);
           continue;
         }

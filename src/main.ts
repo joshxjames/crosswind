@@ -18,6 +18,8 @@ import { Governor, Profiler } from "./profile";
 import { climbable, collect, count, type Layer } from "./debugShapes";
 import type { DevState } from "./devtools";
 import { Navigation } from "./navigation";
+import { surveying } from "./crowd";
+import { chores } from "./chores";
 import { traversal } from "./traversal";
 import {
   label as presetName,
@@ -380,6 +382,9 @@ async function launch() {
   const magic = new Grimoire();
   mark("menu parts");
   const view = await create(canvas, report);
+  // Where people can go about the city, worked out while the menu is up: it is
+  // asked for the moment play is pressed (src/crowd.ts).
+  chores.add("ways", surveying(new Navigation(), districtSpawn), true);
   // Graphics: a preset, or the player's own mix under Custom. Auto and
   // adaptive Custom lower the resolution when frames run long, and Auto also
   // draws less or more to suit the machine (src/fit.ts).

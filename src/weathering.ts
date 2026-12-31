@@ -90,39 +90,49 @@ export function heightField(
         // A box resting on the stack (within a hand's breadth) adds to it.
         if (b.foot <= top[k] + 0.3 && b.top > top[k]) top[k] = b.top;
       }
-  const at = (i: number, j: number) =>
-    top[
-      Math.min(size - 1, Math.max(0, j)) * size +
-        Math.min(size - 1, Math.max(0, i))
-    ];
   // Occlusion: march out in each direction for the highest horizon over
   // this texel's own floor; a cosine-weighted hemisphere loses sin² of
-  // that angle's worth of sky in that direction.
-  const dirs = Array.from({ length: field.directions }, (_, k) => {
+  // that angle's worth of sky in that direction. Every texel looks at the
+  // same places about it, so where those lie in the array is worked out
+  // once; only texels by the edge need keeping inside it.
+  const looks: { i: number; j: number; k: number; d2: number }[] = [];
+  for (let k = 0; k < field.directions; k++) {
     const a = (k / field.directions) * Math.PI * 2;
-    return [Math.cos(a), Math.sin(a)] as const;
-  });
+    for (let s = 1; s <= field.reach; s++) {
+      const i = Math.round(Math.cos(a) * s),
+        j = Math.round(Math.sin(a) * s);
+      looks.push({ i, j, k: j * size + i, d2: (s * cell) ** 2 });
+    }
+  }
+  const inside = (i: number) => Math.min(size - 1, Math.max(0, i)),
+    edge = field.reach;
   const data = new Float32Array(n * 4);
   for (let j = 0; j < size; j++)
     for (let i = 0; i < size; i++) {
-      const floor = top[j * size + i];
-      let lost = 0;
-      for (const [dx, dy] of dirs) {
-        let horizon = 0;
-        for (let s = 1; s <= field.reach; s++) {
-          const rise =
-            at(Math.round(i + dx * s), Math.round(j + dy * s)) - floor;
-          if (rise <= 0) continue;
-          // sin² of the angle up to the top of the rise, s texels away.
-          const d = s * cell,
-            k = (rise * rise) / (rise * rise + d * d);
+      const here = j * size + i,
+        floor = top[here],
+        middle =
+          i >= edge && j >= edge && i < size - edge && j < size - edge;
+      let lost = 0,
+        horizon = 0;
+      for (let l = 0; l < looks.length; l++) {
+        const o = looks[l],
+          rise =
+            top[
+              middle ? here + o.k : inside(j + o.j) * size + inside(i + o.i)
+            ] - floor;
+        if (rise > 0) {
+          // sin² of the angle up to the top of the rise.
+          const k = (rise * rise) / (rise * rise + o.d2);
           if (k > horizon) horizon = k;
         }
-        lost += horizon;
+        if ((l + 1) % field.reach === 0) {
+          lost += horizon;
+          horizon = 0;
+        }
       }
-      const o = (j * size + i) * 4;
-      data[o] = lost / dirs.length;
-      data[o + 1] = floor;
+      data[here * 4] = lost / field.directions;
+      data[here * 4 + 1] = floor;
     }
   // Broad: two box blurs of the capped heights.
   let broad = Float32Array.from(top, (h) => Math.min(field.broadCap, h));

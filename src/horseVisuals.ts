@@ -93,8 +93,9 @@ function figure(
   return {
     root,
     update(seconds: number, frame: number, d: number) {
-      const shown = d < horseRange.far;
-      root.setEnabled(shown);
+      const shown = d < horseRange.far,
+        seen = shown && (!!h.ridden || sight.shows(h.pos, 2.4, 3));
+      root.setEnabled(seen);
       time += seconds;
       const v = Math.abs(h.speed);
       speed += (h.speed - speed) * Math.min(1, seconds * 8);
@@ -126,9 +127,6 @@ function figure(
       root.rotation.set(0, h.yaw, -turn * Math.min(0.09, v * 0.011));
       // Out of view it is kept only roughly in step, and posed afresh in the
       // frame that it comes into view (src/sight.ts).
-      const seen =
-        !!h.ridden || sight.sees(h.pos.x, h.pos.y + 1.2, h.pos.z, 3, 1.2);
-      mesh.alwaysSelectAsActiveMesh = seen;
       const back = seen && !inView;
       inView = seen;
       if (

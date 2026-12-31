@@ -35,3 +35,14 @@ test("someone behind the camera is seen while their shadow falls ahead", () => {
   s.update(looking(0));
   expect(s.sees(0, 1, -5, 1.2, 1)).toBe(false);
 });
+test("someone's image in the water keeps them in the scene", () => {
+  const s = new Sight(),
+    camera = looking(0);
+  // Looking down at the water before them, someone on the far quay is over
+  // the top of the view and their reflection in it.
+  camera.rotation.x = 0.75;
+  s.update(camera);
+  expect(s.sees(0, 1, 18, 0.5)).toBe(false);
+  expect(s.shows({ x: 0, y: 0, z: 18 }, 2, 0.5)).toBe(true);
+  expect(s.shows({ x: 0, y: 0, z: -12 }, 2, 0.5)).toBe(false);
+});

@@ -32,7 +32,9 @@ import {
 } from "@babylonjs/core";
 import {
   chunkDistance,
+  chunkSize,
   city,
+  detail,
   installCity,
   visibleChunks,
   type Chunk,
@@ -162,6 +164,8 @@ import { createCountry } from "./countryVisuals";
 import { createFarTowns } from "./farTowns";
 import { laps, step as mark } from "./ledger";
 import { census } from "./census";
+import { boxBatch } from "./boxBatch";
+import { chores } from "./chores";
 import { sight } from "./sight";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
@@ -233,7 +237,7 @@ export async function create(
     throw Error("Havok failed to start");
   scene.getPhysicsEngine()!.setTimeStep(dt);
   mark("engine and materials");
-  function mesh(b: Box, cast = true, blend = false) {
+  function mesh(b: Box, cast = true) {
     // Each box is finished by its shape and colour (src/materials.ts):
     // real-size texture coordinates, house fronts in whole storeys, and a
     // vertex shade for per-block variation and grime at the foot of walls.
@@ -250,27 +254,15 @@ export async function create(
       },
       scene,
     );
-    // Merged boxes share one material per surface and carry their
-    // colour's tint in the vertex colours (see materials.blend).
-    const { material, tint } = blend
-      ? materials.blend(b.colour, finish)
-      : { material: materials.paint(b.colour, finish), tint: undefined };
     const at = m.getVerticesData(VertexBuffer.PositionKind)!,
       colours = new Float32Array((at.length / 3) * 4);
-    for (let i = 0; i < at.length / 3; i++) {
-      const c = shade(b, b.y + at[i * 3 + 1]);
-      if (tint) {
-        c[0] *= tint.r;
-        c[1] *= tint.g;
-        c[2] *= tint.b;
-      }
-      colours.set([c[0], c[1], c[2], 1], i * 4);
-    }
+    for (let i = 0; i < at.length / 3; i++)
+      colours.set([...shade(b, b.y + at[i * 3 + 1]), 1], i * 4);
     m.setVerticesData(VertexBuffer.ColorKind, colours);
     m.position.set(b.x, b.y, b.z);
     m.rotation.x = b.angle;
     if (b.cross) m.rotation.y = Math.PI / 2;
-    m.material = material;
+    m.material = materials.paint(b.colour, finish);
     m.receiveShadows = true;
     // The ground and the boundary walls are too large to cast usefully.
     if (cast && Math.max(b.w, b.d) < 100) atmosphere.cast(m);
@@ -281,31 +273,13 @@ export async function create(
   // alike, and all of the solid boxes share one physics body. Returns the
   // function that removes the batch.
   function batch(solid: Box[], drawn: Box[] = []) {
-    const groups = new Map<string, Mesh[]>();
-    for (const b of [...solid, ...drawn]) {
-      const m = mesh(b, false, true);
+    const meshes = boxBatch(scene, [...solid, ...drawn], (colour, finish) =>
+      materials.blend(colour, finish),
+    ).map((made) => {
       // The ground and boundary walls stay apart and cast no shadow.
-      const key =
-        Math.max(b.w, b.d) >= 100
-          ? "wide" + m.uniqueId
-          : Math.floor(b.x / 32) +
-            "," +
-            Math.floor(b.z / 32) +
-            "," +
-            m.material!.uniqueId;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(m);
-    }
-    const meshes: Mesh[] = [];
-    for (const [key, group] of groups) {
-      const merged =
-        group.length > 1 ? Mesh.MergeMeshes(group, true, true)! : group[0];
-      merged.receiveShadows = true;
-      merged.isPickable = false;
-      merged.freezeWorldMatrix();
-      if (!key.startsWith("wide")) atmosphere.cast(merged);
-      meshes.push(merged);
-    }
+      if (!made.wide) atmosphere.cast(made.mesh);
+      return made.mesh;
+    });
     let release = () => {};
     if (solid.length) {
       const node = new TransformNode("static", scene),
@@ -472,14 +446,29 @@ export async function create(
   riversideVisuals(scene, { paint, cast: atmosphere.cast });
   mark("interiors");
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
-  // town (src/dressing.ts).
-  const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
-    atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
-  );
+  // town (src/dressing.ts). Working out where they all go takes a while: it is
+  // done while the menu is up, and by the time play begins.
+  type Dressed = ReturnType<typeof dressingVisuals>;
+  let town: Dressed | undefined;
+  function* dressStreets() {
+    const pieces = yield* dressingFor("crosswind");
+    yield;
+    town = dressingVisuals(
+      scene,
+      library,
+      paint,
+      atmosphere.cast,
+      pieces,
+      (at) => atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
+    );
+    yield;
+    water.wells(pieces);
+  }
+  chores.add("streets", dressStreets());
   mark("street dressing");
   // Leeward's is worked out on the way there, a couple of milliseconds a
   // frame, and all at once for whoever starts beside it.
-  let further: ReturnType<typeof dressingVisuals> | undefined;
+  let further: Dressed | undefined;
   const laying = dressingFor("leeward");
   function dressLeeward(p: { x: number; z: number }) {
     const off = outOf(leeward, p.x, p.z);
@@ -493,7 +482,6 @@ export async function create(
         library,
         paint,
         atmosphere.cast,
-        undefined,
         step.value,
       );
       return;
@@ -564,19 +552,46 @@ export async function create(
         }
       }
     }
-    let next = wanted.find((c) => !loaded.has(c.id));
+    // Those in view come first, then the rest, so that they stand ready for
+    // a turn of the head.
+    const first = (list: Chunk[]) => {
+      let best: Chunk | undefined,
+        least = Infinity;
+      for (const c of list) {
+        const half = chunkSize / 2,
+          rank =
+            chunkDistance(c, p) +
+            (sight.sees(c.x * chunkSize + half, 6, c.z * chunkSize + half, 26)
+              ? 0
+              : detail.reach);
+        if (rank < least) {
+          least = rank;
+          best = c;
+        }
+      }
+      return best;
+    };
+    let next = first(wanted.filter((c) => !loaded.has(c.id)));
     if (next) {
       do build(next);
       while (
-        (next = wanted.find((c) => !loaded.has(c.id))) &&
-        chunkDistance(next, p) < 24
+        (next = first(
+          wanted.filter((c) => !loaded.has(c.id) && chunkDistance(c, p) < 24),
+        ))
       );
       farTowns.hide(new Set(loaded.keys()));
       return false;
     }
-    for (const c of wanted) {
-      if (!village || fronting.has(c.id) || chunkDistance(c, p) > 32) continue;
-      fronting.set(c.id, village.draw(c.solid.filter(fronted), standing(c)));
+    next =
+      village &&
+      first(
+        wanted.filter((c) => !fronting.has(c.id) && chunkDistance(c, p) <= 32),
+      );
+    if (next) {
+      fronting.set(
+        next.id,
+        village!.draw(next.solid.filter(fronted), standing(next)),
+      );
       return false;
     }
     return true;
@@ -912,7 +927,9 @@ export async function create(
       // A few chunks at a time, so the page keeps answering.
       let ready = false;
       for (let i = 0; i < 6 && !ready; i++) ready = stream(p);
-      ready = town.ready(p) && ready;
+      // What was left to do behind the menu, then the streets about the player.
+      ready = chores.step(24) && ready;
+      if (town) ready = town.ready(p) && ready;
       if (further) ready = further.ready(p) && ready;
       ready = water.warm() && ready;
       riverView.warm(riverLife);
@@ -1047,7 +1064,10 @@ export async function create(
         lit * (1 + 0.06 * now.night),
       );
       countryside.night = now.night;
-      town.update(v, now.night, seconds);
+      // More of it while the menu is up than in play, where nothing should
+      // be left.
+      chores.step(seconds ? 2 : 8);
+      town?.update(v, now.night, seconds);
       dressLeeward(p);
       further?.update(v, now.night, seconds);
       materials.update(now.night, wet);

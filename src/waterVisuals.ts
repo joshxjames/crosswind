@@ -30,7 +30,7 @@ import {
 } from "./water";
 import { causticTile, rippleNormals } from "./waterTextures";
 import type { Water } from "./world";
-import { dressing } from "./dressing";
+import type { Piece } from "./dressing";
 import { props } from "./interiors";
 import { river } from "./nature";
 import { createRiver, riverGlsl } from "./riverVisuals";
@@ -479,9 +479,9 @@ function texture(scene: Scene, name: string, data: Uint8Array, size: number) {
   return t;
 }
 // The well heads about the town: the dressing's and Shop Row's.
-function wellHeads() {
+function wellHeads(pieces: readonly Piece[]) {
   const out: { x: number; y: number; z: number; scale: number }[] = [];
-  for (const p of dressing())
+  for (const p of pieces)
     if (p.model === "prop.well") out.push({ x: p.x, y: p.y, z: p.z, scale: 1 });
   for (const p of props)
     if (p.model === "prop.well")
@@ -529,9 +529,11 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     sheets.push(sheet);
     planar.push({ plugin, water: w, sheet });
   }
-  // The wells: deep, still water at the brim of each well head.
-  const heads = wellHeads();
-  if (heads.length) {
+  // The wells: deep, still water at the brim of each well head, once the
+  // streets are laid out.
+  function wells(pieces: readonly Piece[]) {
+    const heads = wellHeads(pieces);
+    if (!heads.length) return;
     const discs = heads.map((h) => {
       const d = MeshBuilder.CreateDisc(
         "well water",
@@ -542,8 +544,8 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
       d.position.set(h.x, h.y + 0.888 * h.scale, h.z);
       return d;
     });
-    const wells = Mesh.MergeMeshes(discs, true, true)!;
-    wells.name = "well water";
+    const brims = Mesh.MergeMeshes(discs, true, true)!;
+    brims.name = "well water";
     const { m } = waterMaterial("well water", {
       box: [-1e4, -1e4, 1e4, 1e4],
       floor: -100,
@@ -555,10 +557,11 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
     });
     // Clear of the dark disc the model draws in the shaft.
     m.zOffset = -2;
-    wells.material = m;
-    wells.isPickable = false;
-    wells.freezeWorldMatrix();
-    sheets.push(wells);
+    brims.material = m;
+    brims.isPickable = false;
+    brims.freezeWorldMatrix();
+    sheets.push(brims);
+    watery.add(brims);
   }
   const watery = new Set<AbstractMesh>(sheets);
   // The river, flowing south of the town.
@@ -647,6 +650,7 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
   const tmp = new Vector3();
   return {
     meshes: sheets,
+    wells,
     // Caustics on a moving figure (the hero) that may swim.
     wade(m: AbstractMesh) {
       attach(m.material);

@@ -504,10 +504,13 @@ function* lay(
     return list ? list[Math.floor(looks() * list.length)] : models[kind];
   };
   const dressed: Box[] = [];
-  if (where === "crosswind") dressed.push(...ornament());
+  // One by one: a town's worth is too many to pass as arguments in a browser
+  // with a small stack.
+  if (where === "crosswind") for (const b of ornament()) dressed.push(b);
   else
     for (const c of town.chunks) {
-      dressed.push(...architecture(c.solid, town.boxes as Box[]));
+      for (const b of architecture(c.solid, town.boxes as Box[]))
+        dressed.push(b);
       yield;
     }
   const world = obstacles(town, dressed),

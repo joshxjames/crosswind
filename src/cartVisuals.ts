@@ -9,6 +9,7 @@ import {
 } from "@babylonjs/core";
 import { cartShape, type Horse, type Horses } from "./horses";
 import { stations } from "./travellers";
+import { sight } from "./sight";
 
 // The carts that horses draw (src/horses.ts Cart): a planked bed with raves
 // at the sides, a driver's bench on it, two spoked wheels, and shafts to the
@@ -241,7 +242,8 @@ export function createCarts(
     for (const h of horses?.list ?? []) {
       if (!h.cart) continue;
       const near =
-        Math.hypot(h.cart.pos.x - eye.x, h.cart.pos.z - eye.z) < cartReach;
+        Math.hypot(h.cart.pos.x - eye.x, h.cart.pos.z - eye.z) < cartReach &&
+        sight.shows(h.cart.pos, 2.4, 4.5);
       let c = carts.get(h);
       if (!c) {
         if (!near) continue;

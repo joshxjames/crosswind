@@ -8,6 +8,7 @@ import { leewardCity } from "./leeward";
 import { leewardLandmarks } from "./leewardMarks";
 import { edge, leeward, outOf, road, roadX, settlements } from "./realm";
 import { stations } from "./travellers";
+import { chores } from "./chores";
 // The counters of the shops that sell bombs, marked on the map since the
 // shops are the only place to get them.
 export const bombShops = counters.filter((c) =>
@@ -18,10 +19,11 @@ export function cityMap(say = (text: string) => text) {
   const panel = document.querySelector<HTMLElement>("#survey")!;
   const canvas = document.querySelector<HTMLCanvasElement>("#atlas")!;
   const ctx = canvas.getContext("2d")!;
-  // Four sheets, each with its own scale: the town, out of its South Gate the
+  // Four sheets, each drawn once, when it is first looked at or while the menu
+  // is up (src/chores.ts), and each with its own scale: the town, out of its South Gate the
   // riverside quarter (src/riverside.ts), the next city (src/leeward.ts), and
   // for whoever is out in the open the whole country with the road across it.
-  const sheets = [
+  const frames = [
     { x: 0, z: 0, k: 3 },
     {
       x: (quarter.x0 + quarter.x1) / 2,
@@ -34,8 +36,17 @@ export function cityMap(say = (text: string) => text) {
       z: (edge.z0 + edge.z1) / 2,
       k: 768 / (edge.z1 - edge.z0),
     },
-  ].map((f, sheet) => {
-    const base = document.createElement("canvas");
+  ];
+  type Sheet = {
+    base: HTMLCanvasElement;
+    at: (x: number, z: number) => [number, number];
+  };
+  const made: Sheet[] = [];
+  const sheetOf = (sheet: number) => (made[sheet] ??= draw(sheet));
+  for (const i of frames.keys()) chores.add("map", () => sheetOf(i));
+  function draw(sheet: number): Sheet {
+    const f = frames[sheet],
+      base = document.createElement("canvas");
     base.width = base.height = 768;
     const ink = base.getContext("2d")!;
     ink.translate(384 - f.x * f.k, 384 + f.z * f.k);
@@ -107,7 +118,7 @@ export function cityMap(say = (text: string) => text) {
         384 - (z - f.z) * f.k,
       ],
     };
-  });
+  }
   return (
     p: Point,
     yaw: number,
@@ -147,7 +158,7 @@ export function cityMap(say = (text: string) => text) {
           ? undefined
           : 3,
       { base, at } =
-        sheets[country ?? (p.z > 440 ? 2 : p.z < quarter.top ? 1 : 0)];
+        sheetOf(country ?? (p.z > 440 ? 2 : p.z < quarter.top ? 1 : 0));
     ctx.drawImage(base, 0, 0);
     ctx.font = "bold 17px sans-serif";
     if (country) {

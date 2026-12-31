@@ -21,7 +21,7 @@ import {
   type UniformBuffer,
 } from "@babylonjs/core";
 import { assetInfo, type Library } from "./assets";
-import { cloth, dressing, flames, type Piece } from "./dressing";
+import { cloth, flames, type Piece } from "./dressing";
 import { kitLook, kitMaterial, lookFor } from "./kitMaterials";
 import { createFires } from "./effects";
 import { dot } from "./textures";
@@ -192,9 +192,10 @@ export function dressingVisuals(
   library: Library,
   paint: (colour: string) => Material,
   cast: (m: AbstractMesh) => void,
+  // Everything that stands about the town (src/dressing.ts).
+  pieces: Piece[],
   // A point light from the lighting's small budget, if it has one to spare.
   light?: (at: { x: number; y: number; z: number }) => PointLight | undefined,
-  pieces = dressing(),
 ) {
   const look = (name: string) => lookFor(scene, name, paint);
   const shapes = new Map<string, Map<string, Surface>>();
