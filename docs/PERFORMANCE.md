@@ -14,6 +14,24 @@ Measured on 28 December 2026 on a Ryzen 7 6800HS laptop on battery, in Windows' 
 - The half-second hitches came from the sky probe. Its linear mode flipped the scene's tone mapping switch round each capture, and each flip marked every material dirty. The probe no longer uses that mode.
 - Not measured: the same laptop on mains power, and a stretch longer than half a minute.
 
+## Loading and drawing what is in view
+
+Measured on 31 December 2026 on GitHub's runners, which have no graphics card and draw in software at 320 by 180, so the times only compare one build with the other: a player with a graphics card waits far less for each. "Before" is the version with the open world, grass, mountains and birds. One visit each, both builds on one machine (`tests/compare.cjs`).
+
+| Level and place | Menu, s | City after Play, s | A frame standing, s | A frame riding, s | Thousand triangles, standing | Geometry, MB | Script memory, MB |
+|---|---|---|---|---|---|---|---|
+| Low, Crosswind | 7.8 to 5.2 | 61.7 to 45.2 | 6.6 to 3.0 | 6.3 to 2.3 | 6314 to 1762 | 197 to 120 | 642 to 393 |
+| Low, Hills | 12.9 to 5.7 | 68.1 to 44.8 | 0.8 to 0.6 | 0.8 to 0.6 | 653 to 304 | 164 to 61 | 693 to 414 |
+| Low, Leeward | 10.6 to 8.4 | 55.5 to 43.9 | 5.1 to 2.0 | 4.8 to 1.7 | 4494 to 1442 | 237 to 103 | 816 to 414 |
+| Medium, Crosswind | 14.9 to 7.0 | 91.8 to 70.9 | 15.0 to 6.5 | 13.3 to 5.3 | 6517 to 1817 | 208 to 131 | 670 to 426 |
+| Medium, Hills | 5.4 to 4.6 | 63.5 to 47.3 | 1.6 to 1.3 | 1.3 to 1.1 | 1334 to 844 | 175 to 72 | 665 to 379 |
+| Medium, Leeward | 7.9 to 5.9 | 82.1 to 66.8 | 11.0 to 4.3 | 10.2 to 3.8 | 4667 to 1461 | 248 to 109 | 811 to 454 |
+
+- The menu's time swings by several seconds with whether the check looks just before or just after a slow frame.
+- Riding here is many times a gallop, so that a few frames cover some streets.
+- On the first turn round one shader, that of the banners' cloth, is still built in play.
+- Not measured: a real graphics card, a low-powered device, and how much of the browser's own memory is saved.
+
 ## Phase 16 benchmark
 
 Run it with `npm run build`, then `npm run bench`. In PowerShell set `$env:CHANNEL='chrome'` first to use installed Chrome. The script serves the production build, plays five fixed scenarios on each preset and prints frame timings read from the game's own profiler. `PRESETS=low,medium` limits the presets and `CAPPED=1` keeps the display's frame cap.

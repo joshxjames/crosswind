@@ -170,6 +170,7 @@ import { laps, step as mark } from "./ledger";
 import { census } from "./census";
 import { boxBatches } from "./boxBatch";
 import { chores, finish } from "./chores";
+import { Foresight } from "./foresight";
 import { sight } from "./sight";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
@@ -835,7 +836,9 @@ export async function create(
   curves.shadowsExposure = 4;
   // Each setting below would otherwise mark every material dirty on its
   // own: hold that back and mark them once at the end.
+  const foresight = new Foresight(scene);
   function quality(q: Quality) {
+    foresight.reset();
     scene.blockMaterialDirtyMechanism = true;
     try {
       configure(q);
@@ -1072,6 +1075,9 @@ export async function create(
           // limit (40 s) on entering the city and on every return to play.
           m.isReady(true);
         }
+      // And whatever is out of reach or hidden, so that nothing waits for its
+      // shader when it is first seen.
+      ready = foresight.step(12) && ready;
       scene.activeCamera?.isReady(true);
       for (const layer of scene.effectLayers ?? [])
         if (!layer.isLayerReady()) ready = false;
@@ -1602,6 +1608,8 @@ export async function create(
       if (withheld) withheld = false;
       else scene.render();
       laps.lap("render");
+      if (seconds) foresight.step(0.5);
+      laps.lap("ahead");
     },
     dispose() {
       veil.dispose();
