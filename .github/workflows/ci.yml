@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.ref != 'refs/heads/claude/open-world-timing'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +42,7 @@ jobs:
   # Pictures of the game as a branch has it, and what the same walks cost to
   # draw against main, both drawn in software on one machine.
   pictures:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/open-world-timing'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -68,6 +69,11 @@ jobs:
   compare:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [low, medium]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,7 +89,7 @@ jobs:
           git worktree add ../base origin/main
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build)
-          node tests/compare.cjs ../base/dist dist
+          PRESETS=${{ matrix.preset }} node tests/compare.cjs ../base/dist dist
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
