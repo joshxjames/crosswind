@@ -4,6 +4,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      base:
+        description: What to compare the branch with, a branch or a commit
+        default: main
+      pictures:
+        description: Take the pictures too
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -41,7 +49,7 @@ jobs:
   # Pictures of the game as a branch has it, and what the same walks cost to
   # draw against main, both drawn in software on one machine.
   pictures:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && inputs.pictures != false
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -68,6 +76,10 @@ jobs:
   compare:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [low, medium]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,9 +90,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Compare with main
+      - name: Compare the two builds
+        env:
+          BASE: ${{ inputs.base || 'main' }}
+          PRESETS: ${{ matrix.preset }}
         run: |
-          git worktree add ../base origin/main
+          git worktree add ../base "origin/$BASE" || git worktree add ../base "$BASE"
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build)
           node tests/compare.cjs ../base/dist dist

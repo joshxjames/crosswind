@@ -1,13 +1,17 @@
-// Two builds side by side on one machine: how long each takes to show the
-// menu and then the city, and what standing in it and running through it cost
-// to draw. Run with: node tests/compare.cjs <dist before> <dist after>.
+// Builds side by side on one machine: how long each takes to show the menu
+// and then the city and where that time goes, and what standing, turning and
+// travelling cost in Crosswind, on the hills and in Leeward: frame time, what
+// is drawn, what of it is out of view, and memory. Run with:
+// node tests/compare.cjs <dist before> <dist after>.
 // CI draws in software (.github/workflows/ci.yml), so its frame times say
-// how the two compare and nothing about a player's machine.
+// how the two compare and nothing about a player's machine. The picture is
+// kept small there so that the game's own work is not lost in the drawing.
 const { chromium } = require("playwright");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const [before, after] = process.argv.slice(2);
+const builds = process.argv.slice(2);
+const names = ["before", "after"];
 const types = {
   ".js": "text/javascript",
   ".wasm": "application/wasm",
@@ -34,9 +38,44 @@ const serve = (dist) =>
     });
     server.listen(0, "127.0.0.1", () => done(server));
   });
+// Waits for `n` frames, or a while. With `by`, each frame moves on by that
+// many metres and turns by that much, so that every build is taken over the
+// same ground in the same number of frames however fast it draws them.
+const frames = (page, n, from, by) =>
+  page.evaluate(
+    ([n, from, by]) =>
+      new Promise((done) => {
+        const until = performance.now() + 150000;
+        let k = 0;
+        const next = () => {
+          if (k >= n || performance.now() > until) return done(k);
+          if (by)
+            window.crosswindBench.go(
+              from.x + by.x * k,
+              from.z + by.z * k,
+              from.face + by.face * k,
+            );
+          k++;
+          requestAnimationFrame(next);
+        };
+        next();
+      }),
+    [n, from, by],
+  );
+const places = [
+  { name: "Crosswind", x: 64, z: -52, face: 0 },
+  { name: "Hills", x: 80, z: 330, face: 0 },
+  { name: "Leeward", x: 128, z: 790, face: 0 },
+];
+const ways = [
+  { name: "standing", n: 10 },
+  // Round once in twelve frames: a flick of the mouse.
+  { name: "turning", n: 12, by: { x: 0, z: 0, face: Math.PI / 6 } },
+  { name: "riding", n: 40, by: { x: 0, z: 1.5, face: 0 } },
+];
 async function visit(browser, build, dist, preset) {
   const server = await serve(dist),
-    page = await browser.newPage({ viewport: { width: 640, height: 360 } }),
+    page = await browser.newPage({ viewport: { width: 480, height: 270 } }),
     errors = [],
     rows = [];
   page.setDefaultTimeout(240000);
@@ -56,50 +95,83 @@ async function visit(browser, build, dist, preset) {
   await page.waitForTimeout(2000);
   await page.locator("#loading").waitFor({ state: "hidden" });
   const city = Date.now() - pressed;
-  for (const [what, keys] of [
-    ["standing", []],
-    ["running", ["w", "Shift"]],
-  ]) {
-    for (const k of keys) await page.keyboard.down(k);
-    await page.waitForTimeout(6000);
-    await page.evaluate(() => window.crosswindBench.reset());
-    await page.waitForTimeout(35000);
-    const r = await page.evaluate(() => window.crosswindBench.report());
-    for (const k of keys) await page.keyboard.up(k);
-    rows.push({
-      build,
-      preset,
-      what,
-      "menu ms": menu,
-      "city ms": city,
-      "frame ms": r.frame.mean,
-      p95: r.frame.p95,
-      sim: r.sim.mean,
-      draw: r.draw.mean,
-      calls: r.calls,
-      active: r.active,
-      meshes: r.meshes,
-      errors: errors.length,
-    });
+  const steps = await page.evaluate(() => window.crosswindBench.steps?.());
+  console.log(build, preset, "menu", menu, "ms, city", city, "ms");
+  if (steps)
+    console.log(steps.map((s) => s.step + " " + s.ms).join(" | "));
+  await page.evaluate(() => window.crosswindBench.clear());
+  for (const place of places) {
+    await frames(page, 24, place, { x: 0, z: 0, face: 0 });
+    for (const way of ways) {
+      await page.evaluate(() => window.crosswindBench.reset());
+      const drawn = await frames(
+        page,
+        way.n,
+        place,
+        way.by ?? { x: 0, z: 0, face: 0 },
+      );
+      const { r, held, heap } = await page.evaluate(() => ({
+        r: window.crosswindBench.report(),
+        held: window.crosswindBench.census?.() ?? [],
+        heap: performance.memory?.usedJSHeapSize ?? 0,
+      }));
+      const sum = (k) => Math.round(held.reduce((a, t) => a + t[k], 0));
+      rows.push({
+        build,
+        preset,
+        place: place.name,
+        way: way.name,
+        frames: drawn,
+        "frame ms": r.frame.mean,
+        worst: r.frame.max,
+        sim: r.sim.mean,
+        draw: r.draw.mean,
+        "draw worst": r.draw.max,
+        calls: r.calls,
+        active: r.active,
+        meshes: r.meshes,
+        "k tris": sum("sent"),
+        unseen: sum("unseen"),
+        "geometry MB": sum("mb"),
+        "script MB": Math.round(heap / 1e6),
+        errors: errors.length,
+      });
+      if (r.laps)
+        console.log(
+          build,
+          preset,
+          place.name,
+          way.name,
+          "choosing",
+          Math.round((r.choosing ?? 0) * 10) / 10,
+          "targets",
+          Math.round((r.targets ?? 0) * 10) / 10,
+          Object.entries(r.laps)
+            .map(([k, v]) => k + " " + v.mean + " (" + v.worst + ")")
+            .join(" | "),
+        );
+      if (way.name === "standing" && held.length)
+        console.table(held.slice(0, 26));
+    }
   }
   await page.close();
   server.close();
   // As they come, in case a later one fails.
   console.table(rows);
+  if (errors.length) console.log(errors.slice(0, 5));
   return rows;
 }
 (async () => {
   const browser = await chromium.launch({
     channel: process.env.CHANNEL,
-    args: ["--enable-unsafe-swiftshader"],
+    args: ["--enable-unsafe-swiftshader", "--enable-precise-memory-info"],
   });
   const rows = [];
   try {
     for (const preset of (process.env.PRESETS || "low,medium").split(","))
-      for (let i = 0; i < 2; i++) {
-        rows.push(...(await visit(browser, "before", before, preset)));
-        rows.push(...(await visit(browser, "after", after, preset)));
-      }
+      for (let i = 0; i < Number(process.env.VISITS || 1); i++)
+        for (const [b, dist] of builds.entries())
+          rows.push(...(await visit(browser, names[b], dist, preset)));
   } finally {
     await browser.close();
     console.table(rows);

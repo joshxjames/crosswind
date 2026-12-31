@@ -86,6 +86,9 @@ export type View = {
   software?: boolean;
   // Renderer counters for the telemetry panel. `gpu` asks for GPU timing.
   stats?: (gpu: boolean) => {
+    // Milliseconds choosing what to draw, and drawing shadows and mirrors.
+    choosing: number;
+    targets: number;
     calls: number;
     meshes: number;
     active: number;
@@ -94,6 +97,8 @@ export type View = {
     scale: number;
     renderer: string;
   };
+  // What the scene holds and drew, for the benchmark (src/census.ts).
+  census?: () => import("./census").Tally[];
   ground?: (p: Player) => number | undefined;
   // Shader programs: whether all the scene would draw about the player are
   // compiled (starting any that are not), and how many of those made are

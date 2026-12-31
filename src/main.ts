@@ -1,6 +1,7 @@
 import { Places, spawnOf } from "./place";
 import { crosswind, inRealm, leeward, play as playing } from "./realm";
 import { riverLife } from "./riverLife";
+import { laps, step as mark, steps } from "./ledger";
 import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
@@ -193,6 +194,7 @@ function fail(reason: unknown) {
   start.onclick = () => location.reload();
 }
 async function launch() {
+  mark("script");
   // Textures are made by workers while the rest loads (src/surfaces.ts).
   void prepareSurfaces();
   installSites();
@@ -202,13 +204,16 @@ async function launch() {
   installProps();
   installPool();
   plantCover();
+  mark("town plan");
   const pack = packScreen((text) => keymap.relabel(text));
   const depot = document.querySelector<HTMLButtonElement>("#depot")!;
   let stealthStart = false;
   let cityStart = false,
     expanded = false,
     survey = new Survey();
+  mark("pack screen");
   const drawMap = cityMap((text) => keymap.relabel(text));
+  mark("map sheets");
   let depotStart = false,
     patrolStart = false;
   const district = document.querySelector<HTMLButtonElement>("#district")!;
@@ -373,6 +378,7 @@ async function launch() {
   });
   // The witch's black magic for the session (src/spells.ts).
   const magic = new Grimoire();
+  mark("menu parts");
   const view = await create(canvas, report);
   // Graphics: a preset, or the player's own mix under Custom. Auto and
   // adaptive Custom lower the resolution when frames run long, and Auto also
@@ -536,7 +542,9 @@ async function launch() {
       arm(15, 0);
       // The busy city: crowds, the watch and roof sentries (src/crowd.ts),
       // and the road to the next one (src/place.ts).
+      mark("menu");
       places = new Places(combat).begin();
+      mark("people");
     }
     if (stealthStart) {
       p.x = trainingStart.x;
@@ -1378,8 +1386,17 @@ async function launch() {
   if (bench)
     Object.assign(window, {
       crosswindBench: {
-        report: () => ({ ...profiler.report(), ...view.stats?.(true) }),
-        reset: () => profiler.reset(),
+        report: () => ({
+          ...profiler.report(),
+          ...view.stats?.(true),
+          laps: laps.report(),
+        }),
+        reset() {
+          profiler.reset();
+          laps.reset();
+        },
+        steps: () => steps,
+        census: () => view.census?.(),
         go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
           combat.horses?.release(p);
           Object.assign(p, {
@@ -1908,8 +1925,12 @@ async function launch() {
       now / 1000,
     );
     if (warmup.active && view.warm) {
-      const w = view.warm(p);
-      if (warmup.step(now, w)) {
+      const w = view.warm(p),
+        linking = warmup.linking,
+        ready = warmup.step(now, w);
+      if (linking && !warmup.linking) mark("shaders");
+      if (ready) {
+        mark("first views");
         if (warmup.shown && !warmup.quiet) loading.hidden = true;
       } else if (warmup.shown && warmup.quiet) {
         if (!loading.hidden) loading.hidden = true;

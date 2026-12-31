@@ -160,6 +160,8 @@ import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createFarTowns } from "./farTowns";
+import { laps, step as mark } from "./ledger";
+import { census } from "./census";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
 import { dressingFor } from "./dressing";
@@ -197,8 +199,10 @@ export async function create(
   if (!response.ok)
     throw Error("Havok WASM failed to load: " + response.status);
   const hk = await HavokPhysics({ wasmBinary: await response.arrayBuffer() });
+  mark("physics");
   report(0.4, "Making materials");
   await textured;
+  mark("textures");
   report(0.45, "Building the world");
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
@@ -227,6 +231,7 @@ export async function create(
   if (!scene.enablePhysics(new Vector3(0, -20, 0), plugin))
     throw Error("Havok failed to start");
   scene.getPhysicsEngine()!.setTimeStep(dt);
+  mark("engine and materials");
   function mesh(b: Box, cast = true, blend = false) {
     // Each box is finished by its shape and colour (src/materials.ts):
     // real-size texture coordinates, house fronts in whole storeys, and a
@@ -376,6 +381,7 @@ export async function create(
     figureModel("peasant"),
     figureModel("peasantf"),
   ]);
+  mark("models");
   report(0.9, "Preparing the scene");
   // Dress a collision box with a model whose origin is the base centre.
   function dress(m: Mesh, b: Box, id: string) {
@@ -419,7 +425,9 @@ export async function create(
     (colour) => materials.blend(colour, "detail"),
     atmosphere.cast,
   );
+  mark("yard");
   const village = await villageReady;
+  mark("house fronts");
   // Houses take kit fronts when the kit loaded; everything else, and every
   // house without it, the procedural dressing.
   const fronted = (b: Box) => !!village && style(b) === "house";
@@ -438,13 +446,16 @@ export async function create(
       ? village!.front(b)
       : [architecture([b], solids).flatMap(boxTriangles)],
   );
+  mark("yard dressing");
   installCity();
+  mark("city plan");
   // Contact occlusion from the town's standing boxes (src/weathering.ts).
   materials.ground([
     ...solids.filter((b) => !moving.has(b)),
     ...decor,
     ...[...city.values()].flatMap((c) => [...c.solid, ...c.detail]),
   ]);
+  mark("contact shade");
   // Shop Row's furniture, lamps, signs, the witch's cauldron and the
   // moment her draught is drunk (src/interiorVisuals.ts).
   interiorVisuals(scene, {
@@ -458,11 +469,13 @@ export async function create(
   // The riverside quarter's mill wheel and moored boats
   // (src/riversideVisuals.ts).
   riversideVisuals(scene, { paint, cast: atmosphere.cast });
+  mark("interiors");
   // Barrels, stalls, carts, wells, lanterns, torches and banners about the
   // town (src/dressing.ts).
   const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
     atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
   );
+  mark("street dressing");
   // Leeward's is worked out on the way there, a couple of milliseconds a
   // frame, and all at once for whoever starts beside it.
   let further: ReturnType<typeof dressingVisuals> | undefined;
@@ -495,6 +508,7 @@ export async function create(
       { chunks: city.values() },
       { chunks: leewardCity.values(), roof: "#5f6c76", slope: "#56636e" },
     ]);
+  mark("far towns");
   // Leeward's ground lies there whether or not anything on it is drawn.
   batch([leewardSolids[0]]);
   // What a chunk's houses are fitted against: its own town's boxes, which
@@ -615,11 +629,14 @@ export async function create(
   // caustics under them (src/waterVisuals.ts). The carried cell and the
   // ropes are drawn each frame from gameplay state.
   const water = createWater(scene, waters);
+  mark("water");
   // The castle and the windmill, and grass, flowers, moss and
   // shrubs in town (src/natureVisuals.ts).
   const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
+  mark("grass");
   // The land out there, its road and its trees (src/countryVisuals.ts).
   const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
+  mark("country");
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
   const riverView = createRiverLifeVisuals(scene, {
     cast: (m) => atmosphere.cast(m),
@@ -633,6 +650,7 @@ export async function create(
     paint,
     models: { peasant, peasantf },
   });
+  mark("river life");
   const cellMesh = mesh(cell.box);
   dress(cellMesh, cell.box, "prop.cell");
   // The relic's heart glows, so it reads at the bottom of the tank.
@@ -830,6 +848,7 @@ export async function create(
             });
   }
   quality(presets.medium);
+  mark("player");
   // Set by warm() while programs link: the next frame is not drawn.
   let withheld = false;
   const warmAt = new Vector3();
@@ -968,7 +987,14 @@ export async function create(
     software,
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
+      // Only while someone measures: the timers cost a little themselves.
+      if (gpu && !counters.captureActiveMeshesEvaluationTime) {
+        counters.captureActiveMeshesEvaluationTime = true;
+        counters.captureRenderTargetsRenderTime = true;
+      }
       return {
+        choosing: counters.activeMeshesEvaluationTimeCounter.lastSecAverage,
+        targets: counters.renderTargetsRenderTimeCounter.lastSecAverage,
         calls: counters.drawCallsCounter.current,
         meshes: scene.meshes.length,
         active: scene.getActiveMeshes().length,
@@ -980,8 +1006,11 @@ export async function create(
         renderer,
       };
     },
+    census: () => census(scene),
     draw(p, v, y, t, fov, combat, seconds = 0) {
+      laps.begin();
       stream(p);
+      laps.lap("stream");
       camera.fov = (fov * Math.PI) / 180;
       // Compare at the current render scale, or a scaled preset would
       // resize on every frame.
@@ -1050,6 +1079,7 @@ export async function create(
           0,
         );
       });
+      laps.lap("scenery");
       // Animation follows gameplay: sample the pose, then fit it to the world.
       // The body leans to the view only so far (see bodyPitch).
       const lean = Math.max(bodyPitch.up, Math.min(bodyPitch.down, t));
@@ -1345,7 +1375,9 @@ export async function create(
       // The animator blends on from the pose without the fit.
       restoreBody(p, pose);
       worldFit.restore(pose);
+      laps.lap("player");
       renderAgents(combat.patrol, seconds);
+      laps.lap("people");
       if (p.grounded) stood = p.y;
       blobs.update(v, [
         { x: p.x, y: p.y, z: p.z, ground: stood, width: 0.95 },
@@ -1398,9 +1430,11 @@ export async function create(
         ],
         solids,
       );
+      laps.lap("things");
       // Not while programs link behind the loading screen (warm above).
       if (withheld) withheld = false;
       else scene.render();
+      laps.lap("render");
     },
     dispose() {
       veil.dispose();
