@@ -61,11 +61,20 @@ export function modelBody(
     triangles: number[] = [],
     locals: Vec[] = [],
     fingers: number[] = [];
+  // The last two joints of each finger are left out: these helpers hold a
+  // hand flat, and the game curls the fingers in (hands.ts), so a straight
+  // fingertip is somewhere the drawn one never is.
+  const tip = (j: number) => /[23]$/.test(model.names[j]);
   for (const p of model.primitives) {
     if (p.group !== "body" && !wear.includes(p.group)) continue;
-    const first = rest.length;
-    for (const k of p.indices) triangles.push(first + k);
+    const first = rest.length,
+      kept = new Map<number, number>();
     for (let i = 0; i < p.positions.length / 3; i++) {
+      const strongest = [0, 1, 2, 3].reduce((a, k) =>
+        p.weights[i * 4 + k] > p.weights[i * 4 + a] ? k : a,
+      );
+      if (tip(p.joints[i * 4 + strongest])) continue;
+      kept.set(i, first + kept.size);
       const v = p.positions.slice(i * 3, i * 3 + 3);
       // Finger bones count as their hand.
       const js = p.joints
@@ -97,6 +106,11 @@ export function modelBody(
       // Joint position added below, once the rest joints are known.
       (rest[rest.length - 1] as Vec & { bone?: number }).bone =
         p.joints[i * 4 + best];
+    }
+    for (let t = 0; t < p.indices.length; t += 3) {
+      const tri = [0, 1, 2].map((k) => kept.get(p.indices[t + k]));
+      if (tri.every((v) => v !== undefined))
+        triangles.push(...(tri as number[]));
     }
   }
   // Finger joints' rest positions: walk the model's own hierarchy.

@@ -769,14 +769,14 @@
       "model": "models/characters/ranger.glb",
       "lods": [],
       "dimensions": [
-        1.7578,
+        1.8716,
         1.8248,
         0.3629
       ],
       "scale": 1,
-      "triangles": 31540,
-      "bytes": 896792,
-      "sha256": "c9fd2f54c2f8ef91f7ca52e15cb8654e80f254c693bb8502ae0a50140e962ef1",
+      "triangles": 32818,
+      "bytes": 927884,
+      "sha256": "ee2939ef358d84b589474acc50b1f2cdad2f15585db22bee37f0d9121c21ef5d",
       "collision": null,
       "materials": [
         "#4a5a2c",
@@ -790,7 +790,7 @@
       "skeleton": "crosswind-humanoid-17-fingers",
       "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
       "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
-      "provenance": "Male ranger: tunic, hood, pauldron, bracers, belts, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body and its buzzed hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "provenance": "Male ranger: tunic, hood, pauldron, bracers, belts, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body and its buzzed hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG. Bare forearms and fingertips laid in by tools/asset-pipeline/skin.ts.",
       "textures": [
         {
           "path": "models/characters/textures/ranger_orm.jpg",
@@ -845,14 +845,14 @@
       "model": "models/characters/rangerf.glb",
       "lods": [],
       "dimensions": [
-        1.4084,
+        1.5045,
         1.7619,
         0.3423
       ],
       "scale": 1,
-      "triangles": 28862,
-      "bytes": 888816,
-      "sha256": "d6ca4abeb597a0f485db3c754151a9ab497eb6abe27505645d7288299d59f049",
+      "triangles": 30140,
+      "bytes": 919912,
+      "sha256": "89f3a3aa3485a4cbbd2463d294335cce8588f6363ac39d4eb41318496fc46600",
       "collision": null,
       "materials": [
         "#4a5a2c",
@@ -867,7 +867,7 @@
       "skeleton": "crosswind-humanoid-17-fingers",
       "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
       "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
-      "provenance": "Female ranger: tunic, hood, pauldrons, bracers, belt, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body and its short hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "provenance": "Female ranger: tunic, hood, pauldrons, bracers, belt, trousers and boots from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body and its short hair. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG. Bare forearms and fingertips laid in by tools/asset-pipeline/skin.ts.",
       "textures": [
         {
           "path": "models/characters/textures/ranger_orm.jpg",
@@ -932,14 +932,14 @@
       "model": "models/characters/peasant.glb",
       "lods": [],
       "dimensions": [
-        1.0454,
+        1.8716,
         1.8471,
         0.337
       ],
       "scale": 1,
-      "triangles": 15491,
-      "bytes": 387404,
-      "sha256": "40678a5aa3c07cb16d324d808951462bfbfa5500cb9076683203d6286690eb6f",
+      "triangles": 18503,
+      "bytes": 455896,
+      "sha256": "64943642cbc190608e9682b4b6a536943173fafb0b66400ca42ae6ec3591586f",
       "collision": null,
       "materials": [
         "#6b5238",
@@ -953,7 +953,7 @@
       "skeleton": "crosswind-humanoid-17-fingers",
       "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
       "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
-      "provenance": "Male peasant: shirt, waistcoat, trousers and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body, parted hair and a beard. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "provenance": "Male peasant: shirt, waistcoat, trousers and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters male body, parted hair and a beard. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG. Bare forearms and fingertips laid in by tools/asset-pipeline/skin.ts.",
       "textures": [
         {
           "path": "models/characters/textures/peasant_orm.jpg",
@@ -1029,7 +1029,7 @@
       "skeleton": "crosswind-humanoid-17-fingers",
       "licence": "CC0 1.0 Universal (public domain dedication), by Quaternius.",
       "source": "https://quaternius.com/packs/universalbasecharacters.html and https://quaternius.com/packs/modularcharacteroutfitsfantasy.html, imported by tools/asset-pipeline/characters.ts",
-      "provenance": "Female peasant: blouse, bodice, skirt and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body, and long hair or buns. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.",
+      "provenance": "Female peasant: blouse, bodice, skirt and shoes from Modular Character Outfits - Fantasy, with the head of the Universal Base Characters female body, and long hair or buns. Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG. Bare forearms and fingertips laid in by tools/asset-pipeline/skin.ts.",
       "textures": [
         {
           "path": "models/characters/textures/peasant_orm.jpg",

@@ -9,6 +9,7 @@ import {
 } from "./gltf.ts";
 import { convertImages, type ImageJob } from "./images.ts";
 import { imported } from "./imported.ts";
+import { bare, handsFrom, laySkin } from "./skin.ts";
 import {
   names as bodyNames,
   parents as bodyParents,
@@ -1153,6 +1154,13 @@ async function main() {
       glb.length + " bytes",
     );
   }
+  // The skin the outfits leave bare, which came with none (skin.ts).
+  const path = (name: string) => "assets/models/characters/" + name + ".glb";
+  for (const [name, what] of Object.entries(bare))
+    files.set(
+      path(name),
+      laySkin(files.get(path(name))!, files.get(path(handsFrom))!, what),
+    );
   const jobs: ImageJob[] = [];
   for (const key of used) {
     const m = materials[key];

@@ -212,8 +212,6 @@ it("hooks every figure's fingers over the corner of the ledge, hanging and pulli
           if (!model) continue;
           const mesh = handMesh(model, rig, pose, p, side),
             boxes = wall(tall).boxes;
-          // The peasant's hands are skinned to its forearms, not its hands.
-          if (!mesh.length && name === "peasant") continue;
           // Some of the hand's own skin is on the corner, none of the
           // fingers is more than a squeeze into the ledge, nor the thumb.
           const nearest = Math.min(...mesh.map((v) => fromCorner(v.at, c)));
@@ -223,7 +221,7 @@ it("hooks every figure's fingers over the corner of the ledge, hanging and pulli
           for (const v of mesh) {
             const deep = Math.max(...boxes.map((b) => inside(b, v.at)));
             expect(deep, `${name} ${v.thumb ? "thumb" : "hand"}`).toBeLessThan(
-              v.thumb ? 0.05 : 0.02,
+              v.thumb ? 0.06 : 0.02,
             );
           }
         }

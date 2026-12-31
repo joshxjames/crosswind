@@ -33,4 +33,4 @@ export const imported = [
   },
 ] as const;
 export const retargeting =
-  " Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG.";
+  " Retargeted from the source's 65-bone rig to the game's 17 bones and 30 finger bones, in the game's rest pose; textures downscaled to JPEG. Bare forearms and fingertips laid in by tools/asset-pipeline/skin.ts.";

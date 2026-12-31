@@ -14,6 +14,7 @@
     "assets": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts",
     "assets:check": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/build.ts --check",
     "assets:characters": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/characters.ts",
+    "assets:skin": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/skin.ts",
     "assets:kits": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/kits.ts",
     "assets:village": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/village.ts",
     "assets:motions": "node --import ./tools/asset-pipeline/resolve.mjs tools/asset-pipeline/motions.ts"
