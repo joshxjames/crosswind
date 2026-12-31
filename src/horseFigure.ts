@@ -1,4 +1,4 @@
-import type { Vec } from "./skeleton";
+import { euler, rotate, type Vec } from "./skeleton";
 import type { Coat } from "./horses";
 
 // The horse, made in code: its bones, its lofted body and tack, and the
@@ -118,7 +118,72 @@ type Ring = {
   bones: [string, number][];
   // The underside's colour, when it differs.
   under?: Tone;
+  // How much its upper half narrows to a ridge, as the withers and the
+  // crest of the neck do.
+  ridge?: number;
 };
+// More rings between those given, along a smooth curve through them, so a
+// tube is rounded and its colours run into each other.
+function finer(rings: Ring[], times: number): Ring[] {
+  const out: Ring[] = [];
+  const at = (i: number) => rings[Math.min(rings.length - 1, Math.max(0, i))];
+  for (let i = 0; i + 1 < rings.length; i++)
+    for (let k = 0; k < times; k++) {
+      const t = k / times,
+        [p, a, b, q] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+      const curve = (f: (r: Ring) => number) => {
+        const [v0, v1, v2, v3] = [f(p), f(a), f(b), f(q)],
+          m1 = (v2 - v0) / 2,
+          m2 = (v3 - v1) / 2;
+        return (
+          (2 * t ** 3 - 3 * t ** 2 + 1) * v1 +
+          (t ** 3 - 2 * t ** 2 + t) * m1 +
+          (-2 * t ** 3 + 3 * t ** 2) * v2 +
+          (t ** 3 - t ** 2) * m2
+        );
+      };
+      const line = (f: (r: Ring) => number) => f(a) + (f(b) - f(a)) * t;
+      const carried = new Map<string, number>();
+      for (const [n, w] of a.bones) carried.set(n, w * (1 - t));
+      for (const [n, w] of b.bones)
+        carried.set(n, (carried.get(n) ?? 0) + w * t);
+      const four = [...carried]
+          .filter(([, w]) => w > 0)
+          .sort((x, y) => y[1] - x[1])
+          .slice(0, 4),
+        whole = four.reduce((s, [, w]) => s + w, 0);
+      out.push({
+        at: [0, 1, 2].map((m) => curve((r) => r.at[m])) as Vec,
+        rx: Math.max(
+          0.001,
+          curve((r) => r.rx),
+        ),
+        ry: Math.max(
+          0.001,
+          curve((r) => r.ry),
+        ),
+        tone: [0, 1, 2].map((m) => line((r) => r.tone[m])) as Tone,
+        under:
+          a.under && b.under
+            ? ([0, 1, 2].map((m) => line((r) => r.under![m])) as Tone)
+            : undefined,
+        ridge: line((r) => r.ridge ?? 0),
+        bones: four.map(([n, w]) => [n, w / whole]),
+      });
+    }
+  out.push(rings[rings.length - 1]);
+  return out;
+}
+// Soft blotches, -1 to 1, over the coat: no hide is one flat colour.
+function blotch(x: number, y: number, z: number, size: number) {
+  const f = (v: number) => (v / size) * 2 * Math.PI;
+  return (
+    (Math.sin(f(x) + 1.7 * Math.sin(f(y) * 0.7)) +
+      Math.sin(f(y) * 1.1 + 1.3 * Math.sin(f(z) * 0.8 + 2)) +
+      Math.sin(f(z) * 0.9 + 1.5 * Math.sin(f(x) * 0.6 + 4))) /
+    3
+  );
+}
 export type HorseGeometry = {
   positions: number[];
   normals: number[];
@@ -138,9 +203,16 @@ class Build {
   joints: number[] = [];
   weights: number[] = [];
   indices: number[] = [];
+  // How uneven the colour is: hide, not tack; and a grey's dapples.
+  hide = 0;
+  dapple = 0;
   vertex(p: Vec, c: Tone, bones: [string, number][]) {
     this.positions.push(...p);
-    this.colours.push(...c, 1);
+    const k =
+      1 +
+      this.hide * blotch(p[0], p[1], p[2], 0.55) +
+      this.dapple * blotch(p[0] + 3, p[1], p[2], 0.17);
+    this.colours.push(...c.map((v) => Math.min(1, v * k)), 1);
     for (let i = 0; i < 4; i++) {
       this.joints.push(id[bones[i]?.[0] ?? "Body"]);
       this.weights.push(bones[i]?.[1] ?? 0);
@@ -169,7 +241,11 @@ class Build {
           s = Math.sin(th),
           c = Math.cos(th),
           e = 2 / round,
-          x = Math.sign(s) * Math.abs(s) ** e * r.rx,
+          x =
+            Math.sign(s) *
+            Math.abs(s) ** e *
+            r.rx *
+            (1 - (r.ridge ?? 0) * Math.max(0, c) ** 1.5),
           y = Math.sign(c) * Math.abs(c) ** e * r.ry,
           shade = r.under ? Math.max(0, -c) ** 1.5 : 0;
         this.vertex(
@@ -232,22 +308,37 @@ const trunk = (z: number): [string, number][] =>
   z < 0
     ? mix("Body", "Hind", (-z - 0.12) / 0.4)
     : mix("Body", "Fore", (z - 0.05) / 0.35);
-const barrel: [z: number, y: number, rx: number, ry: number][] = [
-  [-1.0, 1.24, 0.02, 0.03],
-  [-0.975, 1.235, 0.1, 0.11],
-  [-0.92, 1.22, 0.175, 0.19],
-  [-0.8, 1.2, 0.25, 0.275],
-  [-0.62, 1.2, 0.287, 0.315],
-  [-0.42, 1.185, 0.283, 0.305],
-  [-0.2, 1.15, 0.295, 0.305],
-  [0.05, 1.125, 0.3, 0.32],
-  [0.27, 1.13, 0.282, 0.345],
-  [0.46, 1.17, 0.25, 0.36],
-  [0.62, 1.19, 0.205, 0.32],
-  [0.74, 1.2, 0.15, 0.24],
-  [0.81, 1.2, 0.08, 0.14],
-  [0.835, 1.2, 0.01, 0.02],
+// Along the back: the withers, the dip the saddle lies in, the loins and
+// the round of the croup down to the dock. Along the belly: deep at the
+// girth, tucked up to the flanks. [z, top, bottom, half width, ridge]
+const outline: [number, number, number, number, number][] = [
+  [-1.0, 1.275, 1.245, 0.015, 0],
+  [-0.975, 1.37, 1.14, 0.1, 0],
+  [-0.91, 1.44, 1.03, 0.18, 0],
+  [-0.79, 1.51, 0.945, 0.25, 0.05],
+  [-0.63, 1.545, 0.915, 0.288, 0.08],
+  [-0.48, 1.54, 0.9, 0.29, 0.08],
+  [-0.32, 1.505, 0.865, 0.276, 0.04],
+  [-0.16, 1.465, 0.83, 0.284, 0],
+  [0.0, 1.445, 0.808, 0.296, 0],
+  [0.14, 1.455, 0.8, 0.29, 0.06],
+  [0.26, 1.49, 0.8, 0.27, 0.25],
+  [0.37, 1.53, 0.812, 0.25, 0.42],
+  [0.48, 1.535, 0.835, 0.236, 0.4],
+  [0.58, 1.505, 0.868, 0.217, 0.25],
+  [0.68, 1.45, 0.92, 0.182, 0.1],
+  [0.77, 1.36, 1.01, 0.122, 0],
+  [0.825, 1.25, 1.13, 0.045, 0],
+  [0.835, 1.2, 1.18, 0.008, 0],
 ];
+const barrel = outline.map(
+  ([z, top, low, rx]): [number, number, number, number] => [
+    z,
+    (top + low) / 2,
+    rx,
+    (top - low) / 2,
+  ],
+);
 function barrelAt(z: number) {
   for (let i = 0; i + 1 < barrel.length; i++) {
     const a = barrel[i],
@@ -259,6 +350,10 @@ function barrelAt(z: number) {
   }
   return barrel[0].slice(1);
 }
+// Where a rider's feet and hands go: the tread of each stirrup, hung from
+// the saddle, and the ends of the reins, up over the pommel.
+export const stirrup = { x: 0.365, y: 0.745, z: 0.1 };
+export const reinEnd = { x: 0.07, y: 1.63, z: 0.2 };
 export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
   const b = new Build(),
     dye = dyes[coat],
@@ -272,37 +367,47 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
     dark = tone("#2b1a11"),
     cloth = tone("#6d2a2a"),
     iron = tone("#7d8287");
+  b.hide = 0.07;
+  b.dapple = coat === "grey" ? 0.1 : 0;
   b.tube(
-    barrel.map(([z, y, rx, ry]) => ({
-      at: [0, y, z],
-      rx,
-      ry,
-      tone: body,
-      under: belly,
-      bones: trunk(z),
-    })),
-    20,
+    finer(
+      barrel.map(([z, y, rx, ry], i) => ({
+        at: [0, y, z],
+        rx,
+        ry,
+        tone: body,
+        under: belly,
+        ridge: outline[i][4],
+        bones: trunk(z),
+      })),
+      2,
+    ),
+    24,
   );
   // The neck, deep where it leaves the chest, narrow at the poll.
   const neck: [number, number, number, number, [string, number][]][] = [
-    [1.19, 0.48, 0.17, 0.27, one("Fore")],
-    [1.3, 0.6, 0.158, 0.27, mix("Fore", "Neck", 0.4)],
-    [1.44, 0.73, 0.128, 0.235, mix("Fore", "Neck", 0.85)],
-    [1.59, 0.85, 0.106, 0.198, mix("Neck", "Crest", 0.45)],
-    [1.74, 0.955, 0.09, 0.165, one("Crest")],
-    [1.87, 1.03, 0.08, 0.138, mix("Crest", "Head", 0.3)],
-    [1.95, 1.07, 0.07, 0.11, mix("Crest", "Head", 0.7)],
+    [1.18, 0.44, 0.19, 0.31, one("Fore")],
+    [1.3, 0.57, 0.17, 0.295, mix("Fore", "Neck", 0.4)],
+    [1.445, 0.705, 0.138, 0.258, mix("Fore", "Neck", 0.85)],
+    [1.6, 0.83, 0.112, 0.216, mix("Neck", "Crest", 0.45)],
+    [1.75, 0.935, 0.095, 0.179, one("Crest")],
+    [1.878, 1.015, 0.085, 0.147, mix("Crest", "Head", 0.3)],
+    [1.955, 1.06, 0.072, 0.113, mix("Crest", "Head", 0.7)],
     [1.99, 1.095, 0.02, 0.04, one("Head")],
   ];
   b.tube(
-    neck.map(([y, z, rx, ry, bones]) => ({
-      at: [0, y, z],
-      rx,
-      ry,
-      tone: body,
-      bones,
-    })),
-    16,
+    finer(
+      neck.map(([y, z, rx, ry, bones], i) => ({
+        at: [0, y, z],
+        rx,
+        ry,
+        tone: body,
+        ridge: i < 6 ? 0.38 : 0.1,
+        bones,
+      })),
+      2,
+    ),
+    18,
   );
   // The head: cheek, face and muzzle.
   const head: [number, number, number, number, Tone][] = [
@@ -318,14 +423,17 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
     [1.465, 1.545, 0.01, 0.012, points],
   ];
   b.tube(
-    head.map(([y, z, rx, ry, c]) => ({
-      at: [0, y, z],
-      rx,
-      ry,
-      tone: c,
-      bones: one("Head"),
-    })),
-    14,
+    finer(
+      head.map(([y, z, rx, ry, c]) => ({
+        at: [0, y, z],
+        rx,
+        ry,
+        tone: c,
+        bones: one("Head"),
+      })),
+      2,
+    ),
+    16,
     180,
     2.3,
   );
@@ -376,11 +484,14 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
     const s = k < 0 ? "L" : "R",
       sock = dye.white ? white : points,
       fore: [number, number, number, number, Tone, [string, number][]][] = [
-        [1.3, 0.42, 0.06, 0.12, body, mix("Fore", "Arm" + s, 0.4)],
-        [1.14, 0.45, 0.1, 0.165, body, mix("Fore", "Arm" + s, 0.55)],
-        [1.0, 0.47, 0.095, 0.135, body, mix("Fore", "Arm" + s, 0.75)],
-        [0.86, 0.475, 0.075, 0.1, body, one("Arm" + s)],
-        [0.7, 0.49, 0.055, 0.068, body, one("Arm" + s)],
+        // The shoulder blade and the arm, over the ribs, then the forearm.
+        [1.4, 0.36, 0.035, 0.08, body, one("Fore")],
+        [1.3, 0.4, 0.09, 0.16, body, mix("Fore", "Arm" + s, 0.25)],
+        [1.16, 0.45, 0.112, 0.185, body, mix("Fore", "Arm" + s, 0.5)],
+        [1.02, 0.47, 0.103, 0.15, body, mix("Fore", "Arm" + s, 0.75)],
+        [0.89, 0.478, 0.082, 0.112, body, one("Arm" + s)],
+        [0.75, 0.486, 0.062, 0.08, body, one("Arm" + s)],
+        [0.65, 0.494, 0.05, 0.059, body, one("Arm" + s)],
         [0.59, 0.5, 0.046, 0.052, points, one("Arm" + s)],
         [0.51, 0.505, 0.05, 0.055, points, mix("Arm" + s, "Cannon" + s, 0.5)],
         [0.44, 0.497, 0.038, 0.042, points, one("Cannon" + s)],
@@ -394,13 +505,15 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
         [0, 0.56, 0.01, 0.01, horn, one("Hoof" + s)],
       ],
       hind: typeof fore = [
-        [1.36, -0.66, 0.06, 0.12, body, one("Hind")],
-        [1.22, -0.65, 0.125, 0.225, body, mix("Hind", "Thigh" + s, 0.4)],
-        [1.05, -0.62, 0.13, 0.225, body, mix("Hind", "Thigh" + s, 0.7)],
-        [0.92, -0.585, 0.11, 0.18, body, one("Thigh" + s)],
-        [0.81, -0.59, 0.085, 0.125, body, mix("Thigh" + s, "Gaskin" + s, 0.6)],
-        [0.7, -0.67, 0.062, 0.085, body, one("Gaskin" + s)],
-        [0.61, -0.755, 0.046, 0.06, points, one("Gaskin" + s)],
+        // The haunch, the thigh down to the stifle and the gaskin.
+        [1.44, -0.6, 0.04, 0.09, body, one("Hind")],
+        [1.33, -0.62, 0.11, 0.2, body, mix("Hind", "Thigh" + s, 0.2)],
+        [1.18, -0.63, 0.142, 0.252, body, mix("Hind", "Thigh" + s, 0.45)],
+        [1.03, -0.615, 0.14, 0.24, body, mix("Hind", "Thigh" + s, 0.75)],
+        [0.91, -0.59, 0.114, 0.185, body, one("Thigh" + s)],
+        [0.8, -0.6, 0.087, 0.13, body, mix("Thigh" + s, "Gaskin" + s, 0.6)],
+        [0.7, -0.67, 0.064, 0.09, body, one("Gaskin" + s)],
+        [0.62, -0.745, 0.048, 0.062, body, one("Gaskin" + s)],
         [0.55, -0.79, 0.046, 0.06, points, mix("Gaskin" + s, "Hock" + s, 0.5)],
         [0.48, -0.785, 0.04, 0.048, points, one("Hock" + s)],
         [0.34, -0.76, 0.034, 0.04, points, one("Hock" + s)],
@@ -420,19 +533,23 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
         [0, -0.67, 0.01, 0.01, horn, one("HindHoof" + s)],
       ];
     for (const [leg, x, top] of [
-      [fore, 0.155, 0.13],
-      [hind, 0.16, 0.15],
-    ] as const)
-      b.tube(
-        leg.map(([y, z, rx, ry, c, bones]) => ({
-          at: [k * (y > 0.9 ? top : x), y, z],
+      [fore, 0.155, 0.148],
+      [hind, 0.16, 0.155],
+    ] as const) {
+      const rings = leg.map(([y, z, rx, ry, c, bones]): Ring => ({
+          at: [k * (y > 0.95 ? top : x), y, z],
           rx,
           ry,
           tone: c,
           bones,
         })),
-        12,
+        // Rounded down to the fetlock; the hoof keeps its edges.
+        hoof = leg.findIndex(([y]) => y < 0.12);
+      b.tube(
+        [...finer(rings.slice(0, hoof + 1), 2), ...rings.slice(hoof + 1)],
+        14,
       );
+    }
   }
   // The mane, locks falling to the right of the crest, and a forelock.
   const crest = neck.slice(1, 7);
@@ -498,6 +615,7 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
     10,
   );
   if (!saddled) return b.finish();
+  b.hide = b.dapple = 0;
   // The tack: a cloth, the saddle with its pommel and cantle, the girth,
   // stirrups, and a bridle with the reins lying on the neck.
   const over = (
@@ -542,7 +660,7 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
     const strap = (y0: number, y1: number, x: number, w: number, t: Tone) =>
       b.tube(
         [y0, y0, y1, y1].map((y, i) => ({
-          at: [k * x, y, 0.14] as Vec,
+          at: [k * x, y, stirrup.z] as Vec,
           rx: i % 3 ? 0.007 : 0.001,
           ry: i % 3 ? w : 0.001,
           tone: t,
@@ -552,13 +670,13 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
         180,
         4,
       );
-    strap(1.24, 0.84, 0.335, 0.016, dark);
-    strap(0.85, 0.835, 0.345, 0.05, iron);
-    strap(0.745, 0.73, 0.345, 0.055, iron);
-    for (const z of [0.09, 0.19])
+    strap(1.26, 0.84, stirrup.x - 0.01, 0.016, dark);
+    strap(0.85, 0.835, stirrup.x, 0.05, iron);
+    strap(stirrup.y, stirrup.y - 0.015, stirrup.x, 0.055, iron);
+    for (const z of [stirrup.z - 0.05, stirrup.z + 0.05])
       b.tube(
         [0.85, 0.85, 0.735, 0.735].map((y, i) => ({
-          at: [k * 0.345, y, z] as Vec,
+          at: [k * stirrup.x, y, z] as Vec,
           rx: i % 3 ? 0.008 : 0.001,
           ry: i % 3 ? 0.006 : 0.001,
           tone: iron,
@@ -615,7 +733,8 @@ export function horseGeometry(coat: Coat, saddled = true): HorseGeometry {
         [[k * 0.12, 1.57, 1.2], mix("Crest", "Head", 0.5)],
         [[k * 0.15, 1.56, 0.95], one("Neck")],
         [[k * 0.15, 1.57, 0.68], mix("Rein", "Neck", 0.5)],
-        [[k * 0.06, 1.6, 0.38], one("Rein")],
+        [[k * 0.11, 1.61, 0.44], one("Rein")],
+        [[k * reinEnd.x, reinEnd.y, reinEnd.z], one("Rein")],
       ],
       0.008,
     );
@@ -644,8 +763,8 @@ const gaits: { [name: string]: Gait } = {
     legs: [0, 0.5, 0.25, 0.75],
     bob: 0.012,
     beats: 2,
-    rock: 0.6,
-    nod: 5,
+    rock: 0.8,
+    nod: 7,
   },
   trot: {
     stride: 2.7,
@@ -702,6 +821,7 @@ export const stillPose = (): HorsePose => ({
   pitch: 0,
 });
 const deg = 180 / Math.PI;
+const breakover = 36;
 // Each leg as links in its plane from the joint it hangs by, and how much
 // each bends as the leg folds. The hind leg's stifle and hock fold together.
 const legs = {
@@ -806,7 +926,7 @@ export function horsePose(
     nod * 0.6 + low * 62 + out2 + i.rear * 12 + Math.sin(i.time * 0.6) * 1.2;
   x[id.Crest] = nod * 0.4 + low * 38 + out2 * 0.3;
   x[id.Head] = -nod * 0.5 - low * 44 - out2 * 0.8 + i.rear * 16;
-  x[id.Rein] = (i.held - 1) * 24;
+  x[id.Rein] = (i.held - 1) * -11;
   y[id.Neck] = i.turn * 9 + (1 - going) * 5 * Math.sin(i.time * 0.37);
   y[id.Crest] = i.turn * 7;
   y[id.Head] = i.turn * 4 + (1 - going) * 6 * Math.sin(i.time * 0.53);
@@ -828,17 +948,28 @@ export function horsePose(
       foot = kind === "fore" ? 0.5 : -0.73;
     let z: number,
       h = 0,
-      curl = 0;
-    if (u < g.duty) z = 0.5 - u / g.duty;
-    else {
+      curl = 0,
+      // How far the hoof has tipped up on to its toe, degrees: the heel
+      // comes up first and the toe breaks away last.
+      tip = 0;
+    if (u < g.duty) {
+      z = 0.5 - u / g.duty;
+      tip = breakover * smooth((u / g.duty - 0.74) / 0.26);
+    } else {
       const k = (u - g.duty) / (1 - g.duty);
       z = -0.5 + smooth(k);
       h = Math.sin(Math.PI * Math.min(1, k * 1.05) ** 0.85) * g.lift;
-      curl = Math.sin(Math.PI * k ** 0.7) * 52;
+      curl = Math.sin(Math.PI * k ** 0.7) * 46;
+      tip = breakover * (1 - smooth(k / 0.45));
     }
-    let fy = 0.17 + h * going,
-      fz = foot + z * reachOf * going * Math.sign(i.speed || 1);
-    curl *= going;
+    tip *= going;
+    // The fetlock goes up and over the toe as it does.
+    const over = tip / deg,
+      up = 0.17 * Math.cos(over) + 0.12 * Math.sin(over) - 0.17,
+      on = 0.12 - 0.12 * Math.cos(over) + 0.17 * Math.sin(over);
+    let fy = 0.17 + h * going + up,
+      fz = foot + z * reachOf * going * Math.sign(i.speed || 1) + on;
+    curl = curl * going + tip;
     // Tucked under for a leap; forefeet folded when it rears.
     if (i.leap) {
       fy += i.leap * (kind === "fore" ? 0.42 : 0.24);
@@ -877,4 +1008,17 @@ export function horsePose(
     x[id[chain[turns.length] + s]] = curl - total;
   }
   return out;
+}
+
+// Where a point of the horse, given as it stands, has gone in a pose: in
+// the horse's own space, its feet at the origin.
+export function carriedTo(pose: HorsePose, bone: string, at: Vec): Vec {
+  let i = id[bone],
+    p: Vec = at.map((v, k) => v - horseRig[i].at[k]) as Vec;
+  while (i >= 0) {
+    p = rotate(euler(pose.x[i], pose.y[i]), p);
+    p = p.map((v, k) => v + horseRig[i].offset[k]) as Vec;
+    i = horseRig[i].parent;
+  }
+  return [p[0], p[1] + pose.rise, p[2]];
 }

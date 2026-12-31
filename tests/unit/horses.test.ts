@@ -14,19 +14,33 @@ import {
   horseTuning,
   mountTicks,
   playerRide,
+  Horse,
+  riderMotion,
+  seat,
   thrownTicks,
-  type Horse,
 } from "../../src/horses";
 import {
+  carriedTo,
   horseBones,
   horseGeometry,
   horsePose,
   horseRig,
+  reinEnd,
   stillPose,
+  stirrup,
 } from "../../src/horseFigure";
 import { AgentDriver } from "../../src/characterMotion";
 import { clips } from "../../src/clips";
-import { baseClip } from "../../src/animator";
+import { Animator, baseClip } from "../../src/animator";
+import { ride } from "../../src/riding";
+import {
+  euler,
+  index,
+  makeRig,
+  multiply,
+  rotate,
+  solve,
+} from "../../src/skeleton";
 
 vi.setConfig({ testTimeout: 60_000 });
 const before = solids.length;
@@ -343,7 +357,9 @@ it("builds a sound mesh and plants its feet at every pace", () => {
 it("has a clip for every way of riding", () => {
   for (const state of [
     "Ride",
+    "RideWalk",
     "RideTrot",
+    "RideCanter",
     "RideGallop",
     "MountLeft",
     "MountRight",
@@ -353,4 +369,97 @@ it("has a clip for every way of riding", () => {
   ])
     expect(clips[baseClip({ state, speed: 0 })], state).toBeDefined();
   expect(ids.silver).toBeGreaterThan(0);
+});
+
+it("rolls each hoof up over its toe as it leaves the ground", () => {
+  const at = (phase: number) => {
+    const pose = horsePose(stillPose(), {
+      gait: "walk",
+      speed: 1.8,
+      phase,
+      time: 0,
+      rear: 0,
+      leap: 0,
+      turn: 0,
+      graze: 0,
+      held: 1,
+    });
+    // The left hind is down from 0 to 0.6 of the stride: its toe and heel.
+    return {
+      toe: carriedTo(pose, "HindHoofL", [-0.16, 0, -0.6]),
+      heel: carriedTo(pose, "HindHoofL", [-0.16, 0, -0.74]),
+    };
+  };
+  expect(at(0.3).heel[1]).toBeCloseTo(at(0.3).toe[1], 1);
+  const off = at(0.59);
+  expect(off.toe[1]).toBeLessThan(0.04);
+  expect(off.heel[1]).toBeGreaterThan(off.toe[1] + 0.05);
+});
+it("keeps a rider's hands on the reins, feet in the stirrups and head still", () => {
+  const rig = makeRig();
+  for (const [gait, speed] of [
+    ["walk", 1.8],
+    ["trot", 4.4],
+    ["canter", 8],
+    ["gallop", 13],
+  ] as const) {
+    const h = new Horse(1, { x: 0, y: 0, z: 0 }, 0, "bay"),
+      an = new Animator(rig),
+      heads: number[] = [];
+    h.speed = speed;
+    h.gait = gait;
+    for (let k = 0; k <= 90; k++) {
+      h.stride = (k / 45) % 1;
+      const horse = horsePose(stillPose(), {
+          gait,
+          speed,
+          phase: h.stride,
+          time: k / 60,
+          rear: 0,
+          leap: 0,
+          turn: 0,
+          graze: 0,
+          held: 1,
+        }),
+        tilt = (horse.pitch * Math.PI) / 180,
+        up = seat - 1.17,
+        s = {
+          y: 1.17 + horse.rise + up * Math.cos(tilt) + 0.05 * Math.sin(tilt),
+          ahead: up * Math.sin(tilt) - 0.05 * Math.cos(tilt),
+          tilt,
+        },
+        pose = an.update(1 / 60, riderMotion(h));
+      ride(rig, pose, horse, s);
+      const { at } = solve(rig, pose),
+        world = (b: number) => {
+          const p = rotate(euler(horse.pitch), at[b]);
+          return [p[0], p[1] + s.y, p[2] + s.ahead];
+        };
+      const gap = (p: number[], q: number[]) =>
+        Math.hypot(...p.map((v, i) => v - q[i]));
+      expect(
+        gap(
+          world(index.RightHand),
+          carriedTo(horse, "Rein", [reinEnd.x, reinEnd.y, reinEnd.z]),
+        ),
+        gait + " hand",
+      ).toBeLessThan(0.11);
+      expect(
+        gap(
+          world(index.RightFoot),
+          carriedTo(horse, "Body", [stirrup.x, stirrup.y, stirrup.z]),
+        ),
+        gait + " foot",
+      ).toBeLessThan(0.19);
+      if (k >= 45) {
+        const f = rotate(
+          multiply(euler(horse.pitch), solve(rig, pose).turn[index.Head]),
+          [0, 0, 1],
+        );
+        heads.push(Math.asin(f[1]) * (180 / Math.PI));
+      }
+    }
+    // The head nods less than the saddle rocks and the back folds.
+    expect(Math.max(...heads) - Math.min(...heads), gait).toBeLessThan(14);
+  }
 });

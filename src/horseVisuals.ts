@@ -17,16 +17,21 @@ import {
   horseRig,
   stillPose,
   strideOf,
+  type HorsePose,
 } from "./horseFigure";
 import { seat, type Horse, type Horses } from "./horses";
 import { scatter } from "./scatter";
-import { euler } from "./skeleton";
+import { ride } from "./riding";
+import { euler, type Pose, type Rig } from "./skeleton";
 
 // Horses are drawn within this many metres, and those further than `near`
 // are posed every third frame.
 export const horseRange = { far: 105, near: 34 };
 // Where a horse's saddle has gone from standing, for whoever is in it.
-export const saddles = new WeakMap<Horse, { rise: number; pitch: number }>();
+export const saddles = new WeakMap<
+  Horse,
+  { rise: number; pitch: number; pose: HorsePose }
+>();
 
 function figure(
   scene: Scene,
@@ -72,7 +77,7 @@ function figure(
   mesh.alwaysSelectAsActiveMesh = true;
   cast(mesh);
   const pose = stillPose(),
-    saddle = { rise: 0, pitch: 0 };
+    saddle = { rise: 0, pitch: 0, pose };
   saddles.set(h, saddle);
   let time = h.id * 3.7,
     phase = h.id * 0.31,
@@ -101,6 +106,8 @@ function figure(
         (((phase + (Math.sign(h.speed || 1) * gone) / strideOf(gait)) % 1) +
           1) %
         1;
+      h.gait = gait;
+      h.stride = phase;
       leap += ((h.grounded ? 0 : 1) - leap) * Math.min(1, seconds * 9);
       turn += (h.turning - turn) * Math.min(1, seconds * 6);
       const eating =
@@ -191,4 +198,10 @@ export function sitting(h: Horse, k = 1) {
     ahead: k * (y * Math.sin(tilt) + z * Math.cos(tilt)),
     tilt,
   };
+}
+// The rest of a rider: hands on the reins and feet in the stirrups
+// (src/riding.ts), once the horse has been posed.
+export function rideAlong(rig: Rig, pose: Pose, h: Horse, k = 1, hands = true) {
+  const s = saddles.get(h);
+  if (s) ride(rig, pose, s.pose, sitting(h, k), k, hands);
 }

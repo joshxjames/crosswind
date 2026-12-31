@@ -73,7 +73,9 @@ for (const [name, rig] of rigs)
     expect(folded).toBeGreaterThan(54);
     expect(folded).toBeLessThan(70);
     // Most of the stride on a leg bent less than 30 degrees: no crouch.
-    expect(s.filter((x) => x.knee < 30).length / s.length).toBeGreaterThan(0.55);
+    expect(s.filter((x) => x.knee < 30).length / s.length).toBeGreaterThan(
+      0.55,
+    );
     expect(ahead).toBeGreaterThan(22);
     expect(ahead).toBeLessThan(36);
     expect(behind).toBeLessThan(-12);

@@ -146,7 +146,9 @@ it("wears the hood down until it is pulled up, and is harder to know", () => {
 it("lays the hood back between the shoulders and swings it over the head", () => {
   const brow: [number, number, number] = [0, 1.79, 0.12],
     n: [number, number, number] = [0, 1, 0];
-  expect(foldHood(brow, n, 1)[0]).toEqual(brow);
+  // Up, it is where the model has it, a little clear of the crown.
+  expect(foldHood(brow, n, 1)[0][1]).toBeCloseTo(1.802);
+  expect(foldHood(brow, n, 1)[0][2]).toBe(0.12);
   const down = foldHood(brow, n, 0)[0];
   expect(down[2]).toBeLessThan(-0.1);
   expect(down[1]).toBeLessThan(1.65);

@@ -173,38 +173,86 @@ export const riding: { [name: string]: Source } = {
       { t: 0.5, ...astride, chest: [5], head: [-1, 6] },
     ],
   },
-  // Rising to the trot, a beat up and a beat down.
+  // The rest keep time with the horse: a stride of it to a turn of the clip
+  // (riderMotion in src/horses.ts), from its left hind foot coming down.
+  // At the walk the hips go with the back, a little forward and a little
+  // round with each hind leg.
+  rideWalk: {
+    seconds: 0.95,
+    loop: true,
+    keys: [
+      { t: 0, ...astride, hips: [-6, 2, 1], chest: [5, -2] },
+      { t: 0.25, ...astride, root: [0, -0.02, 0.015], hips: [-1, 0] },
+      { t: 0.5, ...astride, hips: [-6, -2, -1], chest: [5, 2] },
+      { t: 0.75, ...astride, root: [0, -0.02, 0.015], hips: [-1, 0] },
+    ],
+  },
+  // Rising to the trot: up with one pair of legs, down with the other.
   rideTrot: {
     seconds: 0.62,
     loop: true,
     keys: [
-      { t: 0, ...astride, hips: [4] },
+      { t: 0, ...astride, hips: [6], chest: [6] },
       {
-        t: 0.5,
+        t: 0.27,
         ...astride,
-        root: [0, 0.09, 0.05],
-        hips: [8],
-        legL: [-46, 0, -30],
-        shinL: [40],
-        legR: [-46, 0, 30],
-        shinR: [40],
+        root: [0, 0.08, 0.06],
+        hips: [15],
+        spine: [2],
+        chest: [2],
+        head: [-14],
+      },
+      {
+        t: 0.45,
+        ...astride,
+        root: [0, 0.075, 0.055],
+        hips: [15],
+        spine: [2],
+        chest: [2],
+        head: [-14],
+      },
+      { t: 0.74, ...astride, root: [0, -0.02, 0.005], hips: [7], chest: [6] },
+    ],
+  },
+  // Sat down in the saddle, the hips rolling under and out with the rock
+  // of it, the shoulders over them.
+  rideCanter: {
+    seconds: 0.48,
+    loop: true,
+    keys: [
+      { t: 0, ...astride, root: [0, -0.01, -0.01], hips: [4], chest: [4] },
+      {
+        t: 0.3,
+        ...astride,
+        root: [0, -0.02, 0.02],
+        hips: [-9],
+        spine: [8],
+        chest: [8],
+        head: [-6],
+      },
+      {
+        t: 0.65,
+        ...astride,
+        root: [0, 0.015, 0.03],
+        hips: [2],
+        spine: [5],
+        chest: [5],
+        head: [-8],
       },
     ],
   },
+  // Up off it, folded at the hip, the knees and ankles taking the stride.
   rideGallop: {
-    seconds: 0.44,
+    seconds: 0.42,
     loop: true,
     keys: [
       { t: 0, ...forward },
       {
         t: 0.5,
         ...forward,
-        root: [0, 0.03, 0.02],
-        hips: [34],
-        armL: [-76, 0, -8],
-        foreL: [-30, 12],
-        armR: [-76, 0, 8],
-        foreR: [-30, -12],
+        root: [0, 0.095, 0.055],
+        hips: [36],
+        head: [-30],
       },
     ],
   },

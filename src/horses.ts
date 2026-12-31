@@ -1,3 +1,4 @@
+import { gaitFor } from "./horseFigure";
 import type { Motion } from "./animator";
 import type { Combat } from "./combat";
 import type { Player, Point } from "./controller";
@@ -62,6 +63,10 @@ export class Horse {
   travelled = 0;
   // How fast it is turning, radians a second, for the lean.
   turning = 0;
+  // How it is going as it is drawn (src/horseVisuals.ts), for whoever rides
+  // it to go with: its pace and how far through a stride it is.
+  gait = "";
+  stride = 0;
   // Ticks since it last did anything, and until it is calm again.
   age = 0;
   startled = 0;
@@ -829,12 +834,23 @@ export class Horses {
   }
 }
 // What a rider's figure does, by the horse's pace.
+// Seated at the walk, rising to the trot, sitting down to the canter and up
+// off the saddle at the gallop and over a jump, each in time with the horse.
 export function riderMotion(h: Horse): Motion {
   const v = Math.abs(h.speed);
+  if (v < 0.3 && h.grounded) return { state: "Ride", speed: v };
+  const gait = h.gait || gaitFor(v);
   return {
     state:
-      v > 6.5 || !h.grounded ? "RideGallop" : v > 2.6 ? "RideTrot" : "Ride",
+      !h.grounded || gait === "gallop"
+        ? "RideGallop"
+        : gait === "canter"
+          ? "RideCanter"
+          : gait === "trot"
+            ? "RideTrot"
+            : "RideWalk",
     speed: v,
+    step: h.stride,
   };
 }
 export function playerRide(s?: Horses): Motion | undefined {

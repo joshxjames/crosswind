@@ -627,8 +627,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1501072,
-      "sha256": "9116085def377aabca94da7e850dd68a2972cde0a474d3f8948fdf2148df4792",
+      "bytes": 1517240,
+      "sha256": "ff93d6cb6ef808e116bb58a97ab522a17472695cfd6f2c6505c1c52efad29680",
       "collision": null,
       "materials": [
         "vertex"
@@ -786,7 +786,9 @@
         "hoodUp",
         "pickpocket",
         "ride",
+        "rideWalk",
         "rideTrot",
+        "rideCanter",
         "rideGallop",
         "mountLeft",
         "mountRight",

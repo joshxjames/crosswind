@@ -1,6 +1,6 @@
 import { createHood } from "./hoodVisual";
 import { figureCloth } from "./clothVisuals";
-import { createHorses, sitting } from "./horseVisuals";
+import { createHorses, rideAlong, sitting } from "./horseVisuals";
 import { bodyPitch } from "./camera";
 import {
   Mesh,
@@ -1166,6 +1166,8 @@ export async function create(
       // and the scabbard.
       const blade =
         combat.sling.weapon === "bow" ? undefined : combat.sling.weapon;
+      if (horse)
+        rideAlong(rig, pose, horse, combat.horses!.lift, !combat.hood.moving);
       const free = !gripping && !p.tr.action && !p.tr.grip;
       const sheathing =
         blade &&

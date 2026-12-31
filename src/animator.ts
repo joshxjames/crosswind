@@ -141,7 +141,9 @@ const table: { [state: string]: string } = {
   Fallen: "guardDeath",
   // On horseback, and getting there (src/horses.ts).
   Ride: "ride",
+  RideWalk: "rideWalk",
   RideTrot: "rideTrot",
+  RideCanter: "rideCanter",
   RideGallop: "rideGallop",
   MountLeft: "mountLeft",
   MountRight: "mountRight",

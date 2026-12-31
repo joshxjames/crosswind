@@ -1,7 +1,7 @@
 import { drawing, handToBelt, held, palm, Sidearm, worn } from "./sidearms";
 import { sheathMesh } from "./combatVisuals";
 import { usual } from "./manner";
-import { sitting } from "./horseVisuals";
+import { rideAlong, sitting } from "./horseVisuals";
 import { seat } from "./horses";
 import {
   Mesh,
@@ -434,6 +434,7 @@ export function patrolVisuals(
           // On a wall, hands and feet go on its holds as the player's do.
           const wall = alive && climber(a);
           if (wall) gripHands(rig, pose, wall);
+          if (a.mount && alive) rideAlong(rig, pose, a.mount);
           // Foot locking (src/footLock.ts), for the figures posed every
           // frame only: further out the feet slide unseen.
           if (near && alive)
@@ -485,7 +486,10 @@ export function patrolVisuals(
           if (ragdolled) restoreBody(t, pose);
           // Weapon hands close round their grips; the others hang loose.
           if ("grip" in figure)
-            figure.grip(0.2, a.role === "Civilian" ? 0.2 : 1);
+            figure.grip(
+              a.mount ? 1 : 0.2,
+              a.role === "Civilian" && !a.mount ? 0.2 : 1,
+            );
         }
         marker.setEnabled(alive && a.group !== "Routine");
         marker.rotation.z = Math.PI / 4;
