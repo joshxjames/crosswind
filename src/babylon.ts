@@ -959,6 +959,18 @@ export async function create(
     Object.keys(
       (engine as unknown as { _compiledEffects: object })._compiledEffects,
     );
+  // The meshes drawn with one of them.
+  const drawnWith = (key: string) => [
+    ...new Set(
+      scene.meshes
+        .filter((m) =>
+          m.subMeshes?.some((sub) =>
+            sub._drawWrappers.some((w) => w?.effect?.key === key),
+          ),
+        )
+        .map((m) => m.name + " (" + m.material?.name + ")"),
+    ),
+  ];
   // Set by warm() while programs link: the next frame is not drawn.
   let withheld = false;
   const warmAt = new Vector3();
@@ -1140,6 +1152,7 @@ export async function create(
     },
     census: () => census(scene),
     programs,
+    drawnWith,
     draw(p, v, y, t, fov, combat, seconds = 0) {
       laps.begin();
       // More of a frame where frames are long: fewer of them pass before the

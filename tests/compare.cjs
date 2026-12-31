@@ -126,17 +126,18 @@ async function visit(browser, build, dist, preset) {
         held: window.crosswindBench.census?.() ?? [],
         heap: performance.memory?.usedJSHeapSize ?? 0,
       }));
-      // Which shaders were built meanwhile, if any.
-      for (const key of await page.evaluate(() =>
-        (window.crosswindBench.programs?.() ?? []).filter(
-          (k) => !window.known.has(k),
-        ),
+      // What was drawn with any shader built meanwhile.
+      for (const meshes of await page.evaluate(() =>
+        (window.crosswindBench.programs?.() ?? [])
+          .filter((k) => !window.known.has(k))
+          .map(
+            (k) =>
+              k.slice(0, 24) +
+              " " +
+              window.crosswindBench.drawnWith(k).slice(0, 12).join(", "),
+          ),
       ))
-        console.log(
-          build,
-          "built",
-          key.replace(/#define |\s+/g, " ").replace(/ +/g, " ").slice(0, 1600),
-        );
+        console.log(build, preset, place.name, way.name, "built", meshes);
       const sum = (k) => Math.round(held.reduce((a, t) => a + t[k], 0));
       rows.push({
         build,

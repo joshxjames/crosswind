@@ -100,6 +100,7 @@ export type View = {
     renderer: string;
   };
   programs?: () => string[];
+  drawnWith?: (program: string) => string[];
   // What the scene holds and drew, for the benchmark (src/census.ts).
   census?: () => import("./census").Tally[];
   ground?: (p: Player) => number | undefined;

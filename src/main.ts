@@ -1404,6 +1404,7 @@ async function launch() {
         steps: () => steps,
         census: () => view.census?.(),
         programs: () => view.programs?.(),
+        drawnWith: (program: string) => view.drawnWith?.(program),
         go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
           combat.horses?.release(p);
           Object.assign(p, {
