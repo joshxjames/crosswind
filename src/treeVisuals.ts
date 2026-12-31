@@ -25,6 +25,7 @@ import { logModel, type Log } from "./logs";
 import {
   growTree,
   parkTrunk,
+  shading,
   shapesOf,
   treeKinds,
   type Tree as Model,
@@ -173,6 +174,7 @@ export function createTrees(
     all: Mesh[] = [],
     models = new Map<string, Model>(),
     meshes = new Map<string, [Mesh, Mesh]>(),
+    shades = new Map<string, Mesh>(),
     rows = new Map<string, number>(),
     named = treeKinds.flatMap((kind) =>
       Array.from({ length: shapesOf(kind) }, (_, i) => kind + i),
@@ -286,12 +288,23 @@ export function createTrees(
         ),
       ];
       pair[0].receiveShadows = true;
-      options.cast?.(pair[0]);
-      // The ones a little way into a wood shade its floor between them.
       if (group) {
         pair[1].receiveShadows = true;
-        options.cast?.(pair[1]);
-      }
+        // What shades a wood's floor, from its feet to as far off as shadows
+        // reach: thinner than what is seen, so that the sun comes down
+        // between, and drawn by nothing but the light's own passes.
+        const shade = add(
+          geometryOf(
+            new Mesh("nature." + name + ".shade", scene),
+            shading(model.mid, model.tall > 6 ? 0.24 : 1),
+          ),
+          mid,
+        );
+        shade.layerMask = 0;
+        shade.receiveShadows = true;
+        options.cast?.(shade);
+        shades.set(name, shade);
+      } else options.cast?.(pair[0]);
       meshes.set(name, pair);
       yield;
     }
@@ -420,6 +433,8 @@ export function createTrees(
         };
         lay(meshes.get(name)![0], 0, a);
         lay(meshes.get(name)![1], a - change, b);
+        const shade = shades.get(name);
+        if (shade) lay(shade, 0, b);
         if (rows.has(name))
           sorted.set(
             name,

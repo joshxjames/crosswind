@@ -372,6 +372,25 @@ function card(
     );
 }
 export type Perch = { x: number; y: number; z: number; bend: number };
+// What a tree keeps out of the light: its lighter model with most of its
+// sprays left out, in clumps, as real crowns let sun down between their
+// heads of leaves. The sheets that stand for leaves stop far more light than
+// leaves do, and the floor of a wood under them would lie in one even shade.
+export function shading(g: TreeGeo, kept = 0.3, clump = 1.9): TreeGeo {
+  const i: number[] = [];
+  for (let t = 0; t < g.i.length; t += 3) {
+    const v = g.i[t];
+    if (g.a[v * 2] > 0.5) {
+      // By where the sheet's first corner is, so that all of it goes or stays.
+      const first = v - (v % 4),
+        q = [0, 1, 2].map((k) => Math.floor(g.p[first * 3 + k] / clump) * 0.731),
+        roll = Math.sin(q[0] * 127.1 + q[1] * 311.7 + q[2] * 74.7) * 43758.5453;
+      if (roll - Math.floor(roll) > kept) continue;
+    }
+    i.push(g.i[t], g.i[t + 1], g.i[t + 2]);
+  }
+  return { ...g, i };
+}
 // The wood something small can run on: the stem from the ground up, then each
 // bough thick enough, out from the stem; x, y, z and the radius there.
 export type Bough = [number, number, number, number][];
@@ -779,7 +798,7 @@ function end(g: TreeGeo, at: Vec, way: Vec, r: number, sides: number, out: numbe
     }
 }
 // What is left standing of one that was felled.
-function stump(seed: number): Tree {
+function stump(): Tree {
   const joints: Joint[] = [
       { at: [0, -0.3, 0], from: -1, r: 0.4, tips: 1 },
       { at: [0, 0.12, 0], from: 0, r: 0.36, tips: 1 },
@@ -789,7 +808,7 @@ function stump(seed: number): Tree {
     build = (sides: number) => {
       const g = empty();
       clothe(g, joints, "rough", () => 0, (at) => 0.6 + 0.5 * smooth(0, 0.6, at[1]), { sides: () => sides, least: 0, skip: 1 }, 1.1);
-      end(g, [0.02, logModel.tall, 0], [0, 1, 0], 0.335, sides, 0.02 + seed * 0);
+      end(g, [0.02, logModel.tall, 0], [0, 1, 0], 0.335, sides, 0.02);
       return g;
     };
   return { near: build(14), mid: build(7), tall: 0.9, wide: 0.9, perches: [], boughs: [] };
@@ -1048,7 +1067,7 @@ const makers: Record<string, (() => Tree)[]> = {
       }),
   ),
   log: [() => lying(3, "rough"), () => lying(8, "smooth")],
-  stump: [() => stump(1)],
+  stump: [stump],
   // Limes in the towns' squares, kept to a round head over a clean trunk.
   park: [14, 83].map(
     (seed) => () =>

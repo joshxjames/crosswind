@@ -757,7 +757,7 @@ export function createWater(scene: Scene, waters: readonly Water[]) {
   function reflected(w: Water) {
     tmp.set(w.x, w.surface, w.z);
     return scene.meshes.filter((m) => {
-      if (wet(m) || !m.isEnabled() || !m.isVisible) return false;
+      if (wet(m) || !m.isEnabled() || !m.isVisible || !m.layerMask) return false;
       if (m.infiniteDistance) return true;
       const bounds = m.getBoundingInfo(),
         sphere = bounds.boundingSphere;

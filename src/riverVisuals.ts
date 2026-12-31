@@ -714,7 +714,8 @@ export function createRiver(
       if (own.has(m) || options.skip(m) || !m.isEnabled() || !m.isVisible)
         return false;
       // Not the grass: too fine to tell in the water, and dear to draw again.
-      if (m.name.startsWith("meadow.")) return false;
+      if (/^(meadow|nature\.floor|wood)\./.test(m.name) || !m.layerMask)
+        return false;
       if (m.infiniteDistance || m.name === "nature.hills") return true;
       const bounds = m.getBoundingInfo(),
         sphere = bounds.boundingSphere;

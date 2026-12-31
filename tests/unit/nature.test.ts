@@ -1,3 +1,4 @@
+import { terrainAt } from "../../src/terrain";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   beyond,
@@ -83,7 +84,12 @@ describe("trees beyond the towns", () => {
   it("are deterministic and scale with density", () => {
     expect(landscapeTrees(1)).toEqual(trees);
     const sparse = landscapeTrees(0.35);
-    expect(sparse.length).toBeLessThan(trees.length * 0.6);
+    // Woods keep more of their trees than open country does, or they would
+    // not be woods.
+    expect(sparse.length).toBeLessThan(trees.length * 0.75);
+    expect(sparse.filter((t) => !t.wood).length).toBeLessThan(
+      trees.filter((t) => !t.wood).length * 0.45,
+    );
     expect(landscapeTrees(0)).toEqual([]);
     expect(trees.length).toBeGreaterThan(2000);
   });
@@ -95,8 +101,8 @@ describe("trees beyond the towns", () => {
       expect(Math.hypot(t.x - castle.x, t.z - castle.z)).toBeGreaterThan(
         castle.radius,
       );
-      // Rooted on the ground.
-      expect(Math.abs(t.y - heightAt(t.x, t.z))).toBeLessThan(0.5);
+      // Rooted on the ground as it is walked on.
+      expect(Math.abs(t.y - terrainAt(t.x, t.z))).toBeLessThan(0.65);
     }
     for (const t of trees)
       expect(roadDistance(t.x, t.z)).toBeGreaterThan(road.half + 4);

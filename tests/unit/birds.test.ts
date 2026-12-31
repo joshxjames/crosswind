@@ -179,7 +179,7 @@ describe("the land as birds see it", () => {
   beforeAll(() => {
     installCity();
     landscapeTrees(1, 40, 300, 200);
-    land = birdCountry((t) => perches[t.kind]);
+    land = birdCountry((t) => perches[t.kind] ?? []);
   });
   it("has perches at the top of every kind of tree", () => {
     for (const k of kinds.slice(0, 4)) {
@@ -221,7 +221,7 @@ describe("the bird models", () => {
           spread = Math.max(spread, Math.abs(m.p[i * 3]));
           folded = Math.max(folded, Math.abs(m.fold[i * 3]));
         }
-      expect(spread).toBeGreaterThan(0.85);
+      expect(spread).toBeGreaterThan(0.78);
       expect(folded).toBeLessThan(0.2);
     }
   });

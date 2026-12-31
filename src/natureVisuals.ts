@@ -676,7 +676,7 @@ ${stoneSkin}
  // Little of the sky gets in under the leaves, and what does is green. The
  // sun is given back what this takes from it (shadeLight).
  surfaceAlbedo*=mix(vec3(1.),vec3(.50,.56,.44),natShut);
- natSun*=mix(1.,1.85,natShut);
+ natSun*=mix(1.,1.75,natShut);
 #endif
 }
 #endif`,
@@ -746,7 +746,7 @@ export function plantMaterial(
   // Leaves, blades and soil shade their own shine: without this a low sun
   // lays a white glare over a wood or a field.
   if (mode.leaf || mode.blade || mode.terrain || mode.sprite || mode.rock)
-    m.metallicF0Factor = 0.35;
+    m.metallicF0Factor = mode.shade ? 0.18 : 0.35;
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
   return m;

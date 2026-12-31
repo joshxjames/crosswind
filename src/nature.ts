@@ -312,14 +312,11 @@ function treeIn(i: number, j: number) {
   if (!t && !latticed.has(k)) latticed.set(k, (t = treeAt(i, j)));
   return t;
 }
-function treeAt(i: number, j: number): Tree | undefined {
-  const x = (i + 0.5 + (hash(i, j, 71) - 0.5) * 0.9) * treeStep,
-    z = (j + 0.5 + (hash(i, j, 72) - 0.5) * 0.9) * treeStep,
-    roll = hash(i, j, 73),
-    pick = hash(i, j, 74);
-  if (beyond(x, z) < treeMargin) return;
-  if (Math.hypot(x - castle.x, z - castle.z) < castle.radius + 6) return;
-  if (Math.hypot(x - windmill.x, z - windmill.z) < 14) return;
+// Where nothing may grow.
+function barred(x: number, z: number) {
+  if (beyond(x, z) < treeMargin) return true;
+  if (Math.hypot(x - castle.x, z - castle.z) < castle.radius + 6) return true;
+  if (Math.hypot(x - windmill.x, z - windmill.z) < 14) return true;
   // Nothing grows through the riverside quarter.
   if (
     x > riverside.x0 - treeMargin &&
@@ -327,12 +324,19 @@ function treeAt(i: number, j: number): Tree | undefined {
     z > riverside.south - treeMargin &&
     z < riverside.top + treeMargin
   )
-    return;
+    return true;
   // Nor on the road, the side tracks and the horse lines at their ends.
-  if (roadDistance(x, z) < 10 || spurDistance(x, z) < 14) return;
-  if (yardDistance(x, z) < 17) return;
+  if (roadDistance(x, z) < 10 || spurDistance(x, z) < 14) return true;
+  if (yardDistance(x, z) < 17) return true;
+  return riverDistance(x, z) < river.half + 3;
+}
+function treeAt(i: number, j: number): Tree | undefined {
+  const x = (i + 0.5 + (hash(i, j, 71) - 0.5) * 0.9) * treeStep,
+    z = (j + 0.5 + (hash(i, j, 72) - 0.5) * 0.9) * treeStep,
+    roll = hash(i, j, 73),
+    pick = hash(i, j, 74);
+  if (barred(x, z)) return;
   const dr = riverDistance(x, z);
-  if (dr < river.half + 3) return;
   const land = landAt(x, z);
   if (land.slope > 1.2) return;
   const wood = woodAt(x, z, land.forest);
@@ -435,6 +439,7 @@ function treeBetween(i: number, j: number): Tree | undefined {
     land = landAt(x, z, h, Math.hypot(gx, gz)),
     wood = woodAt(x, z, land.forest);
   if (wood <= 0.25 || roll >= 0.86 * smooth(0.2, 0.6, wood)) return;
+  if (land.slope > 1.2 || barred(x, z)) return;
   const way = trailDistance(x, z);
   if (way < 1.7) return;
   // Trees that have made it to the light, and those waiting under them.

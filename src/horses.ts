@@ -6,7 +6,7 @@ import type { Agent } from "./patrol";
 import { clearAt } from "./controller";
 import { solids } from "./world";
 import { waterAt } from "./waterBody";
-import { trunkAt } from "./nature";
+import { girthOf, treesAbout, trunkAt } from "./nature";
 import { rockIn } from "./rocks";
 import { inRealm, leeward, play, type Settlement } from "./realm";
 import { groundAt, terrainAt, terrainSlope } from "./terrain";
@@ -288,6 +288,45 @@ export function footing(
     if (deep && y >= deep.surface && under[i] < deep.surface - 0.9) return;
   }
   return floor;
+}
+// How far a horse asked to go along `yaw` leans from it to pass the stems of
+// a wood, which it does of itself: one that is ridden at a tree goes round.
+export function berth(at: { x: number; z: number }, yaw: number, speed: number) {
+  const reach = 2.4 + Math.max(0, speed) * 0.55,
+    stems: { x: number; z: number; r: number }[] = [];
+  treesAbout(at.x, at.z, reach + 1.5, (t) => {
+    const g = girthOf(t);
+    if (g) stems.push({ x: t.x - at.x, z: t.z - at.z, r: g + 0.62 });
+  });
+  if (!stems.length) return 0;
+  // How far it would get, a little to either side in turn.
+  const run = (a: number) => {
+    const s = Math.sin(a),
+      c = Math.cos(a);
+    let far = reach;
+    for (const t of stems) {
+      const along = t.x * s + t.z * c;
+      if (along < 0 || along > far + t.r) continue;
+      const aside = Math.abs(t.x * c - t.z * s);
+      if (aside < t.r)
+        far = Math.min(far, along - Math.sqrt(t.r * t.r - aside * aside));
+    }
+    return far;
+  };
+  const straight = run(yaw);
+  if (straight >= reach) return 0;
+  let best = 0,
+    most = straight;
+  for (let i = 1; i <= 7; i++)
+    for (const side of [1, -1]) {
+      const a = side * i * 0.14,
+        far = run(yaw + a) - i * 0.12;
+      if (far > most + 0.4) {
+        most = far;
+        best = a;
+      }
+    }
+  return best;
 }
 // Whether a horse can walk straight from `a` to `b`.
 export function passable(a: Point, b: Point) {
@@ -794,6 +833,8 @@ export class Horses {
           ahead * Math.cos(yaw) - side * Math.sin(yaw),
         ) - h.yaw,
       );
+      if (Math.abs(off) < 1.2)
+        off = wrap(off + berth(h.pos, h.yaw + off, h.speed));
       const galloping = keys.has("ShiftLeft") && !this.winded;
       want = keys.has("KeyX")
         ? t.walk
