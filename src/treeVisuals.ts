@@ -380,7 +380,8 @@ export function createTrees(
     });
     return { matrices, colours };
   }
-  const sorted = new Map<string, Standing[]>();
+  const sorted = new Map<string, Standing[]>(),
+    setOut = new WeakMap<Standing, Float32Array>();
   return {
     get ready() {
       return ready;
@@ -445,21 +446,33 @@ export function createTrees(
     // The far ones of every kind, which are drawn all together.
     plantFar(group: number) {
       if (!far[group]) return;
-      const list = [...sorted].flatMap(([name, l]) =>
-          groupOf(name.slice(0, -1)) === group
-            ? l.map((t) => ({ name, t }))
-            : [],
+      // Thousands of them, so where each stands is worked out once and kept.
+      const lists = [...sorted].filter(
+          ([name]) => groupOf(name.slice(0, -1)) === group,
         ),
-        size = new Map([...models].map(([n, m]) => [n, frame(m)] as const));
-      const set = copies(
-        list.map((o) => o.t),
-        (t) => {
-          const s = size.get(t.kind + t.shape)!;
-          return [s, s];
-        },
-      );
-      // Which row of the pictures it has goes with its colour.
-      list.forEach((o, i) => (set.colours[i * 4 + 3] = rows.get(o.name)!));
+        n = lists.reduce((sum, [, l]) => sum + l.length, 0),
+        set = {
+          matrices: new Float32Array(n * 16),
+          colours: new Float32Array(n * 4),
+        };
+      let i = 0;
+      for (const [name, l] of lists) {
+        const size = frame(models.get(name)!),
+          row = rows.get(name)!;
+        for (const t of l) {
+          let own = setOut.get(t);
+          if (!own) {
+            own = new Float32Array(20);
+            compose(own, 0, t.x, t.y, t.z, t.scale * size, t.tall * size, t.turn);
+            // Which row of the pictures it has goes with its colour.
+            own.set([...t.tint, row], 16);
+            setOut.set(t, own);
+          }
+          for (let k = 0; k < 16; k++) set.matrices[i * 16 + k] = own[k];
+          for (let k = 0; k < 4; k++) set.colours[i * 4 + k] = own[16 + k];
+          i++;
+        }
+      }
       forest.set(far[group], set.matrices, set.colours, 1, 0.5, [
         ranges[group][1] - change,
         Infinity,

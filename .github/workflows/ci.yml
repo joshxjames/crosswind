@@ -86,7 +86,7 @@ jobs:
       fail-fast: false
       matrix:
         preset: [low, medium]
-        place: [Crosswind, Hills, Leeward]
+        place: [Crosswind, Hills, Leeward, Forest]
     steps:
       - uses: actions/checkout@v4
         with:

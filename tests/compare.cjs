@@ -1,7 +1,7 @@
 // Builds side by side on one machine: how long each takes to show the menu
 // and then the city and where that time goes, and what standing, turning and
-// travelling cost in Crosswind, on the hills and in Leeward: frame time, what
-// is drawn, what of it is out of view, and memory. Run with:
+// travelling cost in Crosswind, on the hills, in Leeward and in a forest:
+// frame time, what is drawn, what of it is out of view, and memory. Run with:
 // node tests/compare.cjs <dist before> <dist after>, with PRESETS, PLACES
 // and VISITS to do less or more of it.
 // CI draws in software (.github/workflows/ci.yml), so its frame times say
@@ -67,6 +67,8 @@ const places = [
   { name: "Crosswind", x: 64, z: -52, face: 0 },
   { name: "Hills", x: 80, z: 330, face: 0 },
   { name: "Leeward", x: 128, z: 790, face: 0 },
+  // In among the trees, and out of them again as it rides.
+  { name: "Forest", x: -205, z: 180, face: 0 },
 ].filter(
   (p) => !process.env.PLACES || process.env.PLACES.split(",").includes(p.name),
 );

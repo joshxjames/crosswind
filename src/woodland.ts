@@ -117,12 +117,15 @@ export class Beams {
       if (closedAt(x, z) < 0.45) continue;
       if (this.list.some((b) => Math.hypot(b.x - x, b.z - z) < 2.2)) continue;
       const y = terrainAt(x, z);
-      if (y === -Infinity || shadeOver({ x, y, z }, light, this.sizeOf, 1)) continue;
+      if (y === -Infinity) continue;
+      // Through a gap, or more narrowly through the leaves of one crown.
+      const over = shadeOver({ x, y, z }, light, this.sizeOf, 2);
+      if (over > 1 || (over && this.roll() < 0.6)) continue;
       this.list.push({
         x,
         y,
         z,
-        r: 0.28 + 0.62 * this.roll() ** 1.6,
+        r: (0.28 + 0.62 * this.roll() ** 1.6) * (over ? 0.55 : 1),
         long: Math.min(26, 15 / Math.max(0.35, light.y)),
         shown: 0,
         seed: this.roll(),
@@ -135,7 +138,10 @@ export class Beams {
   settle(eye: Point, light: Point, most: number, sees?: (x: number, y: number, z: number) => boolean) {
     this.list = [];
     this.step(0, eye, light, most, sees, most * 14);
-    for (const b of this.list) b.age = 3 + this.roll() * (b.life - 6);
+    for (const b of this.list) {
+      b.age = 3 + this.roll() * (b.life - 6);
+      b.shown = 1;
+    }
   }
 }
 

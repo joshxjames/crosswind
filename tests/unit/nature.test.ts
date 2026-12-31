@@ -102,7 +102,9 @@ describe("trees beyond the towns", () => {
         castle.radius,
       );
       // Rooted on the ground as it is walked on.
-      expect(Math.abs(t.y - terrainAt(t.x, t.z))).toBeLessThan(0.65);
+      const up = t.y - terrainAt(t.x, t.z);
+      expect(up).toBeLessThan(0.25);
+      expect(up).toBeGreaterThan(-0.8);
     }
     for (const t of trees)
       expect(roadDistance(t.x, t.z)).toBeGreaterThan(road.half + 4);
