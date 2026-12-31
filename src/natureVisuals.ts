@@ -175,8 +175,15 @@ const cutOut = `
  else{
   // Bark: its relief is kept where leaves keep their edges.
   alpha=1.;
+  // The leaves' turning colour is not the wood's.
+  surfaceAlbedo=mix(vec3(dot(surfaceAlbedo,vec3(.3,.55,.15))),surfaceAlbedo,.62);
   if(natDist<22.){
-   float natHigh=natShape*.085*(1.-smoothstep(9.,22.,natDist));
+   float natClose=1.-smoothstep(6.,13.,natDist);
+   // Fibres and flakes too fine for the picture, along the wood where it
+   // stands.
+   float natFlake=natClose>0.?natNoise3(vPositionW*vec3(19.,4.3,19.))*.6+natNoise3(vPositionW*vec3(57.,15.,57.))*.4:.5;
+   surfaceAlbedo*=1.+(natFlake-.5)*.85*natClose;
+   float natHigh=natShape*.06*(1.-smoothstep(9.,22.,natDist))+natFlake*.011*natClose;
    vec3 natPx=dFdx(vPositionW),natPy=dFdy(vPositionW);
    vec3 natR1=cross(natPy,normalW),natR2=cross(normalW,natPx);
    float natDet=dot(natPx,natR1);

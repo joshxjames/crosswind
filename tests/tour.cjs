@@ -115,7 +115,7 @@ async function run() {
         );
         console.log(s.name, JSON.stringify(found));
       }
-      // A group of animals put `off` metres ahead, at something.
+      // A group of animals put `off` metres ahead and `side` to the right.
       if (s.animals) {
         await frames(page, 6);
         await page.evaluate(
@@ -123,8 +123,8 @@ async function run() {
             window.crosswindBench.animals(
               a.tribe,
               {
-                x: x + Math.sin(face) * a.off,
-                z: z + Math.cos(face) * a.off,
+                x: x + Math.sin(face) * a.off + Math.cos(face) * (a.side ?? 0),
+                z: z + Math.cos(face) * a.off - Math.sin(face) * (a.side ?? 0),
               },
               a.doing,
             ),

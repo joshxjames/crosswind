@@ -437,7 +437,9 @@ function* paintBark(data: Uint8Array) {
       for (let x = 0; x < strip; x++) {
         // The strip goes round once between its margins.
         const u = (x + 0.5 - margin) / (strip - 2 * margin),
-          bend = (mid(u * 6 + 9, v * 64, 6) - 0.5) * 0.13,
+          bend =
+            (slow(u * 5 + 9, v * 16, 5) - 0.5) * 0.07 +
+            (mid(u * 9 + 2, v * 64, 9) - 0.5) * 0.022,
           grain = fine(u * 44, v * 256, 44),
           // Lichen and damp in broad patches.
           patch = slow(u * 3, v * 16, 3);
