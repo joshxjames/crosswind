@@ -1,14 +1,21 @@
 import {
+  Constants,
   Mesh,
+  RawTexture,
   Scene,
+  Texture,
   VertexData,
   type AbstractMesh,
 } from "@babylonjs/core";
+import { closedAt, paintRoof, roof } from "./canopy";
+import { chores } from "./chores";
+import { logsOf } from "./logs";
 import {
   beyond,
   cover,
   heightAt,
   landAt,
+  stands,
   treeReach,
   treesKnown,
   treesOf,
@@ -22,7 +29,7 @@ import { createRelief } from "./highlandShade";
 import { edge, roadDistance, spurDistance } from "./realm";
 import { cell, lattice, node, sheer } from "./terrain";
 import { plantMaterial, shared } from "./natureVisuals";
-import { createTrees, standing, type Standing } from "./treeVisuals";
+import { createTrees, lyingOf, standing, type Standing } from "./treeVisuals";
 import type { Quality } from "./quality";
 
 // Drawing the open country: the land the player walks on, the hills and
@@ -212,7 +219,24 @@ export function farLand(): Patch[] {
   return out;
 }
 
-const kinds: TreeKind[] = ["oak", "beech", "pine", "poplar", "bush"];
+const kinds: TreeKind[] = [
+  "oak",
+  "beech",
+  "pine",
+  "poplar",
+  "bush",
+  "highoak",
+  "highbeech",
+  "fir",
+  "birch",
+  "sapling",
+  "hazel",
+];
+// How far the low growth of a wood is worth setting out, and how a wood thins
+// from where its trees are a few dots high.
+const lowReach = 150;
+const thinned = (d: number) =>
+  d < 240 ? 1 : Math.max(0.34, 1 - ((d - 240) / 300) * 0.66);
 // Trees are set out afresh when the eye has gone this far, for all that may
 // come into reach until the next time.
 const stride = 20,
@@ -225,13 +249,33 @@ export function createCountry(
   const land = plantMaterial(
     scene,
     "nature.terrain",
-    { terrain: true, haze: true, far: true },
+    { terrain: true, haze: true, far: true, shade: true },
     0.95,
   );
   land.environmentIntensity = 0.62;
   // The sky's light by the ground's own bumps, not the slope of its corners.
   land.forceIrradianceInFragment = true;
   shared.relief = createRelief(scene);
+  // The roof of the woods: open sky until it has been worked out.
+  const over = new RawTexture(
+    new Uint8Array(roof.w * roof.h),
+    roof.w,
+    roof.h,
+    Constants.TEXTUREFORMAT_R,
+    scene,
+    false,
+    false,
+    Texture.BILINEAR_SAMPLINGMODE,
+  );
+  over.name = "nature.roof";
+  over.wrapU = over.wrapV = Texture.CLAMP_ADDRESSMODE;
+  shared.roof = over;
+  chores.add(
+    "roof",
+    (function* () {
+      over.update(yield* paintRoof());
+    })(),
+  );
   function lay(name: string, g: Patch) {
     const m = new Mesh(name, scene),
       vd = new VertexData();
@@ -312,20 +356,32 @@ export function createCountry(
   // Where the trees now standing were gathered about, and the kinds still
   // to be set out for a new place, one a frame.
   const centre = { x: Infinity, z: Infinity };
-  const everything = [...kinds, "park", "shrub", "far"];
+  const everything = [...kinds, "log", "stump", "park", "shrub", "far0", "far1"];
   let todo: string[] = [];
-  const known = new Map<Tree, Standing>();
+  const known = new Map<Tree, Standing>(),
+    inner = { x: Infinity, z: Infinity };
   function plant(kind: string) {
-    if (kind === "far") return trees.plantFar();
+    if (kind.startsWith("far")) return trees.plantFar(Number(kind[3]));
     const { x, z } = centre;
     let list = trees.town(kind);
-    if (kinds.includes(kind as TreeKind)) {
+    if (kind === "log" || kind === "stump") {
       list = [];
-      for (const { a, b } of tilesAbout(x, z, treeReach)) {
+      if (cover.density > 0)
+        for (const { a, b } of tilesAbout(x, z, lowReach))
+          if (treesKnown(a, b))
+            for (const l of logsOf(a, b))
+              if (l.kind === kind && Math.hypot(l.x - x, l.z - z) < lowReach)
+                list.push(lyingOf(l));
+    } else if (kinds.includes(kind as TreeKind)) {
+      list = [];
+      const reach =
+        kind === "sapling" || kind === "hazel" ? lowReach + slack : treeReach;
+      for (const { a, b } of tilesAbout(x, z, reach)) {
         if (!treesKnown(a, b)) continue;
         for (const t of treesOf(a, b)) {
-          if (t.kind !== kind || t.rank >= cover.density) continue;
-          if (Math.hypot(t.x - x, t.z - z) > treeReach) continue;
+          if (t.kind !== kind || !stands(t)) continue;
+          const d = Math.hypot(t.x - x, t.z - z);
+          if (d > reach || (t.wood && (t.rank * 7.3) % 1 > thinned(d))) continue;
           let s = known.get(t);
           if (!s) known.set(t, (s = standing(t)));
           list.push(s);
@@ -355,6 +411,17 @@ export function createCountry(
   scene.onBeforeRenderObservable.add(() => {
     const { x, z } = shared.eye;
     frame++;
+    // Into and out of a wood the air changes over a few steps.
+    if (frame % 4 === 1) {
+      const now = beyond(x, z) > 0 ? closedAt(x, z) : 0,
+        was = shared.woods.x;
+      shared.woods.x =
+        Math.abs(x - inner.x) + Math.abs(z - inner.z) > 25
+          ? now
+          : was + (now - was) * 0.12;
+      inner.x = x;
+      inner.z = z;
+    }
     if (!begun) return;
     trees.update();
     if (frame % 3 === 0 && waiting.length) {
@@ -380,6 +447,7 @@ export function createCountry(
   let density = -1;
   return {
     perches: trees.perches,
+    sizeOf: trees.sizeOf,
     // The shrubs in the towns' squares.
     shrubs(list: Parameters<typeof trees.shrubs>[0]) {
       trees.shrubs(list);

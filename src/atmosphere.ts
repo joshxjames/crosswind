@@ -287,6 +287,13 @@ export function createAtmosphere(scene: Scene) {
     sun,
     // The way the light falls while there are shadows, else nothing.
     shade: () => (shadows ? sun.direction : undefined),
+    // How far from the player shadows are drawn, or 0 where there are none.
+    shadowed: () =>
+      !shadows
+        ? 0
+        : cascaded
+          ? (shadows as CascadedShadowGenerator).shadowMaxZ
+          : shadowReach,
     // Meshes that may cast a shadow. Disposed ones drop out on their own.
     cast(m: AbstractMesh) {
       casters.push(m);

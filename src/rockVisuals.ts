@@ -46,6 +46,7 @@ export function createRocks(
       rock: true,
       haze: true,
       far: true,
+      shade: true,
     })),
     materials = modes.map((m, i) =>
       plantMaterial(scene, "nature.rocks." + i, m, 0.92),

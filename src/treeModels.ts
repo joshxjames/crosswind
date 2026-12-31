@@ -1,4 +1,5 @@
 import { barkAt, barkRepeat, sprayAt, spraysOf, type Bark, type Species } from "./foliage";
+import { logModel } from "./logs";
 
 // The shapes of trees, grown in code. Pure geometry, so it can be drawn and
 // tested without a renderer.
@@ -669,6 +670,96 @@ function spruce(
   );
 }
 
+// One that has come down: a stem lying along z, snapped at one end and sawn or
+// rotted at the other, with what is left of its boughs.
+function lying(seed: number, bark: Bark): Tree {
+  const next = random(seed),
+    joints: Joint[] = [],
+    { half, r } = logModel,
+    parts = 7;
+  for (let i = 0; i <= parts; i++) {
+    const t = i / parts;
+    joints.push({
+      at: [Math.sin(t * 5 + seed) * 0.05, Math.sin(t * 4 + seed) * 0.03, (t * 2 - 1) * half],
+      from: i - 1,
+      r: r * (1 - 0.32 * t),
+      tips: 1,
+    });
+  }
+  for (let k = 0; k < 4; k++) {
+    const at = 2 + Math.floor(next() * (parts - 2)),
+      a = next() * Math.PI - 0.2,
+      l = 0.3 + next() * 0.55,
+      from = joints[at].at;
+    for (const [s, w] of [
+      [0.5, 0.055],
+      [1, 0.036],
+    ])
+      joints.push({
+        at: [from[0] + Math.cos(a) * (r * 0.6 + l * s), from[1] + Math.sin(a) * (r * 0.6 + l * s), from[2] + l * s * 0.5],
+        from: s < 1 ? at : joints.length - 1,
+        r: w,
+        tips: 1,
+      });
+  }
+  const near = empty(),
+    mid = empty(),
+    dim = (at: Vec) => 0.62 + 0.38 * smooth(-0.25, 0.25, at[1]);
+  // Lying on its side, it does not spread into roots.
+  clothe(near, joints, bark, () => 0, dim, { sides: (q) => (q > 0.1 ? 10 : 4), least: 0.02, skip: 1 }, 0);
+  clothe(mid, joints, bark, () => 0, dim, { sides: (q) => (q > 0.1 ? 6 : 4), least: 0.05, skip: 2 }, 0);
+  for (const g of [near, mid]) {
+    end(g, joints[0].at, [0, 0, -1], r * 1.0, 10, 0.03);
+    end(g, joints[parts].at, [0, 0, 1], r * 0.3, 8, 0.14);
+  }
+  return { near, mid, tall: 0.8, wide: 6.5, perches: [] };
+}
+// The end of a stem: pale wood in rings, dished or drawn out to a splinter.
+function end(g: TreeGeo, at: Vec, way: Vec, r: number, sides: number, out: number) {
+  const { u0, u1 } = barkAt("smooth"),
+    first = g.p.length / 3,
+    a = unit(cross(Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], way)),
+    b = cross(way, a);
+  for (const [k, light] of [
+    [1, 0.75],
+    [0.72, 1.5],
+    [0, 1.15],
+  ])
+    for (let q = 0; q < sides; q++) {
+      const t = (q / sides) * Math.PI * 2,
+        c = Math.cos(t) * r * k,
+        n = Math.sin(t) * r * k,
+        p = add(add(add(at, a, c), b, n), way, out * (1 - k) * (0.6 + 0.8 * ((q * 5) % 3)));
+      g.p.push(...p);
+      g.n.push(...way);
+      g.c.push(1.25 * light, light, 0.72 * light, 1);
+      g.a.push(0, 0.2);
+      g.uv.push(u0 + (u1 - u0) * (0.5 + 0.3 * k * Math.cos(t)), 0.3 + 0.02 * k * Math.sin(t));
+    }
+  for (let ring = 0; ring < 2; ring++)
+    for (let q = 0; q < sides; q++) {
+      const p = first + ring * sides + q,
+        n = first + ring * sides + ((q + 1) % sides);
+      g.i.push(p, n, n + sides, p, n + sides, p + sides);
+    }
+}
+// What is left standing of one that was felled.
+function stump(seed: number): Tree {
+  const joints: Joint[] = [
+      { at: [0, -0.3, 0], from: -1, r: 0.4, tips: 1 },
+      { at: [0, 0.12, 0], from: 0, r: 0.36, tips: 1 },
+      { at: [0.01, 0.4, 0], from: 1, r: 0.34, tips: 1 },
+      { at: [0.02, logModel.tall, 0], from: 2, r: 0.34 / 0.4, tips: 1 },
+    ],
+    build = (sides: number) => {
+      const g = empty();
+      clothe(g, joints, "rough", () => 0, (at) => 0.6 + 0.5 * smooth(0, 0.6, at[1]), { sides: () => sides, least: 0, skip: 1 }, 1.1);
+      end(g, [0.02, logModel.tall, 0], [0, 1, 0], 0.335, sides, 0.02 + seed * 0);
+      return g;
+    };
+  return { near: build(14), mid: build(7), tall: 0.9, wide: 0.9, perches: [] };
+}
+
 // The trees there are of each kind: a few of each, so that no two beside each
 // other need be the same.
 const makers: Record<string, (() => Tree)[]> = {
@@ -921,6 +1012,8 @@ const makers: Record<string, (() => Tree)[]> = {
         twiggy: true,
       }),
   ),
+  log: [() => lying(3, "rough"), () => lying(8, "smooth")],
+  stump: [() => stump(1)],
   // Limes in the towns' squares, kept to a round head over a clean trunk.
   park: [14, 83].map(
     (seed) => () =>

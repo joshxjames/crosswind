@@ -9,6 +9,7 @@ import {
   river,
   riverDistance,
   smooth,
+  woodAt,
 } from "./nature";
 import { roadDistance, spurDistance, yardDistance } from "./realm";
 import { rockTop } from "./rocks";
@@ -77,8 +78,14 @@ export function growthAt(x: number, z: number): Growth | undefined {
   tall *= mix(0.3, 1, trod);
   cover *= mix(0.45, 1, trod);
   cover *= 1 - smooth(0.5, 0.95, slope);
-  cover *= 1 - 0.35 * land.forest;
-  tall *= 1 + 0.15 * land.forest;
+  // Under a wood's leaves only wisps of it, and long and rank in the glades.
+  const wood = woodAt(x, z, land.forest);
+  cover *= 1 - 0.95 * smooth(0.15, 0.6, wood);
+  tall *= 1 + 0.2 * land.forest * (1 - wood);
+  if (wood > 0.05) {
+    colour = blend(colour, [0.27, 0.36, 0.12], Math.min(1, wood * 1.5));
+    wild = wood < 0.3;
+  }
   if (land.farm > 0.5) {
     const f = fieldAt(x, z);
     if (f.edge < 1.7) {

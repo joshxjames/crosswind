@@ -208,6 +208,7 @@ export function createMeadow(scene: Scene) {
           wind: ring.flowers ? 0.42 : 0.62,
           blade: true,
           haze: true,
+          shade: true,
           fade: ring.fade,
           rise: ring.rise,
         },

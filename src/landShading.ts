@@ -1,4 +1,4 @@
-import { cropShare, fields } from "./nature";
+import { cropShare, fields, trail } from "./nature";
 import { grid } from "./highland";
 
 // How the open country is lit and coloured: the shader for the land that
@@ -50,6 +50,33 @@ vec4 natDetail3(vec3 p,float dist,float grain){
  float o=log2(max(dist*grain,.06)),k=floor(o),t=o-k,w=exp2(-k);
  vec4 a=natNoised3(p*w+k*7.3),b=natNoised3(p*w*.5+k*7.3+7.3),c=natNoised3(p*w*.25+k*7.3+14.6);
  return vec4(a.x*(1.-t)+b.x+c.x*t,a.yzw*(1.-t)+b.yzw+c.yzw*t)*.5;
+}
+// Metres to the middle of the nearest trail through a wood: trailDistance in
+// src/nature.ts.
+float natTrail(vec2 xz){
+ vec3 n=natNoised(xz/${f(trail.scale)}+vec2(40.,-17.));
+ return abs(n.x-.5)/max(.3,length(n.yz))*${f(trail.scale)};
+}
+// Dead leaves lying one over another: (colour, and which way the light finds
+// the topmost).
+vec3 natLitter(vec2 p,out vec2 lean){
+ vec3 best=vec3(.20,.145,.095);lean=vec2(0.);
+ for(int k=0;k<5;k++){
+  float fk=float(k),t=fk*1.9+.4;
+  vec2 q=mat2(cos(t),sin(t),-sin(t),cos(t))*p*(8.6+fk*.7)+fk*3.7,i=floor(q),f=fract(q)-.5;
+  float h=natHash(i+fk*17.),h2=natHash(i*1.7+fk*5.+3.);
+  if(h2>.86) continue;
+  f-=(vec2(h,h2)-.5)*.4;
+  float a=h*43.;vec2 d=vec2(cos(a),sin(a)),l=vec2(dot(d,f),d.x*f.y-d.y*f.x);
+  float s=l.x/.44,w=.21*(1.-s*s)*(1.+.22*cos(l.x*(24.+14.*h2)));
+  float on=smoothstep(0.,.03,w-abs(l.y));
+  if(on<=0.) continue;
+  vec3 c=h2<.3?vec3(.44,.30,.165):h2<.52?vec3(.50,.375,.20):h2<.7?vec3(.345,.235,.15):vec3(.42,.235,.125);
+  c*=(.66+.09*fk)*(1.+.16*sign(l.y)*(h-.5)*2.)*(1.+.25*(1.-smoothstep(.0,.02,abs(l.y))));
+  best=mix(best,c,on);
+  lean=mix(lean,d.yx*vec2(1.,-1.)*sign(l.y)*.22+(vec2(h2,h)-.5)*.5,on);
+ }
+ return best;
 }
 // The colour of the sward, in display terms. Twin of swardAt in
 // src/meadow.ts, which colours the blades standing on it.
@@ -133,6 +160,29 @@ export const landFragment = `
   bump+=(vec3(w.y,0.,w.z)*.55+vec3(v.y,0.,v.z)*.35)*m.r*under*(1.-smoothstep(700.,2000.,dist)*.6);
   sward*=1.-m.r;
  }
+#ifdef NATURE_SHADE
+ // The floor of a wood: dead leaves, moss where it is damp, the green of what
+ // grows there past where it stands leaf by leaf, and trails trodden bare.
+ float wood=smoothstep(.12,.5,natShut+(n2-.5)*.3+(d.x-.5)*.2);
+ if(wood>.004){
+  float close=1.-smoothstep(9.,26.,dist),n9=natNoise(P.xz*.23+5.);
+  vec3 floor0=mix(vec3(.265,.185,.115),vec3(.415,.30,.175),d.x*.7+n2*.3);
+  if(close>0.){
+   vec2 lean;vec3 leaves=natLitter(P.xz,lean);
+   floor0=mix(floor0,leaves*(.8+.4*n2),close);
+   bump=mix(bump,vec3(lean.x,0.,lean.y),close*wood);
+  }
+  float moss=smoothstep(.56,.72,n9*.72+natNoise(P.xz*1.1)*.28);
+  floor0=mix(floor0,mix(vec3(.15,.20,.07),vec3(.275,.34,.12),d.x*.5+natNoise(P.xz*9.)*.5),moss*.85);
+  float bed=smoothstep(.4,.62,natNoise(P.xz/15.+vec2(5.,23.)));
+  floor0=mix(floor0,vec3(.20,.285,.10)*(.55+.9*d.x),(.25+.6*bed)*smoothstep(natureWoods.z*.55,max(natureWoods.z,1.),dist));
+  float trod=1.-smoothstep(.35,1.05,natTrail(P.xz)+(n2-.5)*.5);
+  floor0=mix(floor0,mix(vec3(.30,.235,.16),vec3(.40,.325,.225),d.x)*(.85+.3*natNoise(P.xz*7.)),trod*.78);
+  col=mix(col,floor0,wood);
+  sward*=1.-wood;
+  bare=max(bare,wood);
+ }
+#endif
  // Mud and shingle down by the river.
  float wet=smoothstep(.3,1.,m.b);
  col=mix(col,mix(vec3(.25,.215,.155),vec3(.40,.365,.29),d.x),wet);

@@ -167,6 +167,7 @@ import { createRocks } from "./rockVisuals";
 import { createAnimals } from "./animalVisuals";
 import { wildLand } from "./wild";
 import { createMeadow } from "./meadowVisuals";
+import { createUndergrowth } from "./undergrowthVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
 import { createFarTowns } from "./farTowns";
@@ -574,6 +575,7 @@ export async function create(
       country.begin(p.x, p.z);
       rocks.begin(p.x, p.z);
       meadow.begin(p.x, p.z);
+      undergrowth.begin(p.x, p.z);
       wanted = visibleChunks(p, chunksAll, loaded);
       let gone = false;
       for (const [id, dispose] of loaded)
@@ -746,6 +748,9 @@ export async function create(
   const rocks = createRocks(scene, { cast: (m) => atmosphere.cast(m) });
   // The grass and the crops standing on it (src/meadowVisuals.ts).
   const meadow = createMeadow(scene);
+  // Ferns, ivy, dead leaves and toadstools on the floor of the woods
+  // (src/undergrowth.ts).
+  const undergrowth = createUndergrowth(scene);
   // Rooks, starlings and pigeons about the fields, the parks and the trees
   // (src/birds.ts).
   const birds = createBirds(scene, () => birdCountry(country.perches));
@@ -865,6 +870,7 @@ export async function create(
     country.quality(q);
     rocks.quality(q);
     meadow.quality(q);
+    undergrowth.quality(q);
     birds.quality(q);
     animals.quality(q);
     riverView.quality(q);
@@ -1223,6 +1229,7 @@ export async function create(
       );
       countryside.night = now.night;
       countryside.rain = wet;
+      countryside.woods.y = atmosphere.shadowed();
       // The grass parts round the player's legs, or the horse's.
       countryside.walker.set(p.x, p.y, p.z, combat.horses?.mine ? 1.15 : 0.55);
       // More of it while the menu is up than in play, where nothing should

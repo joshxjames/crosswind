@@ -38,6 +38,7 @@ import { blow, gustGlsl, wind } from "./wind";
 import { weather } from "./weathering";
 import { scatter } from "./scatter";
 import { views } from "./impostors";
+import { roofGlsl, roof } from "./canopy";
 
 // Drawing the countryside and the town's planting. Every surface is a PBR
 // material, so it is lit like the rest of the world, with one plugin that
@@ -77,6 +78,11 @@ export const shared = {
   meadow: 0,
   // The lie of the land read off its heights (src/highlandShade.ts).
   relief: undefined as undefined | { form: BaseTexture; horizon: BaseTexture },
+  // The roof of the woods from above (src/canopy.ts).
+  roof: undefined as undefined | BaseTexture,
+  // How closed the wood is over the eye, 0 to 1; how far out shadows are
+  // drawn, in metres, or 0 where there are none; and how far out ferns stand.
+  woods: new Vector4(0, 0, 0, 0),
 };
 export type PlantMode = {
   // Sway in metres at full bend, and the distances over which instances
@@ -106,6 +112,9 @@ export type PlantMode = {
   rock?: boolean;
   // A town seen from afar: windows in rows, some of them lit by night.
   town?: boolean;
+  // Light that comes down through a wood's leaves dims and flecks it, and the
+  // wood's own air lies between it and the eye.
+  shade?: boolean;
 };
 // Value noise on a lattice, whose twin in the game is in src/wind.ts.
 const glslHash = `
@@ -122,6 +131,20 @@ float natNoise3(vec3 p){vec3 i=floor(p),f=fract(p);vec3 u=f*f*(3.-2.*f);
  return mix(a,b,u.z);}
 float natFbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*natNoise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(5.3,-2.7);a*=.5;}return s/.9375;}
 `;
+// The sun's light, and only the sun's, by what the leaves over a place let
+// through. A pattern of its own for the line that landLight and
+// src/scatterShading.ts look for: two on the same pattern would have it
+// written out twice.
+const shadeLight: Record<string, string> = {
+  "!vec4 diffuse(\\d+)=light(\\d+)\\.vLightDiffuse;": `$0
+#ifdef DIRLIGHT$1
+diffuse$1.rgb*=natSun;
+#ifdef SCATTER
+scLc=diffuse$1.rgb;
+#endif
+#endif
+`,
+};
 const flags = [
   "NATURE",
   "NATURE_DATA",
@@ -140,6 +163,7 @@ const flags = [
   "NATURE_SPRITE",
   "NATURE_DISSOLVE",
   "NATURE_ROCK",
+  "NATURE_SHADE",
 ] as const;
 // Leaves, bark and pictures of trees: what of them shows, and how it lies.
 const cutOut = `
@@ -155,15 +179,15 @@ const cutOut = `
  natIsLeaf=vNature.x>.5;
 #endif
 #ifdef NATURE_CARD
- // Leaves and branches keep out of the way of the eye: gone right before
- // it, and where they would come between it and the player.
- if(natIsLeaf||vNature.y>.012){
-  float natClear=smoothstep(1.15,1.75,natDist);
+ // Leaves, branches and stems keep out of the way of the eye: gone right
+ // before it, and where they would come between it and the player.
+ {
+  float natClear=natIsLeaf?smoothstep(1.15,1.9,natDist):smoothstep(.5,.9,natDist);
   vec3 natMe=natureWalker.xyz+vec3(0.,1.1,0.)-vEyePosition.xyz;
   float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
   float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
-  if(natAlong>0.&&natAlong<.97) natClear*=smoothstep(.62,.9,natOff);
-  if(natDots>=natClear) discard;
+  if(natAlong>0.&&natAlong<.95) natClear*=smoothstep(.5,natIsLeaf?1.05:.8,natOff);
+  if(natClear<1.&&(natIsLeaf?natChunk(vAlbedoUV*natTexels/19.):natDots)>=natClear) discard;
  }
 #endif
  if(natIsLeaf){
@@ -175,6 +199,13 @@ const cutOut = `
  else{
   // Bark: its relief is kept where leaves keep their edges.
   alpha=1.;
+  // A birch's white skin is slit across, and splits black at its foot.
+  if(vColor.r>1.45&&natDist<60.){
+   float natRound=atan(normalW.x,normalW.z);
+   float natSlit=smoothstep(.62,.7,natNoise(vec2(natRound*1.6+vNatTurn.z*9.,vPositionW.y*13.)))*smoothstep(.35,.6,natNoise(vec2(natRound*2.3-4.,vPositionW.y*1.9)));
+   natSlit=max(natSlit,smoothstep(.62,.72,natNoise(vec2(natRound*2.6,vPositionW.y*1.5+7.))*.75+(1.-smoothstep(.0,.004,vNature.y))*.22));
+   surfaceAlbedo*=mix(1.,.09,natSlit*(1.-smoothstep(25.,60.,natDist)*.6));
+  }
   // The leaves' turning colour is not the wood's.
   surfaceAlbedo=mix(vec3(dot(surfaceAlbedo,vec3(.3,.55,.15))),surfaceAlbedo,.62);
   if(natDist<22.){
@@ -286,6 +317,7 @@ class PlantPlugin extends MaterialPluginBase {
     defines.NATURE_SPRITE = !!m.sprite;
     defines.NATURE_DISSOLVE = !!m.card || !!m.sprite || !!m.rock;
     defines.NATURE_ROCK = !!m.rock;
+    defines.NATURE_SHADE = !!m.shade && !!shared.roof;
   }
   getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
     if ((mesh as Mesh).isVerticesDataPresent?.("nature"))
@@ -294,17 +326,21 @@ class PlantPlugin extends MaterialPluginBase {
   override getSamplers(samplers: string[]) {
     if (this.mode.terrain) samplers.push("natureForm", "natureHorizon");
     if (this.mode.sprite) samplers.push("natureFacing");
+    if (this.mode.shade) samplers.push("natureRoof");
   }
   override getActiveTextures(active: BaseTexture[]) {
     if (this.mode.terrain && shared.relief)
       active.push(shared.relief.form, shared.relief.horizon);
     if (this.mode.sprite?.normal) active.push(this.mode.sprite.normal);
+    if (this.mode.shade && shared.roof) active.push(shared.roof);
   }
   override hasTexture(t: BaseTexture) {
     return (
       (!!this.mode.terrain &&
         (t === shared.relief?.form || t === shared.relief?.horizon)) ||
-      (!!t && t === this.mode.sprite?.normal)
+      (!!t &&
+        (t === this.mode.sprite?.normal ||
+          (!!this.mode.shade && t === shared.roof)))
     );
   }
   getUniforms() {
@@ -318,6 +354,7 @@ class PlantPlugin extends MaterialPluginBase {
       "natureWind",
       "natureBlow",
       "natureWalker",
+      "natureWoods",
     ];
     const decl = names.map((n) => `uniform vec4 ${n};`).join("\n");
     return {
@@ -356,6 +393,9 @@ class PlantPlugin extends MaterialPluginBase {
     );
     ubo.updateFloat4("natureBlow", wind.x, wind.z, shared.meadow, shared.rain);
     ubo.updateVector4("natureWalker", shared.walker);
+    ubo.updateVector4("natureWoods", shared.woods);
+    if (this.mode.shade && shared.roof)
+      ubo.setTexture("natureRoof", shared.roof);
     if (this.mode.terrain && shared.relief) {
       ubo.setTexture("natureForm", shared.relief.form);
       ubo.setTexture("natureHorizon", shared.relief.horizon);
@@ -380,6 +420,9 @@ ${gustGlsl}
 #endif
 #ifdef NATURE_DISSOLVE
 varying vec4 vNatTurn;
+#endif
+#ifdef NATURE_SHADE
+varying float vNatRise;
 #endif
 #ifdef NATURE_FADE
 float natGrown(vec3 root){
@@ -473,6 +516,13 @@ float natGrown(vec3 root){
  worldPos.xyz=natRoot+(worldPos.xyz-natRoot)*natGrown(natRoot);
 #endif
  vPositionW=worldPos.xyz;
+#ifdef NATURE_SHADE
+#ifdef INSTANCES
+ vNatRise=worldPos.y-natRoot.y;
+#else
+ vNatRise=0.;
+#endif
+#endif
 }
 #endif`,
         CUSTOM_VERTEX_MAIN_END: `
@@ -503,6 +553,23 @@ uniform sampler2D natureFacing;
 #ifdef NATURE_ROCK
 ${glslNoised3}
 #endif
+#ifdef NATURE_CARD
+// Pieces about the size of a leaf, each with a number of its own, so that
+// what is in the way goes leaf by leaf and not in a screen of dots.
+float natChunk(vec2 p){
+ vec2 i=floor(p),f=fract(p);float best=9.,id=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  vec2 o=vec2(x,y);float h=natHash(i+o);
+  vec2 c=o+vec2(h,fract(h*57.31))-f;float d=dot(c,c);
+  if(d<best){best=d;id=fract(h*91.73);}
+ }
+ return id;
+}
+#endif
+#ifdef NATURE_SHADE
+varying float vNatRise;
+${roofGlsl}
+#endif
 #ifdef NATURE_TERRAIN
 ${gustGlsl}
 ${landDefinitions}
@@ -511,10 +578,16 @@ ${landDefinitions}
       // Only the land's own: another plugin on the same line of the light's
       // code (src/scatterShading.ts) would have it written out twice.
       ...(this.mode.terrain ? landLight : {}),
+      ...(this.mode.shade ? shadeLight : {}),
       CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef NATURE
 {
  float natDist=length(vPositionW-vEyePosition.xyz);
+#ifdef NATURE_SHADE
+ float natShut=natRoof(vPositionW.xz)*(1.-smoothstep(${roof.low.toFixed(1)},${roof.high.toFixed(1)},vNatRise));
+ // Near the player the shadow map has the leaves themselves.
+ natSun=mix(natSunThrough(vPositionW,vNatRise,natDist),1.,natureWoods.y>1.?1.-smoothstep(natureWoods.y*.68,natureWoods.y*.92,distance(vPositionW.xz,natureWalker.xz)):0.);
+#endif
 #ifdef NATURE_TERRAIN
 ${landFragment}
 #endif
@@ -599,6 +672,12 @@ ${stoneSkin}
   normalW=normalize(normalW+vec3(natW.x,0.,natW.y));
  }
 #endif
+#ifdef NATURE_SHADE
+ // Little of the sky gets in under the leaves, and what does is green. The
+ // sun is given back what this takes from it (shadeLight).
+ surfaceAlbedo*=mix(vec3(1.),vec3(.50,.56,.44),natShut);
+ natSun*=mix(1.,1.85,natShut);
+#endif
 }
 #endif`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
@@ -630,6 +709,19 @@ ${stoneSkin}
  natH=max(natH,mix(natH,1.,.24*smoothstep(50.,240.,natD)));
 #endif
  vec3 natC=natureHaze.rgb+natureSun.rgb*pow(max(dot(natV/max(natD,1.),natureSunDir.xyz),0.),6.)*.35;
+#ifdef NATURE_SHADE
+ // The air of the wood the eye is in: dimmer and greener than that outside,
+ // thick enough that stem stands clear of stem, with the light in it towards
+ // the sun.
+ if(natureWoods.x>.01){
+  float natW=natureWoods.x*natRoof(mix(vEyePosition.xz,vPositionW.xz,min(1.,26./max(natD,1.))));
+  float natG=pow(max(dot(natV/max(natD,1.),natureSunDir.xyz),0.),3.);
+  vec3 natA=natureHaze.rgb*vec3(.30,.36,.21)+natureSun.rgb*vec3(.10,.115,.045)*(.35+1.9*natG);
+  float natF=(1.-exp(-.0135*max(min(natD,75.)-5.,0.)))*natW;
+  natC=mix(natC,natA,natF*(1.-.6*natH));
+  natH=max(natH,1.-(1.-natH)*(1.-natF));
+ }
+#endif
 #if !defined(IMAGEPROCESSINGPOSTPROCESS) && !defined(SS_SCATTERING)
  natC=applyImageProcessing(vec4(natC,1.)).rgb;
 #endif

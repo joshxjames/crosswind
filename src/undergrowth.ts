@@ -11,6 +11,7 @@ import {
 } from "./nature";
 import { lattice } from "./lattice";
 import { rockTop } from "./rocks";
+import { shaderNoise } from "./wind";
 import { random, type TreeGeo } from "./treeModels";
 
 // What grows and lies on the floor of a wood: ferns, a low cover of ivy and
@@ -103,8 +104,8 @@ function frond(c: Canvas, seed: number) {
             py,
             px + Math.sin(b) * tooth,
             py + Math.cos(b) * tooth,
-            1.7 * (1 - s * 0.4),
-            0.5,
+            2.3 * (1 - s * 0.35),
+            0.8,
             times(tone, 0.84 + 0.12 * up + next() * 0.14),
           );
         }
@@ -115,12 +116,12 @@ function frond(c: Canvas, seed: number) {
   c.line(mid, 1, mid, h * 0.97, 1.9, 0.6, [0.33, 0.34, 0.14]);
 }
 const fallen: Rgb[] = [
-  [0.52, 0.34, 0.15],
-  [0.43, 0.26, 0.12],
-  [0.6, 0.44, 0.2],
-  [0.36, 0.24, 0.14],
-  [0.64, 0.5, 0.2],
-  [0.47, 0.22, 0.1],
+  [0.46, 0.33, 0.19],
+  [0.38, 0.265, 0.16],
+  [0.52, 0.4, 0.23],
+  [0.32, 0.235, 0.155],
+  [0.57, 0.46, 0.25],
+  [0.42, 0.25, 0.14],
 ];
 // Leaves lying anyhow, thinner towards the edges.
 function drift(c: Canvas, seed: number) {
@@ -227,9 +228,9 @@ export function fern(fronds: number, parts: number, seed: number): TreeGeo {
     for (let k = 0; k <= parts; k++) {
       const t = k / parts,
         // Up, over, and hanging at the tip.
-        angle = rise * (1 - t) - 0.55 * t,
+        angle = rise * (1 - t) - 0.65 * t,
         out = long * (Math.sin(t * 1.5) * 0.72 + 0.05 * t),
-        y = long * (rise * 0.62 * t - 0.6 * t * t * (1.05 - 0.2 * rise)) + 0.03,
+        y = long * (rise * 1.12 * t - 0.92 * t * t) + 0.03,
         row = g.p.length / 3;
       for (const x of columns) {
         const w = x * wide * 0.5,
@@ -373,7 +374,7 @@ export type Plant = {
 };
 // How thick ferns grow at a place, 0..1. They come in beds.
 export const fernBed = (x: number, z: number) =>
-  smooth(0.4, 0.62, noise(x / 15, z / 15, 611));
+  smooth(0.4, 0.62, shaderNoise(x / 15 + 5, z / 15 + 23));
 const seeds: Record<FloorKind, number> = {
   fern: 620,
   creeper: 640,

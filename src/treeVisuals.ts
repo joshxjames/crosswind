@@ -21,6 +21,7 @@ import {
 } from "./natureVisuals";
 import type { Quality } from "./quality";
 import { scatter } from "./scatter";
+import { logModel, type Log } from "./logs";
 import {
   growTree,
   parkTrunk,
@@ -48,6 +49,8 @@ export type Standing = {
   tall: number;
   turn: number;
   tint: Rgb;
+  // Its length along its own z over its width, for one that lies on its side.
+  long?: number;
 };
 export const standing = (t: Tree): Standing => {
   // Some crowns run yellower or darker; a few turn early.
@@ -62,7 +65,13 @@ export const standing = (t: Tree): Standing => {
     tall: t.scale * stretchOf(t),
     turn: t.turn,
     tint:
-      t.kind !== "pine" && pick > 0.95
+      t.kind === "fir"
+        ? pick > 0.6
+          ? [1.12, 1.06, 0.86]
+          : [1, 1, 1]
+        : t.wood
+          ? autumn(t, pick)
+          : t.kind !== "pine" && pick > 0.95
         ? [1.45, 1.02, 0.5]
         : pick > 0.6
           ? [1.1, 1.06, 0.86]
@@ -71,6 +80,27 @@ export const standing = (t: Tree): Standing => {
             : [1, 1, 1],
   };
 };
+// The year is on the turn: birches go first, then a beech or an oak here and
+// there, and the rest are still green or only yellowing.
+const autumn = (t: Tree, pick: number): Rgb => {
+  const gone = t.kind === "birch" ? 0.42 : t.kind === "hazel" ? 0.2 : 0.13;
+  if (pick < gone * 0.55) return [1.75, 1.18, 0.4];
+  if (pick < gone) return t.kind === "highbeech" ? [1.8, 0.92, 0.42] : [1.45, 1.1, 0.5];
+  return pick > 0.75 ? [1.14, 1.06, 0.8] : pick > 0.6 ? [0.84, 0.92, 0.86] : [1, 1, 1];
+};
+// A log or a stump (src/logs.ts).
+export const lyingOf = (l: Log): Standing => ({
+  kind: l.kind,
+  shape: l.shape,
+  x: l.x,
+  y: l.y,
+  z: l.z,
+  scale: l.r / (l.kind === "stump" ? logModel.stump : logModel.r),
+  tall: l.r / (l.kind === "stump" ? logModel.stump : logModel.r),
+  turn: l.turn,
+  tint: [1, 1, 1],
+  long: l.kind === "log" ? l.half / logModel.half / (l.r / logModel.r) : 1,
+});
 // Out to where trees stand in full, and out to where they are modelled at all.
 export const treeRanges = (q: Quality): [number, number] =>
   q.trees <= 0.35
@@ -80,6 +110,22 @@ export const treeRanges = (q: Quality): [number, number] =>
       : q.trees <= 0.9
         ? [50, 125]
         : [62, 150];
+// The same for a wood, whose trees hide one another and are many: lighter
+// sooner, and pictures sooner.
+export const woodRanges = (q: Quality): [number, number] =>
+  q.trees <= 0.35
+    ? [13, 44]
+    : q.trees <= 0.6
+      ? [21, 74]
+      : q.trees <= 0.9
+        ? [30, 98]
+        : [40, 125];
+// Those of the open country and the towns, and those of a wood, each drawn
+// with their own ranges.
+const groupOf = (kind: string) =>
+  ["highoak", "highbeech", "fir", "birch", "sapling", "hazel", "log", "stump"].includes(kind)
+    ? 1
+    : 0;
 // Metres over which one size gives way to the next.
 const change = 2.5;
 // How far they sway: metres for each unit of the model's bend.
@@ -131,27 +177,55 @@ export function createTrees(
     named = treeKinds.flatMap((kind) =>
       Array.from({ length: shapesOf(kind) }, (_, i) => kind + i),
     );
-  // A shrub is lost to sight before it would need a picture.
-  const pictured = named.filter((n) => !n.startsWith("shrub"));
-  const bands: { near: PlantMode; mid: PlantMode; far: PlantMode } = {
-    near: { wind: treeWind, leaf: true, card: true, haze: true, far: true },
-    mid: { wind: treeWind, leaf: true, card: true, haze: true, far: true },
-    far: { sprite: { rows: pictured.length }, haze: true, far: true },
-  };
-  let ranges: [number, number] = [0, 0],
-    far: Mesh | undefined,
-    ready = false;
+  // A shrub is lost to sight before it would need a picture, and so is what
+  // stands low in a wood. A third shape of a kind passes for the first.
+  const pictured = named.filter(
+      (n) => !/^(shrub|sapling|hazel|log|stump)|^high.*2$/.test(n),
+    ),
+    rowOf = (n: string) =>
+      Math.max(
+        pictured.indexOf(n),
+        /^high.*2$/.test(n) ? pictured.indexOf(n.slice(0, -1) + "0") : -1,
+      );
+  const mode = (): PlantMode => ({
+      wind: treeWind,
+      leaf: true,
+      card: true,
+      haze: true,
+      far: true,
+      shade: true,
+    }),
+    bands = [0, 1].map(() => ({
+      near: mode(),
+      mid: mode(),
+      far: {
+        sprite: { rows: pictured.length },
+        haze: true,
+        far: true,
+        shade: true,
+      } as PlantMode,
+    }));
+  const ranges: [number, number][] = [
+    [0, 0],
+    [0, 0],
+  ];
+  const far: Mesh[] = [];
+  let ready = false;
   function range(q: Quality) {
-    const next = treeRanges(q);
-    if (next[0] === ranges[0] && next[1] === ranges[1]) return false;
-    ranges = next;
-    const [a, b] = next;
-    bands.near.fade = [a - change, a];
-    bands.mid.rise = [a - change, a];
-    bands.mid.fade = [b - change, b];
-    bands.far.rise = [b - change, b];
-    bands.far.fade = [1e5, 1e5 + 1];
-    return true;
+    let changed = false;
+    [treeRanges(q), woodRanges(q)].forEach((next, i) => {
+      if (next[0] === ranges[i][0] && next[1] === ranges[i][1]) return;
+      changed = true;
+      ranges[i] = next;
+      const [a, b] = next,
+        band = bands[i];
+      band.near.fade = [a - change, a];
+      band.mid.rise = [a - change, a];
+      band.mid.fade = [b - change, b];
+      band.far.rise = [b - change, b];
+      band.far.fade = [1e5, 1e5 + 1];
+    });
+    return changed;
   }
   range({ trees: 0.6 } as Quality);
   const add = (m: Mesh, material: PBRMaterial) => {
@@ -189,12 +263,18 @@ export function createTrees(
     picture.hasAlpha = true;
     picture.anisotropicFilteringLevel = 4;
     yield;
-    const near = cutOut("nature.trees", bands.near, picture),
-      mid = cutOut("nature.trees.mid", bands.mid, picture);
-    // Sun through the leaves.
-    scatter(near, "leaf");
-    scatter(mid, "leaf");
+    const dressed = bands.map((band, i) => {
+      const own = i ? "nature.wood" : "nature.trees",
+        near = cutOut(own, band.near, picture),
+        mid = cutOut(own + ".mid", band.mid, picture);
+      // Sun through the leaves.
+      scatter(near, i ? "canopy" : "leaf");
+      scatter(mid, i ? "canopy" : "leaf");
+      return { near, mid };
+    });
     for (const name of named) {
+      const group = groupOf(name.slice(0, -1)),
+        { near, mid } = dressed[group];
       const model = growTree(name.slice(0, -1), Number(name.at(-1)));
       models.set(name, model);
       yield;
@@ -207,10 +287,15 @@ export function createTrees(
       ];
       pair[0].receiveShadows = true;
       options.cast?.(pair[0]);
+      // The ones a little way into a wood shade its floor between them.
+      if (group) {
+        pair[1].receiveShadows = true;
+        options.cast?.(pair[1]);
+      }
       meshes.set(name, pair);
       yield;
     }
-    pictured.forEach((name, i) => rows.set(name, i));
+    for (const name of named) if (rowOf(name) >= 0) rows.set(name, rowOf(name));
     const sheet = yield* paintImpostors(
       pictured.map((n) => models.get(n)!),
       atlas,
@@ -231,19 +316,26 @@ export function createTrees(
     const colour = paint(sheet.colour);
     colour.name = "nature.farTrees";
     colour.hasAlpha = true;
-    bands.far.sprite!.normal = paint(sheet.normal);
+    const facing = paint(sheet.normal);
     yield;
-    const material = cutOut("nature.trees.far", bands.far, colour);
-    scatter(material, "leaf", { from: 2 });
-    // Two triangles, a metre square, standing on the ground.
-    far = new Mesh("nature.farTrees", scene);
-    const vd = new VertexData();
-    vd.positions = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0];
-    vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-    vd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-    vd.indices = [0, 1, 2, 0, 2, 3];
-    vd.applyToMesh(far);
-    add(far, material);
+    bands.forEach((band, i) => {
+      band.far.sprite!.normal = facing;
+      const material = cutOut(
+        i ? "nature.wood.far" : "nature.trees.far",
+        band.far,
+        colour,
+      );
+      scatter(material, "leaf", { from: 2 });
+      // Two triangles, a metre square, standing on the ground.
+      const m = new Mesh(i ? "nature.farWood" : "nature.farTrees", scene),
+        vd = new VertexData();
+      vd.positions = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0];
+      vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+      vd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+      vd.indices = [0, 1, 2, 0, 2, 3];
+      vd.applyToMesh(m);
+      far.push(add(m, material));
+    });
     covered(scene, all);
     ready = true;
     options.grown?.();
@@ -269,6 +361,8 @@ export function createTrees(
     list.forEach((t, i) => {
       const [w, h] = size(t);
       compose(matrices, i, t.x, t.y, t.z, t.scale * w, t.tall * h, t.turn);
+      if (t.long)
+        for (let k = 8; k < 11; k++) matrices[i * 16 + k] *= t.long;
       colours.set([...t.tint, 1], i * 4);
     });
     return { matrices, colours };
@@ -277,6 +371,11 @@ export function createTrees(
   return {
     get ready() {
       return ready;
+    },
+    // How large a kind's model is, for whoever asks what light it stops.
+    sizeOf: (t: Tree) => {
+      const m = models.get(t.kind + shapeOf(t, shapesOf(t.kind)));
+      return m && { tall: m.tall, wide: m.wide };
     },
     // Where a bird can sit in a tree, in the model's own metres.
     perches: (t: Tree) =>
@@ -298,7 +397,7 @@ export function createTrees(
       slack: number,
     ) {
       if (!ready) return;
-      const [a, b] = ranges;
+      const [a, b] = ranges[groupOf(kind)];
       for (let shape = 0; shape < shapesOf(kind); shape++) {
         const name = kind + shape,
           model = models.get(name)!,
@@ -326,10 +425,12 @@ export function createTrees(
       }
     },
     // The far ones of every kind, which are drawn all together.
-    plantFar() {
-      if (!far) return;
+    plantFar(group: number) {
+      if (!far[group]) return;
       const list = [...sorted].flatMap(([name, l]) =>
-          l.map((t) => ({ name, t })),
+          groupOf(name.slice(0, -1)) === group
+            ? l.map((t) => ({ name, t }))
+            : [],
         ),
         size = new Map([...models].map(([n, m]) => [n, frame(m)] as const));
       const set = copies(
@@ -341,8 +442,8 @@ export function createTrees(
       );
       // Which row of the pictures it has goes with its colour.
       list.forEach((o, i) => (set.colours[i * 4 + 3] = rows.get(o.name)!));
-      forest.set(far, set.matrices, set.colours, 1, 0.5, [
-        ranges[1] - change,
+      forest.set(far[group], set.matrices, set.colours, 1, 0.5, [
+        ranges[group][1] - change,
         Infinity,
       ]);
     },

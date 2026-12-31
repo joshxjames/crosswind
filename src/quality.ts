@@ -28,6 +28,10 @@ export type Quality = {
   birds: number;
   // Density of the trees on the hills beyond the walls.
   trees: number;
+  // How far out ferns stand on the floor of a wood, in metres
+  // (src/undergrowthVisuals.ts); the light and the leaves that come down
+  // through its crowns are more or fewer with it (src/woodland.ts).
+  woodland: number;
   // Anti-aliasing, bloom, sharpening and vignette.
   post: boolean;
   // Multisample count for the post-processing pipeline.
@@ -90,6 +94,7 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     meadow: 0,
     birds: 0.4,
     trees: 0.35,
+    woodland: 18,
     post: false,
     samples: 1,
     tone: true,
@@ -120,6 +125,7 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     meadow: 46,
     birds: 0.75,
     trees: 0.6,
+    woodland: 32,
     post: false,
     samples: 1,
     tone: true,
@@ -153,6 +159,7 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     meadow: 62,
     birds: 1,
     trees: 0.85,
+    woodland: 44,
     post: true,
     samples: 1,
     tone: true,
@@ -183,6 +190,7 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     meadow: 80,
     birds: 1.25,
     trees: 1.1,
+    woodland: 56,
     post: true,
     samples: 4,
     tone: true,
@@ -216,6 +224,7 @@ export const tierQuality: Record<Tier, Quality> = {
     foliage: 0,
     birds: 0.25,
     trees: 0.15,
+    woodland: 9,
     weathering: 0,
     scale: 1.5,
   },
@@ -227,6 +236,7 @@ export const tierQuality: Record<Tier, Quality> = {
     meadow: 30,
     birds: 0.5,
     trees: 0.35,
+    woodland: 22,
     clouds: 3,
     caustics: false,
     translucency: 0,
@@ -279,6 +289,7 @@ export function resolve(
       meadow: 46,
       birds: 0.75,
       trees: 0.6,
+      woodland: 32,
       post: custom.post,
       samples: 1,
       tone: true,

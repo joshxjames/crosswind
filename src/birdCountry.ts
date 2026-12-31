@@ -1,10 +1,11 @@
 import {
   beyond,
-  cover,
   landAt,
   parkLawns,
   river,
   riverDistance,
+  slight,
+  stands,
   stretchOf,
   treesKnown,
   treesOf,
@@ -73,7 +74,7 @@ export function birdCountry(perches: (t: Tree) => TreePerch[]): Country {
         else {
           const { h, gx, gz } = lattice(cx, cz),
             slope = Math.hypot(gx, gz);
-          y = h + slope * 10 + (landAt(cx, cz, h, slope).forest > 0.1 ? 14 : 4);
+          y = h + slope * 10 + (landAt(cx, cz, h, slope).forest > 0.1 ? 21 : 4);
         }
         clears.set(k, y);
       }
@@ -126,8 +127,8 @@ export function birdCountry(perches: (t: Tree) => TreePerch[]): Country {
           if (!treesKnown(a, b)) continue;
           for (const t of treesOf(a, b))
             if (
-              t.rank < cover.density &&
-              t.kind !== "bush" &&
+              stands(t) &&
+              !slight(t.kind) &&
               inRealm(t.x, t.z, 10) &&
               Math.hypot(t.x - near.x, t.z - near.z) < reach
             )
