@@ -2245,7 +2245,7 @@ async function launch() {
       saddle = combat.horses?.prompt(p, yaw),
       // Somebody who could be talked to is offered beside whatever else.
       word =
-        active && pack.root.hidden && !counter && !busyHands()
+        active && pack.root.hidden && !fixture && !riverLife.boarding
           ? parley.prompt(p, yaw)
           : "";
     const ask = opening
