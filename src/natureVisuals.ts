@@ -188,7 +188,7 @@ const cutOut = `
   float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
   float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
   if(natAlong>0.&&natAlong<.95) natClear*=natIsLeaf?smoothstep(.5,1.05,natOff):smoothstep(.3,.42,natOff);
-  if(!natIsLeaf) natClear*=smoothstep(.74,.88,vNatStem);
+  if(!natIsLeaf) natClear*=smoothstep(.72,.77,vNatStem);
   if(natClear<1.&&(natIsLeaf?natChunk(vAlbedoUV*natTexels/19.):natDots)>=natClear) discard;
  }
 #endif
@@ -691,9 +691,10 @@ ${stoneSkin}
 #endif
 #ifdef NATURE_SHADE
  // Little of the sky gets in under the leaves, and what does is green. The
- // sun is given back what this takes from it (shadeLight).
+ // sun is given back what this takes from it (shadeLight), and less so when
+ // it stands low and comes in between the stems.
  surfaceAlbedo*=mix(vec3(1.),vec3(.43,.48,.38),natShut);
- natSun*=mix(1.,3.1,natShut);
+ natSun*=mix(1.,mix(1.5,3.1,smoothstep(.12,.5,natureSunDir.y)),natShut);
 #endif
 }
 #endif`,
@@ -763,7 +764,7 @@ export function plantMaterial(
   // Leaves, blades and soil shade their own shine: without this a low sun
   // lays a white glare over a wood or a field.
   if (mode.leaf || mode.blade || mode.terrain || mode.sprite || mode.rock)
-    m.metallicF0Factor = mode.shade ? 0.18 : 0.35;
+    m.metallicF0Factor = mode.shade ? 0.07 : 0.35;
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
   return m;
