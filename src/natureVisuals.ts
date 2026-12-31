@@ -398,6 +398,11 @@ ${glslTerrain}
  float natKh=natK*natV.y;
  float natFall=abs(natKh)>.01?(1.-exp(-natKh))/natKh:1.-.5*natKh;
  float natH=(1.-exp(-natDens*natD*max(natFall,0.)))*.95;
+#ifdef NATURE_TOWN
+ // A town fades a little ahead of the hills it stands among, from where its
+ // buildings stop being drawn in full.
+ natH=max(natH,mix(natH,1.,.24*smoothstep(50.,240.,natD)));
+#endif
  vec3 natC=natureHaze.rgb+natureSun.rgb*pow(max(dot(natV/max(natD,1.),natureSunDir.xyz),0.),6.)*.35;
 #if !defined(IMAGEPROCESSINGPOSTPROCESS) && !defined(SS_SCATTERING)
  natC=applyImageProcessing(vec4(natC,1.)).rgb;

@@ -55,14 +55,14 @@ export function blocksOf(
 }
 // The tone the plaster's grain gives it, the rubble storey's own, and twice
 // how high that stands.
-const plaster = [0.74, 0.66, 0.54],
-  stones = [0.17, 0.175, 0.17],
+const plaster = [0.88, 0.8, 0.68],
+  stones = [0.33, 0.335, 0.325],
   rubble = 6.2;
 function block(g: Blocks, b: Box, top: number[], tilted: number[]) {
   const house = !b.angle && b.h >= 5.5 && Math.min(b.w, b.d) >= 3,
     green = /^#(557d64|658f74)$/.test(b.colour),
     keep = finishOf(b) === "keep",
-    plain = linear(b.colour).map((c) => c * (green ? 1 : 0.62)),
+    plain = linear(b.colour).map((c) => c * (green ? 1 : 0.95)),
     // Close by the plaster is stained and shaded by its own grain and the
     // walls stand on a storey of rubble stone: the same on the whole here,
     // so that a street does not change colour as it comes into detail.
