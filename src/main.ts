@@ -1485,7 +1485,23 @@ async function launch() {
         census: () => view.census?.(),
         programs: () => view.programs?.(),
         animals: hunt.show,
-        hunt,
+        // Hurts the nearest animal and lets some seconds go by, and puts
+        // things in the pack, for pictures of a hunt.
+        wound(seconds: number) {
+          const [m] = hunt.wild.list
+            .filter((a) => a.doing !== "gone" && a.doing !== "down")
+            .sort(
+              (a, b) =>
+                Math.hypot(a.pos.x - p.x, a.pos.z - p.z) -
+                Math.hypot(b.pos.x - p.x, b.pos.z - p.z),
+            );
+          if (!m) return;
+          hunt.calm = false;
+          hunt.hit(combat, m, 60, "arrow", "haunch", p);
+          for (let i = 0; i < seconds * 60; i++) hunt.step(p, combat);
+          return { kind: m.kind, doing: m.doing, at: m.pos };
+        },
+        give: (id: number, qty: number) => combat.pack.give(id, qty),
         drawnWith: (program: string) => view.drawnWith?.(program),
         go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
           combat.horses?.release(p);

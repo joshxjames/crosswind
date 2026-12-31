@@ -83,7 +83,7 @@ describe("an arrow at an animal", () => {
     expect(at(-0.75, 0.08)?.zone).toBe("haunch");
   });
   it("shot for real from a full draw, lands where the pin says", () => {
-    for (const off of [20, 30]) {
+    for (const off of [20, 30, 40]) {
       const s = out("deer", off),
         { c, p, h, m } = s;
       h.calm = true;
@@ -93,7 +93,8 @@ describe("an arrow at an animal", () => {
       c.unsheathe();
       c.draw = fullDraw;
       const heart = part(s, "heart").a,
-        eye = { x: p.x, y: p.y + 1.5, z: p.z },
+        // Behind the shoulder and well to one side, as the camera is.
+        eye = { x: p.x + 0.75, y: p.y + 1.9, z: p.z - 2.4 },
         pin = h.pins(fullDraw).find((q) => q.d === off)!,
         level = Math.atan2(eye.y - heart.y, heart.z - eye.z),
         yaw = Math.atan2(heart.x - eye.x, heart.z - eye.z);

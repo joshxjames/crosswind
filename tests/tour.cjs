@@ -137,10 +137,24 @@ async function run() {
                 z: z + Math.cos(face) * a.off - Math.sin(face) * (a.side ?? 0),
               },
               a.doing,
+              a.turned === undefined ? undefined : face + a.turned,
             ),
           [s.animals, s.x, s.z, s.face * deg],
         );
       }
+      // One of them hurt, so many seconds since.
+      if (s.wound !== undefined)
+        console.log(
+          s.name,
+          JSON.stringify(
+            await page.evaluate((n) => window.crosswindBench.wound(n), s.wound),
+          ),
+        );
+      for (const [id, qty] of s.give ?? [])
+        await page.evaluate(
+          ([id, qty]) => window.crosswindBench.give(id, qty),
+          [id, qty],
+        );
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)
@@ -149,6 +163,11 @@ async function run() {
       }, !!s.plain);
       await frames(page, 2);
       for (const k of s.keys ?? []) await page.keyboard.press(k);
+      for (const k of s.hold ?? [])
+        if (k === "aim") {
+          await page.mouse.move(480, 270);
+          await page.mouse.down({ button: "right" });
+        } else await page.keyboard.down(k);
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);
@@ -170,6 +189,9 @@ async function run() {
         type: "jpeg",
         quality: 72,
       });
+      for (const k of s.hold ?? [])
+        if (k === "aim") await page.mouse.up({ button: "right" });
+        else await page.keyboard.up(k);
       // Where the pictures themselves cannot be fetched, the log can be.
       if (process.env.LOG_PICTURES) {
         const text = fs

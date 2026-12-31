@@ -540,6 +540,29 @@ export class Hunt {
     }
     return best;
   }
+  // How far off the animal is that a flight along `d` is held over: a little
+  // way under the middle of the view, as one aims high for the drop. The bow
+  // is to one side of the eye, and the two lines are made to meet there.
+  over(o: Point, d: Point, range: number) {
+    const flat = Math.hypot(d.x, d.z) || 1;
+    let best: number | undefined,
+      least = Infinity;
+    for (const m of this.near(o, d, range)) {
+      const dx = m.pos.x - o.x,
+        dz = m.pos.z - o.z,
+        far = (dx * d.x + dz * d.z) / flat,
+        off = Math.abs(dx * d.z - dz * d.x) / flat,
+        up = m.pos.y + 0.7 * m.size * bulk[m.kind] - o.y;
+      if (far < 3 || far / flat > range || off > 1.4) continue;
+      // Held over it by no more than an arrow would drop, and a bit.
+      const above = (d.y / flat) * far - up;
+      if (above < -0.6 || above > 0.8 + far * far * 0.0045 || off > least)
+        continue;
+      least = off;
+      best = far / flat;
+    }
+    return best;
+  }
   // One is hit: by an arrow or a blade in some place, or a blast.
   hit(
     c: Combat,
@@ -767,13 +790,14 @@ export class Hunt {
     return lines.join("\n");
   }
   // How far under where the bow is pointed an arrow drawn this far will be by
-  // each distance, in radians: the pins on the sight.
+  // each distance, in radians: the pins on the sight. The eye is a little
+  // way behind the bow (src/camera.ts).
   pins(draw: number) {
     const { k, speed } = release(draw);
     if (k < 0.35) return [];
     return [20, 30, 40].map((d) => ({
       d,
-      angle: Math.atan((9.81 * d) / (2 * speed * speed)),
+      angle: Math.atan((9.81 * d * d) / (2 * speed * speed) / (d + 2.45)),
     }));
   }
   // Puts a group by itself at a place, at something, for the picture tour.

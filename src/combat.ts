@@ -1247,13 +1247,14 @@ export class Combat {
     const o = plus(eye, d, skip),
       reach = Math.max(1, range - skip),
       hit = this.cast(o, d, reach),
-      wild = this.hunt?.meets(
-        o,
-        d,
-        Math.hypot(hit.point.x - o.x, hit.point.y - o.y, hit.point.z - o.z),
-      );
-    return wild
-      ? { point: plus(o, d, wild.t), body: undefined, target: undefined }
+      far = Math.hypot(
+        hit.point.x - o.x,
+        hit.point.y - o.y,
+        hit.point.z - o.z,
+      ),
+      wild = this.hunt?.meets(o, d, far)?.t ?? this.hunt?.over(o, d, far);
+    return wild !== undefined
+      ? { point: plus(o, d, wild), body: undefined, target: undefined }
       : hit;
   }
   // The collect key with nothing else to take reaches for the nearest
