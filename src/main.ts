@@ -1467,6 +1467,7 @@ async function launch() {
         census: () => view.census?.(),
         programs: () => view.programs?.(),
         animals: view.animals,
+        treeLife: view.treeLife,
         drawnWith: (program: string) => view.drawnWith?.(program),
         go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
           combat.horses?.release(p);

@@ -448,6 +448,7 @@ export function createCountry(
   return {
     perches: trees.perches,
     sizeOf: trees.sizeOf,
+    boughs: trees.boughs,
     // The shrubs in the towns' squares.
     shrubs(list: Parameters<typeof trees.shrubs>[0]) {
       trees.shrubs(list);

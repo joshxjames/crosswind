@@ -103,6 +103,10 @@ export type View = {
   programs?: () => string[];
   // Puts a group of wild animals at a place, for the picture tour.
   animals?: (tribe: Tribe, at: { x: number; z: number }, doing: Doing) => void;
+  // Squirrels and birds in the trees, and whether they are to mind the player.
+  treeLife?: (
+    calm: boolean,
+  ) => { kind: string; on: string; doing: string; x: number; y: number; z: number }[];
   drawnWith?: (program: string) => string[];
   // What the scene holds and drew, for the benchmark (src/census.ts).
   census?: () => import("./census").Tally[];

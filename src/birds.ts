@@ -13,7 +13,11 @@ import { hash } from "./nature";
 // (Ballerini and others, 2008), with a limit on how hard it can turn, and
 // leaning into the turn by as much as the turn needs.
 
-export type BirdKind = "rook" | "starling" | "pigeon";
+export type FlockKind = "rook" | "starling" | "pigeon";
+// Those of the woods, which keep to the trees by ones and twos
+// (src/woodBirds.ts).
+export type WoodKind = "tit" | "robin" | "jay" | "woodpecker" | "owl";
+export type BirdKind = FlockKind | WoodKind;
 export type Species = {
   // Beak to tail in metres.
   length: number;
@@ -77,6 +81,77 @@ export const species: Record<BirdKind, Species> = {
     step: 0.1,
     bob: 1,
     flock: [6, 11],
+    shy: 7,
+  },
+  tit: {
+    length: 0.16,
+    cruise: 7,
+    agility: 20,
+    beat: 15,
+    glide: 0.4,
+    apart: 0.5,
+    room: 0.3,
+    walk: 0.3,
+    step: 0.05,
+    bob: 0,
+    flock: [4, 6],
+    shy: 4.5,
+  },
+  robin: {
+    length: 0.17,
+    cruise: 7,
+    agility: 20,
+    beat: 14,
+    glide: 0.25,
+    apart: 0.5,
+    room: 0.4,
+    walk: 0.4,
+    step: 0.06,
+    bob: 0,
+    flock: [1, 1],
+    // The tamest of them.
+    shy: 3.2,
+  },
+  jay: {
+    length: 0.36,
+    cruise: 9,
+    agility: 11,
+    beat: 5.5,
+    glide: 0.15,
+    apart: 1.5,
+    room: 0.9,
+    walk: 0.4,
+    step: 0.1,
+    bob: 0,
+    flock: [1, 2],
+    shy: 13,
+  },
+  woodpecker: {
+    length: 0.26,
+    cruise: 9,
+    agility: 11,
+    beat: 9,
+    glide: 0.45,
+    apart: 1,
+    room: 0.8,
+    walk: 0.3,
+    step: 0.08,
+    bob: 0,
+    flock: [1, 1],
+    shy: 8,
+  },
+  owl: {
+    length: 0.42,
+    cruise: 7,
+    agility: 8,
+    beat: 3.2,
+    glide: 0.5,
+    apart: 2,
+    room: 1,
+    walk: 0.3,
+    step: 0.1,
+    bob: 0,
+    flock: [1, 1],
     shy: 7,
   },
 };
@@ -147,7 +222,7 @@ export type Bird = {
   seed: number;
 };
 export type Flock = {
-  kind: BirdKind;
+  kind: FlockKind;
   birds: Bird[];
   // Whether it is settled at its site or on its way there.
   settled: boolean;
@@ -190,7 +265,7 @@ export class Birds {
   populate(share: number, eye: Point) {
     this.eye = { ...eye };
     const want = share <= 0 ? 0 : Math.max(1, Math.round(5 * share)),
-      kinds: BirdKind[] = ["starling", "rook", "pigeon", "rook", "starling"];
+      kinds: FlockKind[] = ["starling", "rook", "pigeon", "rook", "starling"];
     this.flocks.length = Math.min(this.flocks.length, want);
     for (let tries = 0; this.flocks.length < want && tries < want * 4; tries++) {
       const f = this.found(kinds[this.flocks.length % kinds.length], eye, share);
@@ -198,7 +273,7 @@ export class Birds {
     }
   }
   // A new flock settled somewhere about the eye.
-  private found(kind: BirdKind, eye: Point, share = 1): Flock | undefined {
+  private found(kind: FlockKind, eye: Point, share = 1): Flock | undefined {
     const s = species[kind],
       site = this.pick(kind, eye, 105);
     if (!site) return;
@@ -243,7 +318,7 @@ export class Birds {
     return f.birds.length ? f : undefined;
   }
   // After dark they roost; by day they are mostly on the ground.
-  private pick(kind: BirdKind, near: { x: number; z: number }, reach: number) {
+  private pick(kind: FlockKind, near: { x: number; z: number }, reach: number) {
     const roost = this.night > 0.6 ? 1 : kind === "starling" ? 0.25 : 0.35,
       first = this.rand() < roost ? "tree" : "ground";
     return (
@@ -351,7 +426,7 @@ export class Birds {
     }
   }
   // Birds coming in over the fields from out of sight, for ones left behind.
-  private arrive(kind: BirdKind, eye: Point) {
+  private arrive(kind: FlockKind, eye: Point) {
     const f = this.found(kind, eye);
     if (!f) return;
     const a = this.rand() * Math.PI * 2,

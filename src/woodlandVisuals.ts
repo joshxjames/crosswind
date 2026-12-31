@@ -9,6 +9,7 @@ import {
   VertexData,
   type Scene,
 } from "@babylonjs/core";
+import { chores } from "./chores";
 import { copied } from "./inView";
 import { plantMaterial, shared } from "./natureVisuals";
 import type { Quality } from "./quality";
@@ -189,6 +190,8 @@ export function createWoodland(
       leaves.push({ mesh, matrices, colours, n: 0 });
     }
   }
+  // Ready with the rest, so that no shader is met for the first time in play.
+  chores.add("wood leaves", dress);
   function drawLeaves() {
     for (const l of leaves) l.n = 0;
     for (const l of fall.list) {

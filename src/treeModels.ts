@@ -372,7 +372,11 @@ function card(
     );
 }
 export type Perch = { x: number; y: number; z: number; bend: number };
+// The wood something small can run on: the stem from the ground up, then each
+// bough thick enough, out from the stem; x, y, z and the radius there.
+export type Bough = [number, number, number, number][];
 export type Tree = {
+  boughs: Bough[];
   // Close by, and further off: the same tree with fewer, larger sprays.
   near: TreeGeo;
   mid: TreeGeo;
@@ -507,7 +511,38 @@ function assemble(
     if (perches.some((o) => Math.hypot(o.x - at[0], o.z - at[2]) < 0.6)) continue;
     perches.push({ x: at[0], y: at[1], z: at[2], bend: bend(s.at) });
   }
-  return { near, mid, tall, wide, perches };
+  return { near, mid, tall, wide, perches, boughs: boughsOf(joints) };
+}
+function boughsOf(joints: Joint[]): Bough[] {
+  const kids: number[][] = joints.map(() => []);
+  joints.forEach((j, i) => j.from >= 0 && kids[j.from].push(i));
+  // Along the thickest wood until it is too thin to run on.
+  const follow = (from: number[], first: number, least: number) => {
+    const line = [...from, first];
+    for (let at = first; ; ) {
+      const on = kids[at].reduce(
+        (a, b) => (a < 0 || joints[b].r > joints[a].r ? b : a),
+        -1,
+      );
+      if (on < 0 || joints[on].r < least) return line;
+      line.push((at = on));
+    }
+  };
+  const first = joints.findIndex((j) => j.from < 0);
+  if (first < 0) return [];
+  const stem = follow([], first, 0.055),
+    rank = new Set(stem),
+    point = (i: number): Bough[number] => [...joints[i].at, joints[i].r],
+    out = [stem.map(point)];
+  for (const s of stem)
+    for (const k of kids[s]) {
+      if (rank.has(k) || joints[k].r < 0.02 || joints[k].at[1] < 1.6) continue;
+      const line = follow([s], k, 0.012);
+      const a = joints[s].at,
+        b = joints[line[line.length - 1]].at;
+      if (Math.hypot(a[0] - b[0], a[2] - b[2]) > 1.1) out.push(line.map(point));
+    }
+  return out;
 }
 function broadleaf(h: Habit): Tree {
   const joints = grow(h),
@@ -712,7 +747,7 @@ function lying(seed: number, bark: Bark): Tree {
     end(g, joints[0].at, [0, 0, -1], r * 1.0, 10, 0.03);
     end(g, joints[parts].at, [0, 0, 1], r * 0.3, 8, 0.14);
   }
-  return { near, mid, tall: 0.8, wide: 6.5, perches: [] };
+  return { near, mid, tall: 0.8, wide: 6.5, perches: [], boughs: [] };
 }
 // The end of a stem: pale wood in rings, dished or drawn out to a splinter.
 function end(g: TreeGeo, at: Vec, way: Vec, r: number, sides: number, out: number) {
@@ -757,7 +792,7 @@ function stump(seed: number): Tree {
       end(g, [0.02, logModel.tall, 0], [0, 1, 0], 0.335, sides, 0.02 + seed * 0);
       return g;
     };
-  return { near: build(14), mid: build(7), tall: 0.9, wide: 0.9, perches: [] };
+  return { near: build(14), mid: build(7), tall: 0.9, wide: 0.9, perches: [], boughs: [] };
 }
 
 // The trees there are of each kind: a few of each, so that no two beside each

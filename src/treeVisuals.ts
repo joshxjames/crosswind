@@ -377,6 +377,9 @@ export function createTrees(
       const m = models.get(t.kind + shapeOf(t, shapesOf(t.kind)));
       return m && { tall: m.tall, wide: m.wide };
     },
+    // The wood in it that a squirrel can run on (src/squirrels.ts).
+    boughs: (t: Tree) =>
+      models.get(t.kind + shapeOf(t, shapesOf(t.kind)))?.boughs,
     // Where a bird can sit in a tree, in the model's own metres.
     perches: (t: Tree) =>
       models

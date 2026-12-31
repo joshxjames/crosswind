@@ -141,6 +141,26 @@ async function run() {
           [s.animals, s.x, s.z, s.face * deg],
         );
       }
+      // Before something that lives in the trees, `off` metres from it.
+      if (s.life) {
+        await frames(page, 4);
+        const found = await page.evaluate((l) => {
+          const all = window.crosswindBench.treeLife(true),
+            f =
+              all.find((q) => q.kind === l.kind && (!l.on || q.on === l.on)) ??
+              all.find((q) => q.kind === l.kind);
+          if (!f) return all;
+          const at = window.crosswindBench.at(),
+            a = l.face ?? Math.atan2(f.x - at.x, f.z - at.z),
+            x = f.x - Math.sin(a) * l.off - Math.cos(a) * 1,
+            z = f.z - Math.cos(a) * l.off + Math.sin(a) * 1;
+          window.crosswindBench.go(x, z, a, 0);
+          const up = f.y - window.crosswindBench.at().y - 1.6;
+          window.crosswindBench.go(x, z, a, -Math.atan2(up, l.off + 4));
+          return f;
+        }, s.life);
+        console.log(s.name, JSON.stringify(found));
+      }
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)

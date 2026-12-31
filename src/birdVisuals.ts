@@ -128,6 +128,143 @@ const looks: Record<BirdKind, Look> = {
     legs: [0.62, 0.3, 0.3],
     stand: 0.16,
   },
+  // Yellow below with a dark stripe down it, green above, a black cap and
+  // white cheeks.
+  tit: {
+    span: 0.78,
+    beak: [0.06, 0.016],
+    head: 0.098,
+    tail: 0.3,
+    chord: 0.3,
+    fingers: 0,
+    body: (z, up, r) =>
+      up < -0.85
+        ? [0.16, 0.16, 0.16]
+        : up < 0.15
+          ? [0.84, 0.74 + 0.04 * r, 0.26]
+          : z > 0.2
+            ? [0.62, 0.66, 0.5]
+            : [0.42, 0.48 + 0.03 * r, 0.3],
+    crown: (up) =>
+      up > 0.4 || up < -0.7 ? [0.09, 0.1, 0.14] : [0.93, 0.93, 0.9],
+    wing: (_s, c, r) =>
+      c > 0.25 && c < 0.45
+        ? [0.86, 0.88, 0.88]
+        : [0.33 + 0.04 * r, 0.42 + 0.03 * r, 0.5],
+    tailColour: () => [0.32, 0.39, 0.47],
+    bill: [0.1, 0.1, 0.1],
+    legs: [0.3, 0.33, 0.38],
+    stand: 0.4,
+  },
+  // Brown, with a face and breast of orange, grey at the edges.
+  robin: {
+    span: 0.74,
+    beak: [0.07, 0.012],
+    head: 0.098,
+    tail: 0.28,
+    chord: 0.29,
+    fingers: 0,
+    body: (z, up, r) =>
+      up < 0.2
+        ? z > 0
+          ? [0.83, 0.4 + 0.03 * r, 0.16]
+          : [0.86, 0.84, 0.8]
+        : [0.44, 0.37 + 0.02 * r, 0.28],
+    crown: (up) => (up > 0.45 ? [0.44, 0.38, 0.29] : [0.83, 0.41, 0.16]),
+    wing: (_s, _c, r) => [0.42 + 0.04 * r, 0.35 + 0.03 * r, 0.26],
+    tailColour: () => [0.4, 0.32, 0.23],
+    bill: [0.14, 0.12, 0.1],
+    legs: [0.4, 0.28, 0.2],
+    stand: 0.5,
+  },
+  // Pinkish brown with a blue patch at the wrist, white rump, black tail.
+  jay: {
+    span: 0.8,
+    beak: [0.085, 0.022],
+    head: 0.082,
+    tail: 0.36,
+    chord: 0.31,
+    fingers: 1,
+    body: (z, up, r) =>
+      z < -0.2 ? [0.93, 0.93, 0.92] : [0.68 + 0.03 * r, 0.52, 0.47 - 0.03 * up],
+    crown: (up, r) =>
+      up > 0.6 && r > 0.5
+        ? [0.85, 0.82, 0.78]
+        : up < -0.2
+          ? [0.12, 0.11, 0.11]
+          : [0.68, 0.53, 0.47],
+    wing: (s, c, r) =>
+      s > 0.3 && s < 0.6 && c < 0.35
+        ? [0.3, 0.56 + 0.1 * r, 0.86]
+        : s > 0.5
+          ? [0.12, 0.12, 0.13]
+          : c > 0.6
+            ? [0.9, 0.9, 0.9]
+            : [0.55, 0.43, 0.39],
+    tailColour: () => [0.09, 0.09, 0.1],
+    bill: [0.14, 0.13, 0.13],
+    legs: [0.55, 0.42, 0.36],
+    stand: 0.4,
+  },
+  // Pied black and white, scarlet under the tail and on the nape.
+  woodpecker: {
+    span: 0.82,
+    beak: [0.12, 0.02],
+    head: 0.082,
+    tail: 0.27,
+    chord: 0.31,
+    fingers: 0,
+    body: (z, up, r) =>
+      up < 0.1
+        ? z < -0.12
+          ? [0.8, 0.13, 0.1]
+          : [0.88, 0.85, 0.78 + 0.03 * r]
+        : [0.09, 0.09, 0.1],
+    crown: (up, r) =>
+      up > 0.75
+        ? r > 0.3
+          ? [0.74, 0.12, 0.1]
+          : [0.09, 0.09, 0.1]
+        : up > 0.3
+          ? [0.09, 0.09, 0.1]
+          : [0.9, 0.88, 0.84],
+    wing: (s, c, r) =>
+      s < 0.28 && c > 0.15 && c < 0.7
+        ? [0.93, 0.93, 0.92]
+        : r > 0.72
+          ? [0.88, 0.88, 0.88]
+          : [0.09, 0.09, 0.1],
+    tailColour: () => [0.09, 0.09, 0.09],
+    bill: [0.2, 0.2, 0.22],
+    legs: [0.3, 0.3, 0.3],
+    stand: 0.3,
+  },
+  // Mottled brown, great round head, broad wings.
+  owl: {
+    span: 1.04,
+    beak: [0.02, 0.018],
+    head: 0.145,
+    tail: 0.2,
+    chord: 0.4,
+    fingers: 1,
+    body: (_z, up, r) =>
+      up < 0
+        ? r > 0.6
+          ? [0.44, 0.32, 0.21]
+          : [0.76, 0.66, 0.52]
+        : [0.44 + 0.14 * r, 0.33 + 0.1 * r, 0.22 + 0.07 * r],
+    crown: (up, r) =>
+      up > 0.5 ? [0.36 + 0.1 * r, 0.27 + 0.08 * r, 0.18] : [0.7, 0.6, 0.48],
+    wing: (s, c, r) =>
+      Math.sin(s * 22) * Math.sin(c * 9) > 0.35
+        ? [0.68, 0.58, 0.44]
+        : [0.42 + 0.08 * r, 0.31 + 0.06 * r, 0.2],
+    tailColour: (k) =>
+      Math.sin(k * 16) > 0 ? [0.42, 0.31, 0.2] : [0.6, 0.5, 0.37],
+    bill: [0.75, 0.68, 0.45],
+    legs: [0.7, 0.62, 0.5],
+    stand: 0.95,
+  },
 };
 type Model = {
   p: number[];
@@ -411,7 +548,13 @@ export function birdPose(kind: BirdKind, b: Bird) {
       b.pitch + b.fold * (l.stand * (1 - Math.max(0, b.neck)) - Math.max(0, b.neck) * 0.62),
     brake = b.doing === "land" ? 1 : b.doing === "rise" ? 0.5 : 0.15;
   return {
-    a: [arm, fold, b.neck, b.step] as const,
+    // Upright ones, and one that clings to a stem, keep their heads level.
+    a: [
+      arm,
+      fold,
+      b.neck + b.fold * (0.9 * Math.max(0, l.stand - 0.36) + 0.75 * Math.max(0, b.pitch)),
+      b.step,
+    ] as const,
     b: [pitch, sway, 1 + tuck * brake * 1.7, tuck] as const,
     // The hand trails the arm by about a seventh of a beat.
     hand: 0.06 + Math.sin(turn - 0.9) * 1.08 * Math.min(1.1, b.effort),
@@ -504,7 +647,12 @@ void birdTurn(inout vec3 p,inout vec3 n,float y,float z,float a){
 }
 
 const most = 48;
-export function createBirds(scene: Scene, country: () => Country | undefined) {
+// `wood` has those of the trees (src/woodBirds.ts), drawn along with the rest.
+export function createBirds(
+  scene: Scene,
+  country: () => Country | undefined,
+  wood?: { list: { kind: BirdKind; bird: Bird }[] },
+) {
   let birds: Birds | undefined,
     share = 0,
     planned = -1;
@@ -514,7 +662,7 @@ export function createBirds(scene: Scene, country: () => Country | undefined) {
       mesh = new Mesh("bird." + kind, scene),
       data = new VertexData(),
       mat = new PBRMaterial("bird." + kind, scene),
-      total = most * 3;
+      total = species[kind].flock[1] > 7 ? most * 3 : 12;
     data.positions = model.p;
     data.normals = model.n;
     data.colors = model.c;
@@ -525,7 +673,7 @@ export function createBirds(scene: Scene, country: () => Country | undefined) {
     mat.albedoColor = Color3.White();
     mat.metallic = 0;
     // Plumage has a gloss, black plumage most of all.
-    mat.roughness = kind === "pigeon" ? 0.7 : 0.46;
+    mat.roughness = kind === "rook" || kind === "starling" ? 0.46 : 0.75;
     mat.environmentIntensity = 0.7;
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
@@ -558,22 +706,21 @@ export function createBirds(scene: Scene, country: () => Country | undefined) {
   function draw() {
     for (const w of views) {
       let n = 0;
-      for (const flock of birds?.flocks ?? []) {
-        if (flock.kind !== w.kind) continue;
-        for (const bird of flock.birds) {
-          if (n >= w.total) break;
-          if (!inView(bird.pos)) continue;
-          const pose = birdPose(w.kind, bird),
-            s = species[w.kind].length * bird.size;
-          setMatrix(w.matrices, n * 16, bird, s);
-          w.a.set(pose.a, n * 4);
-          // Two numbers in one, to spare the shader an attribute.
-          w.a[n * 4 + 3] =
-            Math.round((pose.hand + 4) * 100) + Math.min(0.998, bird.step);
-          w.b.set(pose.b, n * 4);
-          n++;
-        }
-      }
+      const put = (bird: Bird) => {
+        if (n >= w.total || !inView(bird.pos)) return;
+        const pose = birdPose(w.kind, bird),
+          s = species[w.kind].length * bird.size;
+        setMatrix(w.matrices, n * 16, bird, s);
+        w.a.set(pose.a, n * 4);
+        // Two numbers in one, to spare the shader an attribute.
+        w.a[n * 4 + 3] =
+          Math.round((pose.hand + 4) * 100) + Math.min(0.998, bird.step);
+        w.b.set(pose.b, n * 4);
+        n++;
+      };
+      for (const flock of birds?.flocks ?? [])
+        if (flock.kind === w.kind) flock.birds.forEach(put);
+      for (const l of wood?.list ?? []) if (l.kind === w.kind) put(l.bird);
       w.mesh.thinInstanceCount = n;
       w.mesh.setEnabled(n > 0);
       if (!n) continue;

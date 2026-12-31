@@ -171,6 +171,8 @@ import { createUndergrowth } from "./undergrowthVisuals";
 import { createWoodland } from "./woodlandVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
+import { createSquirrels } from "./squirrelVisuals";
+import { WoodBirds } from "./woodBirds";
 import { createFarTowns } from "./farTowns";
 import { laps, step as mark } from "./ledger";
 import { census } from "./census";
@@ -178,6 +180,7 @@ import { boxBatches } from "./boxBatch";
 import { chores, finish } from "./chores";
 import { Foresight } from "./foresight";
 import { sight } from "./sight";
+import { treeSway } from "./wind";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
 import { dressingFor } from "./dressing";
@@ -757,7 +760,25 @@ export async function create(
   const woodland = createWoodland(scene, country.sizeOf, undergrowth);
   // Rooks, starlings and pigeons about the fields, the parks and the trees
   // (src/birds.ts).
-  const birds = createBirds(scene, () => birdCountry(country.perches));
+  // Squirrels, and the birds that keep to the woods (src/squirrels.ts,
+  // src/woodBirds.ts).
+  const squirrels = createSquirrels(scene, country.boughs, (m) =>
+      atmosphere.cast(m),
+    ),
+    woodBirds = new WoodBirds({
+      perches: country.perches,
+      stem: (t) => squirrels.woods.stem(t),
+      lean: treeSway,
+      sees: (x, y, z) => sight.sees(x, y, z, 0.6),
+    });
+  let treeLife = 1,
+    // Nothing in the trees minds the player, for the picture tour.
+    tame = false;
+  const birds = createBirds(
+    scene,
+    () => birdCountry(country.perches),
+    woodBirds,
+  );
   // Deer, boar, foxes and rabbits (src/animals.ts).
   const animals = createAnimals(scene, wildLand, (m) => atmosphere.cast(m));
   chores.add("animals", animals.begin());
@@ -877,6 +898,8 @@ export async function create(
     undergrowth.quality(q);
     woodland.quality(q);
     birds.quality(q);
+    squirrels.quality(q);
+    treeLife = q.birds > 0 ? Math.min(1.2, q.woodland / 32 + 0.1) : 0;
     animals.quality(q);
     riverView.quality(q);
     anglerView.quality(q);
@@ -1151,6 +1174,25 @@ export async function create(
     },
     software,
     animals: animals.show,
+    treeLife(calm) {
+      tame = calm;
+      return [
+        ...squirrels.list.map((q) => ({
+          kind: "squirrel",
+          on: q.place.on as string,
+          doing: q.doing as string,
+          x: q.pose.at[0],
+          y: q.pose.at[1],
+          z: q.pose.at[2],
+        })),
+        ...woodBirds.list.map((l) => ({
+          kind: l.kind as string,
+          on: l.from ? "air" : l.seat.on,
+          doing: l.bird.doing as string,
+          ...l.bird.pos,
+        })),
+      ];
+    },
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
       // Only while someone measures: the timers cost a little themselves.
@@ -1256,6 +1298,15 @@ export async function create(
       scatterConditions(now, wet, p);
       const about = startles(p, combat),
         dusk = (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
+      const wary = tame ? [] : about;
+      squirrels.update(seconds, p, wary, { night: now.night, rain: wet });
+      woodBirds.step(
+        seconds,
+        p,
+        wary,
+        { night: now.night, rain: wet },
+        treeLife,
+      );
       birds.update(seconds, p, about, { night: now.night, rain: wet, dusk });
       animals.update(seconds, p, about, { night: now.night, dusk });
       woodland.update(

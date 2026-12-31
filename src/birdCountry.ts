@@ -24,6 +24,18 @@ import type { Country, Perch, Threat } from "./birds";
 // Longer grass than this hides a bird.
 const short = 0.3;
 export type TreePerch = { x: number; y: number; z: number; sway: number };
+// Where a tree's perches are in the world.
+export function seatsIn(t: Tree, perches: TreePerch[]): Perch[] {
+  const c = Math.cos(t.turn) * t.scale,
+    s = Math.sin(t.turn) * t.scale,
+    tall = t.scale * stretchOf(t);
+  return perches.map((p) => ({
+    x: t.x + p.x * c + p.z * s,
+    y: t.y - 0.1 + p.y * tall,
+    z: t.z - p.x * s + p.z * c,
+    sway: p.sway,
+  }));
+}
 // `perches` tells where a bird can sit in a tree, in its model's own metres.
 export function birdCountry(perches: (t: Tree) => TreePerch[]): Country {
   const clears = new Map<number, number>();
@@ -48,18 +60,7 @@ export function birdCountry(perches: (t: Tree) => TreePerch[]): Country {
     const g = growthAt(x, z);
     return !g || g.tall < short;
   };
-  // Where a tree's perches are in the world.
-  const seats = (t: Tree): Perch[] => {
-    const c = Math.cos(t.turn) * t.scale,
-      s = Math.sin(t.turn) * t.scale,
-      tall = t.scale * stretchOf(t);
-    return perches(t).map((p) => ({
-      x: t.x + p.x * c + p.z * s,
-      y: t.y - 0.1 + p.y * tall,
-      z: t.z - p.x * s + p.z * c,
-      sway: p.sway,
-    }));
-  };
+  const seats = (t: Tree) => seatsIn(t, perches(t));
   return {
     ground,
     clear(x, z) {

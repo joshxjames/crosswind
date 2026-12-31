@@ -55,5 +55,8 @@
   { "name": "56-wood-dusk", "x": -65, "z": 285, "face": 270, "tilt": 0.0, "hour": 17.2, "plain": true, "frames": 16 },
   { "name": "57-wood-night", "x": -205, "z": 180, "face": 20, "tilt": 0.03, "hour": 22.5, "plain": true, "frames": 16 },
   { "name": "58-fallen-tree", "x": 313, "z": 852, "face": 0, "tilt": 0.12, "plain": true, "frames": 16 },
-  { "name": "59-wood-morning", "x": -205, "z": 180, "face": 95, "tilt": 0.0, "hour": 7.6, "plain": true, "frames": 16 }
+  { "name": "59-wood-morning", "x": -205, "z": 180, "face": 95, "tilt": 0.0, "hour": 7.6, "plain": true, "frames": 16 },
+  { "name": "60-squirrel", "x": -65, "z": 285, "face": 250, "tilt": 0.0, "life": { "kind": "squirrel", "off": 1.6 }, "plain": true, "frames": 3 },
+  { "name": "61-tits", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "life": { "kind": "tit", "on": "twig", "off": 2 }, "plain": true, "frames": 3 },
+  { "name": "62-owl", "x": -205, "z": 180, "face": 20, "tilt": 0.0, "hour": 21, "life": { "kind": "owl", "off": 2 }, "plain": true, "frames": 3 }
 ]
