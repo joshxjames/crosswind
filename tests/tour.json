@@ -38,6 +38,6 @@
   { "name": "37-deer-running", "x": 60, "z": 334, "face": 20, "tilt": 0.1, "animals": { "tribe": "deer", "doing": "flee", "off": 7, "side": 3 }, "plain": true, "frames": 8 },
   { "name": "38-boar", "x": 112, "z": 362, "face": 40, "tilt": 0.14, "animals": { "tribe": "boar", "doing": "feed", "off": 4.2, "side": 2.6 }, "plain": true, "frames": 9 },
   { "name": "39-fox", "x": 6, "z": 176, "face": 12, "tilt": 0.2, "animals": { "tribe": "fox", "doing": "alert", "off": 2.4, "side": 1.7 }, "plain": true, "frames": 9 },
-  { "name": "40-rabbits", "x": 60, "z": 334, "face": 20, "tilt": 0.25, "animals": { "tribe": "rabbit", "doing": "look", "off": 2.2, "side": 1.9 }, "plain": true, "frames": 9 },
+  { "name": "40-rabbits", "x": 64, "z": 267, "face": 20, "tilt": 0.3, "animals": { "tribe": "rabbit", "doing": "look", "off": 2.2, "side": 1.9 }, "plain": true, "frames": 9 },
   { "name": "41-deer-dusk", "x": 60, "z": 334, "face": 200, "tilt": 0.06, "hour": 17.6, "animals": { "tribe": "deer", "doing": "alert", "off": 7, "side": 4 }, "plain": true, "frames": 9 }
 ]

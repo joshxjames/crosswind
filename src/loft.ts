@@ -187,7 +187,9 @@ export class Build {
     }
     for (let i = 0; i < normals.length; i += 3) {
       const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
-      for (let m = 0; m < 3; m++) normals[i + m] /= l;
+      // Out of the body: the corners run round as the engine likes them,
+      // which is the other way about.
+      for (let m = 0; m < 3; m++) normals[i + m] /= -l;
     }
     return {
       positions: p,

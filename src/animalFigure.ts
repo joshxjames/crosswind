@@ -215,7 +215,7 @@ const deer = (stag: boolean): Plan => {
       muzzle: "#2c211c",
       leg: "#75553c",
       horn: "#1d1816",
-      rump: "#d9c49c",
+      rump: "#c3a878",
       inner: "#cdb79a",
       bone: "#8b7355",
     },
@@ -956,10 +956,7 @@ export function beastGeometry(kind: Beast, detail = 1) {
       nx = dx / rx,
       ny = dy / ry,
       l = Math.hypot(nx, ny) || 1,
-      m = [nx / l, ny / l, slope].map(
-        // Inward, as the loft's own are.
-        (u, k) => n[q + k] * (1 - w) - u * w,
-      ),
+      m = [nx / l, ny / l, slope].map((u, k) => n[q + k] * (1 - w) + u * w),
       r = Math.hypot(m[0], m[1], m[2]) || 1;
     for (let k = 0; k < 3; k++) n[q + k] = m[k] / r;
   }

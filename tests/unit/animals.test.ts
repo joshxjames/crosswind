@@ -83,6 +83,18 @@ describe("the animals' bodies", () => {
           const w = g.weights.slice(i * 4, i * 4 + 4);
           expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
         }
+        // Lit from outside: the back's normals point up, the belly's down.
+        let up = 0,
+          under = 0;
+        for (let i = 0; i < n; i++) {
+          const [x, y, z] = g.positions.slice(i * 3, i * 3 + 3),
+            size = beastRig(kind)[bone("ArmL")].at[1];
+          if (Math.abs(z) > size * 0.3 || Math.abs(x) > size * 0.16) continue;
+          if (y > size) up = Math.max(up, g.normals[i * 3 + 1]);
+          else under = Math.min(under, g.normals[i * 3 + 1]);
+        }
+        expect(up).toBeGreaterThan(0.6);
+        expect(under).toBeLessThan(-0.6);
         // On the ground, not in it.
         let low = Infinity;
         for (let i = 1; i < g.positions.length; i += 3)
