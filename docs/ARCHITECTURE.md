@@ -55,6 +55,8 @@ src/travellers.ts moves the road's people along lines worked out once and tested
 
 Drawing: chunks within 58 m of the player stand in detail, whichever town they are of. Everything else of both towns is src/farTowns.ts: each chunk as plain blocks in one mesh a town, roofed, lit and faded towards the air's colour with distance, its triangles switched off while the chunk stands in detail. The land is tiles about the player with coarser rings to the horizon, and trees come in three tiers of detail.
 
+What is ready and what is moving are two things. The world within reach of the player stands ready whichever way they look, so a turn of the head finds it there; src/sight.ts, asked with the frame's own camera, says what of it can be seen, and only that is posed, set out or drawn. The same answer orders the building: `stream` and the dressing take what is in view first and the rest after it, a few milliseconds a frame, and drop what is well behind. Nothing in the simulation asks it. Work needed before play but not before the menu goes in src/chores.ts, which the menu's frames work through and the loading screen finishes.
+
 ## Stealth
 
 src/stealth.ts uses the same authored shrub footprints for visual cover and visibility checks. Patrol perception combines sight lines, crouch, range, speed, cover and sounds. Distractions use a ray and a brief trace to mark the sound location. Nearby agents investigate through the existing search state machine.
@@ -153,7 +155,7 @@ src/quality.ts is pure. It holds the four presets and resolves the saved graphic
 
 src/fit.ts is pure. Fitter picks Auto's tier from three-second averages of frame time. When work on the main thread fills most of a slow frame, fewer pixels would not help, so it drops a tier at once; otherwise it waits until Governor has nothing more to give. A drop that does not shorten mostly idle frames (a 30 Hz display) is undone. The tier is kept in localStorage under crosswind.fit with the renderer's name, outside the save.
 
-In src/babylon.ts, batch builds the meshes for a list of static boxes, merges those that share a material within one 32 metre cell, freezes their transforms and, when asked, adds every box as a child shape of one static physics body. The yard, the decoration and each city chunk go through it. Moving and breakable boxes keep their own meshes. View.stats reports draw calls, mesh counts, loaded chunks, render scale and GPU time where the browser exposes it.
+In src/babylon.ts, batch has src/boxBatch.ts write a list of static boxes into meshes, one for those that share a material within one 32 metre cell, freezes their transforms and, when asked, adds every box as a child shape of one static physics body. The yard, the decoration and each city chunk go through it. Moving and breakable boxes keep their own meshes. View.stats reports draw calls, mesh counts, loaded chunks, render scale and GPU time where the browser exposes it.
 
 The ?bench address parameter exposes the profiler to tests/bench.cjs. Version 5 of the save format added the Custom graphics options.
 

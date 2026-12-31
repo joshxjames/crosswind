@@ -1,3 +1,15 @@
+# Loading and drawing what can be seen: a shorter wait for the menu, far-off people at a sixth of the detail, nobody moved who is out of view
+
+- What it cost before (tests/compare.cjs, src/ledger.ts and src/census.ts new): of 6.5 million triangles drawn standing in Crosswind's market, 4.6 million were townsfolk 30 to 170 m off, each drawn with as many as one close by, and more than half of them stood behind the camera. Street dressing took 83 MB of 200. Both cities, both maps and every barrel were laid out before the menu showed.
+- Sight (src/sight.ts new; src/patrolVisuals.ts, src/horseVisuals.ts, src/cartVisuals.ts): people, horses and carts out of view are left out of the scene, unless their shadow or their image in water falls in it. They are posed one frame in eight or nine to keep in step, and again in the very frame that they come into view, so turning round shows nobody frozen. Only drawing is left out: guards, chases, missions and travellers go on as they did.
+- People far off (src/simplify.ts new): stand-ins are cut to about 4,000 triangles from 18,500 to 32,800, corners within 6 cm joined, under two pixels where the nearest stand. They are baked while the menu is up.
+- The menu first (src/chores.ts new; src/babylon.ts, src/main.ts, src/cityMap.ts): laying out the streets' dressing, the map's sheets, where people can walk and the stand-ins are done a few milliseconds a frame behind the menu. Whatever is left when play is pressed is finished behind the loading screen.
+- Streets as they are neared (src/dressingVisuals.ts, src/village.ts, src/boxBatch.ts new): dressing is made for each 64 m square from 112 m off and dropped at 150; chunks, squares and house fronts in view come before those that are not; fronts go up a house at a time, where a chunk of them held a frame for 15 ms and up to 155; blocks are written straight into their batch rather than made as meshes and merged, in under half the time.
+- Smaller geometry (src/packed.ts new): normals in bytes and colours in sixteen bits for blocks, fronts and dressing, a third less a corner.
+- Contact shading (src/weathering.ts): the same field, worked out several times faster.
+- New tests: tests/unit/sight, chores, boxBatch, packed, simplify, inView, ledger.
+- Not checked: any of it on a real graphics card or played by a person. The trees and the grass still to come under it (src/inView.ts).
+
 # An open world: the town wall gone, hills to walk, far towns drawn faded, Leeward over the moor with its Wardens and six challenges, travellers on the road, horses and carts by the gates
 
 - The wall (src/nature.ts, src/district.ts, src/controller.ts, src/terrain.ts new): the block wall and its ivy are gone and all four gates stand open. The hills, which were only drawn, are ground: walked, ridden, swum up to, shot into. Crags, trunks and the edge of the world stop the player; there is nowhere to fall off.
