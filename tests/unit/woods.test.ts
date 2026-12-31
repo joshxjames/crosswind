@@ -3,7 +3,7 @@ import { closedAt, sunThrough } from "../../src/canopy";
 import { move, spawn } from "../../src/controller";
 import { installCity } from "../../src/district";
 import { berth, footing } from "../../src/horses";
-import { logsNear } from "../../src/logs";
+import { logsNear, logTop } from "../../src/logs";
 import {
   beyond,
   girthOf,
@@ -16,6 +16,7 @@ import {
   woodAt,
 } from "../../src/nature";
 import { roadDistance } from "../../src/realm";
+import { surfaceUnder } from "../../src/sound";
 import { terrainAt } from "../../src/terrain";
 import { growTree, shading, shapesOf } from "../../src/treeModels";
 import { Beams, Fireflies, LeafFall, shadeOver } from "../../src/woodland";
@@ -65,14 +66,22 @@ describe("a wood", () => {
     expect(mean(outside.map((p) => closedAt(p.x, p.z)))).toBeLessThan(0.15);
   });
   test("keeps its paths clear, and has logs lying in it off them", () => {
-    let logs = 0;
+    let logs = 0,
+      stood = 0;
     for (const { x, z } of places((w) => w > 0.6, 120)) {
       treesAbout(x, z, 12, (t) => {
         if (t.wood && girthOf(t))
           expect(trailDistance(t.x, t.z)).toBeGreaterThan(1.5);
       });
-      logs += [...logsNear(x, z)].length;
+      for (const l of logsNear(x, z)) {
+        logs++;
+        const top = logTop(l.x, l.z);
+        if (top === -Infinity) continue;
+        stood++;
+        expect(surfaceUnder({ x: l.x, y: top, z: l.z })).toBe("wood");
+      }
     }
+    expect(stood).toBeGreaterThan(2);
     expect(logs).toBeGreaterThan(5);
   });
   test("lets some of the sun down, and more of it than its leaves would", () => {
