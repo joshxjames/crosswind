@@ -261,7 +261,7 @@ export function createCountry(
     { terrain: true, haze: true, far: true },
     0.95,
   );
-  land.environmentIntensity = 0.45;
+  land.environmentIntensity = 0.62;
   // The sky's light by the ground's own bumps, not the slope of its corners.
   land.forceIrradianceInFragment = true;
   shared.relief = createRelief(scene);

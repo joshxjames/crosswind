@@ -116,7 +116,7 @@ describe("the wind", () => {
       expect(h).toBeLessThan(1);
     }
     // Both work from the same numbers.
-    expect(landDefinitions).toContain("vec3(.235,.315,.115)");
+    expect(landDefinitions).toContain("vec3(.255,.335,.125)");
     expect(swardAt(0, 0).every((c) => c > 0.1 && c < 0.6)).toBe(true);
     expect(landFragment).toContain("23.)/23.");
   });

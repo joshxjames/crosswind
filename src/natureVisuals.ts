@@ -328,7 +328,9 @@ ${gustGlsl}
 ${landDefinitions}
 #endif
 #endif`,
-      ...landLight,
+      // Only the land's own: another plugin on the same line of the light's
+      // code (src/scatterShading.ts) would have it written out twice.
+      ...(this.mode.terrain ? landLight : {}),
       CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef NATURE
 {

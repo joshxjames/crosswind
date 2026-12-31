@@ -30,7 +30,7 @@ export function swardAt(x: number, z: number): Rgb {
   const a = shaderFbm(x * 0.045, z * 0.045),
     b = shaderNoise(x * 0.006 + 3.1, z * 0.006 + 3.1);
   return blend(
-    blend([0.235, 0.315, 0.115], [0.375, 0.425, 0.175], a),
+    blend([0.255, 0.335, 0.125], [0.405, 0.455, 0.19], a),
     [0.49, 0.455, 0.255],
     smooth(0.5, 0.85, b) * 0.75,
   );

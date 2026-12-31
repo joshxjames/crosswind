@@ -53,7 +53,7 @@ vec4 natDetail3(vec3 p,float dist,float grain){
 // src/meadow.ts, which colours the blades standing on it.
 vec3 natSward(vec2 xz){
  float a=natFbm(xz*.045),b=natNoise(xz*.006+3.1);
- vec3 c=mix(vec3(.235,.315,.115),vec3(.375,.425,.175),a);
+ vec3 c=mix(vec3(.255,.335,.125),vec3(.405,.455,.19),a);
  return mix(c,vec3(.49,.455,.255),smoothstep(.5,.85,b)*.75);
 }
 `;
@@ -104,7 +104,7 @@ export const landFragment = `
   float h=mod(colm*7.+row*13.+colm*row*3.,23.)/23.;
   float along=mod(colm+row,2.)>.5?f.y:f.x;
   // Rows of planting and the furrow between, gone soft before they shimmer.
-  float soft=smoothstep(45.,190.,dist);
+  float soft=smoothstep(22.,120.,dist);
   float lines=mix(.5+.5*sin(along*7.4),.5,soft);
   vec3 crop=col;
   float k=farm*smoothstep(1.2,2.6,side+(n2-.5));
@@ -142,7 +142,7 @@ export const landFragment = `
   vec4 r=natDetail3(P*vec3(1.,2.1,1.),dist,.0075);
   float warp=natNoise(P.xz*.011)*26.+natNoise(P.xz*.05)*5.;
   float bed=natNoise(vec2((P.y+warp)*.085,3.7))*.65+natNoise(vec2((P.y+warp)*.31,9.1))*.35;
-  vec3 stone=mix(vec3(.285,.27,.255),vec3(.525,.495,.45),clamp(bed*.75+r.x*.5-.12,0.,1.));
+  vec3 stone=mix(vec3(.285,.27,.255),vec3(.525,.495,.45),clamp(bed*.6+r.x*.62-.12,0.,1.));
   stone=mix(stone,vec3(.46,.40,.33)*(.7+.6*r.x),smoothstep(.55,.8,natNoise(P.xz*.004+P.y*.003+5.))*.5);
   // Dark where water runs down it, and green where moss can hold.
   stone*=1.-.3*smoothstep(.1,.7,hollow);
@@ -172,10 +172,10 @@ export const landFragment = `
   float w=way+rag*smoothstep(1.2,3.,way);
   float near=1.-smoothstep(9.,30.,dist);
   vec3 peb=natNoised(P.xz*15.),grit=natNoised(P.xz*37.);
-  float stones=smoothstep(.62,.8,peb.x)*near;
+  float stones=smoothstep(.68,.88,peb.x)*near;
   vec3 dirt=mix(vec3(.375,.315,.235),vec3(.505,.44,.345),d.x*.75+n2*.25);
   dirt*=1.+(grit.x-.5)*.3*near;
-  dirt=mix(dirt,vec3(.545,.52,.475)*(.75+.5*grit.x),stones*.75);
+  dirt=mix(dirt,vec3(.485,.45,.395)*(.8+.4*grit.x),stones*.55);
   float rut=(1.-smoothstep(.1,.36,abs(way-.82+(n2-.5)*.25)))*(1.-smoothstep(40.,110.,dist));
   dirt*=1.-.26*rut;
   float on=1.-smoothstep(2.1,2.9,w);
@@ -183,14 +183,14 @@ export const landFragment = `
   float crown=.5*(1.-smoothstep(.12,.5,way))*smoothstep(.35,.7,n2);
   col=mix(col,mix(col,vec3(.40,.365,.255),.5),1.-smoothstep(3.,5.4,w));
   col=mix(col,dirt,on*(1.-crown));
-  bump=mix(bump,vec3(d.y,0.,d.z)*.3+vec3(peb.y,0.,peb.z)*.5*near*smoothstep(.5,.75,peb.x)+vec3(grit.y,0.,grit.z)*.12*near,on);
+  bump=mix(bump,vec3(d.y,0.,d.z)*.3+vec3(peb.y,0.,peb.z)*.32*near*smoothstep(.5,.75,peb.x)+vec3(grit.y,0.,grit.z)*.12*near,on);
   sward*=1.-on;
   bare=max(bare,on);
  }
  // Under standing blades the ground is thatch in their shade; where they
  // stop it takes the colour of their tops.
  float under=sward*(1.-bare)*(1.-smoothstep(natureBlow.z*.45,max(natureBlow.z,.01),dist))*step(.5,natureBlow.z);
- col=mix(col,col*vec3(.56,.53,.47),under);
+ col=mix(col,col*vec3(.68,.65,.58),under);
  // Waves of light over the far grass where a gust lays it down.
  float comb=sward*(1.-bare)*smoothstep(18.,55.,dist)*(1.-smoothstep(420.,900.,dist));
  if(comb>.01) col*=1.+(natGust(P.xz)-.42)*.3*comb*natureBlow.z/max(natureBlow.z,1.);
@@ -212,7 +212,7 @@ export const landFragment = `
 // The sun's light, and only the sun's, cut down by natLit.
 export const landLight: Record<string, string> = {
   "!vec4 diffuse(\\d+)=light\\d+\\.vLightDiffuse;": `$0
-#if defined(NATURE_TERRAIN) && defined(DIRLIGHT$1)
+#ifdef DIRLIGHT$1
 diffuse$1.rgb*=natLit;
 #endif
 `,
