@@ -147,7 +147,7 @@ export const shops: Shop[] = [
       goods(ids.wood, 12, 6, "Building and arrows"),
     ],
     buys: [
-      { id: ids.hide, price: 9, note: "Holed, but it'll make quivers" },
+      { id: ids.hide, price: 9, note: "Holed, but it'll do" },
       { id: ids.pelt, price: 22, note: "Not a mark on it" },
       { id: ids.antlers, price: 18, note: "For nocks and handles" },
     ],

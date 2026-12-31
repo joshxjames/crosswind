@@ -1489,7 +1489,9 @@ async function launch() {
         // things in the pack, for pictures of a hunt.
         wound(seconds: number) {
           const [m] = hunt.wild.list
-            .filter((a) => a.doing !== "gone" && a.doing !== "down")
+            .filter(
+              (a) => a.doing !== "gone" && a.doing !== "down" && a.size > 0.75,
+            )
             .sort(
               (a, b) =>
                 Math.hypot(a.pos.x - p.x, a.pos.z - p.z) -
@@ -1497,6 +1499,7 @@ async function launch() {
             );
           if (!m) return;
           hunt.calm = false;
+          hunt.step(p, combat);
           hunt.hit(combat, m, 60, "arrow", "haunch", p);
           for (let i = 0; i < seconds * 60; i++) hunt.step(p, combat);
           return { kind: m.kind, doing: m.doing, at: m.pos };

@@ -170,6 +170,15 @@ async function run() {
       for (const k of s.hold ?? [])
         if (k === "aim") await page.mouse.down({ button: "right" });
         else await page.keyboard.down(k);
+      // The first press takes the mouse, which can turn the view.
+      if (s.hold?.includes("aim")) {
+        await frames(page, 2);
+        await page.evaluate(
+          ([s, k]) =>
+            window.crosswindBench.go(s.x, s.z, s.face * k, s.tilt, s.y),
+          [s, deg],
+        );
+      }
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);

@@ -35,7 +35,11 @@ void main(void) {
   vKind = world1;
   vec2 p = position.xy * size;
   vec3 at = world0.xyz + vec3(p.x * c + p.y * s, 0.0, -p.x * s + p.y * c);
-  at.y += dot(at.xz - world0.xz, world2.xy) + 0.03;
+  vec2 off = at.xz - world0.xz, look = world0.xz - cameraPosition.xz;
+  float along = max(length(look), 0.01);
+  // Further off it is tipped up towards the eye, or it would be a line.
+  float tip = clamp(0.62 - (cameraPosition.y - world0.y) / along, 0.0, 0.62);
+  at.y += dot(off, world2.xy) + 0.03 + tip * (dot(off, look / along) + size * 0.4);
   gl_Position = viewProjection * vec4(at, 1.0);
   vec3 toEye = cameraPosition - at;
   float d = max(length(toEye), 0.001);
@@ -67,7 +71,7 @@ void main(void) {
     k = blob(vec2(side, p.y), vec2(0.17, -0.02), vec2(0.18 + 0.05 * (0.4 - p.y), 0.72));
   }
   float body = smoothstep(0.0, 0.35, k), rim = body * (1.0 - smoothstep(0.35, 0.95, k));
-  float glow = max(0.0, 1.0 - dot(p, p)) * 0.22;
+  float glow = max(0.0, 1.0 - dot(p, p)) * 0.3;
   float a = max(body * (0.5 + 0.5 * rim), glow) * vKind.z;
   if (a < 0.004) discard;
   vec3 c = mix(vec3(0.95, 0.8, 0.46), vec3(1.0, 0.5, 0.22), vKind.w);
@@ -138,7 +142,7 @@ export function createSigns(scene: Scene) {
             (s.tribe === "fox" ? 0.15 : s.tribe === "boar" ? 0.2 : 0.23) *
             (0.7 + 0.3 * s.size) *
             // Kept big enough to make out from standing height.
-            (1 + Math.min(1.4, d * 0.06));
+            (1 + Math.min(1.9, d * 0.1));
           data[o + 5] = +(s.tribe === "fox");
           data[o + 6] = plain;
           data[o + 7] = +s.hurt;
