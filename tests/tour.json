@@ -31,5 +31,7 @@
   { "name": "30-under-a-tree", "x": -41, "z": 233, "face": 10, "tilt": -0.2, "plain": true, "frames": 9 },
   { "name": "31-pines", "x": 6, "z": 176, "face": 12, "tilt": -0.05, "plain": true, "frames": 9 },
   { "name": "32-park", "x": -64, "z": -88, "face": 0, "tilt": 0.02, "plain": true, "frames": 9 },
-  { "name": "33-wood", "x": 112, "z": 362, "face": 40, "tilt": 0.0, "plain": true, "frames": 9 }
+  { "name": "33-wood", "x": 112, "z": 362, "face": 40, "tilt": 0.0, "plain": true, "frames": 9 },
+  { "name": "34-boulder", "x": -2, "z": 387, "face": 10, "tilt": 0.12, "plain": true, "frames": 9 },
+  { "name": "35-crags", "x": 120, "z": 446, "face": 35, "tilt": 0.05, "plain": true, "frames": 9 }
 ]

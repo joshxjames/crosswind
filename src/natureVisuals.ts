@@ -155,7 +155,7 @@ const cutOut = `
  natIsLeaf=vNature.x>.5;
 #endif
  if(natIsLeaf){
-  float natCut=natShape*(1.+natLevel*.22);
+  float natCut=natShape*(1.+natLevel*.15);
   alpha=clamp((natCut-.45)/max(fwidth(natCut),.001)+.5,0.,1.);
   if(alpha<.12) discard;
 #ifdef NATURE_CARD

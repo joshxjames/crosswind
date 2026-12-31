@@ -407,7 +407,7 @@ function assemble(
   const shut = ends.map(closed),
     typical = [...shut].sort((a, b) => a - b)[Math.floor(shut.length * 0.92)] || 1;
   const light = (k: number, y: number) =>
-    (1 - 0.6 * clamp(k / typical)) * (0.82 + 0.18 * clamp(y / height));
+    (1.06 - 0.56 * clamp(k / typical)) * (0.84 + 0.2 * clamp(y / height));
   const leaf = (g: TreeGeo, i: number, size: number, fold: number) => {
     const s = sprays[i],
       ref: Vec = Math.abs(s.along[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0],

@@ -103,14 +103,14 @@ const leaves: Record<Exclude<Species, "spruce" | "scots">, Leaf> = {
   oak: {
     half: (s) =>
       oval(0.33, 0.62)(s) * (0.62 + 0.38 * Math.abs(Math.cos(s * 11.5)) ** 0.7),
-    long: [24, 38],
+    long: [15, 24],
     young: [0.47, 0.53, 0.21],
     old: [0.27, 0.37, 0.13],
     veins: 4,
   },
   beech: {
     half: oval(0.29, 0.46),
-    long: [16, 26],
+    long: [11, 18],
     young: [0.5, 0.57, 0.24],
     old: [0.31, 0.42, 0.155],
     veins: 6,
@@ -118,14 +118,14 @@ const leaves: Record<Exclude<Species, "spruce" | "scots">, Leaf> = {
   // Three-cornered, on long stalks that let it flutter.
   poplar: {
     half: (s) => 0.4 * Math.sin(Math.min(1, s * 3.2) * 1.57) * (1 - s) ** 0.85,
-    long: [18, 25],
+    long: [12, 17],
     young: [0.52, 0.6, 0.27],
     old: [0.35, 0.46, 0.18],
     veins: 4,
   },
   thorn: {
     half: (s) => oval(0.32, 0.5)(s) * (0.86 + 0.14 * Math.cos(s * 31)),
-    long: [11, 18],
+    long: [9, 13],
     young: [0.43, 0.51, 0.21],
     old: [0.24, 0.34, 0.12],
     veins: 3,
@@ -248,9 +248,9 @@ function spray(c: Canvas, look: Leaf, seed: number) {
     { x: w / 2, y: 1, a: (next() - 0.5) * 0.2, l: h * 0.8, r: 2.1 },
   ];
   const main = shoots[0],
-    sides = 6;
+    sides = 8;
   for (let i = 0; i < sides; i++) {
-    const t = 0.16 + (i / sides) * 0.72,
+    const t = 0.14 + (i / sides) * 0.72,
       side = i % 2 ? 1 : -1;
     shoots.push({
       x: main.x + Math.sin(main.a) * main.l * t,
@@ -307,8 +307,8 @@ function spray(c: Canvas, look: Leaf, seed: number) {
 function bough(c: Canvas, seed: number) {
   const next = random(seed),
     { w, h } = c,
-    dark: Rgb = [0.115, 0.185, 0.115],
-    pale: Rgb = [0.25, 0.345, 0.19];
+    dark: Rgb = [0.15, 0.225, 0.125],
+    pale: Rgb = [0.33, 0.42, 0.205];
   c.ground(mix(dark, pale, 0.4));
   const needles = (
     x: number,
@@ -360,8 +360,8 @@ function bough(c: Canvas, seed: number) {
 function tufts(c: Canvas, seed: number) {
   const next = random(seed),
     { w, h } = c,
-    dark: Rgb = [0.17, 0.25, 0.17],
-    pale: Rgb = [0.35, 0.44, 0.28];
+    dark: Rgb = [0.2, 0.29, 0.2],
+    pale: Rgb = [0.4, 0.5, 0.32];
   c.ground(mix(dark, pale, 0.4));
   const ends: [number, number, number][] = [];
   const grow = (x: number, y: number, a: number, l: number, left: number) => {

@@ -75,7 +75,7 @@ export const treeRanges = (q: Quality): [number, number] =>
         ? [50, 125]
         : [62, 150];
 // Metres over which one size gives way to the next.
-const change = 6;
+const change = 2.5;
 // How far they sway: metres for each unit of the model's bend.
 export const treeWind = 0.35;
 
@@ -164,6 +164,8 @@ export function createTrees(
     // is for the shadows, and only leaves out what is plainly clear.
     m.alphaCutOff = 0.18;
     m.backFaceCulling = false;
+    // A crown is lit from all round, and lets much of it through.
+    m.environmentIntensity = 0.85;
     return m;
   }
   function* make() {
