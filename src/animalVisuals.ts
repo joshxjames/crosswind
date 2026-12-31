@@ -23,15 +23,8 @@ import {
   stillBeast,
   type Beast,
 } from "./animalFigure";
-import {
-  Animals,
-  type Animal,
-  type Doing,
-  type Group,
-  type Tribe,
-  type WildLand,
-} from "./animals";
-import type { Threat } from "./birds";
+import type { Animal, Group, WildLand } from "./animals";
+import type { Hunt } from "./hunt";
 import type { Quality } from "./quality";
 import { scatter } from "./scatter";
 import { sight } from "./sight";
@@ -152,6 +145,14 @@ function vertices(g: ReturnType<typeof beastGeometry>) {
   data.indices = g.indices;
   return data;
 }
+// Half as wide as each is, lying on its side.
+const girths: Record<Beast, number> = {
+  hind: 0.17,
+  stag: 0.17,
+  boar: 0.2,
+  fox: 0.075,
+  rabbit: 0.05,
+};
 const ease = (from: number, to: number, k: number) =>
   from + (to - from) * Math.min(1, k);
 function figure(
@@ -199,6 +200,7 @@ function figure(
     graze = 0,
     alert = 0,
     lie = 0,
+    fall = 0,
     speed = 0,
     pitch = 0,
     roll = 0,
@@ -213,6 +215,7 @@ function figure(
       time = m.seed * 90;
       graze = +(m.doing === "feed");
       lie = +(m.doing === "lie");
+      fall = +(m.doing === "down" && m.time > 1);
       alert = speed = 0;
       down = +(m.doing === "gone");
       fresh = true;
@@ -239,7 +242,16 @@ function figure(
         +(m.doing === "alert" || m.doing === "look"),
         k * (m.doing === "alert" ? 7 : 2.5),
       );
-      lie = ease(lie, +(m.doing === "lie"), k * 1.3);
+      lie = ease(
+        lie,
+        +(m.doing === "lie"),
+        k * (m.doing === "down" ? 0.8 : 1.3),
+      );
+      // Over it goes, quicker the further.
+      fall =
+        m.doing === "down"
+          ? Math.min(1, fall + k * (0.6 + fall * 2.6))
+          : 0;
       if (!shown) return;
       // Lying to the slope.
       const s = Math.sin(m.yaw),
@@ -247,7 +259,7 @@ function figure(
         near = d < reach.near,
         length = 0.7 * m.size;
       const turn = seen && !inView,
-        due = turn || near ? 1 : seen ? 3 : 9;
+        due = turn || (near && !(fall === 1 && m.time > 4)) ? 1 : seen ? 3 : 9;
       inView = seen;
       root.position.set(x, y - down * 0.3 * m.size, z);
       if ((frame + m.id) % due && !fresh) {
@@ -273,7 +285,7 @@ function figure(
         roll - m.turning * Math.min(0.1, speed * 0.014),
       );
       let ground: [number, number, number, number] | undefined;
-      if (d < reach.feet && lie < 0.5) {
+      if (d < reach.feet && lie < 0.5 && !fall) {
         const sp = Math.sin(pitch),
           at = (side: number, along: number) => {
             const px = side * m.size,
@@ -307,6 +319,7 @@ function figure(
         graze: m.doing === "flee" ? graze * 0.3 : graze,
         alert,
         lie,
+        fall,
         look: m.look,
         turn: Math.max(-1.2, Math.min(1.2, m.turning * 0.6)),
         ground,
@@ -321,6 +334,25 @@ function figure(
         nodes[i].position.z = rig[i].offset[2] + pose.slide[k * 2 + 1];
       }
       root.scaling.setAll(m.size);
+      if (fall) {
+        // Rolled onto its side about its own middle, which comes down to lie
+        // half its width off the ground.
+        const side = m.seed < 0.5 ? 1 : -1,
+          over = side * 1.42 * fall,
+          [, up] = rig[0].offset,
+          mid = (up + pose.rise) * m.size,
+          low = girths[kind] * m.size;
+        root.rotation.z = roll + over;
+        const across = Math.sin(over) * mid;
+        root.position.x = x + c * across;
+        root.position.z = z - s * across;
+        root.position.y =
+          y +
+          // Held up by its legs on the way over.
+          mid * (1 - fall + 1.15 * fall * (1 - fall)) +
+          low * fall -
+          Math.cos(over) * mid;
+      }
       const full = d < reach.fine;
       meshes[0].setEnabled(full);
       meshes[1].setEnabled(!full);
@@ -393,7 +425,6 @@ function burrow(scene: Scene) {
 }
 export function createAnimals(
   scene: Scene,
-  land: () => WildLand,
   cast: (m: AbstractMesh) => void,
 ) {
   const materials = new Map<Beast, PBRMaterial>(),
@@ -402,14 +433,12 @@ export function createAnimals(
     spare: ReturnType<typeof figure>[] = [],
     hole = burrow(scene),
     holes = new Map<Group, AbstractMesh>();
-  let wild: Animals | undefined,
-    country: WildLand | undefined,
+  let hunting: Hunt | undefined,
     share = 0,
     planned = -1,
     frame = 0,
     warming: ReturnType<typeof figure> | undefined,
-    mouth: AbstractMesh | undefined,
-    calm = false;
+    mouth: AbstractMesh | undefined;
   function make(kind: Beast) {
     let material = materials.get(kind),
       body = bodies.get(kind);
@@ -439,24 +468,7 @@ export function createAnimals(
   }
   return {
     get list() {
-      return wild?.list ?? [];
-    },
-    // Puts a group by itself at a place, at something, for the picture tour.
-    show(tribe: Tribe, at: { x: number; z: number }, doing: Doing) {
-      if (!wild) return;
-      wild.groups = [];
-      calm = doing !== "flee";
-      const g = wild.settle(tribe, {
-        ...at,
-        radius: tribe === "deer" ? 5 : 2.5,
-      });
-      for (const m of g.members) {
-        m.doing = doing;
-        m.time = 30;
-      }
-      if (calm) return;
-      for (const m of g.members) m.doing = "look";
-      wild.scare(g, { x: at.x - 9, z: at.z - 3 });
+      return hunting?.wild.list ?? [];
     },
     quality(q: Quality) {
       share = q.birds;
@@ -482,22 +494,20 @@ export function createAnimals(
     update(
       seconds: number,
       eye: { x: number; y: number; z: number },
-      threats: Threat[],
-      sky: { night: number; dusk: number },
+      hunt: Hunt | undefined,
     ) {
       warming?.root.setEnabled(false);
       warming = undefined;
       mouth?.dispose();
       mouth = undefined;
-      country ??= land();
-      wild ??= new Animals(country, 1);
+      if (hunt !== hunting) planned = -1;
+      hunting = hunt;
+      if (!hunt) return;
+      const { wild, land: country } = hunt;
       if (share !== planned) {
-        wild.populate(share);
+        hunt.populate(share);
         planned = share;
       }
-      wild.step(seconds, eye, calm ? [] : threats, sky, (p) =>
-        sight.sees(p.x, p.y + 0.8, p.z, 2),
-      );
       frame++;
       const list = wild.list,
         here = new Set(list);

@@ -7,7 +7,7 @@
 // Nothing here draws: src/challengeVisuals.ts and the maps do.
 import type { Combat } from "./combat";
 import type { Player, Point } from "./controller";
-import { ids } from "./inventory";
+import { ids, spoils } from "./inventory";
 import {
   missions,
   type ActorFact,
@@ -158,7 +158,7 @@ export class ChallengeWorld {
       pack = c.pack;
     if (this.purse !== pack) {
       this.purse = pack;
-      this.stocked = false;
+      this.stocked = this.laden = false;
       pack.give(ids.silver, p.silver - pack.count(ids.silver));
     }
     let changed = false;
@@ -178,9 +178,20 @@ export class ChallengeWorld {
         changed = true;
       }
     }
+    // And so is what hunting has brought in (src/hunt.ts).
+    const have = spoils.map((id) => pack.count(id)),
+      kept = p.spoils ?? [];
+    if (!this.laden) {
+      this.laden = true;
+      spoils.forEach((id, i) => pack.give(id, (kept[i] ?? 0) - have[i]));
+    } else if (have.some((n, i) => n !== (kept[i] ?? 0))) {
+      p.spoils = have;
+      changed = true;
+    }
     if (changed) this.hooks.commit();
   }
   private stocked = false;
+  private laden = false;
   // ---- Each tick in the city ----
   // Before combat steps: whether the interact key, pressed this tick, is
   // for a challenge. If it is, the caller keeps it from combat.
@@ -269,6 +280,7 @@ export class ChallengeWorld {
       seen: this.seen,
       armed: this.armed,
       actors: this.actors,
+      held: (id) => this.combat?.pack.count(id) ?? 0,
     };
   }
   // Put the challenge's actors into the patrol, once each, leaving out any
@@ -377,6 +389,11 @@ export class ChallengeWorld {
     this.greeted = g.id;
     this.hooks.notify(g.giver.name + ': "' + g.giver.line + '"');
   }
+  // Something asked for and handed over leaves the pack.
+  handOver(o: Objective) {
+    if (o.on === "use" && o.brings)
+      this.combat?.pack.spend(o.brings.id, o.brings.qty);
+  }
   // ---- Settling a challenge ----
   // Rewards and standing for a finished challenge, as lines for the
   // banner; or what to do after a failed one.
@@ -445,6 +462,9 @@ export class ChallengeWorld {
           o.crouch && !this.crouched ? "crouch" : "",
           o.unseen && this.seen ? "you are watched" : "",
           o.armed && !this.armed ? "draw a weapon" : "",
+          o.brings && (this.combat?.pack.count(o.brings.id) ?? 0) < o.brings.qty
+            ? "you have not got it"
+            : "",
         ].filter(Boolean);
       return (
         "G  " + o.verb + (need.length ? "   (" + need.join(", ") + ")" : "")

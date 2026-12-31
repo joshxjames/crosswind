@@ -17,6 +17,10 @@ import type { Threat } from "./birds";
 // further off for someone running, nearer for one who creeps, comes from
 // behind while it feeds, or has the wind in their face. An alarm runs through
 // the herd, they make for cover, and turn to look back once clear.
+//
+// They can be hunted (src/hunt.ts). One that is hit leaves the others, runs
+// till it tires, lies down and does not get up; a boar comes for whoever did
+// it first. Where some have been taken the rest keep away for a while.
 
 export type Site = { x: number; z: number; radius: number };
 export type Point = { x: number; y: number; z: number };
@@ -27,6 +31,8 @@ export type WildLand = {
   // Whether a body this wide can stand there, and how steep and wooded it is.
   open(x: number, z: number, r: number): boolean;
   forest(x: number, z: number): number;
+  // How tall what grows there is, in metres, for somebody low to hide in.
+  growth?(x: number, z: number): number;
   // Somewhere that suits a kind, between two distances of a point.
   site(
     kind: Tribe,
@@ -39,7 +45,17 @@ export type WildLand = {
   wind(): { x: number; z: number };
 };
 export type Doing =
-  "feed" | "look" | "walk" | "alert" | "flee" | "lie" | "gone";
+  | "feed"
+  | "look"
+  | "walk"
+  | "alert"
+  | "flee"
+  | "lie"
+  | "gone"
+  // At whoever hurt it.
+  | "charge"
+  // Brought down.
+  | "down";
 export type Animal = {
   id: number;
   kind: Kind;
@@ -71,6 +87,13 @@ export type Animal = {
   seed: number;
   // Until it next picks its way and looks about.
   think: number;
+  // How much more it can take, of `sturdy`; how long it has been running
+  // hurt, and how long it can.
+  hp: number;
+  hurt: number;
+  stay: number;
+  // How often it has gone for the player since it was hurt.
+  charges: number;
 };
 export type Group = {
   tribe: Tribe;
@@ -80,6 +103,17 @@ export type Group = {
   time: number;
   // Which way they all run.
   away: number;
+  // Seconds they stay harder to come near, having been hunted.
+  wary: number;
+  // Until they can give the alarm aloud again.
+  voice: number;
+  // One gone off by itself hurt: it is not one of the country's groups.
+  stray?: boolean;
+};
+// A voice, for whoever is near enough to hear it.
+export type Cry = {
+  kind: "bark" | "grunt" | "thump" | "yap" | "squeal";
+  at: Point;
 };
 type Nature = {
   // How many, and how fast each pace is, in metres a second.
@@ -97,6 +131,11 @@ type Nature = {
   room: number;
   // How far it runs before it stops, as a share of its flight distance.
   clear: number;
+  // How much the wind counts: with it blowing from someone to them they have
+  // them by the nose, and the other way about they do not.
+  nose: number;
+  // How much a grown one can take before it falls.
+  sturdy: number;
 };
 export const natures: Record<Tribe, Nature> = {
   deer: {
@@ -110,6 +149,8 @@ export const natures: Record<Tribe, Nature> = {
     body: 0.5,
     room: 2.6,
     clear: 2.3,
+    nose: 0.48,
+    sturdy: 100,
   },
   boar: {
     group: [2, 5],
@@ -122,6 +163,8 @@ export const natures: Record<Tribe, Nature> = {
     body: 0.45,
     room: 1.6,
     clear: 2.8,
+    nose: 0.6,
+    sturdy: 140,
   },
   fox: {
     group: [1, 1],
@@ -134,6 +177,8 @@ export const natures: Record<Tribe, Nature> = {
     body: 0.3,
     room: 1,
     clear: 2.4,
+    nose: 0.45,
+    sturdy: 40,
   },
   rabbit: {
     group: [4, 7],
@@ -146,6 +191,8 @@ export const natures: Record<Tribe, Nature> = {
     body: 0.16,
     room: 0.7,
     clear: 2.4,
+    nose: 0.18,
+    sturdy: 12,
   },
 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -171,8 +218,17 @@ const rings: Record<Tribe, [number, number]> = {
   fox: [50, 140],
   rabbit: [26, 95],
 };
+// Where some were taken, and until when their kind keeps away from there.
+type Rested = { tribe: Tribe; x: number; z: number; until: number };
+export const resting = { seconds: 420, radius: 170 };
 export class Animals {
   groups: Group[] = [];
+  // What has been heard of them since it was last asked.
+  cries: Cry[] = [];
+  // Whoever a hurt boar goes for.
+  quarry?: Point;
+  private rested: Rested[] = [];
+  private clock = 0;
   private roll: number;
   private count = 0;
   private night = 0;
@@ -198,7 +254,7 @@ export class Animals {
   }
   // Brings one group in where it cannot be seen to appear.
   private found(eye: Point, seen: (p: Point) => boolean) {
-    const have = this.groups.map((g) => g.tribe),
+    const have = this.groups.filter((g) => !g.stray).map((g) => g.tribe),
       left = order.slice(0, this.wanted);
     for (const t of have) {
       const i = left.indexOf(t);
@@ -210,6 +266,12 @@ export class Animals {
       home = this.land.site(tribe, eye, from, to, this.rand);
     if (!home) return;
     if (this.groups.some((g) => apart(g.home, home) < 38)) return;
+    if (
+      this.rested.some(
+        (r) => r.tribe === tribe && apart(r, home) < resting.radius,
+      )
+    )
+      return;
     const y = this.land.ground(home.x, home.z);
     if (apart(home, eye) < 115 && seen({ x: home.x, y, z: home.z })) return;
     this.settle(tribe, home);
@@ -224,6 +286,8 @@ export class Animals {
         members: [],
         time: 30 + this.rand() * 50,
         away: 0,
+        wary: 0,
+        voice: 0,
       };
     for (let i = 0; i < many; i++) {
       const spot = this.spot(group, n) ?? (i ? undefined : home);
@@ -257,6 +321,10 @@ export class Animals {
         size,
         seed: this.rand(),
         think: this.rand() * 0.2,
+        hp: Math.round(n.sturdy * (kind === "stag" ? 1.3 : 1) * size),
+        hurt: 0,
+        stay: 0,
+        charges: 0,
       });
     }
     if (group.members.length) this.groups.push(group);
@@ -288,12 +356,18 @@ export class Animals {
     if (dt <= 0) return;
     this.night = sky.night;
     this.dusk = sky.dusk;
+    this.clock += dt;
+    if (this.rested.length)
+      this.rested = this.rested.filter((r) => r.until > this.clock);
     this.groups = this.groups.filter(
       (g) =>
         g.members.length && g.members.some((m) => apart(m.pos, eye) < lost),
     );
     this.wait -= dt;
-    if (this.groups.length < this.wanted && this.wait <= 0) {
+    if (
+      this.wait <= 0 &&
+      this.groups.reduce((n, g) => n + +!g.stray, 0) < this.wanted
+    ) {
       const had = this.groups.length;
       this.found(eye, seen);
       // Where nothing suits, it looks less and less often.
@@ -304,12 +378,19 @@ export class Animals {
     const foxes = this.groups
       .filter((g) => g.tribe === "fox")
       .flatMap((g) => g.members)
+      .filter((m) => m.doing !== "down")
       .map((m) => ({ ...m.pos, loud: 0.7 }));
     for (const g of this.groups) {
       const n = natures[g.tribe];
       g.time -= dt;
+      g.wary = Math.max(0, g.wary - dt);
+      g.voice = Math.max(0, g.voice - dt);
       if (g.time <= 0) this.moveOn(g);
       for (const m of g.members) {
+        if (m.doing === "down") {
+          m.time += dt;
+          continue;
+        }
         m.think -= dt;
         if (m.think <= 0) {
           // Those far off are kept up more loosely.
@@ -334,7 +415,10 @@ export class Animals {
     const fox = g.tribe === "fox";
     g.time = fox ? 14 + this.rand() * 16 : 45 + this.rand() * 60;
     if (g.tribe === "rabbit") return;
-    if (g.members.some((m) => m.doing === "flee" || m.doing === "alert"))
+    if (
+      g.stray ||
+      g.members.some((m) => m.doing === "flee" || m.doing === "alert")
+    )
       return;
     if (g.tribe === "deer" && this.night > 0.6 && this.rand() < 0.7) return;
     const next = this.land.site(
@@ -346,7 +430,8 @@ export class Animals {
     );
     if (!next) return;
     g.home = next;
-    for (const m of g.members) if (m.doing !== "lie") this.walk(g, m);
+    for (const m of g.members)
+      if (m.doing !== "lie" && m.doing !== "down") this.walk(g, m);
   }
   private walk(g: Group, m: Animal) {
     const to = this.spot(g, natures[g.tribe]);
@@ -356,7 +441,7 @@ export class Animals {
     m.time = 30;
   }
   // How near one can come before it runs.
-  private limit(n: Nature, m: Animal, t: Threat) {
+  private limit(g: Group, n: Nature, m: Animal, t: Threat) {
     const d = apart(t, m.pos) || 1,
       dx = (t.x - m.pos.x) / d,
       dz = (t.z - m.pos.z) / d,
@@ -367,7 +452,9 @@ export class Animals {
     return (
       n.flight *
       clamp(0.34 + 0.76 * t.loud, 0.5, 4) *
-      (1 + 0.22 * scent) *
+      (1 + n.nose * scent) *
+      (1 - 0.34 * (t.hidden ?? 0)) *
+      (g.wary > 0 ? 1.25 : 1) *
       (m.doing === "feed" || m.doing === "alert"
         ? 0.86
         : m.doing === "lie"
@@ -394,12 +481,14 @@ export class Animals {
       }
       return;
     }
+    // Hurt, it has only one thing on its mind.
+    if (m.hurt) return;
     let worst = 0,
       by: Threat | undefined;
     for (const t of threats) {
       const d = apart(t, m.pos);
       if (d > 160) continue;
-      const w = this.limit(n, m, t) / Math.max(0.5, d);
+      const w = this.limit(g, n, m, t) / Math.max(0.5, d);
       if (w > worst) {
         worst = w;
         by = t;
@@ -416,6 +505,7 @@ export class Animals {
     if (worst > 1 || pressed) this.scare(g, by, m);
     else if (worst > (m.calm < 14 ? 0.8 : 0.55)) {
       if (m.doing !== "alert") {
+        if (g.tribe === "boar" && !g.voice) this.cry(g, "grunt", m, 9);
         m.noticed = d;
         m.time = 3.5 + this.rand() * 4;
         m.doing = "alert";
@@ -427,8 +517,23 @@ export class Animals {
   // Sends a group off. The alarm runs through it from the one that gave it.
   scare(g: Group, from: { x: number; z: number }, first?: Animal) {
     const n = natures[g.tribe],
-      still = g.members.filter((m) => m.doing !== "flee" && m.doing !== "gone");
+      still = g.members.filter(
+        (m) =>
+          m.doing !== "flee" &&
+          m.doing !== "gone" &&
+          m.doing !== "down" &&
+          !m.hurt,
+      );
     if (!still.length) return;
+    if (!g.voice)
+      this.cry(
+        g,
+        (
+          { deer: "bark", boar: "grunt", fox: "yap", rabbit: "thump" } as const
+        )[g.tribe],
+        first && still.includes(first) ? first : still[0],
+        7,
+      );
     const x = still.reduce((s, m) => s + m.pos.x, 0) / still.length,
       z = still.reduce((s, m) => s + m.pos.z, 0) / still.length;
     g.away = Math.atan2(x - from.x, z - from.z);
@@ -467,9 +572,110 @@ export class Animals {
       m.think = Math.min(m.think, m.delay);
     }
   }
+  private cry(g: Group, kind: Cry["kind"], m: Animal, wait: number) {
+    g.voice = wait;
+    if (this.cries.length < 8) this.cries.push({ kind, at: { ...m.pos } });
+  }
+  // A sudden noise at a place: an arrow in the turf, or worse. Those within
+  // reach of it go, and those a little further off look up.
+  startle(at: { x: number; z: number }, reach: number) {
+    for (const g of this.groups) {
+      const near = g.members
+        .filter((m) => m.doing !== "down" && m.doing !== "gone")
+        .sort((a, b) => apart(a.pos, at) - apart(b.pos, at))[0];
+      if (!near) continue;
+      const d = apart(near.pos, at);
+      if (d < reach) this.scare(g, at, near);
+      else if (d < reach * 2.5)
+        for (const m of g.members)
+          if (["feed", "look", "walk", "lie"].includes(m.doing)) {
+            m.doing = "alert";
+            m.time = 3 + this.rand() * 3;
+            m.noticed = apart(m.pos, at);
+            m.fright = { x: at.x, z: at.z };
+            m.want = 0;
+          }
+    }
+  }
+  groupOf = (m: Animal) => this.groups.find((g) => g.members.includes(m));
+  // Hurts one, from somewhere. True if that brought it down. The rest are
+  // off at once.
+  strike(m: Animal, amount: number, from: { x: number; z: number }) {
+    const g = this.groupOf(m);
+    if (!g || m.doing === "down" || m.doing === "gone") return false;
+    const whole = m.hp,
+      first = !m.hurt;
+    m.hp = Math.max(0, m.hp - amount);
+    m.fright = { x: from.x, z: from.z };
+    if (!m.hp) {
+      this.fell(g, m);
+      this.scare(g, from);
+      return true;
+    }
+    m.hurt = Math.max(m.hurt, 0.01);
+    if (first) {
+      // How far it gets goes by how much was left in it.
+      m.stay = 5 + 13 * (m.hp / Math.max(whole, 1));
+      if (g.members.length > 1) {
+        g.members.splice(g.members.indexOf(m), 1);
+        this.groups.push({
+          ...g,
+          home: { ...g.home },
+          members: [m],
+          stray: true,
+          voice: 0,
+          time: 1e9,
+        });
+        this.scare(g, from);
+      } else {
+        g.time = 1e9;
+      }
+    } else m.stay = Math.min(m.stay, m.hurt + 3);
+    const own = this.groupOf(m)!;
+    own.away = Math.atan2(m.pos.x - from.x, m.pos.z - from.z);
+    m.delay = 0;
+    m.aim = undefined;
+    m.think = 0;
+    m.time = 3;
+    if (
+      g.tribe === "boar" &&
+      this.quarry &&
+      m.size > 0.75 &&
+      m.charges < 2 &&
+      apart(this.quarry, m.pos) < 38
+    ) {
+      m.doing = "charge";
+      m.charges++;
+      m.time = 6;
+      own.voice = 0;
+      this.cry(own, "squeal", m, 3);
+    } else m.doing = "flee";
+    return false;
+  }
+  // Down where it stands, and its kind keeps off for a while.
+  private fell(g: Group, m: Animal) {
+    m.hp = 0;
+    m.doing = "down";
+    m.time = 0;
+    m.want = m.speed = m.turning = 0;
+    m.look = 0;
+    this.rested.push({
+      tribe: g.tribe,
+      x: m.pos.x,
+      z: m.pos.z,
+      until: this.clock + resting.seconds,
+    });
+    g.wary = 180;
+  }
+  // Takes one out of the country.
+  remove(m: Animal) {
+    const g = this.groupOf(m);
+    if (g) g.members.splice(g.members.indexOf(m), 1);
+  }
   private act(g: Group, n: Nature, m: Animal, dt: number) {
     m.time -= dt;
     m.calm += dt;
+    if (m.hurt) m.hurt += dt;
     let look = 0;
     if ((m.doing === "alert" || m.doing === "flee") && m.fright)
       look = wrap(
@@ -484,6 +690,16 @@ export class Animals {
           if (m.delay > 0) break;
         }
         look = 0;
+        if (m.hurt) {
+          // It tires, and at last lies down.
+          const left = 1 - m.hurt / m.stay;
+          m.want = left > 0 ? n.trot * 0.5 + (n.run - n.trot * 0.5) * left ** 0.6 : 0;
+          if (left <= 0 && m.speed < 0.4) {
+            m.doing = "lie";
+            m.time = 3 + this.rand() * 3;
+          }
+          break;
+        }
         if (g.tribe === "rabbit") {
           // To its hole, unless that lies toward what it runs from.
           if (apart(m.pos, g.home) < 0.8) {
@@ -548,8 +764,20 @@ export class Animals {
         look = Math.sin(m.time * 0.9 + m.seed * 20) * 1.1;
         if (m.time <= 0) this.rest(g, m);
         break;
+      case "charge": {
+        const to = this.quarry;
+        m.want = n.run * 1.08;
+        look = 0;
+        // Past them, or lost them: off, for all it is worth.
+        if (!to || m.time <= 0 || apart(to, m.pos) > 50) this.shy(g, m);
+        break;
+      }
       case "lie":
         m.want = 0;
+        if (m.hurt) {
+          if (m.time <= 0) this.fell(g, m);
+          break;
+        }
         look = Math.sin(m.time * 0.21 + m.seed * 20) * 0.7;
         if (m.time <= 0) {
           m.doing = "look";
@@ -558,9 +786,21 @@ export class Animals {
     }
     m.look += (clamp(look, -1.75, 1.75) - m.look) * Math.min(1, dt * 5);
   }
+  // A boar breaks off, away from whoever it went for.
+  shy(g: Group | undefined, m: Animal) {
+    g ??= this.groupOf(m);
+    if (!g) return;
+    m.doing = "flee";
+    m.time = 3;
+    m.delay = 0;
+    if (this.quarry) {
+      m.fright = { x: this.quarry.x, z: this.quarry.z };
+      g.away = m.yaw;
+    }
+  }
   // Where they fetched up becomes their range.
   private gather(g: Group) {
-    if (g.tribe === "rabbit" || !g.members.length) return;
+    if (g.tribe === "rabbit" || g.stray || !g.members.length) return;
     const n = g.members.length;
     g.home = {
       x: g.members.reduce((s, m) => s + m.pos.x, 0) / n,
@@ -597,11 +837,17 @@ export class Animals {
   private steer(g: Group, n: Nature, m: Animal) {
     if (m.doing === "lie" || m.doing === "gone" || m.doing === "alert") return;
     let want = m.heading;
-    if (m.doing === "flee") {
+    if (m.doing === "charge") {
+      const to = this.quarry;
+      // Once it is almost there it cannot turn: a step aside is enough.
+      if (to && apart(to, m.pos) > 4.5)
+        want = Math.atan2(to.x - m.pos.x, to.z - m.pos.z);
+      else want = m.yaw;
+    } else if (m.doing === "flee") {
       const f = m.fright ?? g.home,
         own = Math.atan2(m.pos.x - f.x, m.pos.z - f.z);
       want = g.away + wrap(own - g.away) * 0.45;
-      if (g.tribe === "rabbit") {
+      if (g.tribe === "rabbit" && !m.hurt) {
         const home = Math.atan2(g.home.x - m.pos.x, g.home.z - m.pos.z),
           near = apart(m.pos, g.home),
           bold = Math.cos(home - own) > -0.35 || near < apart(f, m.pos) * 0.6;
@@ -630,7 +876,7 @@ export class Animals {
           cost += k < 1 ? 9 : 5 / k;
       // Round its fellows.
       for (const o of g.members) {
-        if (o === m || o.doing === "gone") continue;
+        if (o === m || o.doing === "gone" || o.doing === "down") continue;
         const dx = o.pos.x - m.pos.x,
           dz = o.pos.z - m.pos.z,
           d = Math.hypot(dx, dz);
@@ -652,11 +898,12 @@ export class Animals {
   }
   private move(n: Nature, m: Animal, dt: number) {
     if (m.doing === "gone") return;
-    const hurry = m.doing === "flee" ? n.quick : 2.2,
+    const running = m.doing === "flee" || m.doing === "charge",
+      hurry = running ? n.quick : 2.2,
       off = wrap(m.heading - m.yaw),
       // It turns before it goes, and slows for a sharp bend.
       free =
-        m.doing === "flee"
+        running
           ? 1 - 0.55 * Math.min(1, Math.abs(off) / 1.6)
           : Math.max(0, 1 - Math.abs(off) / 1.1);
     const aim = m.want * free;

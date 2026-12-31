@@ -326,6 +326,62 @@ export const recipes: { [name: string]: Recipe } = {
     reach: 26,
     gap: 0.6,
   },
+  // The wild animals (src/hunt.ts). A deer's alarm, one hoarse bark; a boar's
+  // grunt, and its squeal when it comes for somebody; a fox's yap; a rabbit
+  // thumping the ground; and one going down in the grass.
+  "beast.bark": {
+    layers: [
+      tone("sawtooth", 430, 250, 0.16, 0.2, { attack: 0.012, cut: 1500 }),
+      tone("square", 215, 130, 0.14, 0.08, { attack: 0.012, cut: 900 }),
+      noise(1100, 600, 0.17, 0.5, "bandpass", 1.6, { attack: 0.01 }),
+    ],
+    reach: 95,
+    gap: 1,
+  },
+  "beast.grunt": {
+    layers: [0, 0.17, 0.31].flatMap((delay) => [
+      tone("sawtooth", 92, 64, 0.11, 0.2, { attack: 0.02, delay, cut: 520 }),
+      noise(480, 260, 0.1, 0.55, "bandpass", 2, { attack: 0.02, delay }),
+    ]),
+    reach: 48,
+    gap: 0.8,
+  },
+  "beast.squeal": {
+    layers: [
+      tone("sawtooth", 620, 880, 0.2, 0.12, { attack: 0.03, cut: 2600 }),
+      tone("sawtooth", 860, 420, 0.34, 0.13, {
+        attack: 0.02,
+        delay: 0.2,
+        cut: 2400,
+      }),
+      noise(1500, 700, 0.5, 0.35, "bandpass", 2, { attack: 0.03 }),
+    ],
+    reach: 80,
+    gap: 1.2,
+  },
+  "beast.yap": {
+    layers: [0, 0.2].flatMap((delay) => [
+      tone("sawtooth", 900, 520, 0.09, 0.1, { attack: 0.008, delay, cut: 2800 }),
+      noise(1900, 1200, 0.08, 0.28, "bandpass", 2, { delay }),
+    ]),
+    reach: 65,
+    gap: 1,
+  },
+  "beast.thump": {
+    layers: [0, 0.13].map((delay) =>
+      tone("sine", 95, 55, 0.09, 0.5, { attack: 0.004, delay }),
+    ),
+    reach: 26,
+    gap: 0.6,
+  },
+  "beast.fall": {
+    layers: [
+      noise(260, 120, 0.26, 1.1, "lowpass"),
+      tone("sine", 78, 44, 0.2, 0.5),
+      noise(2300, 1500, 0.4, 0.2, "highpass", 0.7, { attack: 0.04, delay: 0.05 }),
+    ],
+    reach: 60,
+  },
   // A whinny, high and falling in shakes.
   neigh: {
     layers: [

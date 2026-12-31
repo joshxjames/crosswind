@@ -16,6 +16,7 @@ import { growthAt } from "./meadow";
 import { lattice, sheer, terrainAt } from "./terrain";
 import { treeSway } from "./wind";
 import type { Country, Perch, Threat } from "./birds";
+import type { Combat } from "./combat";
 
 // The land as birds see it (src/birds.ts): where they can walk, which trees
 // they can sit in, and how high they have to keep.
@@ -175,4 +176,21 @@ export function disturbing(
     },
     ...others.map(({ at, loud }) => ({ x: at.x, y: at.y, z: at.z, loud })),
   ];
+}
+// Everyone and everything about that the wild things mind. An arrow going
+// over is for the birds: the animals hear one land (src/hunt.ts).
+export function stirring(
+  p: Parameters<typeof disturbing>[0],
+  combat: Combat,
+  arrows = true,
+) {
+  return disturbing(p, [
+    ...(combat.patrol?.agents ?? []).map((a) => ({ at: a.pos, loud: 0.4 })),
+    ...(combat.horses?.list ?? []).map((h) => ({
+      at: h.pos,
+      loud: Math.min(1.7, 0.2 + Math.abs(h.speed) * 0.15),
+    })),
+    ...(arrows ? combat.arrows : []).map((a) => ({ at: a.origin, loud: 0.5 })),
+    ...combat.blasts.map((b) => ({ at: b, loud: 6 })),
+  ]);
 }

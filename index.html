@@ -690,6 +690,46 @@
         font: bold 13px monospace;
         pointer-events: none;
       }
+      /* Out after game (src/hunt.ts): the wind, how loud the player is, what
+         is in view and the tracks underfoot. */
+      #stalk {
+        position: fixed;
+        top: calc(19% + 40px);
+        left: 5%;
+        padding: 8px 12px;
+        color: #f1e3b8;
+        background: #102335d8;
+        border-left: 3px solid #d9b36a;
+        font: bold 13px/1.6 monospace;
+        white-space: pre-line;
+        pointer-events: none;
+      }
+      #stalk[hidden] {
+        display: none;
+      }
+      /* The bow's sight: where an arrow will be by each distance. */
+      #pins {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        pointer-events: none;
+      }
+      #pins span {
+        position: absolute;
+        left: -9px;
+        width: 18px;
+        border-top: 2px solid #f1e3b8;
+        font: bold 10px monospace;
+        color: #f1e3b8;
+        text-shadow: 0 0 3px black;
+        opacity: 0.85;
+      }
+      #pins b {
+        position: absolute;
+        left: 24px;
+        top: -7px;
+        color: inherit;
+      }
       #intel {
         position: fixed;
         top: 11%;
@@ -1050,6 +1090,12 @@
       .touch #guide {
         top: calc(max(6px, env(safe-area-inset-top)) + 132px);
       }
+      .touch #stalk {
+        left: max(6px, env(safe-area-inset-left));
+        top: calc(max(6px, env(safe-area-inset-top)) + 160px);
+        padding: 4px 8px;
+        font-size: 9px;
+      }
       .touch #minimap {
         top: max(6px, env(safe-area-inset-top));
         right: max(6px, env(safe-area-inset-right));
@@ -1181,6 +1227,8 @@
     <div id="toasts" role="status" aria-live="polite"></div>
     <div id="prompt" hidden></div>
     <div id="guide" hidden></div>
+    <div id="stalk" hidden></div>
+    <div id="pins" hidden></div>
     <div id="intel" hidden></div>
     <div id="tracker" hidden></div>
     <div id="banner" hidden></div>

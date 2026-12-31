@@ -1,6 +1,15 @@
 import { materials, weapons } from "./catalog";
 import { plans } from "./building";
-import { capOf, ids, items, retiredSites, sites, supplies } from "./inventory";
+import {
+  capOf,
+  ids,
+  items,
+  retiredSites,
+  sites,
+  spoils,
+  supplies,
+} from "./inventory";
+import { beasts } from "./animalFigure";
 import { landmarks } from "./district";
 import { leewardLandmarks } from "./leewardMarks";
 import { edge } from "./realm";
@@ -249,6 +258,22 @@ function profile(raw: unknown): Profile {
       (r.spells as unknown[]).includes(id),
     );
     if (learned.length) p.spells = learned;
+  }
+  // What hunting has brought in (src/hunt.ts). Absent in older saves.
+  if (Array.isArray(r.spoils))
+    p.spoils = spoils.map((id, i) =>
+      Math.min(capOf(id), int((r.spoils as unknown[])[i] ?? 0, 0, 1e9)),
+    );
+  if (r.hunted !== undefined) {
+    const all = dict(r.hunted),
+      kept: NonNullable<Profile["hunted"]> = {};
+    for (const kind of beasts) {
+      if (all[kind] === undefined) continue;
+      const t = dict(all[kind]),
+        taken = int(t.taken, 1, big);
+      kept[kind] = { taken, clean: int(t.clean ?? 0, 0, taken) };
+    }
+    if (Object.keys(kept).length) p.hunted = kept;
   }
   return p;
 }

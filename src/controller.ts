@@ -1,4 +1,3 @@
-import type { Doing, Tribe } from "./animals";
 import { solids, type Box } from "./world";
 import { waterAt, type WaterHere } from "./waterBody";
 import { barred, steepest, terrainAt, terrainSlope } from "./terrain";
@@ -101,8 +100,6 @@ export type View = {
     renderer: string;
   };
   programs?: () => string[];
-  // Puts a group of wild animals at a place, for the picture tour.
-  animals?: (tribe: Tribe, at: { x: number; z: number }, doing: Doing) => void;
   drawnWith?: (program: string) => string[];
   // What the scene holds and drew, for the benchmark (src/census.ts).
   census?: () => import("./census").Tally[];

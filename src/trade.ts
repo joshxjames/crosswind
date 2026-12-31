@@ -4,8 +4,8 @@ import type { Player } from "./controller";
 import type { Mission, Tracker } from "./missions";
 import type { Profile } from "./progression";
 import { buildings, counters, type Counter as Spot } from "./interiors";
-import { buy, priceOf, refusal, shop, type Shop } from "./shops";
-import { ids } from "./inventory";
+import { buy, offerOf, priceOf, refusal, sell, shop, type Shop } from "./shops";
+import { ids, items } from "./inventory";
 import { powers } from "./powers";
 import { jumpLabel, jumpLabels } from "./bindings";
 import {
@@ -115,8 +115,7 @@ export function createTrade(h: Hooks) {
       return {
         label: w.name,
         note:
-          priceOf(w, factor()) +
-          " silver  /  " +
+          (priceOf(w, factor()) ? priceOf(w, factor()) + " silver  /  " : "") +
           (why && why !== "Not enough silver" ? why : w.note),
         disabled: !!why,
         act: () => {
@@ -128,6 +127,28 @@ export function createTrade(h: Hooks) {
         },
       };
     });
+  }
+  // What the player has that the shop would buy.
+  function sales(s: Shop): Choice[] {
+    const { pack } = h.combat();
+    return (s.buys ?? [])
+      .filter((o) => pack.count(o.id))
+      .map((o) => ({
+        label: "Sell " + items[o.id].name,
+        note:
+          offerOf(o, factor()) +
+          " silver each  /  you have " +
+          pack.count(o.id) +
+          "  /  " +
+          o.note,
+        act: () => {
+          const r = sell(o, pack, factor());
+          message = r.message;
+          h.sound(r.ok ? "collect" : "ui.back");
+          if (r.ok) h.notify(r.message);
+          show();
+        },
+      }));
   }
   const purse = () =>
     "Purse: " +
@@ -223,7 +244,7 @@ export function createTrade(h: Hooks) {
       text,
       aside: purse(),
       message,
-      choices: [...wares(s), ...chat(), leave()],
+      choices: [...wares(s), ...sales(s), ...chat(), leave()],
     };
   }
   // Once the mist is hers to give no longer, the witch keeps a book of

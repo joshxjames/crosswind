@@ -4,6 +4,7 @@ import { ids } from "./inventory";
 import { challenges } from "./challenges";
 import { leewardChallenges } from "./leewardChallenges";
 import { witchMissions } from "./witch";
+import { huntChallenges } from "./huntChallenges";
 
 export type Mode =
   "yard" | "range" | "workshop" | "depot" | "patrol" | "city" | "stealth";
@@ -34,10 +35,16 @@ type Trigger =
       crouch?: boolean;
       unseen?: boolean;
       armed?: boolean;
+      // Something handed over there, taken from the pack.
+      brings?: { id: number; qty: number };
     }
   | { on: "down"; actors: string[] }
   | { on: "escort"; actor: string; x: number; z: number; radius?: number }
-  | { on: "wait"; seconds: number };
+  | { on: "wait"; seconds: number }
+  // A wild animal brought down and taken up (src/hunt.ts), of a kind, or
+  // cleanly. `hold`: so many of something in the pack, however come by.
+  | { on: "hunt"; tribe?: string; clean?: boolean }
+  | { on: "hold"; item: number };
 export type Objective = Trigger & {
   text: string;
   count?: number;
@@ -89,6 +96,8 @@ export type Facts = {
   seen?: boolean;
   armed?: boolean;
   actors?: { [tag: string]: ActorFact };
+  // How many of an item the player has on them.
+  held?: (id: number) => number;
 };
 const place = (name: string) => {
   const l = landmarks.find((l) => l.name === name)!;
@@ -501,7 +510,12 @@ missions.push({
 });
 // The city's challenges follow the yard missions. Other modules append their
 // own the same way (src/challenges.ts explains how).
-missions.push(...challenges, ...witchMissions, ...leewardChallenges);
+missions.push(
+  ...challenges,
+  ...huntChallenges,
+  ...witchMissions,
+  ...leewardChallenges,
+);
 export const mission = (id: string) => missions.find((m) => m.id === id);
 export type Progress = { progress: number[]; elapsed: number };
 export class Tracker {
@@ -599,7 +613,8 @@ export class Tracker {
           Math.abs(at.y - f.y) < 1.6 &&
           (!o.crouch || !!f.crouched) &&
           (!o.unseen || !f.seen) &&
-          (!o.armed || !!f.armed)
+          (!o.armed || !!f.armed) &&
+          (!o.brings || (f.held?.(o.brings.id) ?? 0) >= o.brings.qty)
           ? 1
           : 0;
       }
@@ -618,6 +633,12 @@ export class Tracker {
           ? 1
           : 0;
       }
+      case "hold":
+        return Math.max(
+          0,
+          (f.held?.(o.item) ?? 0) -
+            this.progress[this.mission.objectives.indexOf(o)],
+        );
       case "wait":
         return this.elapsed - this.opened >= o.seconds * 60 ? 1 : 0;
     }
@@ -637,6 +658,11 @@ export class Tracker {
         total += +(
           (o.plan === undefined || o.plan === e.slot) &&
           (o.material === undefined || o.material === e.mat)
+        );
+      else if (e.type === "hunt" && o.on === "hunt")
+        total += +(
+          (!o.tribe || o.tribe === e.tribe) &&
+          (!o.clean || e.clean)
         );
       else if (e.type === "distract" || e.type === "deliver") total++;
     }

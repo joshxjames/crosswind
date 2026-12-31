@@ -27,6 +27,11 @@ export type Profile = {
   mist?: boolean;
   // The black magic the witch has taught since (src/spells.ts).
   spells?: string[];
+  // Hides, game and antlers not yet sold, in the order of `spoils`
+  // (src/inventory.ts), and how many of each animal have been taken, and how
+  // many of those cleanly (src/hunt.ts).
+  spoils?: number[];
+  hunted?: { [kind: string]: { taken: number; clean: number } };
 };
 export const fresh = (): Profile => ({
   xp: 0,
@@ -141,6 +146,15 @@ export function discover(p: Profile, name: string) {
   if (p.found.includes(name)) return;
   p.found.push(name);
   return grant(p, discoveryXp);
+}
+// XP for the first of each kind of animal taken cleanly.
+export const huntXp = 30;
+export function hunted(p: Profile, kind: string, clean: boolean) {
+  const all = (p.hunted ??= {}),
+    tally = (all[kind] ??= { taken: 0, clean: 0 });
+  tally.taken++;
+  if (!clean) return;
+  if (!tally.clean++) return grant(p, huntXp);
 }
 export const next = (p: Profile) =>
   missions.find((m) => available(p, m) && !completed(p, m.id));
