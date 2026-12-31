@@ -334,6 +334,19 @@ export function treesOf(a: number, b: number) {
     }
   return list;
 }
+// Whether a trunk stands within `r` metres of a point, whatever the cover:
+// asked of the lattice itself, so no tile need be worked out for it.
+export function treeNear(x: number, z: number, r: number) {
+  const i0 = Math.floor(x / treeStep),
+    j0 = Math.floor(z / treeStep);
+  for (let i = i0 - 1; i <= i0 + 1; i++)
+    for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const t = treeIn(i, j);
+      if (t && t.kind !== "bush" && Math.hypot(t.x - x, t.z - z) < r + 0.5)
+        return true;
+    }
+  return false;
+}
 // How much of the forest stands, 0..1, by the graphics preset: what is not
 // drawn is not walked into either.
 export const cover = { density: 1 };

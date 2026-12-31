@@ -163,6 +163,7 @@ import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
+import { createRocks } from "./rockVisuals";
 import { createMeadow } from "./meadowVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
@@ -567,6 +568,7 @@ export async function create(
     if (cell !== previousCell) {
       previousCell = cell;
       country.begin(p.x, p.z);
+      rocks.begin(p.x, p.z);
       meadow.begin(p.x, p.z);
       wanted = visibleChunks(p, chunksAll, loaded);
       let gone = false;
@@ -736,6 +738,8 @@ export async function create(
   // The land out there, its road and its trees, the towns' own among them
   // (src/countryVisuals.ts, src/treeVisuals.ts).
   const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
+  // Boulders, crags and loose stones (src/rocks.ts).
+  const rocks = createRocks(scene, { cast: (m) => atmosphere.cast(m) });
   // The grass and the crops standing on it (src/meadowVisuals.ts).
   const meadow = createMeadow(scene);
   // Rooks, starlings and pigeons about the fields, the parks and the trees
@@ -850,6 +854,7 @@ export async function create(
   function configure(q: Quality) {
     nature.quality(q);
     country.quality(q);
+    rocks.quality(q);
     meadow.quality(q);
     birds.quality(q);
     riverView.quality(q);

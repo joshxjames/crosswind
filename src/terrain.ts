@@ -1,6 +1,9 @@
 import { beyond, heightAt, trunkAt } from "./nature";
-import { quarter } from "./riverside";
+import { lattice, sheer } from "./lattice";
 import { edge } from "./realm";
+import { rockAhead, rockSlope, rockTop } from "./rocks";
+
+export { cell, lattice, node, sheer, tileCells } from "./lattice";
 
 // The ground of the open country as something to stand on. The hills are
 // one smooth function (heightAt in src/nature.ts), but they are drawn as
@@ -12,75 +15,20 @@ import { edge } from "./realm";
 // there. In the riverside quarter, where the quays drop sheer into the river
 // between two points of the lattice, it gives the true height instead.
 
-// Metres between the points of the lattice, and points along a tile's side.
-export const cell = 4,
-  tileCells = 32;
-const span = tileCells * cell,
-  row = tileCells + 1;
-const tiles = new Map<number, Float32Array>();
-function tileOf(a: number, b: number) {
-  const k = (a + 512) * 1024 + b + 512;
-  let t = tiles.get(k);
-  if (t) return t;
-  t = new Float32Array(row * row);
-  for (let j = 0; j < row; j++)
-    for (let i = 0; i < row; i++)
-      t[j * row + i] = heightAt(a * span + i * cell, b * span + j * cell);
-  tiles.set(k, t);
-  return t;
-}
-// The height at a point of the lattice, by its indices.
-export function node(i: number, j: number) {
-  const a = Math.floor(i / tileCells),
-    b = Math.floor(j / tileCells);
-  return tileOf(a, b)[(j - b * tileCells) * row + i - a * tileCells];
-}
-export const sheer = (x: number, z: number) =>
-  x > quarter.x0 - 30 &&
-  x < quarter.x1 + 30 &&
-  z > quarter.south - 8 &&
-  z < quarter.top + 2;
-// The lattice's own height and slope anywhere. Each square is cut from its
-// low corner (x and z least) to its high one, as the drawn one is.
-export function lattice(x: number, z: number) {
-  const u = x / cell,
-    v = z / cell,
-    i = Math.floor(u),
-    j = Math.floor(v),
-    a = Math.floor(i / tileCells),
-    b = Math.floor(j / tileCells),
-    t = tileOf(a, b),
-    at = (j - b * tileCells) * row + i - a * tileCells,
-    fu = u - i,
-    fv = v - j,
-    h00 = t[at],
-    h11 = t[at + row + 1];
-  if (fu >= fv) {
-    const h10 = t[at + 1];
-    return {
-      h: h00 + (h10 - h00) * fu + (h11 - h10) * fv,
-      gx: (h10 - h00) / cell,
-      gz: (h11 - h10) / cell,
-    };
-  }
-  const h01 = t[at + row];
-  return {
-    h: h00 + (h01 - h00) * fv + (h11 - h01) * fu,
-    gx: (h11 - h01) / cell,
-    gz: (h01 - h00) / cell,
-  };
-}
 // The ground outside the towns, or -Infinity inside one.
 export function terrainAt(x: number, z: number) {
   // Crosswind's streets, where it is asked most, by everyone every tick.
   if (x > -128 && x < 128 && z > -128 && z < 128) return -Infinity;
   if (beyond(x, z) <= 0) return -Infinity;
-  return sheer(x, z) ? heightAt(x, z) : lattice(x, z).h;
+  if (sheer(x, z)) return heightAt(x, z);
+  // A boulder is ground too, as far as anyone can get up on it.
+  return Math.max(lattice(x, z).h, rockTop(x, z));
 }
 // Its rise per metre along x and z, level in a town or on the quays.
 export function terrainSlope(x: number, z: number) {
   if (beyond(x, z) <= 0 || sheer(x, z)) return { x: 0, z: 0 };
   const l = lattice(x, z);
+  if (rockTop(x, z) > l.h) return rockSlope(x, z);
   return { x: l.gx, z: l.gz };
 }
 // The floor whatever is there: the terrain, or a town's street at 0.
@@ -92,7 +40,7 @@ export const groundAt = (x: number, z: number) =>
 export const steepest = 1.15;
 
 // The lie of the land as an obstacle to a body going from (x0, z0) to
-// (x1, z1) with its feet at `y`: a trunk, the edge of the world, or ground
+// (x1, z1) with its feet at `y`: a trunk, a boulder, the edge of the world, or ground
 // too steep to climb. The step up onto a quay or a town's paving is as high
 // as any kerb.
 export function barred(
@@ -128,6 +76,8 @@ export function barred(
     Math.hypot(x1 - t.x, z1 - t.z) < Math.hypot(x0 - t.x, z0 - t.z)
   )
     return "trunk" as const;
+  // The side of a rock, met by the body and not by its middle.
+  if (rockAhead(x0, z0, x1, z1, r) > y + 0.45) return "rock" as const;
   return;
 }
 // Where an arrow or a blast's edge flying from one point to another meets

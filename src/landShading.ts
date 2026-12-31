@@ -18,6 +18,16 @@ import { grid } from "./highland";
 const f = (v: number) => v.toFixed(4);
 const share = (name: string) => cropShare.find(([c]) => c === name)![1].toFixed(4);
 
+// Value noise in space with its slope: (value, d/dx, d/dy, d/dz).
+export const glslNoised3 = `vec4 natNoised3(vec3 p){
+ vec3 i=floor(p),q=fract(p),u=q*q*(3.-2.*q),du=6.*q*(1.-q);
+ float a=natHash3(i),b=natHash3(i+vec3(1,0,0)),c=natHash3(i+vec3(0,1,0)),d=natHash3(i+vec3(1,1,0));
+ float e=natHash3(i+vec3(0,0,1)),g=natHash3(i+vec3(1,0,1)),h=natHash3(i+vec3(0,1,1)),l=natHash3(i+vec3(1,1,1));
+ float k0=a,k1=b-a,k2=c-a,k3=e-a,k4=a-b-c+d,k5=a-c-e+h,k6=a-b-e+g,k7=-a+b+c-d+e-g-h+l;
+ return vec4(k0+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,
+  du*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y));
+}
+`;
 export const landDefinitions = `
 uniform sampler2D natureForm;
 uniform sampler2D natureHorizon;
@@ -29,15 +39,7 @@ vec3 natNoised(vec2 p){
  float k=a-b-c+d;
  return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*(vec2(b-a,c-a)+k*u.yx));
 }
-vec4 natNoised3(vec3 p){
- vec3 i=floor(p),q=fract(p),u=q*q*(3.-2.*q),du=6.*q*(1.-q);
- float a=natHash3(i),b=natHash3(i+vec3(1,0,0)),c=natHash3(i+vec3(0,1,0)),d=natHash3(i+vec3(1,1,0));
- float e=natHash3(i+vec3(0,0,1)),g=natHash3(i+vec3(1,0,1)),h=natHash3(i+vec3(0,1,1)),l=natHash3(i+vec3(1,1,1));
- float k0=a,k1=b-a,k2=c-a,k3=e-a,k4=a-b-c+d,k5=a-c-e+h,k6=a-b-e+g,k7=-a+b+c-d+e-g-h+l;
- return vec4(k0+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,
-  du*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y));
-}
-// Detail whose grain follows the distance: three sizes at a time, each twice
+${glslNoised3}// Detail whose grain follows the distance: three sizes at a time, each twice
 // the last, one coming in as another goes. (mean of the values, slope).
 vec3 natDetail(vec2 p,float dist,float grain){
  float o=log2(max(dist*grain,.045)),k=floor(o),t=o-k,w=exp2(-k);

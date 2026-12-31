@@ -28,7 +28,12 @@ import {
   type Spot,
 } from "./nature";
 import type { Quality } from "./quality";
-import { landDefinitions, landFragment, landLight } from "./landShading";
+import {
+  glslNoised3,
+  landDefinitions,
+  landFragment,
+  landLight,
+} from "./landShading";
 import { blow, gustGlsl, wind } from "./wind";
 import { weather } from "./weathering";
 import { scatter } from "./scatter";
@@ -97,6 +102,8 @@ export type PlantMode = {
   // A picture of a whole tree that turns to the eye (src/impostors.ts), with
   // the way its leaves face.
   sprite?: { rows: number; normal?: BaseTexture };
+  // Bare rock, with lichen, cracks, and moss where it can hold.
+  rock?: boolean;
   // A town seen from afar: windows in rows, some of them lit by night.
   town?: boolean;
 };
@@ -132,13 +139,11 @@ const flags = [
   "NATURE_CARD",
   "NATURE_SPRITE",
   "NATURE_DISSOLVE",
+  "NATURE_ROCK",
 ] as const;
 // Leaves, bark and pictures of trees: what of them shows, and how it lies.
 const cutOut = `
 {
- float natDots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- // One size of tree giving way to the next: between them they make a whole.
- if(natDots>=vNatTurn.x||1.-natDots>vNatTurn.y) discard;
  float natShape=texture2D(albedoSampler,vAlbedoUV).a;
  // Shrunk with distance a leaf spreads thin over its pixels; its share is
  // made up, or far crowns would go bald (Castano, 2010; Golus, 2017).
@@ -186,6 +191,48 @@ const cutOut = `
  normalW=normalize(vec3(natFace.x*vNatTurn.z+natFace.z*vNatTurn.w,natFace.y,-natFace.x*vNatTurn.w+natFace.z*vNatTurn.z));
 #endif
 }`;
+// The skin of a rock: grain and pits that stand out in the light, beds and
+// cracks, lichen in rounds, moss on what faces the sky, and earth about its
+// foot. vColor is (how open to the sky, how level, how far up).
+const stoneSkin = `
+{
+ vec3 P=vPositionW;
+ float natNear=1.-smoothstep(9.,34.,natDist),natMid=1.-smoothstep(40.,150.,natDist);
+ // Each rock is off its own bed, so no two run on from one another.
+ vec3 Q=P+vec3(vNatTurn.z*7.3,vNatTurn.w*4.1,vNatTurn.z*vNatTurn.w*9.);
+ vec4 a=natNoised3(Q*1.35),b=natNoised3(Q*3.7+5.3);
+ vec4 c=natMid>0.?natNoised3(Q*10.3-2.7):vec4(.5,0.,0.,0.);
+ vec4 e=natNear>0.?natNoised3(Q*31.+1.9):vec4(.5,0.,0.,0.);
+ float open=vColor.r,level=vColor.g,rise=vColor.b;
+ float grain=a.x*.42+b.x*.3+c.x*.18+e.x*.1;
+ float bed=natNoise(vec2(Q.y*2.6+a.x*1.4,3.1));
+ // Cracks where two swells of the noise meet.
+ float split=1.-smoothstep(.0,.055,abs(b.x-.5)*(1.4-a.x));
+ vec3 stone=mix(vec3(.30,.285,.265),vec3(.555,.53,.485),clamp(grain*1.35-.2+bed*.16,0.,1.));
+ stone=mix(stone,vec3(.47,.415,.345)*(.7+.6*grain),smoothstep(.56,.78,a.x)*.45);
+ stone*=1.-.5*split*natMid;
+ stone*=.9+.2*e.x;
+ // Lichen: pale rounds with darker hearts, and here and there an orange one.
+ float round=natNoise3(Q*4.6+11.),speck=natNoise3(Q*17.);
+ float lichen=smoothstep(.60,.70,round+(speck-.5)*.16)*smoothstep(.25,.6,open)*natMid;
+ vec3 crust=mix(vec3(.60,.62,.53),vec3(.63,.47,.19),step(.72,natNoise3(Q*1.9-6.)));
+ stone=mix(stone,crust*(.82+.36*speck),lichen*.62);
+ // Moss, thick on top and creeping down into the hollows, more on low ground
+ // than on the tops.
+ float high=smoothstep(35.,110.,P.y);
+ float moss=smoothstep(.42,.72,level*.62+(1.-open)*.12+(a.x-.5)*.75+(b.x-.5)*.45+.08-high*.35);
+ vec3 green=mix(vec3(.17,.215,.075),vec3(.33,.375,.14),clamp(c.x*.7+e.x*.5-.1,0.,1.));
+ // Earth and damp at the foot of it.
+ float foot=1.-smoothstep(.12,.5,rise+(b.x-.5)*.3);
+ stone=mix(stone,vec3(.21,.185,.14)*(.7+.6*c.x),foot*.6);
+ vec3 skin=mix(stone,green,moss*.88);
+ surfaceAlbedo=pow(max(skin,vec3(0.)),vec3(2.2))*mix(.42,1.,open);
+ vec3 lean=a.yzw*.10+b.yzw*.13+(c.yzw*.12)*natMid+(e.yzw*.10)*natNear;
+ lean+=b.yzw*sign(b.x-.5)*split*.35*natNear;
+ lean*=mix(1.,.55,moss);
+ lean-=normalW*dot(lean,normalW);
+ normalW=normalize(normalW-lean);
+}`;
 class PlantPlugin extends MaterialPluginBase {
   constructor(
     material: Material,
@@ -228,7 +275,8 @@ class PlantPlugin extends MaterialPluginBase {
     defines.NATURE_TOWN = !!m.town;
     defines.NATURE_CARD = !!m.card;
     defines.NATURE_SPRITE = !!m.sprite;
-    defines.NATURE_DISSOLVE = !!m.card || !!m.sprite;
+    defines.NATURE_DISSOLVE = !!m.card || !!m.sprite || !!m.rock;
+    defines.NATURE_ROCK = !!m.rock;
   }
   getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
     if ((mesh as Mesh).isVerticesDataPresent?.("nature"))
@@ -443,6 +491,9 @@ varying vec4 vNatTurn;
 #ifdef NATURE_SPRITE
 uniform sampler2D natureFacing;
 #endif
+#ifdef NATURE_ROCK
+${glslNoised3}
+#endif
 #ifdef NATURE_TERRAIN
 ${gustGlsl}
 ${landDefinitions}
@@ -465,8 +516,16 @@ ${landFragment}
  // Bent over, a blade turns its paler, shinier side up.
  surfaceAlbedo*=1.+(vBlade.x-.42)*.3*vColor.a-.18*vBlade.y;
 #endif
-#if defined(NATURE_DISSOLVE) && defined(ALBEDO)
+#ifdef NATURE_DISSOLVE
+ // One size giving way to the next: between them they make a whole.
+ float natDots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ if(natDots>=vNatTurn.x||1.-natDots>vNatTurn.y) discard;
+#ifdef ALBEDO
 ${cutOut}
+#endif
+#endif
+#ifdef NATURE_ROCK
+${stoneSkin}
 #endif
 #if defined(NATURE_LEAF) && defined(NATURE_DATA) && !defined(NATURE_CARD)
  if(vNature.x>.5&&vNature.x<1.5){
@@ -585,7 +644,7 @@ export function plantMaterial(
   m.environmentIntensity = 0.45;
   // Leaves, blades and soil shade their own shine: without this a low sun
   // lays a white glare over a wood or a field.
-  if (mode.leaf || mode.blade || mode.terrain || mode.sprite)
+  if (mode.leaf || mode.blade || mode.terrain || mode.sprite || mode.rock)
     m.metallicF0Factor = 0.35;
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
