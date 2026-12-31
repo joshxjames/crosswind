@@ -408,6 +408,7 @@ export function createAnimals(
     planned = -1,
     frame = 0,
     warming: ReturnType<typeof figure> | undefined,
+    mouth: AbstractMesh | undefined,
     calm = false;
   function make(kind: Beast) {
     let material = materials.get(kind),
@@ -474,6 +475,9 @@ export function createAnimals(
       f.root.position.set(p.x, p.y, p.z);
       f.root.setEnabled(true);
       warming = f;
+      mouth ??= hole.createInstance("burrow");
+      mouth.position.set(p.x, p.y, p.z);
+      mouth.setEnabled(true);
     },
     update(
       seconds: number,
@@ -483,6 +487,8 @@ export function createAnimals(
     ) {
       warming?.root.setEnabled(false);
       warming = undefined;
+      mouth?.dispose();
+      mouth = undefined;
       country ??= land();
       wild ??= new Animals(country, 1);
       if (share !== planned) {
