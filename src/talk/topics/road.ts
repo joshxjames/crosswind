@@ -1,0 +1,474 @@
+import { r, onRoad, type Kind, type Topic } from "../scene";
+
+// The road over the moor, and who is on it.
+const out = (k: Kind) => onRoad(k);
+export const road: Topic[] = [
+  {
+    id: "r-errand",
+    about: "road",
+    when: (_, me) => me.kind === "walker" && 3,
+    with: {
+      why: [
+        ["to give {thing} back to somebody who's forgotten lending it", "I've rehearsed it {many} times. In some of them, they cry"],
+        ["for a funeral. I didn't know him. But there'll be {food}", "It's a long way to go for {food}. It's a good way to think about being alive"],
+        ["to see my {kin.rel}, who I've not spoken to for {few} years", "Neither of us can remember why. We've both written to say that we do"],
+        ["to have a tooth out. There's a man in {to} who's kind about it", "I could turn round at any time. I've turned round {few} times already"],
+        ["because I said I would, at a party", "You say a thing like that once, and somebody writes it down"],
+        ["to sell {few} {trade.ware} and buy one good coat", "Or to sell my coat and buy {few} {trade.ware}. We'll see how the wind is"],
+        ["to be a witness. I saw something. It was very small", "It's got bigger the nearer I've come"],
+        ["to ask {who} a question", "I'll know it when I see {who.him}. If I've still got to ask, that's the answer"],
+      ],
+    },
+    open: [
+      "{to}, if my boots hold. I'm going {why}.",
+      "You going my way? {to}, {why}.",
+      "I'm bound for {to}, {why}. You'll laugh.",
+    ],
+    thing: "why you were going to {to}",
+    replies: [
+      r(
+        "And how do you feel about it?",
+        [
+          "{why.1}.",
+          "Ask me at {wayside}. That's where I generally decide. {why.1}.",
+        ],
+        [
+          r(
+            "Good luck to you.",
+            "Thank you. I'd been hoping that somebody would say it. I'd have said it to myself, but it doesn't take.",
+            undefined,
+            { mood: 1 },
+          ),
+          r(
+            "I'd turn back.",
+            "That's what {who2} said. And now I'll have to go on, out of spite. You've done me a favour.",
+          ),
+        ],
+      ),
+      r(
+        "It's a long walk.",
+        [
+          "It's the right length. Any shorter, and I'd get there still cross.",
+          "It's not the length, it's the middle. There's about {few} hundred paces, by {wayside}, where you're not from anywhere.",
+        ],
+      ),
+      r(
+        "Rather you than me.",
+        [
+          "You're out here too, friend. Whatever we've got, you've caught it.",
+          "I said that to a man once, on this very bit of road. And look.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-moor",
+    about: "road",
+    when: (s, me) => out(me.kind) && (s.hour > 17 || s.hour < 8 ? 3 : 1.5),
+    with: {
+      saw: [
+        "{few} people walking in a line, and none of them had a lamp",
+        "a door, standing on the heather, with light round the edges",
+        "a {beast} the size of a cart. It looked at me as if I owed it something",
+        "my own footprints, coming the other way",
+        "somebody sitting on {wayside}, and when I got there it was a post, and when I looked back it was somebody",
+        "a table, laid for {few}. Hot. Nobody about",
+        "a lantern, going up. Not up the hill. Up",
+      ],
+    },
+    open: [
+      "I'll walk by you a moment, if it's all the same. I saw something by {wayside}. {saw}.",
+      "Don't leave the road past {wayside}. I did, on {when}. {saw}. I'm not joking.",
+    ],
+    thing: "what you saw out by {wayside}",
+    replies: [
+      r(
+        "What did you do?",
+        [
+          "What you'd do. I said good evening, and walked at exactly the same speed as before for {few2} miles.",
+          "I sang. {song}, all the verses. It's not that it helps. But it lets them know that you're somebody's.",
+        ],
+        [
+          r(
+            "Did it answer?",
+            "It knew the harmony.",
+          ),
+          r(
+            "I'd have done the same.",
+            "Would you? I've been thinking that I was a coward since {when}. That's a weight off.",
+            undefined,
+            { mood: 1 },
+          ),
+        ],
+      ),
+      r(
+        "It was the fog.",
+        [
+          "I've met fog. Fog doesn't clear its throat.",
+          "Very likely. You go and tell it that. It's just back there.",
+        ],
+      ),
+      r(
+        "I'd like to see that.",
+        [
+          "They all say so in the daylight. {who} said so. {who.He} takes the cart now, and sits in the middle.",
+          "Then go slowly, by yourself, a bit before dark, and think about something you're sorry for. That's what I was doing.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-compare",
+    about: "road",
+    when: (_, me) => out(me.kind) && 1.5,
+    open: [
+      "I've done this road {many} times. In Crosswind they tell me that I've gone cold, and in Leeward they tell me to stop shouting.",
+      "You can tell what town you're nearer by who says good day. Nobody says it, you're near Leeward. Everybody says it and one of them's got your purse, that's Crosswind.",
+      "Half my family's in one town and half's in the other, and the only time I get any peace is here, about by {wayside}.",
+    ],
+    thing: "the two towns",
+    replies: [
+      r(
+        "Which do you like better?",
+        [
+          "Whichever I've just left. By {wayside} I've forgiven it, and by the time I'm there I'm homesick for the first one.",
+          "Crosswind for {food}, Leeward for sleep. I've asked if they could be moved closer.",
+        ],
+        [
+          r(
+            "Perhaps you like the road.",
+            "Well, now. {many} years, and it takes somebody at {wayside} to say so. Perhaps I do.",
+            undefined,
+            { mood: 1 },
+          ),
+          r(
+            "Pick one.",
+            "I did. And then I picked the other. It's the picking that I'm good at.",
+          ),
+        ],
+      ),
+      r(
+        "How do I get into Leeward?",
+        [
+          "With a writ, or twenty silver, or a very good reason. I've tried all three, and they only like the first two.",
+          "Stand up straight, have your money in your hand, and don't make the joke about the gate. They've heard it.",
+        ],
+      ),
+      r(
+        "I haven't decided yet.",
+        [
+          "Don't rush. Stand on the top of the rise and look at one, then the other. Everyone does. There's a flat bit there, worn by people not deciding.",
+          "You will. One of them'll be rude to you in a way that suits you.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-rider",
+    about: "road",
+    when: (_, me) => (me.kind === "rider" || me.kind === "horseman") && 3,
+    with: {
+      temper: [
+        "She's afraid of puddles. Not water. Just puddles",
+        "He only turns left without an argument, so I plan my life round it",
+        "She bites people called {who.first}. I've no idea how she knows",
+        "He sighs. All day. It's like riding my father",
+        "She won't pass a {who.trade} without stopping. There's a story there, and she's not telling it",
+        "He's {few} different horses, depending on who's watching",
+        "She counts. If you say {few} miles and it's more, she stops where you said",
+      ],
+    },
+    open: [
+      "Whoa. You've stopped us at a good moment, the {coat} was about to have an opinion. {temper}.",
+      "Mind the front end, and the back end. The middle's all right, that's me. {temper}.",
+      "You like horses? Have this one. {temper}. No, I'd not part from this {coat} for {sum}. Well.",
+    ],
+    thing: "that {coat} horse of yours",
+    replies: [
+      r(
+        "How long have you had it?",
+        [
+          "{many} years, on and off. Mostly off, to begin with.",
+          "Since {when}. I was told that it was quiet. It was. It was planning.",
+        ],
+        [
+          r(
+            "What's its name?",
+            "{surname}, after the man who sold it to me. I like to be able to shout at him.",
+          ),
+          r(
+            "You love that animal.",
+            "I do not. I just talk to it all day, and put my coat on it at night, and go without. That's only business.",
+            undefined,
+            { mood: 1 },
+          ),
+        ],
+      ),
+      r(
+        "I prefer walking.",
+        [
+          "So does this one. It'd like us both to do it.",
+          "You've never been rained on at a gallop. It's still rain. But it's got a bit of poetry in it.",
+        ],
+      ),
+      r(
+        "Any advice for a new rider?",
+        [
+          "Look where you want to go, not at where you're going. It's not only for horses, that.",
+          "Get down before you're asked to. And never let on that you're late. They can smell it on you, and they slow down.",
+        ],
+        undefined,
+        { mood: 1 },
+      ),
+    ],
+  },
+  {
+    id: "r-cart",
+    about: "road",
+    when: (_, me) => me.kind === "carter" && 3,
+    with: {
+      freight: [
+        ["{many} chamber pots, nested", "They sing, on the hills"],
+        ["a statue of somebody. Face down, for modesty", "His hand sticks out of the back. People shake it"],
+        ["{who}'s furniture, and {who.first} doesn't know yet", "I was told not to say. So I've not said it to {who.him}"],
+        ["onions. Just onions", "I've not cried since {season}. I've used it all up"],
+        ["a church organ, in {few} pieces and a bag of bits", "There's always bits left over. I've made a very small organ at home"],
+        ["{many} crates marked 'this way up', and they don't agree which way", "I've stopped looking. It only upsets me"],
+        ["one egg. It's a very important egg", "I'm paid {sum} if it gets there, and I've not breathed since {place}"],
+      ],
+    },
+    open: [
+      "You'll have to walk alongside, she won't stand long. I've got {freight}.",
+      "Ask me what's in the back. Go on, everybody does. {freight}.",
+      "Steady, steady. There. If you hear a noise behind me, that's {freight}.",
+    ],
+    thing: "what you had in the cart",
+    replies: [
+      r(
+        "What's that like?",
+        [
+          "{freight.1}.",
+          "You get used to it. {freight.1}. But you'd be surprised what you get used to, at this speed.",
+        ],
+      ),
+      r(
+        "Is the road bad?",
+        [
+          "There's a hole by {wayside}, it's got a name. I've put {few} stones in it every week for years, and it's still hungry.",
+          "It's better than it was. They sent a man to mend it. He's still there. He's part of it, now.",
+        ],
+        [
+          r(
+            "What's the hole called?",
+            "{who.first}. {who.He} knows why.",
+          ),
+          r(
+            "I'll watch my feet.",
+            "Watch the left side. If you hear it say '{few}', that's an echo. I hope it's an echo.",
+            undefined,
+            { mood: 1 },
+          ),
+        ],
+      ),
+      r(
+        "Any room for one more?",
+        [
+          "There's always room. There's never springs. You'd be better off on foot by {wayside}, and so would I.",
+          "Take one of the horses at the gate. They're there to be taken. I'd have you up here, but you'd talk, and she'd listen, and we'd be in a ditch.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-robbers",
+    about: "road",
+    when: (_, me) => out(me.kind) && 1,
+    with: {
+      took: [
+        "{who.his} shoes, and gave {who.him} theirs, which were better",
+        "nothing, once they'd seen what there was. They gave {who.him} {sum}",
+        "{who.his} {thing}, and wrote a receipt",
+        "the horse, and the horse came back, and it had learned to bow",
+        "{who.his} name. Just asked for it. {who.He}'s been uneasy ever since",
+      ],
+    },
+    open: [
+      "They stopped {who}, by {wayside}, {few} of them with scarves on. Took {took}.",
+      "Keep your hands where I can see them. No offence. {who} was held up near {wayside}, and they took {took}.",
+    ],
+    thing: "the robbers by {wayside}",
+    gist: "they held you up on the moor and took {took}",
+    replies: [
+      r(
+        "Did anyone go after them?",
+        [
+          "The watch went as far as the edge of the town, and the Wardens went as far as the edge of theirs. There's a bit in the middle. That's where we live, you and me.",
+          "{few2} men and a dog. They came back with {food}. I didn't ask.",
+        ],
+        [
+          r(
+            "I'll keep an eye out.",
+            "I'd be glad of it. You look like someone a scarf would think twice about.",
+            undefined,
+            { mood: 1 },
+          ),
+          r(
+            "Perhaps I'm one of them.",
+            "You've no scarf. It was the first thing I looked at. The second was your boots, and I'm still looking.",
+          ),
+        ],
+      ),
+      r(
+        "What do you carry that's worth taking?",
+        [
+          "My good name. They'd get about {sum} for it.",
+          "{food}. And I'd fight for that. I want it known.",
+        ],
+      ),
+      r(
+        "It happens everywhere.",
+        [
+          "It does. In town they do it sitting down.",
+          "That's true. Last time, it was a tax. They hadn't even the manners to jump out.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-halfway",
+    about: "road",
+    when: (s, me) => out(me.kind) && s.way > 0.3 && s.way < 0.7 && 3,
+    open: [
+      "From just here you can see both. Crosswind's smoke goes up straight, and Leeward's goes sideways. {who} says that tells you everything.",
+      "Every time I get to this bit, I stop and pretend to look at my boot. It's the view. I don't like the horses to know.",
+      "This is the top of it. {many} years ago they fought a battle over this hill. There's nothing on it. That's how you can tell that it was a battle.",
+    ],
+    thing: "the view from the rise",
+    replies: [
+      r(
+        "It makes you feel small.",
+        [
+          "Does it? It makes me feel the right size. It's in town I feel small.",
+          "Good. I come up with something as big as a cart on my mind, and I get here and I couldn't find it if I tried.",
+        ],
+        undefined,
+        { mood: 1 },
+      ),
+      r(
+        "Who won?",
+        [
+          "The sheep.",
+          "They both put up a stone to say that they did. The stones have fallen over onto each other. It's quite touching.",
+        ],
+        [
+          r(
+            "What was it about?",
+            "Who had to look after the hill.",
+          ),
+          r(
+            "Are there bones?",
+            "Buttons. {who} found {few}. All the same. You couldn't tell which side they were from, and it upset {who.him} more than bones would.",
+          ),
+        ],
+      ),
+      r(
+        "I should keep moving.",
+        [
+          "You should. It's downhill either way from here. There's not many places that you can say that.",
+          "They all say so. And then they stand here for a bit, like you're doing now.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-song",
+    about: "tale",
+    when: (_, me) => out(me.kind) && 1,
+    open: [
+      "I've been singing {song} since {wayside}, and I've forgotten how it stops. I've been round it {many} times. Do you know the end?",
+      "Do you know any songs? I've only {few}, and I've sung them all to that hill, and it's heard them.",
+    ],
+    thing: "your walking song",
+    replies: [
+      r(
+        "It ends with a wedding.",
+        [
+          "Does it? I'd got {few2} people down a well. It'll take some doing, but I've a mile or two yet.",
+          "Of course! They always do, or a drowning. I'll put in both. Thank you, I can go home now.",
+        ],
+        undefined,
+        { mood: 1 },
+      ),
+      r(
+        "It ends when everybody leaves.",
+        [
+          "Ah. That's the tavern version.",
+          "That's the truest thing I've heard since {place}. I'll have it carved on something.",
+        ],
+      ),
+      r(
+        "Try walking quietly.",
+        [
+          "I did. You can hear your own knees. They'd got a song too, and I liked it less.",
+          "Out here? If you go quiet, it leans in.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "r-town-road",
+    about: "road",
+    when: (_, me) => !out(me.kind) && 0.7,
+    with: {
+      heard: [
+        "they salt their tea",
+        "they count the stairs out loud",
+        "nobody there has ever been told a joke all the way through",
+        "you can be fined for a crooked hat",
+        "they've got a word for every kind of door",
+        "they bury people standing up, to save room",
+        "they eat {food} for breakfast, and are proud of it",
+      ],
+    },
+    open: [
+      "Have you been over the moor to {othertown}? {who} says {heard}. {who.He}'s never been either.",
+      "I nearly went to {othertown}, once. I got as far as {wayside}. {who} told me that {heard}, and I thought about that and turned round.",
+    ],
+    thing: "what they say about {othertown}",
+    replies: [
+      r(
+        "It isn't true.",
+        [
+          "Isn't it? That's a shame. I'd been telling people.",
+          "None of it? Not even about the {food}? You're taking away a good deal, you know, very quickly.",
+        ],
+        [
+          r(
+            "They say the same of you.",
+            "Do they? What do they say? No. Is it the hats? It's the hats.",
+          ),
+          r(
+            "Go and see for yourself.",
+            "I might. I've {few} good years in these boots. I might just go as far as the rise, and look, and wave.",
+            undefined,
+            { mood: 1 },
+          ),
+        ],
+      ),
+      r(
+        "It's worse than that.",
+        [
+          "I knew it! Wait till I tell {who}. What? What is it? Whisper.",
+          "Don't. I've got a {kin.rel} there. Go on, though.",
+        ],
+      ),
+      r(
+        "I like it there.",
+        [
+          "Well, somebody has to. I suppose that's how they keep it going.",
+          "Do you? What do you like? I'm asking. I've never met anyone who's gone past the rise and come back with something nice.",
+        ],
+      ),
+    ],
+  },
+];
