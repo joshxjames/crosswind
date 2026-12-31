@@ -123,6 +123,25 @@ Horses stand tied about the city with their owners beside them, and a few are ri
 - G reins it in and gets you down. You need clear ground on one side.
 - People ahead are pushed aside, guards stagger from a horse at speed, and walls and other horses stop it. You cannot use weapons from the saddle.
 
+### Horses and carts outside the cities
+
+Outside Crosswind's North, West and East Gates and outside Leeward's Toll Gate there is a horse yard: a rail and a trough, three saddled horses and one with a cart. They belong to nobody, so taking one is no theft. The map marks the yards with a cross.
+
+- Stand beside the cart's bench and press G to climb up and drive it. It is steered like a horse and is slower (about seven tenths of a horse's pace), turns wider, and does not jump. The cart follows round behind and will not go where it does not fit.
+- One you leave far from its yard finds its own way back once you are well away.
+
+### The road and Leeward
+
+The town has no wall. Go out by any gate, or between the houses, and the hills are open as far as the moor runs on for nothing: there you are told to turn back. The road goes out of the North Gate, over the rise and down to Leeward, about 640 metres. From the top of the rise you can see both cities. Townsfolk walk, ride and drive carts along it in both directions, and can be pushed past, robbed or frightened like any others.
+
+Leeward is kept by the Wardens, in slate blue and visored helmets. They leave their townsfolk alone, but they are tougher and quicker than Crosswind's watch, two of them ride the edge of the town, and they do not stand off from a drawn weapon for long: keep it out in front of one for about four seconds after the warning and they attack. Nobody walks their streets without leave. A Warden who sees you without it calls out, and about fourteen seconds later, if one can still see you, they come for you. There are three ways to have it, at the Toll Gate, and it lasts:
+
+- Pay 20 silver at the counter on the right, inside the gate.
+- Show Crosswind's writ of passage at the same counter, once it is sealed: the five story deeds and eight others. That closes Crosswind's story.
+- Stamp the register yourself. It is on a desk behind the guardroom on the left. Crouch, and be out of every Warden's sight.
+
+Leeward has six challenges of its own, given in its streets. They do not count towards the writ. If you fall there you come round on the road outside its gate.
+
 ### The hood
 
 Your hood starts down. O pulls it up or puts it down, on foot with your hands free or on horseback. With it up, guards and townsfolk who are not already after you see you from three quarters of the usual distance. The stealth hints show the key while you are hiding with it down.

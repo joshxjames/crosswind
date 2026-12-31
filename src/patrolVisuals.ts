@@ -808,7 +808,9 @@ function standIns(
         m[o + 10] = c;
         m[o + 11] = 0;
         m[o + 12] = a.pos.x;
-        m[o + 13] = a.pos.y + (!a.mount ? 0 : a.mount.cart ? cartShape.bench - 0.47 : seat);
+        m[o + 13] =
+          a.pos.y +
+          (!a.mount ? 0 : a.mount.cart ? cartShape.bench - 0.47 : seat);
         m[o + 14] = a.pos.z;
         m[o + 15] = 1;
       }

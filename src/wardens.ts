@@ -92,7 +92,8 @@ export class Entry {
       seen ? "you are watched" : "",
     ].filter(Boolean);
     return (
-      "G  Stamp the register" + (need.length ? "   (" + need.join(", ") + ")" : "")
+      "G  Stamp the register" +
+      (need.length ? "   (" + need.join(", ") + ")" : "")
     );
   }
   private seen = false;

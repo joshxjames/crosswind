@@ -44,7 +44,7 @@ const cobbles = "#858f96",
   flags = "#b3b8b8";
 export const tints = ["#9caeaf", "#aab2b0", "#8f989c", "#c0bdb3", "#a3a39b"];
 
-const quarterAt = (x: number, z: number): Quarter => {
+export const leewardQuarterAt = (x: number, z: number): Quarter => {
   const u = x - X,
     v = z - Z;
   if (Math.hypot(u, v) < 44) return "rich";
@@ -53,7 +53,7 @@ const quarterAt = (x: number, z: number): Quarter => {
   return "common";
 };
 // The two main streets and the land kept for the town's landmarks.
-const streets = [area(-3.5, 3.5, -H, 26), area(-H, H, -3.5, 3.5)];
+export const leewardStreets = [area(-3.5, 3.5, -H, 26), area(-H, H, -3.5, 3.5)];
 const keepout: Rect[] = [
   area(-19, 19, -19, 19),
   area(-22, 22, 24, 74),
@@ -103,7 +103,8 @@ function plan() {
     draw: Put = (x, y, z, w, h, d, c) => paint(X + x, y, Z + z, w, h, d, c);
 
   for (let x = -H + 16; x < H; x += 32)
-    for (let z = -H + 16; z < H; z += 32) draw(x, 0.003, z, 32, 0.006, 32, flags);
+    for (let z = -H + 16; z < H; z += 32)
+      draw(x, 0.003, z, 32, 0.006, 32, flags);
 
   // ---- The Toll Gate ----
   function turret(x: number, z: number, w: number, h: number) {
@@ -263,7 +264,9 @@ function plan() {
   // ---- The houses ----
   const taken = [...chunks.values()]
     .flatMap((c) => c.solid)
-    .map((b) => rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2));
+    .map((b) =>
+      rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2),
+    );
   const b = H - 4;
   const town = buildTown(
     { random, add, paint, taken },
@@ -277,7 +280,7 @@ function plan() {
       ],
       keepout,
       kept: [keepout[0], keepout[1]],
-      quarterAt,
+      quarterAt: leewardQuarterAt,
       tints,
       tile: SLATE,
       ridge: SLATE_RIDGE,
@@ -285,7 +288,7 @@ function plan() {
       stairs: 22,
     },
   );
-  for (const s of [...town.streets, ...streets]) {
+  for (const s of [...town.streets, ...leewardStreets]) {
     const x0 = Math.max(s.x0, X - H + 0.5),
       x1 = Math.min(s.x1, X + H - 0.5),
       z0 = Math.max(s.z0, Z - H + 0.5),
@@ -313,4 +316,7 @@ export const leewardSolids: Box[] = [
   box(X, -0.5, Z, 2 * H, 1, 2 * H, "#adbdc6"),
   ...[...leewardCity.values()].flatMap((c) => c.solid),
 ];
-export const leewardWay = (x: number, z: number): Way => ({ ...at(x, z), y: 0 });
+export const leewardWay = (x: number, z: number): Way => ({
+  ...at(x, z),
+  y: 0,
+});

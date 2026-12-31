@@ -61,7 +61,13 @@ const roles = {
 };
 // Leeward's Wardens (src/wardens.ts) are drilled men in good steel: harder
 // to put down than any city's watch and quicker on their feet.
-const warden = { ...roles.Watchman, hp: 135, speed: 3.9, range: 2.1, damage: 17 };
+const warden = {
+  ...roles.Watchman,
+  hp: 135,
+  speed: 3.9,
+  range: 2.1,
+  damage: 17,
+};
 export class Agent {
   state: State = "Idle";
   age = 0;

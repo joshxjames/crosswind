@@ -43,6 +43,18 @@ src/babylon.ts streams up to 25 chunks around the player. It merges detail meshe
 
 src/cityMap.ts draws a schematic from static footprints, landmarks and supply locations. It does not track depleted containers or dynamic construction. Survey triggers use horizontal distance and height. The reward is applied by the simulation once per run.
 
+## The open world
+
+src/realm.ts holds the lie of the land as plain numbers: the two towns (Crosswind about the origin, 256 m across; Leeward about 128, 864, 192 m across), the road's bends, the edge of the world, the horse yards, and `play.town`, the town being played in. It imports nothing.
+
+src/terrain.ts is the ground outside the towns: src/nature.ts `heightAt` sampled on a 4 m lattice, two triangles a cell, the same triangles src/countryVisuals.ts draws, so feet and picture agree. The controller, horses, camera, arrows and agents all ask it (`terrainAt`, −Infinity inside a town, where boxes are the ground). `barred` keeps bodies off slopes steeper than 49°, trunks and the edge of the world.
+
+Only the nearer town is in play (src/place.ts). Collision, sight and navigation scan one list, `solids`, so `Places.go` swaps its contents, the patrol, the horses and the player's building between the towns out on the moor, and keeps what it took out. The other town's crowd is laid out ahead of time in 2.5 ms slices while the player rides towards it. What belongs to neither town, the road's travellers, the yards' horses and whatever the player rides, stays throughout.
+
+src/travellers.ts moves the road's people along lines worked out once and tested to be clear, instead of finding them a way over a kilometre of moor: far off every fourth tick, close by with manners. src/horses.ts `Cart` trails a two wheeled cart from a hitch; its bed must fit wherever the horse goes. src/wardens.ts is Leeward's guard and the leave it asks (`Entry`); src/leewardChallenges.ts its challenges, whose actors are only put among the people of their own town.
+
+Drawing: chunks within 58 m of the player stand in detail, whichever town they are of. Everything else of both towns is src/farTowns.ts: each chunk as plain blocks in one mesh a town, roofed, lit and faded towards the air's colour with distance, its triangles switched off while the chunk stands in detail. The land is tiles about the player with coarser rings to the horizon, and trees come in three tiers of detail.
+
 ## Stealth
 
 src/stealth.ts uses the same authored shrub footprints for visual cover and visibility checks. Patrol perception combines sight lines, crouch, range, speed, cover and sounds. Distractions use a ray and a brief trace to mark the sound location. Nearby agents investigate through the existing search state machine.

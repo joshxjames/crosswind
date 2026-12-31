@@ -1,6 +1,7 @@
 import manifest from "../assets/manifest.json";
 import { decor, solids, waters, type Box } from "./world";
 import {
+  type Chunk,
   city,
   core,
   districtSpawn,
@@ -16,7 +17,18 @@ import { bots, crates } from "./combat";
 import { architecture, GLASS, PLANK } from "./architecture";
 import { parkLawns } from "./nature";
 import { quarterAt, type Quarter } from "./town";
+import { finish } from "./navigation";
 import { onLand } from "./riverside";
+import {
+  leewardCity,
+  leewardLandmarks,
+  leewardQuarterAt,
+  leewardSolids,
+  leewardStreets,
+  leewardTown,
+} from "./leeward";
+import { leeward, outOf } from "./realm";
+import { counter, register } from "./wardens";
 
 // Town dressing: barrels, sacks, stalls, carts, wells, fences, lanterns,
 // torches, braziers and banners laid out around the town. None of it
@@ -104,6 +116,21 @@ export type Piece = {
   cloth?: string;
 };
 type Rect = { x0: number; x1: number; z0: number; z1: number };
+// A town to be dressed: its boxes and chunks, where its roads run, how far
+// it reaches, and what kind of quarter a place in it is. `busy` places have
+// more standing about.
+type Ground = {
+  seed: number;
+  boxes: readonly Box[];
+  chunks: readonly Chunk[];
+  onRoad(r: Rect): boolean;
+  inside(r: Rect): boolean;
+  yard(x: number, z: number): boolean;
+  busy(x: number, z: number): boolean;
+  quarterAt(x: number, z: number): Quarter;
+  middle: { x: number; z: number };
+  reach: number;
+};
 const size = (id: string) => {
   const a = manifest.assets.find((m) => m.id === id)!;
   return a.dimensions as [number, number, number];
@@ -180,6 +207,55 @@ export function onRoad(r: Rect) {
   }
   return false;
 }
+// Leeward's (src/leeward.ts): its lanes to the walls, and its two main
+// streets but for a strip along each side.
+const lanes = [...leewardTown.streets, ...leewardStreets];
+const leewardRoad = (r: Rect) =>
+  lanes.some((s) => {
+    if (r.x1 < s.x0 || r.x0 > s.x1 || r.z1 < s.z0 || r.z0 > s.z1) return false;
+    const w = s.x1 - s.x0,
+      d = s.z1 - s.z0,
+      strip = Math.min(w, d) < 3.2 ? 0 : 0.95;
+    return w < d
+      ? r.x1 > s.x0 + strip && r.x0 < s.x1 - strip
+      : r.z1 > s.z0 + strip && r.z0 < s.z1 - strip;
+  });
+const grounds: Record<"crosswind" | "leeward", () => Ground> = {
+  crosswind: () => ({
+    seed: 4127,
+    boxes: solids,
+    chunks: [...city.values()],
+    onRoad,
+    // Inside the town, or on the riverside quarter's ground clear of its
+    // quay edges (src/riverside.ts).
+    inside: (r) =>
+      Math.max(
+        Math.abs(r.x0),
+        Math.abs(r.x1),
+        Math.abs(r.z0),
+        Math.abs(r.z1),
+      ) <= 124 ||
+      (onLand(r.x0, r.z0, 1) && onLand(r.x1, r.z1, 1)),
+    yard,
+    busy: (x, z) => yard(x, z) || core(x, z),
+    quarterAt: (x, z) => quarterAt(x, z).kind,
+    middle: { x: 0, z: 0 },
+    reach: 120,
+  }),
+  leeward: () => ({
+    seed: 9377,
+    boxes: leewardSolids,
+    chunks: [...leewardCity.values()],
+    onRoad: leewardRoad,
+    inside: (r) =>
+      outOf(leeward, r.x0, r.z0) < -2 && outOf(leeward, r.x1, r.z1) < -2,
+    yard: () => false,
+    busy: (x, z) => Math.hypot(x - leeward.x, z - leeward.z) < 40,
+    quarterAt: leewardQuarterAt,
+    middle: { x: leeward.x, z: leeward.z },
+    reach: leeward.half - 4,
+  }),
+};
 const toRect = (b: { x: number; z: number; w: number; d: number }): Rect => ({
   x0: b.x - b.w / 2,
   x1: b.x + b.w / 2,
@@ -249,9 +325,9 @@ export function keepClear(dressed = ornament()) {
     for (const o of m.objectives)
       if (o.on === "reach")
         points.push({ x: o.x, z: o.z, r: (o.radius ?? 2) + 1.5 });
-  for (const l of landmarks)
+  for (const l of [...landmarks, ...leewardLandmarks])
     points.push({ x: l.x, z: l.z, r: l.kind === "route" ? 5 : 3.5 });
-  for (const s of starts) points.push({ ...s, r: 4 });
+  for (const s of [...starts, counter, register]) points.push({ ...s, r: 4 });
   for (const route of patrolRoutes)
     route.forEach(([x, z], i) => {
       const [nx, nz] = route[(i + 1) % route.length];
@@ -305,16 +381,16 @@ export const doors = (pieces: Box[]) =>
   pieces.filter((b) => b.colour === PLANK && b.h > 1.8 && b.y - b.h / 2 < 0.1);
 // Boxes a piece may not pass through: every solid but the ground, and every
 // raised decoration. Bucketed in 8 m cells.
-function obstacles(extra: Box[]) {
+function obstacles(town: Ground, extra: Box[]) {
   const raised = (b: Box) => {
     const s = span(b);
     return s.y1 > 0.06 && Math.max(b.w, b.d) < 100;
   };
   const all = [
     ...new Set([
-      ...solids,
-      ...decor,
-      ...[...city.values()].flatMap((c) => [...c.solid, ...c.detail]),
+      ...town.boxes,
+      ...(town.boxes === solids ? decor : []),
+      ...town.chunks.flatMap((c) => [...c.solid, ...c.detail]),
       ...extra,
     ]),
   ].filter(raised);
@@ -386,10 +462,29 @@ export function footprint(kind: Kind, yaw: number, model = models[kind]) {
   return { w: c * w + s * d, h, d: s * w + c * d };
 }
 export const pieceRect = (p: Piece): Rect => toRect(p);
-let cached: Piece[] | undefined;
-// The layout. Call after the world's fixtures are installed.
-export function dressing(seed = 4127) {
-  if (cached && seed === 4127) return cached;
+const cached: { [where: string]: Piece[] } = {};
+// The layout of a town. Call after the world's fixtures are installed.
+export function dressing(
+  seed?: number,
+  where: "crosswind" | "leeward" = "crosswind",
+) {
+  if (seed === undefined && cached[where]) return cached[where];
+  const pieces = finish(lay(grounds[where](), where, seed));
+  if (seed === undefined) cached[where] = pieces;
+  return pieces;
+}
+// The same a little at a time, for a town the player is still on the way to.
+export function* dressingFor(
+  where: "crosswind" | "leeward",
+): Generator<void, Piece[]> {
+  return (cached[where] ??= yield* lay(grounds[where](), where));
+}
+function* lay(
+  town: Ground,
+  where: "crosswind" | "leeward",
+  seed = town.seed,
+): Generator<void, Piece[]> {
+  const { yard, busy } = town;
   let state = seed >>> 0;
   const random = () =>
     (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -408,8 +503,14 @@ export function dressing(seed = 4127) {
     const list = variants[kind];
     return list ? list[Math.floor(looks() * list.length)] : models[kind];
   };
-  const dressed = ornament();
-  const world = obstacles(dressed),
+  const dressed: Box[] = [];
+  if (where === "crosswind") dressed.push(...ornament());
+  else
+    for (const c of town.chunks) {
+      dressed.push(...architecture(c.solid, town.boxes as Box[]));
+      yield;
+    }
+  const world = obstacles(town, dressed),
     clear = keepClear(dressed),
     placed: Piece[] = [];
   const areas = new Grid<Rect>();
@@ -467,16 +568,9 @@ export function dressing(seed = 4127) {
     const piece: Piece = { kind, model, x, y, z, yaw, ...f, ...extra };
     const r = toRect(piece),
       ground = y < 0.5;
-    // Inside the town walls, or on the riverside quarter's ground clear of
-    // its quay edges (src/riverside.ts).
-    if (
-      Math.max(Math.abs(r.x0), Math.abs(r.x1), Math.abs(r.z0), Math.abs(r.z1)) >
-        124 &&
-      !(onLand(r.x0, r.z0, 1) && onLand(r.x1, r.z1, 1))
-    )
-      return;
+    if (!town.inside(r)) return;
     if (ground && inYard(r) && !authored) return;
-    if (ground && onRoad(r)) return;
+    if (ground && town.onRoad(r)) return;
     if (
       // Touching is allowed, overlapping by more than a few millimetres not.
       !free(r, y, y + f.h, 0.004) ||
@@ -488,7 +582,7 @@ export function dressing(seed = 4127) {
     taken.add({ ...r, piece }, 0.2);
     return piece;
   }
-  for (const [kind, x, z, yaw] of yardPieces)
+  for (const [kind, x, z, yaw] of where === "crosswind" ? yardPieces : [])
     tryPlace(
       kind,
       x,
@@ -592,11 +686,11 @@ export function dressing(seed = 4127) {
     rich: ["cask", "cart", "stall"],
     church: ["stall", "cask", "sack"],
   };
-  const busy = (x: number, z: number) => yard(x, z) || core(x, z);
-  for (const f of faces) {
+  for (const [i, f] of faces.entries()) {
+    if (i % 24 === 23) yield;
     if (f.length < 1.4) continue;
     const yaw = facing(f);
-    const quarter = quarterAt(f.x, f.z).kind,
+    const quarter = town.quarterAt(f.x, f.z),
       share = busy(f.x, f.z) ? 0.42 : quarter === "rich" ? 0.24 : 0.4,
       stock = trades[quarter] ?? clutter;
     let along = -f.length / 2 + 0.3 + random() * 1.5;
@@ -715,11 +809,11 @@ export function dressing(seed = 4127) {
   };
   for (const { kind, every, near } of spread) {
     const mine: Piece[] = [];
-    for (let gx = -120; gx <= 120; gx += 3)
-      for (let gz = -120; gz <= 120; gz += 3) {
+    for (let gx = -town.reach; gx <= town.reach; gx += 3)
+      for (let gz = -town.reach; gz <= town.reach; gz += 3) {
         if (random() > 0.35) continue;
-        const x = gx + (random() - 0.5) * 2,
-          z = gz + (random() - 0.5) * 2;
+        const x = town.middle.x + gx + (random() - 0.5) * 2,
+          z = town.middle.z + gz + (random() - 0.5) * 2;
         const gap = nearest(x, z);
         if (gap < near[0] || gap > near[1]) continue;
         if (mine.some((p) => Math.hypot(p.x - x, p.z - z) < every)) continue;
@@ -772,7 +866,8 @@ export function dressing(seed = 4127) {
     "coffer",
     "stool",
   ];
-  for (const f of faces) {
+  for (const [i, f] of faces.entries()) {
+    if (i % 24 === 23) yield;
     if (f.length < 3) continue;
     if (f.top >= 6 && f.length >= 5 && later() < 0.7)
       against(
@@ -827,7 +922,6 @@ export function dressing(seed = 4127) {
       );
     }
   }
-  if (seed === 4127) cached = placed;
   return placed;
 }
 // Where flames burn on the placed pieces, from each model's flame socket.

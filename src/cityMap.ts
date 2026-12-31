@@ -143,7 +143,7 @@ export function cityMap(say = (text: string) => text) {
       ) + (deeds ? "\n" + deeds.mapLine() : "");
     if (!expanded) return;
     const country =
-        onLand(p.x, p.z) || Math.min(...settlements.map((t) => outOf(t, p.x, p.z))) < 24
+        onLand(p.x, p.z) || settlements.some((t) => outOf(t, p.x, p.z) < 24)
           ? undefined
           : 3,
       { base, at } =

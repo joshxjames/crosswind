@@ -91,10 +91,7 @@ export function lineOf(way: 1 | -1, side: number): Line {
       p.x = squeeze(p.x, leeward.x);
   const at = [0];
   for (let i = 1; i < points.length; i++)
-    at.push(
-      at[i - 1] +
-        Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z),
-    );
+    at.push(at[i - 1] + flat(points[i], points[i - 1]));
   line = { points, at, length: at[at.length - 1] };
   lines.set(key, line);
   return line;
@@ -159,8 +156,8 @@ export class Travellers {
           way,
           side,
           at:
-            line.length *
-            (((n >> 1) + 0.25 + this.rand() * 0.5) / Math.ceil(counts[kind] / 2)),
+            (line.length * ((n >> 1) + 0.25 + this.rand() * 0.5)) /
+            Math.ceil(counts[kind] / 2),
           pace:
             kind === "walk"
               ? this.between(T.stroll)
@@ -175,7 +172,8 @@ export class Travellers {
         at = { x: spot.x, y: groundAt(spot.x, spot.z), z: spot.z },
         a = new Agent("Civilian", [at, { ...at, z: at.z + way }]);
       a.trek = trek;
-      a.look = 15485863 * (n + 2) + kind.length * 7919 + (kind === "ride" ? 1 : 0);
+      a.look =
+        15485863 * (n + 2) + kind.length * 7919 + (kind === "ride" ? 1 : 0);
       a.yaw = spot.yaw;
       a.state = "Patrol";
       if (kind === "walk" && this.rand() < 0.45)
@@ -225,7 +223,8 @@ export class Travellers {
       }
       const line = lineOf(trek.way, trek.side),
         player = p as Player,
-        busy = trek.held >= 0 && this.close(h.pos, p) && stable.ahead(h, player);
+        busy =
+          trek.held >= 0 && this.close(h.pos, p) && stable.ahead(h, player);
       trek.held = trek.held < 0 ? trek.held + 1 : busy ? trek.held + 1 : 0;
       if (trek.held > 200) trek.held = -240;
       const want = busy ? 0 : trek.pace,
@@ -476,7 +475,15 @@ function station(
 }
 export const stations: Station[] = [
   station("North Gate stables", -15.5, 146, 0, ["chestnut", "grey", "black"]),
-  station("West Gate stables", -152, 9.5, -Math.PI / 2, ["dun", "bay", "black"]),
-  station("East Gate stables", 152, -8.5, Math.PI / 2, ["grey", "chestnut", "dun"]),
+  station("West Gate stables", -152, 9.5, -Math.PI / 2, [
+    "dun",
+    "bay",
+    "black",
+  ]),
+  station("East Gate stables", 152, -8.5, Math.PI / 2, [
+    "grey",
+    "chestnut",
+    "dun",
+  ]),
   station("Leeward stables", 140, 742, Math.PI, ["black", "dun", "chestnut"]),
 ];

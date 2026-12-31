@@ -24,14 +24,29 @@ const make = (
 ): Challenge => define({ ...c, quarter: leewardQuarter, town: "leeward" });
 
 const moor = { x: Math.round(roadX(470)), z: 470 };
-const pilgrim = actor("aldith", "Aldith", "Civilian", at("Pilgrims' Rest", 6, -6));
+const pilgrim = actor(
+  "aldith",
+  "Aldith",
+  "Civilian",
+  at("Pilgrims' Rest", 6, -6),
+);
 const bravos = [
   actor("bravo1", "Hob", "Melee", at("Slate Yard", -3, 2)),
   actor("bravo2", "Rusk", "Guard", at("Slate Yard", 3, -4)),
   actor("bravo3", "Senna", "Archer", at("Slate Yard", 4, 6)),
 ];
-const reeve = actor("reeve", "Reeve Oswin", "Civilian", at("Cross Market", -6, 14));
-const crier = actor("crier", "Pell the crier", "Civilian", at("Lantern Row", 0, 6));
+const reeve = actor(
+  "reeve",
+  "Reeve Oswin",
+  "Civilian",
+  at("Cross Market", -6, 14),
+);
+const crier = actor(
+  "crier",
+  "Pell the crier",
+  "Civilian",
+  at("Lantern Row", 0, 6),
+);
 
 export const leewardChallenges: Challenge[] = [
   make({
@@ -51,9 +66,12 @@ export const leewardChallenges: Challenge[] = [
     renown: 5,
     objectives: [
       reach(up("The Beacon", 2.6, 0, 20), "Climb to the top of The Beacon"),
-      use(up("The Beacon", 2.6, 0, 20), "Light the beacon", "Light the beacon", {
-        stage: 1,
-      }),
+      use(
+        up("The Beacon", 2.6, 0, 20),
+        "Light the beacon",
+        "Light the beacon",
+        { stage: 1 },
+      ),
     ],
   }),
   make({
@@ -106,11 +124,12 @@ export const leewardChallenges: Challenge[] = [
     xp: 360,
     silver: 35,
     objectives: [
-      use(at("Warden Hall", 7, 9), "Take the ledger", "Take the second ledger", {
-        crouch: true,
-        unseen: true,
-        checkpoint: true,
-      }),
+      use(
+        at("Warden Hall", 7, 9),
+        "Take the ledger",
+        "Take the second ledger",
+        { crouch: true, unseen: true, checkpoint: true },
+      ),
       meet(reeve, "Hand it over", "Give the ledger to Reeve Oswin", {
         stage: 1,
         branch: "good",

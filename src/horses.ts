@@ -438,7 +438,11 @@ export class Horses {
       this.list.push(h);
     }
     for (const [i, line] of (away ? leewardRounds : rounds).entries()) {
-      const pts = line.map(([x, z]) => ({ x: x + town.x, y: 0, z: z + town.z })),
+      const pts = line.map(([x, z]) => ({
+          x: x + town.x,
+          y: 0,
+          z: z + town.z,
+        })),
         open =
           pts.length === 2
             ? passable(pts[0], pts[1])
@@ -814,7 +818,8 @@ export class Horses {
         (h.cart ? cartTuning.turn : 1),
       by = asked ? Math.max(-most, Math.min(most, off * 0.16)) : 0;
     h.turning += (by * 60 - h.turning) * 0.15;
-    if (h.speed > 10.5 * (h.cart ? cartTuning.pace : 1)) p.stamina = Math.max(0, p.stamina - t.effort / 60);
+    if (h.speed > 10.5 * (h.cart ? cartTuning.pace : 1))
+      p.stamina = Math.max(0, p.stamina - t.effort / 60);
     else p.stamina = Math.min(100, p.stamina + t.rest / 60);
     if (!p.stamina) this.winded = true;
     else if (p.stamina > 25) this.winded = false;

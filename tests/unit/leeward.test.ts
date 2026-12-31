@@ -4,6 +4,7 @@ import { clearAt, spawn, type Player } from "../../src/controller";
 import { clear, top, type Challenge } from "../../src/challenges";
 import { allChallenges, ChallengeWorld, gate } from "../../src/challengeWorld";
 import { installCity, districtSpawn } from "../../src/district";
+import { dressing, pieceRect } from "../../src/dressing";
 import { cartShape, footing, saddleOf } from "../../src/horses";
 import { installInteriors } from "../../src/interiors";
 import { ids, installSites } from "../../src/inventory";
@@ -16,6 +17,7 @@ import { award, fresh, type Profile } from "../../src/progression";
 import { installProps } from "../../src/props";
 import { crosswind, leeward, outOf, play } from "../../src/realm";
 import { installRides } from "../../src/rides";
+import { blank, parse } from "../../src/save";
 import { groundAt } from "../../src/terrain";
 import {
   lineOf,
@@ -121,7 +123,8 @@ it("drives a cart that follows round behind its horse", () => {
   for (let i = 0; i < 120; i++) horses.step(p, new Set(), aim, false, false);
   expect(horses.mounted).toBe(true);
   // Up on the bench.
-  expect(Math.hypot(p.x - cart.cart!.seat.x, p.z - cart.cart!.seat.z)).toBeCloseTo(0, 1);
+  const bench = cart.cart!.seat;
+  expect(Math.hypot(p.x - bench.x, p.z - bench.z)).toBeCloseTo(0, 1);
   const from = cart.travelled,
     out = cart.yaw;
   for (let i = 0; i < 300; i++) {
@@ -148,7 +151,7 @@ it("drives a cart that follows round behind its horse", () => {
   horses.release(p);
   expect(cart.travelled - from).toBeGreaterThan(8);
 });
-it("changes towns over the moor, keeping the road's people and what was left", () => {
+it("changes towns over the moor, keeping travellers and what was left", () => {
   const mine = combat.patrol!,
     count = mine.agents.length,
     boxes = solids.length;
@@ -287,7 +290,8 @@ it("gives Leeward six challenges of its own, on clear ground", () => {
     for (const o of c.objectives) {
       if (o.on !== "use" && o.on !== "escort") continue;
       const y = "y" in o ? o.y : undefined;
-      if (y === undefined) expect(clear(o.x, o.z), c.id + " " + o.text).toBe(true);
+      if (y === undefined)
+        expect(clear(o.x, o.z), c.id + " " + o.text).toBe(true);
       else expect(top(o.x, o.z, 1), c.id + " " + o.text).toBeCloseTo(y, 1);
     }
   }
@@ -339,4 +343,44 @@ it("starts whoever falls there outside its gate, clear of everything", () => {
   places.home();
   expect(play.town).toBe(crosswind);
   expect(clearAt({ ...districtSpawn, y: 0.02 })).toBe(true);
+});
+it("dresses Leeward's streets, off its roads and through nothing", () => {
+  const pieces = dressing(undefined, "leeward");
+  expect(pieces.length).toBeGreaterThan(400);
+  expect(dressing(undefined, "leeward")).toBe(pieces);
+  const boxes = leewardSolids.filter((b) => b.w < 100 && !b.angle);
+  for (const p of pieces) {
+    const r = pieceRect(p),
+      name = p.kind + " at " + p.x.toFixed(1) + "," + p.z.toFixed(1);
+    expect(outOf(leeward, p.x, p.z), name).toBeLessThan(0);
+    // Nobody on the way to the market walks through it.
+    if (p.y < 0.5 && p.z < leeward.z)
+      expect(r.x1 < leeward.x - 2.5 || r.x0 > leeward.x + 2.5, name).toBe(true);
+    const through = boxes.some(
+      (b) =>
+        b.x + b.w / 2 > r.x0 + 0.02 &&
+        b.x - b.w / 2 < r.x1 - 0.02 &&
+        b.z + b.d / 2 > r.z0 + 0.02 &&
+        b.z - b.d / 2 < r.z1 - 0.02 &&
+        b.y + b.h / 2 > p.y + 0.02 &&
+        b.y - b.h / 2 < p.y + p.h - 0.02,
+    );
+    expect(through, name).toBe(false);
+  }
+});
+it("saves leave to enter and Leeward's landmarks", () => {
+  const save = blank();
+  save.profile.leave = "toll";
+  save.profile.found = ["The Beacon", "Spice Market", "Nowhere"];
+  const back = parse(JSON.parse(JSON.stringify(save))).save!;
+  expect(back.profile.leave).toBe("toll");
+  expect([...back.profile.found].sort()).toEqual([
+    "Spice Market",
+    "The Beacon",
+  ]);
+  // One from before there was a Leeward has none, and is as good as it was.
+  const old = JSON.parse(JSON.stringify(blank()));
+  expect(parse(old).save!.profile.leave).toBeUndefined();
+  old.profile.leave = "bribed";
+  expect(parse(old).save!.profile.leave).toBeUndefined();
 });

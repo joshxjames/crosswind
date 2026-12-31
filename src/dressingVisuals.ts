@@ -186,8 +186,8 @@ export function dressingVisuals(
   cast: (m: AbstractMesh) => void,
   // A point light from the lighting's small budget, if it has one to spare.
   light?: (at: { x: number; y: number; z: number }) => PointLight | undefined,
+  pieces = dressing(),
 ) {
-  const pieces = dressing();
   const look = (name: string) => lookFor(scene, name, paint);
   const shapes = new Map<string, Map<string, Surface>>();
   for (const id of new Set(pieces.map((p) => p.model)))

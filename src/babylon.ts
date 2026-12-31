@@ -161,6 +161,8 @@ import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createFarTowns } from "./farTowns";
 import { leewardCity, leewardSolids } from "./leeward";
+import { leeward, outOf } from "./realm";
+import { dressingFor } from "./dressing";
 import { riverLife } from "./riverLife";
 import { createRiverLifeVisuals } from "./riverLifeVisuals";
 import { anglers } from "./anglers";
@@ -461,6 +463,28 @@ export async function create(
   const town = dressingVisuals(scene, library, paint, atmosphere.cast, (at) =>
     atmosphere.addTorchLight(at, { range: 7, intensity: 5 }),
   );
+  // Leeward's is worked out on the way there, a couple of milliseconds a
+  // frame, and all at once for whoever starts beside it.
+  let further: ReturnType<typeof dressingVisuals> | undefined;
+  const laying = dressingFor("leeward");
+  function dressLeeward(p: { x: number; z: number }) {
+    const off = outOf(leeward, p.x, p.z);
+    if (further || off > 400) return;
+    const until = performance.now() + (off < 90 ? Infinity : 2);
+    do {
+      const step = laying.next();
+      if (!step.done) continue;
+      further = dressingVisuals(
+        scene,
+        library,
+        paint,
+        atmosphere.cast,
+        undefined,
+        step.value,
+      );
+      return;
+    } while (performance.now() < until);
+  }
   const dressed = new Map<string, Box[]>();
   const loaded = new Map<string, () => void>(),
     fronting = new Map<string, () => void>();
@@ -991,6 +1015,8 @@ export async function create(
       );
       countryside.night = now.night;
       town.update(v, now.night, seconds);
+      dressLeeward(p);
+      further?.update(v, now.night, seconds);
       materials.update(now.night, wet);
       village?.update(now.night, camera.position);
       characterConditions(now.night, wet);

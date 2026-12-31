@@ -61,7 +61,10 @@ export function createCarts(
   const bed: Mesh[] = [];
   for (let i = 0; i < 6; i++)
     bed.push(
-      block([(w * 2) / 6 - 0.012, 0.05, T.long], [(i - 2.5) * (w / 3), floor, 0]),
+      block(
+        [(w * 2) / 6 - 0.012, 0.05, T.long],
+        [(i - 2.5) * (w / 3), floor, 0],
+      ),
     );
   for (const s of [-1, 1]) {
     for (const y of [0.14, 0.33])

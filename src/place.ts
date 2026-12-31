@@ -71,7 +71,8 @@ export class Places {
       to = outOf(there, p.x, p.z);
     if (from > 40) this.prepare(there, 2.5);
     // Not with someone in the player's hands (src/takedown.ts).
-    if (to + slack < from && !this.combat.patrol?.takedowns.busy) this.go(there);
+    if (to + slack < from && !this.combat.patrol?.takedowns.busy)
+      this.go(there);
     this.travellers.step(p);
   }
   // Works at another town's people for `ms`, if they are not made yet.
@@ -118,7 +119,8 @@ export class Places {
     if (next.patrol) c.patrol = next.patrol;
     else {
       fresh = true;
-      c.patrol = this.ahead?.done ?? finish(this.ahead?.work ?? people(c, town));
+      const { done, work } = this.ahead ?? { work: people(c, town) };
+      c.patrol = done ?? finish(work);
       this.ahead = undefined;
     }
     for (const a of c.patrol.agents) c.targets.push(a.target);

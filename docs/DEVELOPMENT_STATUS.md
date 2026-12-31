@@ -1,3 +1,16 @@
+# An open world: the town wall gone, hills to walk, far towns drawn faded, Leeward over the moor with its Wardens and six challenges, travellers on the road, horses and carts by the gates
+
+- The wall (src/nature.ts, src/district.ts, src/controller.ts, src/terrain.ts new): the block wall and its ivy are gone and all four gates stand open. The hills, which were only drawn, are ground: walked, ridden, swum up to, shot into. Crags, trunks and the edge of the world stop the player; there is nowhere to fall off.
+- Far towns (src/farTowns.ts, src/countryVisuals.ts new; src/babylon.ts): buildings beyond 58 m are plain blocks with roofs and lit windows, faded towards the air with distance, one mesh a town.
+- Leeward (src/realm.ts, src/leeward.ts, src/leewardMarks.ts new; src/town.ts, src/dressing.ts): a second city 192 m across at the end of a 640 m road: Toll Gate, Cross Market, Warden Hall, The Beacon, Lantern Row, Slate Yard, Pilgrims' Rest; about 320 houses in grey stone and slate.
+- One town in play at a time (src/place.ts new; src/navigation.ts, src/crowd.ts, src/patrol.ts): boxes, crowd, guards and horses change over on the moor and are kept as they were left. Challenges keep their actors per town.
+- Travellers (src/travellers.ts new): 16 on foot, 4 riding, 3 with carts, both ways between the two markets.
+- Horses and carts (src/horses.ts, src/cartVisuals.ts new, src/riding.ts `drive`): yards outside three of Crosswind's gates and Leeward's, three horses and a cart in each, free to take. Carts trail from a hitch, turn wider and go slower.
+- Wardens (src/wardens.ts new): tougher and quicker than the watch, mounted men on the bounds, no bullying, no patience with a drawn weapon; leave to enter by toll, writ or the register, kept in the save (`leave`).
+- Challenges (src/leewardChallenges.ts new): light the beacon, ride the post to Crosswind, lift a ledger, walk a pilgrim to the gate, put out lamps, clear the Slate Yard. The writ of passage is shown at Leeward's gate instead of ending the game at Crosswind's.
+- Map (src/cityMap.ts): sheets for Leeward and for the whole country between.
+- Tests: tests/unit/leeward new; updates where tests leaned on the wall. tests/tour.cjs takes pictures in CI, tests/compare.cjs compares two builds.
+
 # Whole arms for the men; a natural walk, smooth turns and passing for townsfolk and guards; batons, with swords drawn only to fight; rounder horses and riders in time with them; the hood hangs down; wall runs no longer turn into climbs
 
 - Missing forearms (tools/asset-pipeline/skin.ts new, `npm run assets:skin`; characters.ts): the men's outfit stops at the elbow and the import brings no body under it, so 3 of the 5 townsfolk looks had nothing below it; the rangers' fingerless gloves had no fingertips. The pipeline now lays bare forearms, hands and fingertips into those files, skinned and fingered like the rest. peasant, ranger and rangerf rebaked.
