@@ -557,7 +557,10 @@ export async function create(
   // blocks standing in till then, and after them the fronts of the houses
   // closest by. True once all of them stand.
   type Raising = { c: Chunk; work: Generator<void, () => void> };
-  let raising: Raising | undefined, facing: Raising | undefined;
+  let raising: Raising | undefined,
+    facing: Raising | undefined,
+    // Whether all of it stood on the last frame, houses' trim included.
+    settled = false;
   function stream(p: { x: number; y: number; z: number }, ms = 2.5) {
     const cell = Math.floor(p.x / 8) + "," + Math.floor(p.z / 8);
     if (cell !== previousCell) {
@@ -620,41 +623,56 @@ export async function create(
       if (r === raising) raising = undefined;
       stood(r, finish(r.work));
     }
-    if (!raising) {
-      const next = first(wanted.filter((c) => !loaded.has(c.id)));
-      if (next) raising = { c: next, work: raise(next) };
-    }
-    if (raising) {
-      do {
-        const step = raising.work.next();
-        if (!step.done) continue;
-        const r = raising;
-        raising = undefined;
-        stood(r, step.value);
-        break;
-      } while (performance.now() < until);
-      return false;
-    }
-    // The fronts of a chunk's houses, a house or so a frame.
-    if (!village) return true;
-    if (!facing) {
-      const next = first(
-        wanted.filter((c) => !fronting.has(c.id) && chunkDistance(c, p) <= 32),
-      );
-      if (!next) return true;
-      facing = {
-        c: next,
-        work: village.raise(next.solid.filter(fronted), standing(next)),
-      };
+    // Nor are the fronts of houses the player stands beside.
+    if (village) {
+      if (facing && chunkDistance(facing.c, p) < 10) {
+        const { c, work } = facing;
+        facing = undefined;
+        fronting.set(c.id, finish(work));
+      }
+      for (const c of wanted)
+        if (!fronting.has(c.id) && chunkDistance(c, p) < 10)
+          fronting.set(
+            c.id,
+            village.draw(c.solid.filter(fronted), standing(c)),
+          );
     }
     do {
+      // The blocks of a chunk, two dozen at a time.
+      if (!raising) {
+        const next = first(wanted.filter((c) => !loaded.has(c.id)));
+        if (next) raising = { c: next, work: raise(next) };
+      }
+      if (raising) {
+        const step = raising.work.next();
+        if (step.done) {
+          const r = raising;
+          raising = undefined;
+          stood(r, step.value);
+        }
+        continue;
+      }
+      // Then the fronts of a chunk's houses, a house at a time.
+      if (!village) return true;
+      if (!facing) {
+        const next = first(
+          wanted.filter(
+            (c) => !fronting.has(c.id) && chunkDistance(c, p) <= 32,
+          ),
+        );
+        if (!next) return true;
+        facing = {
+          c: next,
+          work: village.raise(next.solid.filter(fronted), standing(next)),
+        };
+      }
       const step = facing.work.next();
       if (!step.done) continue;
       const { id } = facing.c;
       facing = undefined;
+      // Unless it has been left behind meanwhile.
       if (loaded.has(id)) fronting.set(id, step.value);
       else step.value();
-      break;
     } while (performance.now() < until);
     return false;
   }
@@ -1097,6 +1115,7 @@ export async function create(
         meshes: scene.meshes.length,
         active: scene.getActiveMeshes().length,
         chunks: loaded.size,
+        settled,
         // Shader programs made so far: any made in play hold a frame up.
         programs: Object.keys(
           (engine as unknown as { _compiledEffects: object })._compiledEffects,
@@ -1119,7 +1138,9 @@ export async function create(
     census: () => census(scene),
     draw(p, v, y, t, fov, combat, seconds = 0) {
       laps.begin();
-      stream(p);
+      // More of a frame where frames are long: fewer of them pass before the
+      // player is there.
+      settled = stream(p, Math.min(12, Math.max(2.5, seconds * 150)));
       laps.lap("stream");
       camera.fov = (fov * Math.PI) / 180;
       // Compare at the current render scale, or a scaled preset would
@@ -1164,7 +1185,14 @@ export async function create(
       dressLeeward(p);
       further?.update(v, now.night, seconds);
       materials.update(now.night, wet);
-      village?.update(now.night, camera.position);
+      // A house's frames, shutters and doors a frame, or more where frames
+      // are long.
+      const until = performance.now() + Math.min(8, seconds * 60);
+      let trim = !village;
+      if (village)
+        do trim = village.update(now.night, camera.position);
+        while (!trim && performance.now() < until);
+      settled &&= trim;
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
       birds.update(seconds, p, startles(p, combat), {

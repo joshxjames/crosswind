@@ -126,6 +126,13 @@ async function run() {
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);
+      await page
+        .waitForFunction(
+          () => window.crosswindBench.report().settled !== false,
+          undefined,
+          { timeout: 90000 },
+        )
+        .catch(() => console.log(s.name, "still being put up"));
       await page.evaluate(() => window.crosswindBench.reset());
       await frames(page, 3);
       const r = await page.evaluate(() => ({

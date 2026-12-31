@@ -93,6 +93,7 @@ export type View = {
     meshes: number;
     active: number;
     chunks: number;
+    settled: boolean;
     programs: number;
     gpu: number;
     scale: number;
