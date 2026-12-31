@@ -2281,7 +2281,8 @@ async function launch() {
               const el = document.createElement("span"),
                 b = document.createElement("b");
               el.style.top = y + "px";
-              el.style.transform = `scaleX(${1 - i * 0.22})`;
+              el.style.width = 18 - i * 4 + "px";
+              el.style.left = i * 2 - 9 + "px";
               b.textContent = String(marks[i].d);
               el.append(b);
               return el;
