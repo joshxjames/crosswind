@@ -29,7 +29,7 @@ Measured on 31 December 2026 the same way as below: GitHub's runners, drawing in
 | Medium, Crosswind | 6.6 to 6.9 | 5.8 to 6.2 | 5.5 to 5.7 | 1679 to 1681 | 134 to 142 |
 | Medium, Leeward | 2.5 to 2.9 | 2.9 to 3.2 | 2.3 to 2.6 | 1344 to 1346 | 115 to 126 |
 
-- A forest costs more than the thin woods it takes the place of, a third more on Medium and four fifths more on Low, and still less than standing in Crosswind on either. The same build differs by a tenth or two between runs.
+- A forest costs more than the thin woods it takes the place of, a third more on Medium and four fifths more on Low, and still less than standing in Crosswind on either. The same build differs by a tenth or two between runs. Measured again with hunting in both builds, a forest took 0.97 to 1.64 s standing on Low and 3.4 to 5.0 s on Medium, and 2.9 to 3.7 s riding on Medium; the cities stayed within a tenth.
 - The time to the menu and into the city stayed within the spread between runs. Growing the trees, painting the floor and mapping the roof of leaves takes about 1 s more of work behind the menu.
 - Walking through a wood at Medium, setting out the trees, beams, leaves, squirrels and birds takes 2.4 ms a frame on the processor against 1.2 before, measured without a renderer.
 - Not measured: a real graphics card. Leaves over leaves cost a card more than software drawing at this size shows.
