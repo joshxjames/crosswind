@@ -65,7 +65,7 @@ async function run() {
     const page = await browser.newPage({
       viewport: { width: 960, height: 540 },
     });
-    page.setDefaultTimeout(240000);
+    page.setDefaultTimeout(180000);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -162,6 +162,9 @@ async function run() {
       path.join(out, "tour-" + part + ".json"),
       JSON.stringify({ loaded, entered, rows, errors }, null, 1),
     );
+  } catch (e) {
+    console.error("Page errors:", errors.slice(0, 10));
+    throw e;
   } finally {
     await browser.close();
   }

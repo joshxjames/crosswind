@@ -51,7 +51,8 @@ async function visit(browser, build, dist, preset) {
   await page.selectOption("#graphics", preset);
   await page.getByRole("tab", { name: "Play" }).click();
   const pressed = Date.now();
-  await page.locator("#city").click();
+  // Skipping the tutorial starts in the city.
+  await page.locator("#skipTutorial").click();
   await page.waitForTimeout(2000);
   await page.locator("#loading").waitFor({ state: "hidden" });
   const city = Date.now() - pressed;
@@ -83,6 +84,8 @@ async function visit(browser, build, dist, preset) {
   }
   await page.close();
   server.close();
+  // As they come, in case a later one fails.
+  console.table(rows);
   return rows;
 }
 (async () => {
@@ -101,7 +104,10 @@ async function visit(browser, build, dist, preset) {
     await browser.close();
     console.table(rows);
   }
-})().catch((e) => {
-  console.error(e);
-  process.exitCode = 1;
-});
+})()
+  .then(() => process.exit(0))
+  // A server left listening by a failed visit would keep it running for good.
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

@@ -134,9 +134,9 @@ class PlantPlugin extends MaterialPluginBase {
       "Plant",
       200,
       Object.fromEntries(flags.map((f) => [f, false])),
-      true,
-      true,
     );
+    // Only now: switching it on writes out its code, which asks the mode.
+    this._enable(true);
     this.registerForExtraEvents = true;
     this.doNotSerialize = true;
   }

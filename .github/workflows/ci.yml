@@ -81,6 +81,11 @@ jobs:
   compare:
     if: ${{ github.ref != 'refs/heads/main' && !inputs.only }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [low, medium]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,6 +99,7 @@ jobs:
       - name: Compare with main
         env:
           BASE: ${{ inputs.base }}
+          PRESETS: ${{ matrix.preset }}
         run: |
           git worktree add ../base "origin/${BASE:-main}"
           ln -s "$PWD/node_modules" ../base/node_modules
