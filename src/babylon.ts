@@ -1023,6 +1023,10 @@ export async function create(
         meshes: scene.meshes.length,
         active: scene.getActiveMeshes().length,
         chunks: loaded.size,
+        // Shader programs made so far: any made in play hold a frame up.
+        programs: Object.keys(
+          (engine as unknown as { _compiledEffects: object })._compiledEffects,
+        ).length,
         // Where the flocks are, for the picture tour (tests/tour.cjs).
         flocks: birds.flocks.map((f) => ({
           kind: f.kind,
