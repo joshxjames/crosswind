@@ -21,19 +21,23 @@ import {
   castle,
   heightAt,
   noise,
-  parkTrees,
   townPlanting,
   windmill,
   yardLawn,
   parkLawns,
   type Spot,
-  type TreeKind,
 } from "./nature";
 import type { Quality } from "./quality";
-import { landDefinitions, landFragment, landLight } from "./landShading";
+import {
+  glslNoised3,
+  landDefinitions,
+  landFragment,
+  landLight,
+} from "./landShading";
 import { blow, gustGlsl, wind } from "./wind";
 import { weather } from "./weathering";
 import { scatter } from "./scatter";
+import { views } from "./impostors";
 
 // Drawing the countryside and the town's planting. Every surface is a PBR
 // material, so it is lit like the rest of the world, with one plugin that
@@ -91,6 +95,15 @@ export type PlantMode = {
   lawn?: boolean;
   // Blades of grass: lit as a sward, parting for whoever walks through.
   blade?: boolean;
+  // Sprays of leaves cut out of a picture, with the bark of the wood that
+  // carries them (src/foliage.ts). One size gives way to another pixel by
+  // pixel over `rise` and `fade`.
+  card?: boolean;
+  // A picture of a whole tree that turns to the eye (src/impostors.ts), with
+  // the way its leaves face.
+  sprite?: { rows: number; normal?: BaseTexture };
+  // Bare rock, with lichen, cracks, and moss where it can hold.
+  rock?: boolean;
   // A town seen from afar: windows in rows, some of them lit by night.
   town?: boolean;
 };
@@ -123,7 +136,112 @@ const flags = [
   "NATURE_LAWN",
   "NATURE_BLADE",
   "NATURE_TOWN",
+  "NATURE_CARD",
+  "NATURE_SPRITE",
+  "NATURE_DISSOLVE",
+  "NATURE_ROCK",
 ] as const;
+// Leaves, bark and pictures of trees: what of them shows, and how it lies.
+const cutOut = `
+{
+ float natShape=texture2D(albedoSampler,vAlbedoUV).a;
+ // Shrunk with distance a leaf spreads thin over its pixels; its share is
+ // made up, or far crowns would go bald (Castano, 2010; Golus, 2017).
+ vec2 natTexels=vec2(textureSize(albedoSampler,0));
+ vec2 natTx=dFdx(vAlbedoUV)*natTexels,natTy=dFdy(vAlbedoUV)*natTexels;
+ float natLevel=max(0.,.5*log2(max(max(dot(natTx,natTx),dot(natTy,natTy)),1e-6)));
+ bool natIsLeaf=true;
+#ifdef NATURE_DATA
+ natIsLeaf=vNature.x>.5;
+#endif
+#ifdef NATURE_CARD
+ // Leaves and branches keep out of the way of the eye: gone right before
+ // it, and where they would come between it and the player.
+ if(natIsLeaf||vNature.y>.012){
+  float natClear=smoothstep(1.15,1.75,natDist);
+  vec3 natMe=natureWalker.xyz+vec3(0.,1.1,0.)-vEyePosition.xyz;
+  float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
+  float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
+  if(natAlong>0.&&natAlong<.97) natClear*=smoothstep(.62,.9,natOff);
+  if(natDots>=natClear) discard;
+ }
+#endif
+ if(natIsLeaf){
+  float natCut=natShape*(1.+natLevel*.15);
+  alpha=clamp((natCut-.45)/max(fwidth(natCut),.001)+.5,0.,1.);
+  if(alpha<.12) discard;
+ }
+#ifdef NATURE_CARD
+ else{
+  // Bark: its relief is kept where leaves keep their edges.
+  alpha=1.;
+  // The leaves' turning colour is not the wood's.
+  surfaceAlbedo=mix(vec3(dot(surfaceAlbedo,vec3(.3,.55,.15))),surfaceAlbedo,.62);
+  if(natDist<22.){
+   float natClose=1.-smoothstep(6.,13.,natDist);
+   // Fibres and flakes too fine for the picture, along the wood where it
+   // stands.
+   float natFlake=natClose>0.?natNoise3(vPositionW*vec3(19.,4.3,19.))*.6+natNoise3(vPositionW*vec3(57.,15.,57.))*.4:.5;
+   surfaceAlbedo*=1.+(natFlake-.5)*.85*natClose;
+   float natHigh=natShape*.06*(1.-smoothstep(9.,22.,natDist))+natFlake*.011*natClose;
+   vec3 natPx=dFdx(vPositionW),natPy=dFdy(vPositionW);
+   vec3 natR1=cross(natPy,normalW),natR2=cross(normalW,natPx);
+   float natDet=dot(natPx,natR1);
+   vec3 natGrad=sign(natDet)*(dFdx(natHigh)*natR1+dFdy(natHigh)*natR2);
+   normalW=normalize(abs(natDet)*normalW-natGrad);
+  }
+  // Moss up the shaded side of the foot.
+  float natMoss=smoothstep(.45,.8,natNoise3(vPositionW*1.7)+normalW.z*.25)*(1.-smoothstep(.0,.05,vNature.y));
+  surfaceAlbedo=mix(surfaceAlbedo,vec3(.075,.11,.028)*(.6+.8*natShape),natMoss*.55);
+ }
+#endif
+#ifdef NATURE_SPRITE
+ vec3 natFace=texture2D(natureFacing,vAlbedoUV).xyz*2.-1.;
+ normalW=normalize(vec3(natFace.x*vNatTurn.z+natFace.z*vNatTurn.w,natFace.y,-natFace.x*vNatTurn.w+natFace.z*vNatTurn.z));
+#endif
+}`;
+// The skin of a rock: grain and pits that stand out in the light, beds and
+// cracks, lichen in rounds, moss on what faces the sky, and earth about its
+// foot. vColor is (how open to the sky, how level, how far up).
+const stoneSkin = `
+{
+ vec3 P=vPositionW;
+ float natNear=1.-smoothstep(9.,34.,natDist),natMid=1.-smoothstep(40.,150.,natDist);
+ // Each rock is off its own bed, so no two run on from one another.
+ vec3 Q=P+vec3(vNatTurn.z*7.3,vNatTurn.w*4.1,vNatTurn.z*vNatTurn.w*9.);
+ vec4 a=natNoised3(Q*1.35),b=natNoised3(Q*3.7+5.3);
+ vec4 c=natMid>0.?natNoised3(Q*10.3-2.7):vec4(.5,0.,0.,0.);
+ vec4 e=natNear>0.?natNoised3(Q*31.+1.9):vec4(.5,0.,0.,0.);
+ float open=vColor.r,level=vColor.g,rise=vColor.b;
+ float grain=a.x*.42+b.x*.3+c.x*.18+e.x*.1;
+ float bed=natNoise(vec2(Q.y*2.6+a.x*1.4,3.1));
+ // Cracks where two swells of the noise meet.
+ float split=(1.-smoothstep(.0,.035,abs(b.x-.5)*(1.4-a.x)))*smoothstep(.42,.6,natNoise3(Q*1.1+4.));
+ vec3 stone=mix(vec3(.30,.285,.265),vec3(.555,.53,.485),clamp(grain*1.35-.2+bed*.16,0.,1.));
+ stone=mix(stone,vec3(.47,.415,.345)*(.7+.6*grain),smoothstep(.56,.78,a.x)*.45);
+ stone*=1.-.38*split*natMid;
+ stone*=.9+.2*e.x;
+ // Lichen: pale rounds with darker hearts, and here and there an orange one.
+ float round=natNoise3(Q*4.6+11.),speck=natNoise3(Q*17.);
+ float lichen=smoothstep(.60,.70,round+(speck-.5)*.16)*smoothstep(.25,.6,open)*natMid;
+ vec3 crust=mix(vec3(.60,.62,.53),vec3(.63,.47,.19),step(.72,natNoise3(Q*1.9-6.)));
+ stone=mix(stone,crust*(.82+.36*speck),lichen*.62);
+ // Moss, thick on top and creeping down into the hollows, more on low ground
+ // than on the tops.
+ float high=smoothstep(35.,110.,P.y);
+ float moss=smoothstep(.42,.72,level*.62+(1.-open)*.12+(a.x-.5)*.75+(b.x-.5)*.45+.08-high*.35);
+ vec3 green=mix(vec3(.17,.215,.075),vec3(.33,.375,.14),clamp(c.x*.7+e.x*.5-.1,0.,1.));
+ // Earth and damp at the foot of it.
+ float foot=1.-smoothstep(.12,.5,rise+(b.x-.5)*.3);
+ stone=mix(stone,vec3(.21,.185,.14)*(.7+.6*c.x),foot*.6);
+ vec3 skin=mix(stone,green,moss*.88);
+ surfaceAlbedo=pow(max(skin,vec3(0.)),vec3(2.2))*mix(.42,1.,open);
+ vec3 lean=a.yzw*.10+b.yzw*.13+(c.yzw*.12)*natMid+(e.yzw*.10)*natNear;
+ lean+=b.yzw*sign(b.x-.5)*split*.35*natNear;
+ lean*=mix(1.,.55,moss);
+ lean-=normalW*dot(lean,normalW);
+ normalW=normalize(normalW-lean);
+}`;
 class PlantPlugin extends MaterialPluginBase {
   constructor(
     material: Material,
@@ -164,6 +282,10 @@ class PlantPlugin extends MaterialPluginBase {
     defines.NATURE_LAWN = !!m.lawn;
     defines.NATURE_BLADE = !!m.blade;
     defines.NATURE_TOWN = !!m.town;
+    defines.NATURE_CARD = !!m.card;
+    defines.NATURE_SPRITE = !!m.sprite;
+    defines.NATURE_DISSOLVE = !!m.card || !!m.sprite || !!m.rock;
+    defines.NATURE_ROCK = !!m.rock;
   }
   getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
     if ((mesh as Mesh).isVerticesDataPresent?.("nature"))
@@ -171,15 +293,18 @@ class PlantPlugin extends MaterialPluginBase {
   }
   override getSamplers(samplers: string[]) {
     if (this.mode.terrain) samplers.push("natureForm", "natureHorizon");
+    if (this.mode.sprite) samplers.push("natureFacing");
   }
   override getActiveTextures(active: BaseTexture[]) {
     if (this.mode.terrain && shared.relief)
       active.push(shared.relief.form, shared.relief.horizon);
+    if (this.mode.sprite?.normal) active.push(this.mode.sprite.normal);
   }
   override hasTexture(t: BaseTexture) {
     return (
-      !!this.mode.terrain &&
-      (t === shared.relief?.form || t === shared.relief?.horizon)
+      (!!this.mode.terrain &&
+        (t === shared.relief?.form || t === shared.relief?.horizon)) ||
+      (!!t && t === this.mode.sprite?.normal)
     );
   }
   getUniforms() {
@@ -215,7 +340,13 @@ class PlantPlugin extends MaterialPluginBase {
     ubo.updateVector4("natureSunDir", shared.sunDir);
     ubo.updateVector4("natureEye", shared.eye);
     const rise = this.mode.rise ?? [-2, -1];
-    ubo.updateFloat4("natureRise", rise[0], rise[1], shared.night, 0);
+    ubo.updateFloat4(
+      "natureRise",
+      rise[0],
+      rise[1],
+      shared.night,
+      this.mode.sprite?.rows ?? 0,
+    );
     ubo.updateFloat4(
       "natureWind",
       wind.awayX,
@@ -229,6 +360,8 @@ class PlantPlugin extends MaterialPluginBase {
       ubo.setTexture("natureForm", shared.relief.form);
       ubo.setTexture("natureHorizon", shared.relief.horizon);
     }
+    if (this.mode.sprite?.normal)
+      ubo.setTexture("natureFacing", this.mode.sprite.normal);
   }
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === "vertex")
@@ -245,6 +378,9 @@ varying vec2 vBlade;
 ${glslHash}
 ${gustGlsl}
 #endif
+#ifdef NATURE_DISSOLVE
+varying vec4 vNatTurn;
+#endif
 #ifdef NATURE_FADE
 float natGrown(vec3 root){
  float d=distance(root.xz,natureEye.xz);
@@ -258,6 +394,30 @@ float natGrown(vec3 root){
  vec3 natRoot=finalWorld[3].xyz;
 #ifdef NATURE_DATA
  vNature=nature;
+#endif
+#ifdef NATURE_DISSOLVE
+ float natAwayD=distance(natRoot.xz,natureEye.xz);
+ float natWidth=max(length(finalWorld[0].xyz),.001);
+ // How far it has gone, how far it has come, and which way it is turned.
+ vNatTurn=vec4(clamp((natureTime.w-natAwayD)/max(natureTime.w-natureTime.z,.01),0.,1.),
+  clamp((natAwayD-natureRise.x)/max(natureRise.y-natureRise.x,.01),0.,1.),
+  finalWorld[0].x/natWidth,-finalWorld[0].z/natWidth);
+#endif
+#ifdef NATURE_SPRITE
+ {
+  // Square on to the eye, showing the side of the tree that is towards it.
+  vec2 natTo=(natureEye.xz-natRoot.xz)/max(natAwayD,.001);
+  vec2 natIn=vec2(natTo.x*vNatTurn.z-natTo.y*vNatTurn.w,natTo.x*vNatTurn.w+natTo.y*vNatTurn.z);
+  float natView=mod(floor(atan(natIn.x,natIn.y)/6.2831853*${views.toFixed(1)}+.5),${views.toFixed(1)});
+  float natRow=0.;
+#if defined(INSTANCESCOLOR) && defined(INSTANCES)
+  natRow=floor(instanceColor.a+.5);
+#endif
+  worldPos.xyz=natRoot+vec3(-natTo.y,0.,natTo.x)*position.x*natWidth+finalWorld[1].xyz*position.y;
+#ifdef UV1
+  uvUpdated=vec2((natView+uv.x)/${views.toFixed(1)},(natRow+uv.y)/natureRise.w);
+#endif
+ }
 #endif
 #if defined(NATURE_WIND) && defined(NATURE_DATA)
  // The twin of this for trees is treeSway in src/wind.ts.
@@ -299,10 +459,17 @@ float natGrown(vec3 root){
 #ifdef NATURE_LEAF
  // Leaves shiver as the gust goes over.
  if(nature.x>.5) worldPos.xyz+=vNormalW*sin(natT*6.+dot(worldPos.xyz,vec3(3.1,2.3,2.7)))*.035*natG*natureWind.z*min(1.,nature.y*4.);
+#ifdef NATURE_CARD
+ // Each spray swings about its twig, out of step with the next.
+ if(nature.x>.5){
+  float natS=dot(floor(position.xyz*1.3),vec3(1.7,2.9,4.1));
+  worldPos.xyz+=(vec3(sin(natT*2.7+natS),sin(natT*3.4+natS*1.9)*.7,cos(natT*2.2+natS*1.3)))*.05*(.25+natG)*natureWind.z*min(1.,nature.y*6.);
+ }
 #endif
 #endif
 #endif
-#if defined(NATURE_FADE) && !defined(NATURE_BLADE)
+#endif
+#if defined(NATURE_FADE) && !defined(NATURE_BLADE) && !defined(NATURE_DISSOLVE)
  worldPos.xyz=natRoot+(worldPos.xyz-natRoot)*natGrown(natRoot);
 #endif
  vPositionW=worldPos.xyz;
@@ -327,6 +494,15 @@ ${glslNoise}
 #ifdef NATURE_BLADE
 varying vec2 vBlade;
 #endif
+#ifdef NATURE_DISSOLVE
+varying vec4 vNatTurn;
+#endif
+#ifdef NATURE_SPRITE
+uniform sampler2D natureFacing;
+#endif
+#ifdef NATURE_ROCK
+${glslNoised3}
+#endif
 #ifdef NATURE_TERRAIN
 ${gustGlsl}
 ${landDefinitions}
@@ -349,7 +525,18 @@ ${landFragment}
  // Bent over, a blade turns its paler, shinier side up.
  surfaceAlbedo*=1.+(vBlade.x-.42)*.3*vColor.a-.18*vBlade.y;
 #endif
-#if defined(NATURE_LEAF) && defined(NATURE_DATA)
+#ifdef NATURE_DISSOLVE
+ // One size giving way to the next: between them they make a whole.
+ float natDots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ if(natDots>=vNatTurn.x||1.-natDots>vNatTurn.y) discard;
+#ifdef ALBEDO
+${cutOut}
+#endif
+#endif
+#ifdef NATURE_ROCK
+${stoneSkin}
+#endif
+#if defined(NATURE_LEAF) && defined(NATURE_DATA) && !defined(NATURE_CARD)
  if(vNature.x>.5&&vNature.x<1.5){
   float natL=natNoise3(vPositionW*2.7)*.65+natNoise3(vPositionW*7.3)*.35;
   surfaceAlbedo*=.55+.85*natL;
@@ -466,7 +653,8 @@ export function plantMaterial(
   m.environmentIntensity = 0.45;
   // Leaves, blades and soil shade their own shine: without this a low sun
   // lays a white glare over a wood or a field.
-  if (mode.leaf || mode.blade || mode.terrain) m.metallicF0Factor = 0.35;
+  if (mode.leaf || mode.blade || mode.terrain || mode.sprite || mode.rock)
+    m.metallicF0Factor = 0.35;
   if (mode.haze) m.fogEnabled = false;
   new PlantPlugin(m, mode);
   return m;
@@ -574,238 +762,12 @@ function blob(
       g.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1 - o), at(i + 1, j - o));
     }
 }
-// A tapered limb from a to b.
-function limb(
-  g: Geo,
-  a: Rgb,
-  b: Rgb,
-  ra: number,
-  rb: number,
-  colour: Rgb,
-  bend: (y: number) => number,
-  sides = 6,
-  turn = 0,
-) {
-  const axis: Rgb = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const len = Math.hypot(...axis);
-  const w: Rgb = [axis[0] / len, axis[1] / len, axis[2] / len];
-  const ref: Rgb = Math.abs(w[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  const u = cross(ref, w),
-    v = cross(w, u);
-  const first = g.count;
-  for (const [end, radius] of [
-    [a, ra],
-    [b, rb],
-  ] as [Rgb, number][])
-    for (let s = 0; s < sides; s++) {
-      const t = turn + (s / sides) * Math.PI * 2;
-      const d: Rgb = [
-        u[0] * Math.cos(t) + v[0] * Math.sin(t),
-        u[1] * Math.cos(t) + v[1] * Math.sin(t),
-        u[2] * Math.cos(t) + v[2] * Math.sin(t),
-      ];
-      const pos: Rgb = [
-        end[0] + d[0] * radius,
-        end[1] + d[1] * radius,
-        end[2] + d[2] * radius,
-      ];
-      const k = 0.8 + rand() * 0.35;
-      g.v(pos, d, scale(colour, end === a ? k * 0.8 : k), 0, bend(pos[1]));
-    }
-  for (let s = 0; s < sides; s++) {
-    const n = (s + 1) % sides;
-    g.quad(first + s, first + sides + s, first + sides + n, first + n);
-  }
-}
-function cross(a: Rgb, b: Rgb): Rgb {
-  const c: Rgb = [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-  const l = Math.hypot(...c) || 1;
-  return [c[0] / l, c[1] / l, c[2] / l];
-}
-// A ragged cone of needles for a pine tier.
-function tier(
-  g: Geo,
-  y0: number,
-  y1: number,
-  radius: number,
-  top: Rgb,
-  bottom: Rgb,
-  bend: (y: number) => number,
-  sides: number,
-) {
-  const apex = g.v([0, y1, 0], [0, 1, 0], top, 1, bend(y1));
-  const first = g.count;
-  const turn = rand() * 6;
-  for (let s = 0; s < sides * 2; s++) {
-    const t = turn + (s / (sides * 2)) * Math.PI * 2,
-      r = radius * (s % 2 ? 0.72 : 1) * (0.9 + rand() * 0.2),
-      droop = s % 2 ? 0.15 : -0.12;
-    g.v(
-      [Math.cos(t) * r, y0 + droop * radius, Math.sin(t) * r],
-      [Math.cos(t), 0.55, Math.sin(t)],
-      scale(blend(bottom, top, 0.4), 0.85 + rand() * 0.3),
-      1,
-      bend(y0),
-    );
-  }
-  const under = g.v([0, y0 + (y1 - y0) * 0.25, 0], [0, -1, 0], bottom, 1, 0);
-  for (let s = 0; s < sides * 2; s++) {
-    const n = first + ((s + 1) % (sides * 2));
-    g.tri(apex, n, first + s);
-    g.tri(under, first + s, n);
-  }
-}
-const bark = lin(hex("#5b4433")),
-  birchBark = lin(hex("#8a7b68"));
-// Leaf palettes, top and underside, in linear light.
-const leaves: Record<string, [Rgb, Rgb]> = {
-  oak: [lin([0.35, 0.43, 0.18]), lin([0.1, 0.155, 0.065])],
-  beech: [lin([0.41, 0.49, 0.21]), lin([0.135, 0.2, 0.075])],
-  pine: [lin([0.2, 0.29, 0.165]), lin([0.05, 0.09, 0.05])],
-  poplar: [lin([0.46, 0.56, 0.22]), lin([0.14, 0.2, 0.07])],
-  bush: [lin([0.32, 0.41, 0.17]), lin([0.09, 0.145, 0.055])],
-};
-// Tree models in metres, rooted at the origin. Detail 1 is the near model,
-// 0 the distant one.
-export function treeModel(kind: TreeKind, detail: number) {
-  const g = new Geo();
-  const near = detail > 0;
-  const [top, bottom] = leaves[kind];
-  if (kind === "pine") {
-    const h = 15;
-    const bend = (y: number) => (y / h) ** 2 * 0.5;
-    limb(
-      g,
-      [0, -0.2, 0],
-      [0, h * 0.85, 0],
-      0.32,
-      0.08,
-      bark,
-      bend,
-      near ? 6 : 4,
-    );
-    const tiers = near ? 6 : 3;
-    for (let t = 0; t < tiers; t++) {
-      const k = t / tiers;
-      const y0 = 2.6 + k * (h - 4.2);
-      tier(
-        g,
-        y0,
-        y0 + (h - 2.4) / tiers + 2.4,
-        3.3 * (1 - k * 0.78),
-        top,
-        bottom,
-        bend,
-        near ? 7 : 5,
-      );
-    }
-    return g;
-  }
-  if (kind === "poplar") {
-    const h = 16;
-    const bend = (y: number) => (y / h) ** 2 * 0.7;
-    limb(
-      g,
-      [0, -0.2, 0],
-      [0, h * 0.6, 0],
-      0.28,
-      0.12,
-      birchBark,
-      bend,
-      near ? 6 : 4,
-    );
-    const parts = near ? 6 : 3;
-    for (let i = 0; i < parts; i++) {
-      const k = i / (parts - 1);
-      const y = 3.5 + k * (h - 5);
-      const r = 1.6 * Math.sin(0.35 + k * 2.5) + 0.3;
-      blob(
-        g,
-        [(rand() - 0.5) * 0.4, y, (rand() - 0.5) * 0.4],
-        [r, (h - 3) / parts, r],
-        top,
-        bottom,
-        bend,
-        near ? 4 : 3,
-        near ? 7 : 5,
-      );
-    }
-    return g;
-  }
-  if (kind === "bush") {
-    const bend = (y: number) => (y / 2.5) * 0.25;
-    const parts = near ? 3 : 2;
-    for (let i = 0; i < parts; i++)
-      blob(
-        g,
-        [(rand() - 0.5) * 2, 1 + rand() * 0.5, (rand() - 0.5) * 2],
-        [1.4, 1.1, 1.4],
-        top,
-        bottom,
-        bend,
-        near ? 4 : 3,
-        near ? 7 : 5,
-        0.25,
-        0,
-      );
-    return g;
-  }
-  // Oak and beech: a short trunk, a few limbs and a crown of clumps.
-  const beech = kind === "beech";
-  const h = beech ? 13 : 11;
-  const crown = beech ? h * 0.66 : h * 0.62;
-  const bend = (y: number) => Math.max(0, (y - 2) / h) ** 2 * 0.45;
-  limb(
-    g,
-    [0, -0.2, 0],
-    [0, crown, 0],
-    beech ? 0.36 : 0.5,
-    0.26,
-    bark,
-    bend,
-    near ? 7 : 4,
-  );
-  const spread = beech ? 3.2 : 4.4;
-  const clumps = near ? (beech ? 8 : 9) : 4;
-  for (let i = 0; i < clumps; i++) {
-    const t = (i / clumps) * Math.PI * 2 + rand() * 0.5,
-      out = i === 0 ? 0 : spread * (0.45 + rand() * 0.45),
-      y = crown + (i === 0 ? 1.6 : (rand() - 0.2) * 2.4);
-    const x = Math.cos(t) * out,
-      z = Math.sin(t) * out;
-    if (near && i > 0 && i < 5)
-      limb(
-        g,
-        [0, crown - 1.5 - rand(), 0],
-        [x * 0.8, y - 0.6, z * 0.8],
-        0.16,
-        0.07,
-        bark,
-        bend,
-        4,
-      );
-    const r = (beech ? 2.3 : 2.6) * (0.7 + rand() * 0.45);
-    blob(
-      g,
-      [x, y, z],
-      [r, r * (beech ? 0.95 : 0.78), r],
-      top,
-      bottom,
-      bend,
-      near ? 4 : 3,
-      near ? 8 : 5,
-    );
-  }
-  return g;
-}
+// Moss, top and underside, in linear light.
+const cushion: [Rgb, Rgb] = [lin([0.38, 0.5, 0.15]), lin([0.13, 0.2, 0.06])];
 
 export function createNature(
   scene: Scene,
-  options: { cast?: (m: AbstractMesh) => void } = {},
+  options: { shrubs?: (list: Spot[]) => void } = {},
 ) {
   const all: Mesh[] = [];
   const keep = <T extends Mesh>(m: T) => {
@@ -829,78 +791,9 @@ export function createNature(
     0.9,
   );
   const sails = buildLandmarks(scene, stoneMat, keep);
-  // In town: leafy crowns over the district's box trees, shrubs, grass,
-  // wildflowers and moss. None of it collides.
-  const leafMat = plantMaterial(scene, "nature.leaves", {
-    wind: 0.12,
-    leaf: true,
-  });
-  leafMat.backFaceCulling = false;
-  scatter(leafMat, "leaf");
-  {
-    const g = new Geo();
-    for (const t of parkTrees()) {
-      const cy = t.crown.y,
-        base = cy - t.crown.h / 2;
-      const bend = (y: number) => Math.max(0, (y - base) / 6) * 0.4;
-      // The trunk covers the square trunk box: its corners sit on the
-      // octagon's vertices.
-      const at = (y: number): Rgb => [t.x, y, t.z];
-      limb(
-        g,
-        at(-0.05),
-        at(base + 0.4),
-        0.52,
-        0.42,
-        bark,
-        () => 0,
-        8,
-        Math.PI / 8 + Math.PI / 4,
-      );
-      // A lattice of clumps that hides the square crown box completely.
-      const [top, bottom] = leaves.oak;
-      for (const ox of [-1.15, 0, 1.15])
-        for (const oy of [-0.9, 0, 0.9])
-          for (const oz of [-1.15, 0, 1.15]) {
-            if (!ox && !oy && !oz) continue;
-            const r = 1.12 + rand() * 0.18;
-            blob(
-              g,
-              [t.x + ox, cy + oy, t.z + oz],
-              [r, r * 0.92, r],
-              top,
-              bottom,
-              bend,
-              4,
-              7,
-              0.1,
-            );
-          }
-      for (let i = 0; i < 4; i++)
-        blob(
-          g,
-          [
-            t.x + (rand() - 0.5) * 2,
-            cy + 1.4 + rand() * 0.5,
-            t.z + (rand() - 0.5) * 2,
-          ],
-          [1.1, 0.9, 1.1],
-          top,
-          bottom,
-          bend,
-          4,
-          7,
-          0.2,
-        );
-    }
-    if (g.count) {
-      const m = keep(g.apply(new Mesh("nature.parkTrees", scene)));
-      m.material = leafMat;
-      m.receiveShadows = true;
-      options.cast?.(m);
-    }
-  }
-  // Grass, flowers, shrubs and moss in tiles, so distant ones are skipped.
+  // In town: grass, wildflowers and moss in tiles, so distant ones are
+  // skipped. None of it collides. The squares' trees and shrubs are drawn
+  // with the country's (src/treeVisuals.ts).
   // Full clumps near the eye, lighter ones beyond, crossing over at 15 m.
   const grassMat = plantMaterial(
     scene,
@@ -923,11 +816,6 @@ export function createNature(
     0.75,
   );
   flowerMat.backFaceCulling = false;
-  const shrubMat = plantMaterial(scene, "nature.shrubs", {
-    wind: 0.05,
-    leaf: true,
-    fade: [55, 70],
-  });
   const mossMat = plantMaterial(
     scene,
     "nature.moss",
@@ -935,13 +823,12 @@ export function createNature(
     0.95,
   );
   // Blades, petals and leaves glow with the sun behind them.
-  for (const m of [grassMat, farGrassMat, flowerMat, shrubMat])
+  for (const m of [grassMat, farGrassMat, flowerMat])
     scatter(m, "leaf");
   const templates = {
     grass: template("nature.grass", grassClump(11, 1), grassMat),
     farGrass: template("nature.grass.far", grassClump(5, 1.7), farGrassMat),
     moss: template("nature.moss", mossClump(), mossMat),
-    shrub: template("nature.shrub", shrub(), shrubMat),
     flowers: [0, 1, 2, 3].map((k) =>
       template("nature.flower" + k, flower(k), flowerMat),
     ),
@@ -1005,7 +892,7 @@ export function createNature(
     tile(templates.grass, plan.grass, 17, grassTint);
     tile(templates.farGrass, plan.grass, 37, grassTint);
     tile(templates.moss, plan.moss, 36, mossTint);
-    tile(templates.shrub, plan.bushes, 70, shrubTint, true);
+    options.shrubs?.(plan.bushes);
     for (let k = 0; k < 4; k++)
       tile(
         templates.flowers[k],
@@ -1019,7 +906,6 @@ export function createNature(
     spots: Spot[],
     reach: number,
     tint: (s: Spot) => Rgb,
-    shadow = false,
   ) {
     const size = 16;
     const groups = new Map<string, Spot[]>();
@@ -1042,7 +928,6 @@ export function createNature(
       mesh.thinInstanceSetBuffer("matrix", matrices, 16, true);
       mesh.thinInstanceSetBuffer("color", colours, 4, true);
       mesh.thinInstanceRefreshBoundingInfo(false);
-      if (shadow) options.cast?.(mesh);
       const [i, j] = key.split(",").map(Number);
       tiles.push({
         mesh,
@@ -1144,8 +1029,6 @@ const grassTint = (s: Spot): Rgb =>
         : [1, 1, 1];
 const mossTint = (s: Spot): Rgb =>
   s.tint < 0.4 ? [1.15, 1.1, 0.8] : [1, 1, 1];
-const shrubTint = (s: Spot): Rgb =>
-  s.tint < 0.3 ? [1.1, 1.05, 0.8] : [0.92, 1, 0.92];
 // Several tapered, curving blades from one root.
 function grassClump(blades: number, wide: number) {
   const g = new Geo();
@@ -1193,7 +1076,7 @@ function grassClump(blades: number, wide: number) {
 // Low cushions of moss.
 function mossClump() {
   const g = new Geo();
-  const [top, bottom] = [lin([0.38, 0.5, 0.15]), lin([0.13, 0.2, 0.06])];
+  const [top, bottom] = cushion;
   for (let i = 0; i < 3; i++)
     blob(
       g,
@@ -1205,25 +1088,6 @@ function mossClump() {
       3,
       6,
       0.3,
-      0,
-    );
-  return g;
-}
-// A rounded shrub about a metre high.
-function shrub() {
-  const g = new Geo();
-  const [top, bottom] = leaves.bush;
-  for (let i = 0; i < 4; i++)
-    blob(
-      g,
-      [(rand() - 0.5) * 0.7, 0.45 + rand() * 0.25, (rand() - 0.5) * 0.7],
-      [0.5 + rand() * 0.15, 0.45, 0.5 + rand() * 0.15],
-      top,
-      bottom,
-      (y) => y * 0.3,
-      4,
-      7,
-      0.25,
       0,
     );
   return g;

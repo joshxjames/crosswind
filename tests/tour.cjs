@@ -125,6 +125,22 @@ async function run() {
         );
         console.log(s.name, JSON.stringify(said));
       }
+      // A group of animals put `off` metres ahead and `side` to the right.
+      if (s.animals) {
+        await frames(page, 6);
+        await page.evaluate(
+          ([a, x, z, face]) =>
+            window.crosswindBench.animals(
+              a.tribe,
+              {
+                x: x + Math.sin(face) * a.off + Math.cos(face) * (a.side ?? 0),
+                z: z + Math.cos(face) * a.off - Math.sin(face) * (a.side ?? 0),
+              },
+              a.doing,
+            ),
+          [s.animals, s.x, s.z, s.face * deg],
+        );
+      }
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)

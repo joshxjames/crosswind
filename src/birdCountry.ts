@@ -5,11 +5,11 @@ import {
   parkLawns,
   river,
   riverDistance,
+  stretchOf,
   treesKnown,
   treesOf,
   treeSpan,
   type Tree,
-  type TreeKind,
 } from "./nature";
 import { inRealm, roadDistance, spurDistance } from "./realm";
 import { growthAt } from "./meadow";
@@ -22,8 +22,9 @@ import type { Country, Perch, Threat } from "./birds";
 
 // Longer grass than this hides a bird.
 const short = 0.3;
-type TreePerch = { x: number; y: number; z: number; sway: number };
-export function birdCountry(perches: Record<TreeKind, TreePerch[]>): Country {
+export type TreePerch = { x: number; y: number; z: number; sway: number };
+// `perches` tells where a bird can sit in a tree, in its model's own metres.
+export function birdCountry(perches: (t: Tree) => TreePerch[]): Country {
   const clears = new Map<number, number>();
   // Lawns in the towns' parks stand a little over the paving.
   const lawn = (x: number, z: number) =>
@@ -50,10 +51,10 @@ export function birdCountry(perches: Record<TreeKind, TreePerch[]>): Country {
   const seats = (t: Tree): Perch[] => {
     const c = Math.cos(t.turn) * t.scale,
       s = Math.sin(t.turn) * t.scale,
-      tall = t.scale * (0.9 + ((t.turn * 37) % 1) * 0.2);
-    return perches[t.kind].map((p) => ({
+      tall = t.scale * stretchOf(t);
+    return perches(t).map((p) => ({
       x: t.x + p.x * c + p.z * s,
-      y: t.y - 0.12 + p.y * tall,
+      y: t.y - 0.1 + p.y * tall,
       z: t.z - p.x * s + p.z * c,
       sway: p.sway,
     }));

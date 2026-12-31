@@ -19,12 +19,24 @@ type Copies = {
   shownColours: Float32Array;
   shown: Uint32Array;
   count: number;
+  // Metres from the eye between which it is drawn, square.
+  from: number;
+  to: number;
 };
 // Twice the height of the river's surface: what stands so far over it is seen
 // in it as far under.
 const waterline = 2 * river.level;
+// Makes a model ready to be scattered before anything of it is set out, so
+// that the shader built ahead for it (src/foresight.ts) is the one for copies.
+export function copied(mesh: Mesh) {
+  mesh.thinInstanceSetBuffer("matrix", new Float32Array(16), 16, false);
+  mesh.thinInstanceSetBuffer("color", new Float32Array(4), 4, false);
+  mesh.thinInstanceCount = 0;
+  mesh.setEnabled(false);
+}
 export class InView {
   private all = new Map<Mesh, Copies>();
+  private eye = { x: 0, z: 0 };
   // `tall` and `wide`: the model's own height and half its width in metres.
   set(
     mesh: Mesh,
@@ -32,6 +44,7 @@ export class InView {
     colours: Float32Array,
     tall: number,
     wide: number,
+    range: [number, number] = [0, Infinity],
   ) {
     const n = matrices.length / 16;
     if (!n) {
@@ -56,6 +69,8 @@ export class InView {
       shownColours: colours.slice(),
       shown: Uint32Array.from({ length: n }, (_, i) => i),
       count: n,
+      from: range[0] > 0 ? range[0] ** 2 : -1,
+      to: range[1] ** 2,
     };
     this.all.set(mesh, c);
     // Its bounds are those of all the copies, for the shadow passes.
@@ -64,19 +79,23 @@ export class InView {
     this.pick(c);
   }
   // Before each frame is drawn, once the camera is placed.
-  update() {
+  update(eye = this.eye) {
+    this.eye = { x: eye.x, z: eye.z };
     for (const c of this.all.values()) this.pick(c);
   }
   private pick(c: Copies) {
-    const { matrices, colours, reach, shown } = c;
+    const { matrices, colours, reach, shown, from, to } = c,
+      { x: ex, z: ez } = this.eye;
     let n = 0,
       changed = false;
     for (let i = 0; i < reach.length / 2; i++) {
       const o = i * 16,
-        half = reach[i * 2] / 2,
         x = matrices[o + 12],
-        y = matrices[o + 13] + half,
         z = matrices[o + 14],
+        away = (x - ex) ** 2 + (z - ez) ** 2;
+      if (away < from || away > to) continue;
+      const half = reach[i * 2] / 2,
+        y = matrices[o + 13] + half,
         r = Math.hypot(half, reach[i * 2 + 1]) + 0.5;
       // Itself, its shadow, or its image in the river below it.
       if (!sight.sees(x, y, z, r, half) && !sight.sees(x, waterline - y, z, r))

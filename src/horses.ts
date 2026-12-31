@@ -7,6 +7,7 @@ import { clearAt } from "./controller";
 import { solids } from "./world";
 import { waterAt } from "./waterBody";
 import { trunkAt } from "./nature";
+import { rockIn } from "./rocks";
 import { inRealm, leeward, play, type Settlement } from "./realm";
 import { groundAt, terrainAt, terrainSlope } from "./terrain";
 
@@ -249,6 +250,8 @@ export function footing(
     if (h > y + horseTuning.step + Math.abs(k) * horseTuning.climb) return;
     const t = trunkAt(cx, cz, r);
     if (t && y < t.y + 5) return;
+    if (rockIn(cx, cz, r, y + horseTuning.step + Math.abs(k) * horseTuning.climb))
+      return;
     if (i !== 1) continue;
     const slope = terrainSlope(cx, cz);
     if (Math.hypot(slope.x, slope.z) > horseTuning.climb) return;

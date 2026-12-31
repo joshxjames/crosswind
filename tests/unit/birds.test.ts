@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Birds, species, type BirdKind, type Country, type Threat } from "../../src/birds";
 import { birdModel, birdPose } from "../../src/birdVisuals";
-import { birdCountry, disturbing } from "../../src/birdCountry";
-import { perchesOf } from "../../src/countryVisuals";
-import { treeModel } from "../../src/natureVisuals";
+import { birdCountry, disturbing, type TreePerch } from "../../src/birdCountry";
+import { growTree } from "../../src/treeModels";
 import { beyond, landscapeTrees, river, riverDistance, type TreeKind } from "../../src/nature";
 import { growthAt } from "../../src/meadow";
 import { installCity } from "../../src/district";
@@ -171,13 +170,16 @@ describe("flocks", () => {
 describe("the land as birds see it", () => {
   const kinds: TreeKind[] = ["oak", "beech", "pine", "poplar", "bush"],
     perches = Object.fromEntries(
-      kinds.map((k) => [k, perchesOf(treeModel(k, 1))]),
-    ) as Record<TreeKind, ReturnType<typeof perchesOf>>;
+      kinds.map((k) => [
+        k,
+        growTree(k, 0).perches.map((p) => ({ ...p, sway: p.bend * 0.35 })),
+      ]),
+    ) as unknown as Record<TreeKind, TreePerch[]>;
   let land: Country;
   beforeAll(() => {
     installCity();
     landscapeTrees(1, 40, 300, 200);
-    land = birdCountry(perches);
+    land = birdCountry((t) => perches[t.kind]);
   });
   it("has perches at the top of every kind of tree", () => {
     for (const k of kinds.slice(0, 4)) {

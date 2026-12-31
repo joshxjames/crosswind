@@ -3,7 +3,6 @@ import {
   Scene,
   VertexData,
   type AbstractMesh,
-
 } from "@babylonjs/core";
 import {
   beyond,
@@ -22,15 +21,8 @@ import { place, rim, triangulate } from "./highlandMesh";
 import { createRelief } from "./highlandShade";
 import { edge, roadDistance, spurDistance } from "./realm";
 import { cell, lattice, node, sheer } from "./terrain";
-import {
-  compose,
-  plantMaterial,
-  shared,
-  treeModel,
-  type Rgb,
-} from "./natureVisuals";
-import { scatter } from "./scatter";
-import { InView } from "./inView";
+import { plantMaterial, shared } from "./natureVisuals";
+import { createTrees, standing, type Standing } from "./treeVisuals";
 import type { Quality } from "./quality";
 
 // Drawing the open country: the land the player walks on, the hills and
@@ -220,37 +212,11 @@ export function farLand(): Patch[] {
   return out;
 }
 
-// Places near the top of a tree model where a bird can sit: leaves that
-// face the sky with nothing over them. In the model's own metres, with how
-// far each bends in the wind.
-export type TreePerch = { x: number; y: number; z: number; sway: number };
-export function perchesOf(g: { p: number[]; n: number[]; a: number[] }) {
-  const all: TreePerch[] = [];
-  let top = 0;
-  for (let i = 0; i < g.p.length / 3; i++) top = Math.max(top, g.p[i * 3 + 1]);
-  for (let i = 0; i < g.p.length / 3; i++) {
-    const y = g.p[i * 3 + 1];
-    if (g.a[i * 2] !== 1 || g.n[i * 3 + 1] < 0.5 || y < top * 0.6) continue;
-    all.push({
-      x: g.p[i * 3],
-      y,
-      z: g.p[i * 3 + 2],
-      sway: g.a[i * 2 + 1] * treeWind,
-    });
-  }
-  // Not one under another.
-  return all.filter(
-    (p) =>
-      !all.some((o) => o.y > p.y + 0.3 && Math.hypot(o.x - p.x, o.z - p.z) < 0.7),
-  );
-}
-// How far the trees sway: metres for each unit of the model's bend.
-const treeWind = 0.35;
-
-// How near the eye trees cast shadows, and how near they are drawn in full.
-const close = 52,
-  near = 135;
 const kinds: TreeKind[] = ["oak", "beech", "pine", "poplar", "bush"];
+// Trees are set out afresh when the eye has gone this far, for all that may
+// come into reach until the next time.
+const stride = 20,
+  slack = 46;
 export function createCountry(
   scene: Scene,
   options: { cast?: (m: AbstractMesh) => void } = {},
@@ -316,61 +282,12 @@ export function createCountry(
   }
 
   // ---- Trees ----
-  const treeMat = plantMaterial(scene, "nature.trees", {
-    wind: treeWind,
-    leaf: true,
-    haze: true,
-    far: true,
+  let begun = false;
+  const trees = createTrees(scene, {
+    cast: options.cast,
+    // Grown while the menu is up: set out about wherever the eye then is.
+    grown: () => begun && settle(shared.eye.x, shared.eye.z),
   });
-  // Sun through the crowns: far trees only on the higher presets.
-  scatter(treeMat, "leaf", { from: 2 });
-  const perches = {} as Record<TreeKind, TreePerch[]>,
-    sizes = {} as Record<TreeKind, { tall: number; wide: number }>;
-  const models = kinds.map((kind) => {
-    // The two nearer sizes are the same tree, so none changes shape close by.
-    const full = treeModel(kind, 1);
-    perches[kind] = perchesOf(full);
-    const size = { tall: 0, wide: 0 };
-    for (let i = 0; i < full.p.length; i += 3) {
-      size.tall = Math.max(size.tall, full.p[i + 1]);
-      size.wide = Math.max(size.wide, Math.hypot(full.p[i], full.p[i + 2]));
-    }
-    sizes[kind] = size;
-    return [full, full, treeModel(kind, 0)].map((g, tier) => {
-      const m = g.apply(new Mesh(`nature.${kind}.${tier}`, scene));
-      m.isPickable = false;
-      m.material = treeMat;
-      m.alwaysSelectAsActiveMesh = true;
-      m.setEnabled(false);
-      if (!tier && kind !== "bush") options.cast?.(m);
-      all.push(m);
-      return m;
-    });
-  });
-  // The trees about, of which only those in view are drawn (src/inView.ts).
-  const forest = new InView();
-  function fill(m: Mesh, set: Tree[], kind: TreeKind) {
-    const matrices = new Float32Array(set.length * 16),
-      colours = new Float32Array(set.length * 4);
-    set.forEach((t, i) => {
-      const s = t.scale,
-        tall = s * (0.9 + ((t.turn * 37) % 1) * 0.2);
-      compose(matrices, i, t.x, t.y - 0.1, t.z, s, tall, t.turn);
-      // Some crowns run yellower or darker; a few turn early.
-      const pick = (t.rank * 97.3) % 1;
-      const tint: Rgb =
-        kind !== "pine" && pick > 0.93
-          ? [1.35, 1.05, 0.55]
-          : pick > 0.6
-            ? [1.08, 1.06, 0.86]
-            : pick < 0.25
-              ? [0.82, 0.9, 0.85]
-              : [1, 1, 1];
-      colours.set([...tint, 1], i * 4);
-    });
-    const { tall, wide } = sizes[kind];
-    forest.set(m, matrices, colours, tall, wide);
-  }
   // Tiles of the forest within sight of a point, nearest first.
   function tilesAbout(x: number, z: number, reach: number) {
     const out: { a: number; b: number; d: number }[] = [];
@@ -393,22 +310,37 @@ export function createCountry(
     return out.sort((p, q) => p.d - q.d);
   }
   // Where the trees now standing were gathered about, and the kinds still
-  // to be set out for a new place: one a frame, all of its sizes together,
-  // so that none is seen twice or not at all.
+  // to be set out for a new place, one a frame.
   const centre = { x: Infinity, z: Infinity };
-  let todo: TreeKind[] = [];
-  function plant(kind: TreeKind) {
-    const sets: Tree[][] = [[], [], []],
-      { x, z } = centre;
-    for (const { a, b } of tilesAbout(x, z, treeReach)) {
-      if (!treesKnown(a, b)) continue;
-      for (const t of treesOf(a, b)) {
-        if (t.kind !== kind || t.rank >= cover.density) continue;
-        const d = Math.hypot(t.x - x, t.z - z);
-        if (d < treeReach) sets[d < close ? 0 : d < near ? 1 : 2].push(t);
+  const everything = [...kinds, "park", "shrub", "far"];
+  let todo: string[] = [];
+  const known = new Map<Tree, Standing>();
+  function plant(kind: string) {
+    if (kind === "far") return trees.plantFar();
+    const { x, z } = centre;
+    let list = trees.town(kind);
+    if (kinds.includes(kind as TreeKind)) {
+      list = [];
+      for (const { a, b } of tilesAbout(x, z, treeReach)) {
+        if (!treesKnown(a, b)) continue;
+        for (const t of treesOf(a, b)) {
+          if (t.kind !== kind || t.rank >= cover.density) continue;
+          if (Math.hypot(t.x - x, t.z - z) > treeReach) continue;
+          let s = known.get(t);
+          if (!s) known.set(t, (s = standing(t)));
+          list.push(s);
+        }
       }
     }
-    models[kinds.indexOf(kind)].forEach((m, tier) => fill(m, sets[tier], kind));
+    trees.plant(kind, list, centre, slack);
+  }
+  // All of them at once.
+  function settle(x: number, z: number) {
+    centre.x = x;
+    centre.z = z;
+    todo = [];
+    everything.forEach(plant);
+    trees.update();
   }
   // Works out one more tile of forest, if one within sight is not known.
   function grow(x: number, z: number) {
@@ -419,57 +351,62 @@ export function createCountry(
     return !!t;
   }
   let frame = 0,
-    begun = false;
+    grew = false;
   scene.onBeforeRenderObservable.add(() => {
     const { x, z } = shared.eye;
     frame++;
     if (!begun) return;
-    forest.update();
+    trees.update();
     if (frame % 3 === 0 && waiting.length) {
       // Near ones cannot wait; the rest of the world comes when it can.
       nextTile(x, z, Infinity);
       return;
     }
-    if (cover.density <= 0) return;
-    if (!todo.length && Math.hypot(x - centre.x, z - centre.z) > 22) {
-      if (grow(x, z) && Math.hypot(x - centre.x, z - centre.z) < 90) return;
-      centre.x = x;
-      centre.z = z;
-      todo = [...kinds];
+    if (!todo.length) {
+      if (Math.hypot(x - centre.x, z - centre.z) > stride) {
+        centre.x = x;
+        centre.z = z;
+        todo = [...everything];
+      } else if (cover.density > 0 && grow(x, z)) grew = true;
+      else if (grew) {
+        // More of the forest has been worked out since.
+        grew = false;
+        todo = [...everything];
+      }
     }
     const kind = todo.shift();
     if (kind) plant(kind);
   });
   let density = -1;
   return {
-    perches,
+    perches: trees.perches,
+    // The shrubs in the towns' squares.
+    shrubs(list: Parameters<typeof trees.shrubs>[0]) {
+      trees.shrubs(list);
+      if (begun) plant("shrub");
+    },
     // Everything near a point made at once, before it is first shown there.
     begin(x: number, z: number) {
       begun = true;
       while (nextTile(x, z, atOnce));
-      if (cover.density <= 0) return;
-      if (Math.hypot(x - centre.x, z - centre.z) < 60) return;
-      while (grow(x, z));
-      centre.x = x;
-      centre.z = z;
-      todo = [];
-      kinds.forEach(plant);
+      if (Math.hypot(x - centre.x, z - centre.z) < stride * 1.8) return;
+      while (cover.density > 0 && grow(x, z));
+      settle(x, z);
     },
     quality(q: Quality) {
-      if (q.trees === density) return;
+      const reaches = trees.range(q);
+      if (q.trees === density && !reaches) return;
       density = cover.density = q.trees;
-      if (density <= 0)
-        for (const m of models.flat())
-          forest.set(m, new Float32Array(0), new Float32Array(0), 0, 0);
-      else if (begun) {
-        todo = [];
-        const { x, z } = centre;
-        centre.x = Infinity;
-        this.begin(Number.isFinite(x) ? x : shared.eye.x, z);
-      }
+      if (!begun) return;
+      const { x, z } = centre;
+      if (Number.isFinite(x)) {
+        while (cover.density > 0 && grow(x, z));
+        settle(x, z);
+      } else this.begin(shared.eye.x, shared.eye.z);
     },
     dispose() {
       for (const m of all) m.dispose();
+      trees.dispose();
     },
   };
 }

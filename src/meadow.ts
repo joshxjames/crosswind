@@ -11,6 +11,7 @@ import {
   smooth,
 } from "./nature";
 import { roadDistance, spurDistance, yardDistance } from "./realm";
+import { rockTop } from "./rocks";
 import { shaderFbm, shaderNoise } from "./wind";
 import { lattice, sheer } from "./terrain";
 
@@ -59,6 +60,8 @@ export function growthAt(x: number, z: number): Growth | undefined {
     dr = riverDistance(x, z);
   if (h < river.level + 0.12 && dr < river.half + 8) return;
   if (slope > 0.95) return;
+  // None out of the top of a rock.
+  if (rockTop(x, z) > h + 0.12) return;
   const land = landAt(x, z, h, slope),
     yard = yardDistance(x, z);
   // Sheep have been over some of it, and some has been left to stand.

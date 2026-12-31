@@ -36,6 +36,7 @@ import {
   city,
   detail,
   installCity,
+  leafy,
   visibleChunks,
   type Chunk,
 } from "./district";
@@ -162,6 +163,9 @@ import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
+import { createRocks } from "./rockVisuals";
+import { createAnimals } from "./animalVisuals";
+import { wildLand } from "./wild";
 import { createMeadow } from "./meadowVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
@@ -283,7 +287,7 @@ export async function create(
   function* batches(solid: Box[], drawn: Box[]): Generator<void, () => void> {
     const made = yield* boxBatches(
       scene,
-      [...solid, ...drawn],
+      [...solid, ...drawn].filter((b) => !leafy.has(b)),
       (colour, finish) => materials.blend(colour, finish),
     );
     // The ground and boundary walls stay apart and cast no shadow.
@@ -526,6 +530,7 @@ export async function create(
         at: h.pos,
         loud: Math.min(1.7, 0.2 + Math.abs(h.speed) * 0.15),
       })),
+      ...combat.arrows.map((a) => ({ at: a.origin, loud: 0.5 })),
       ...combat.blasts.map((b) => ({ at: b, loud: 6 })),
     ]);
   let previousCell = "",
@@ -536,7 +541,7 @@ export async function create(
       dressed.set(
         c.id,
         architecture(
-          c.solid.filter((b) => !fronted(b)),
+          c.solid.filter((b) => !fronted(b) && !leafy.has(b)),
           standing(c),
         ),
       );
@@ -567,6 +572,7 @@ export async function create(
     if (cell !== previousCell) {
       previousCell = cell;
       country.begin(p.x, p.z);
+      rocks.begin(p.x, p.z);
       meadow.begin(p.x, p.z);
       wanted = visibleChunks(p, chunksAll, loaded);
       let gone = false;
@@ -729,17 +735,23 @@ export async function create(
   // The street props' own, which some of the first things drawn share.
   water.soak([kitMaterial(scene, "atlas"), kitMaterial(scene, "vine")]);
   mark("water");
-  // The castle and the windmill, and grass, flowers, moss and
-  // shrubs in town (src/natureVisuals.ts).
-  const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
+  // The castle and the windmill, and grass, flowers and moss in town
+  // (src/natureVisuals.ts).
+  const nature = createNature(scene, { shrubs: (l) => country.shrubs(l) });
   mark("grass");
-  // The land out there, its road and its trees (src/countryVisuals.ts).
+  // The land out there, its road and its trees, the towns' own among them
+  // (src/countryVisuals.ts, src/treeVisuals.ts).
   const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
+  // Boulders, crags and loose stones (src/rocks.ts).
+  const rocks = createRocks(scene, { cast: (m) => atmosphere.cast(m) });
   // The grass and the crops standing on it (src/meadowVisuals.ts).
   const meadow = createMeadow(scene);
   // Rooks, starlings and pigeons about the fields, the parks and the trees
   // (src/birds.ts).
   const birds = createBirds(scene, () => birdCountry(country.perches));
+  // Deer, boar, foxes and rabbits (src/animals.ts).
+  const animals = createAnimals(scene, wildLand, (m) => atmosphere.cast(m));
+  chores.add("animals", animals.begin());
   mark("country");
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
   const riverView = createRiverLifeVisuals(scene, {
@@ -851,8 +863,10 @@ export async function create(
   function configure(q: Quality) {
     nature.quality(q);
     country.quality(q);
+    rocks.quality(q);
     meadow.quality(q);
     birds.quality(q);
+    animals.quality(q);
     riverView.quality(q);
     anglerView.quality(q);
     blobs.enable(!q.shadows);
@@ -1049,6 +1063,7 @@ export async function create(
       if (further) ready = further.ready(p) && ready;
       ready = water.warm() && ready;
       riverView.warm(riverLife);
+      animals.warm(p);
       anglerView.warm(anglers);
       warmAt.set(p.x, p.y, p.z);
       for (const m of scene.meshes)
@@ -1124,6 +1139,7 @@ export async function create(
       }
     },
     software,
+    animals: animals.show,
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
       // Only while someone measures: the timers cost a little themselves.
@@ -1148,6 +1164,14 @@ export async function create(
           x: f.birds[0].pos.x,
           y: f.birds[0].pos.y,
           z: f.birds[0].pos.z,
+        })),
+        // And the wild animals.
+        animals: animals.list.map((a) => ({
+          kind: a.kind,
+          doing: a.doing,
+          x: a.pos.x,
+          y: a.pos.y,
+          z: a.pos.z,
         })),
         // Nanoseconds, averaged over the last second. Zero when the
         // browser does not expose GPU timers.
@@ -1218,11 +1242,10 @@ export async function create(
       settled &&= trim;
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
-      birds.update(seconds, p, startles(p, combat), {
-        night: now.night,
-        rain: wet,
-        dusk: (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight,
-      });
+      const about = startles(p, combat),
+        dusk = (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
+      birds.update(seconds, p, about, { night: now.night, rain: wet, dusk });
+      animals.update(seconds, p, about, { night: now.night, dusk });
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
       anglerView.update(anglers, v, seconds, now.daylight);

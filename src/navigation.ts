@@ -5,6 +5,7 @@ import type { Ascent } from "./scaling";
 import { deckAt, quarter, walkable, walkways } from "./riverside";
 import { riverDistance, river, trunkAt } from "./nature";
 import { inRealm, outOf, play, crosswind } from "./realm";
+import { rockIn, rockTop } from "./rocks";
 import { steepest, terrainAt, terrainSlope } from "./terrain";
 
 // Boxes that move: the vault gate and the pushable crates. Their clearance
@@ -42,7 +43,12 @@ function fields(x: number, z: number) {
     return false;
   if (riverDistance(x, z) < river.half + 4) return false;
   const s = terrainSlope(x, z);
-  return Math.hypot(s.x, s.z) < steepest && !trunkAt(x, z, 0.4);
+  return (
+    Math.hypot(s.x, s.z) < steepest &&
+    !trunkAt(x, z, 0.4) &&
+    rockTop(x, z) === -Infinity &&
+    !rockIn(x, z, 0.5, terrainAt(x, z) + 0.3)
+  );
 }
 // Out in the open country, on neither a town's paving nor a quay or bridge.
 export const wildAt = (x: number, z: number) =>

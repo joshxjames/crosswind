@@ -334,6 +334,19 @@ export function treesOf(a: number, b: number) {
     }
   return list;
 }
+// Whether a trunk stands within `r` metres of a point, whatever the cover:
+// asked of the lattice itself, so no tile need be worked out for it.
+export function treeNear(x: number, z: number, r: number) {
+  const i0 = Math.floor(x / treeStep),
+    j0 = Math.floor(z / treeStep);
+  for (let i = i0 - 1; i <= i0 + 1; i++)
+    for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const t = treeIn(i, j);
+      if (t && t.kind !== "bush" && Math.hypot(t.x - x, t.z - z) < r + 0.5)
+        return true;
+    }
+  return false;
+}
 // How much of the forest stands, 0..1, by the graphics preset: what is not
 // drawn is not walked into either.
 export const cover = { density: 1 };
@@ -352,6 +365,18 @@ export function landscapeTrees(density = 1, x = 0, z = 0, reach = treeReach) {
           trees.push(tree);
   return trees;
 }
+// Which of its kind's shapes a tree has (src/treeModels.ts), by its number of
+// them. Pines run in stands: spruce here, Scots pine there.
+export function shapeOf(t: Tree, shapes: number) {
+  const roll =
+    t.kind === "pine"
+      ? smooth(0.42, 0.58, noise(t.x / 85, t.z / 85, 91)) * 0.9 +
+        ((t.rank * 57.1) % 1) * 0.1
+      : (t.rank * 57.1) % 1;
+  return Math.min(shapes - 1, Math.floor(roll * shapes));
+}
+// How much taller or squatter a tree stands than its model.
+export const stretchOf = (t: Tree) => 0.9 + ((t.turn * 37) % 1) * 0.2;
 // The trunk in the way of a body of radius `r`, for the walker and the
 // horse. Bushes are pushed through.
 const girth: { [k in TreeKind]: number } = {
