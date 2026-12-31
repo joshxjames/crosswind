@@ -109,8 +109,8 @@ describe("a wood", () => {
             return k;
           };
         expect(thin.i.length / 3 - leaves(thin)).toBe(mid.i.length / 3 - leaves(mid));
-        expect(leaves(thin) / leaves(mid)).toBeGreaterThan(0.12);
-        expect(leaves(thin) / leaves(mid)).toBeLessThan(0.5);
+        expect(leaves(thin) / leaves(mid)).toBeGreaterThan(0.03);
+        expect(leaves(thin) / leaves(mid)).toBeLessThan(0.25);
       }
   });
 });

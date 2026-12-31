@@ -296,7 +296,7 @@ export function createTrees(
         const shade = add(
           geometryOf(
             new Mesh("nature." + name + ".shade", scene),
-            shading(model.mid, model.tall > 6 ? 0.24 : 1),
+            shading(model.mid, model.tall > 6 ? undefined : 1),
           ),
           mid,
         );

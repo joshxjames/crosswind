@@ -375,8 +375,9 @@ export type Perch = { x: number; y: number; z: number; bend: number };
 // What a tree keeps out of the light: its lighter model with most of its
 // sprays left out, in clumps, as real crowns let sun down between their
 // heads of leaves. The sheets that stand for leaves stop far more light than
-// leaves do, and the floor of a wood under them would lie in one even shade.
-export function shading(g: TreeGeo, kept = 0.3, clump = 1.9): TreeGeo {
+// leaves do, all the more as the light sees them: too small there for their
+// gaps to show. The floor of a wood under them would lie in one even shade.
+export function shading(g: TreeGeo, kept = 0.1, clump = 1.4): TreeGeo {
   const i: number[] = [];
   for (let t = 0; t < g.i.length; t += 3) {
     const v = g.i[t];
