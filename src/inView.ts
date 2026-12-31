@@ -26,6 +26,14 @@ type Copies = {
 // Twice the height of the river's surface: what stands so far over it is seen
 // in it as far under.
 const waterline = 2 * river.level;
+// Makes a model ready to be scattered before anything of it is set out, so
+// that the shader built ahead for it (src/foresight.ts) is the one for copies.
+export function copied(mesh: Mesh) {
+  mesh.thinInstanceSetBuffer("matrix", new Float32Array(16), 16, false);
+  mesh.thinInstanceSetBuffer("color", new Float32Array(4), 4, false);
+  mesh.thinInstanceCount = 0;
+  mesh.setEnabled(false);
+}
 export class InView {
   private all = new Map<Mesh, Copies>();
   private eye = { x: 0, z: 0 };

@@ -1,8 +1,18 @@
-import { Mesh, VertexData, type AbstractMesh, type Scene } from "@babylonjs/core";
+import {
+  Mesh,
+  VertexData,
+  type AbstractMesh,
+  type Scene,
+} from "@babylonjs/core";
 import { chores } from "./chores";
-import { InView } from "./inView";
+import { copied, InView } from "./inView";
 import { cover, treeSpan } from "./nature";
-import { compose, plantMaterial, shared, type PlantMode } from "./natureVisuals";
+import {
+  compose,
+  plantMaterial,
+  shared,
+  type PlantMode,
+} from "./natureVisuals";
 import type { Quality } from "./quality";
 import {
   formsOf,
@@ -32,7 +42,11 @@ export function createRocks(
 ) {
   const field = new InView(),
     all: Mesh[] = [],
-    modes: PlantMode[] = [0, 1, 2].map(() => ({ rock: true, haze: true, far: true })),
+    modes: PlantMode[] = [0, 1, 2].map(() => ({
+      rock: true,
+      haze: true,
+      far: true,
+    })),
     materials = modes.map((m, i) =>
       plantMaterial(scene, "nature.rocks." + i, m, 0.92),
     ),
@@ -78,7 +92,7 @@ export function createRocks(
           m.isPickable = false;
           m.alwaysSelectAsActiveMesh = true;
           m.receiveShadows = i < 2;
-          m.setEnabled(false);
+          copied(m);
           if (!i) options.cast?.(m);
           for (let v = 0; v < g.p.length; v += 3) {
             k.wide = Math.max(k.wide, Math.hypot(g.p[v], g.p[v + 2]));
@@ -96,8 +110,16 @@ export function createRocks(
   const centre = { x: Infinity, z: Infinity };
   function tilesAbout(x: number, z: number, reach: number) {
     const out: { a: number; b: number; d: number }[] = [];
-    for (let a = Math.floor((x - reach) / treeSpan); a <= (x + reach) / treeSpan; a++)
-      for (let b = Math.floor((z - reach) / treeSpan); b <= (z + reach) / treeSpan; b++) {
+    for (
+      let a = Math.floor((x - reach) / treeSpan);
+      a <= (x + reach) / treeSpan;
+      a++
+    )
+      for (
+        let b = Math.floor((z - reach) / treeSpan);
+        b <= (z + reach) / treeSpan;
+        b++
+      ) {
         const d = Math.hypot(
           Math.max(a * treeSpan - x, x - (a + 1) * treeSpan, 0),
           Math.max(b * treeSpan - z, z - (b + 1) * treeSpan, 0),
@@ -108,7 +130,9 @@ export function createRocks(
   }
   // Works out one more tile, if one within sight is not known.
   function find(x: number, z: number) {
-    const t = tilesAbout(x, z, farthest + slack).find((q) => !rocksKnown(q.a, q.b));
+    const t = tilesAbout(x, z, farthest + slack).find(
+      (q) => !rocksKnown(q.a, q.b),
+    );
     if (t) rocksOf(t.a, t.b);
     return !!t;
   }
@@ -125,7 +149,10 @@ export function createRocks(
         if (!r.solid && r.rank >= 0.25 + cover.density * 0.75) continue;
         const d = Math.hypot(r.x - x, r.z - z);
         if (d > Math.min(farthest, r.scale * sight) + slack) continue;
-        const own = lists[kinds.findIndex((k) => k.shape === r.shape && k.form === r.form)];
+        const own =
+          lists[
+            kinds.findIndex((k) => k.shape === r.shape && k.form === r.form)
+          ];
         if (d < a + slack) own[0].push(r);
         if (d > a - change - slack && d < b + slack) own[1].push(r);
         if (d > b - change - slack) own[2].push(r);

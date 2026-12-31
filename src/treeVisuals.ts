@@ -10,9 +10,15 @@ import {
 import { chores } from "./chores";
 import { atlasSize, paintFoliage } from "./foliage";
 import { frame, paintImpostors } from "./impostors";
-import { InView } from "./inView";
+import { copied, InView } from "./inView";
 import { parkTrees, shapeOf, stretchOf, type Tree } from "./nature";
-import { compose, plantMaterial, shared, type PlantMode, type Rgb } from "./natureVisuals";
+import {
+  compose,
+  plantMaterial,
+  shared,
+  type PlantMode,
+  type Rgb,
+} from "./natureVisuals";
 import type { Quality } from "./quality";
 import { scatter } from "./scatter";
 import {
@@ -152,7 +158,7 @@ export function createTrees(
     m.isPickable = false;
     m.material = material;
     m.alwaysSelectAsActiveMesh = true;
-    m.setEnabled(false);
+    copied(m);
     all.push(m);
     return m;
   };
@@ -194,7 +200,10 @@ export function createTrees(
       yield;
       const pair: [Mesh, Mesh] = [
         add(geometryOf(new Mesh("nature." + name, scene), model.near), near),
-        add(geometryOf(new Mesh("nature." + name + ".mid", scene), model.mid), mid),
+        add(
+          geometryOf(new Mesh("nature." + name + ".mid", scene), model.mid),
+          mid,
+        ),
       ];
       pair[0].receiveShadows = true;
       options.cast?.(pair[0]);
@@ -273,8 +282,12 @@ export function createTrees(
     perches: (t: Tree) =>
       models
         .get(t.kind + shapeOf(t, shapesOf(t.kind)))
-        ?.perches.map((p) => ({ x: p.x, y: p.y, z: p.z, sway: p.bend * treeWind })) ??
-      [],
+        ?.perches.map((p) => ({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          sway: p.bend * treeWind,
+        })) ?? [],
     // Sets out the trees about a place, a kind at a time: `list` is all of
     // that kind that could be seen until the next time, wherever in some
     // `slack` metres the eye goes.
@@ -315,10 +328,10 @@ export function createTrees(
     // The far ones of every kind, which are drawn all together.
     plantFar() {
       if (!far) return;
-      const list = [...sorted].flatMap(([name, l]) => l.map((t) => ({ name, t }))),
-        size = new Map(
-          [...models].map(([n, m]) => [n, frame(m)] as const),
-        );
+      const list = [...sorted].flatMap(([name, l]) =>
+          l.map((t) => ({ name, t })),
+        ),
+        size = new Map([...models].map(([n, m]) => [n, frame(m)] as const));
       const set = copies(
         list.map((o) => o.t),
         (t) => {
@@ -334,7 +347,15 @@ export function createTrees(
       ]);
     },
     // Shrubs in the towns' squares (src/nature.ts `townPlanting`).
-    shrubs(list: { x: number; z: number; scale: number; turn: number; tint: number }[]) {
+    shrubs(
+      list: {
+        x: number;
+        z: number;
+        scale: number;
+        turn: number;
+        tint: number;
+      }[],
+    ) {
       shrubs = list.map((s, i) => ({
         kind: "shrub",
         shape: i % shapesOf("shrub"),

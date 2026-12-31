@@ -14,6 +14,23 @@ Measured on 28 December 2026 on a Ryzen 7 6800HS laptop on battery, in Windows' 
 - The half-second hitches came from the sky probe. Its linear mode flipped the scene's tone mapping switch round each capture, and each flip marked every material dirty. The probe no longer uses that mode.
 - Not measured: the same laptop on mains power, and a stretch longer than half a minute.
 
+## Trees with leaves, rocks and wild animals
+
+Measured on 31 December 2026 the same way as below: GitHub's runners, drawing in software at 320 by 180, one visit each, both builds on one machine. "Before" draws what is in view and has the old trees.
+
+| Level and place | A frame standing, s | A frame turning, s | A frame riding, s | Thousand triangles, standing | Geometry, MB |
+|---|---|---|---|---|---|
+| Low, Crosswind | 4.8 to 5.1 | 4.5 to 3.9 | 3.9 to 3.8 | 1762 to 1658 | 120 to 123 |
+| Low, Hills | 0.69 to 0.70 | 1.02 to 0.94 | 0.70 to 0.75 | 287 to 240 | 61 to 64 |
+| Low, Leeward | 1.7 to 1.9 | 1.8 to 1.8 | 1.6 to 1.6 | 1442 to 1373 | 103 to 106 |
+| Medium, Crosswind | 3.8 to 3.7 | 3.3 to 3.2 | 3.2 to 3.0 | 1817 to 1679 | 131 to 135 |
+| Medium, Hills | 1.40 to 1.46 | 1.66 to 1.76 | 1.08 to 1.15 | 843 to 794 | 72 to 76 |
+| Medium, Leeward | 4.0 to 3.8 | 4.5 to 4.3 | 3.6 to 3.5 | 1452 to 1321 | 107 to 109 |
+
+- The time to the menu and into the city stayed within the spread between runs. Growing the trees, painting their leaves and cutting the rocks takes about 1.3 s of work behind the menu.
+- Working out what the animals do takes about 0.06 ms a frame, and a pose 0.01 ms each.
+- Not measured: a real graphics card. Cut-out leaves cost a card more in overlapping pixels than software drawing at this size shows.
+
 ## Loading and drawing what is in view
 
 Measured on 31 December 2026 on GitHub's runners, which have no graphics card and draw in software at 320 by 180, so the times only compare one build with the other: a player with a graphics card waits far less for each. "Before" is the version with the open world, grass, mountains and birds. One visit each, both builds on one machine (`tests/compare.cjs`).

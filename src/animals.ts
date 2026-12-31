@@ -179,6 +179,7 @@ export class Animals {
   private dusk = 0;
   private wanted = 0;
   private wait = 0;
+  private pause = 0.35;
   constructor(
     readonly land: WildLand,
     seed = 1,
@@ -293,8 +294,12 @@ export class Animals {
     );
     this.wait -= dt;
     if (this.groups.length < this.wanted && this.wait <= 0) {
+      const had = this.groups.length;
       this.found(eye, seen);
-      this.wait = 0.35;
+      // Where nothing suits, it looks less and less often.
+      this.pause =
+        this.groups.length > had ? 0.35 : Math.min(2.5, this.pause * 1.3);
+      this.wait = this.pause;
     }
     const foxes = this.groups
       .filter((g) => g.tribe === "fox")
