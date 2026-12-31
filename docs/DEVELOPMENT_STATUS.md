@@ -11,6 +11,7 @@
 - New tests: tests/unit/sight, chores, boxBatch, packed, simplify, inView, soak, foresight, ledger.
 - Trees (src/inView.ts new; src/countryVisuals.ts): the trees about the eye share a draw call a kind, all of them drawn whichever way the player looked, some four fifths out of view. Each frame those in view, or whose shadow or image in the river is, go to the front of the buffer and only they are drawn.
 - Street props that hang by the tank get the light under water before they are first drawn (src/waterVisuals.ts `soak`): given to them after, it left the copies of loaded models pure white.
+- Measured in software on GitHub's runners (docs/PERFORMANCE.md): the city comes up 19 to 34% sooner after Play, a frame standing in either market takes 54 to 61% less time to draw and one in the hills 18 to 23% less, script memory is 35 to 49% less.
 - Not checked: any of it on a real graphics card or played by a person.
 # A living land: grass blade by blade, mountains worn by rain, one wind over all of it, and flocks of birds
 
