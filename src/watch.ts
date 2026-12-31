@@ -6,6 +6,9 @@
 // Rates are per decision, about ten a second (src/patrol.ts decides for each
 // agent every sixth tick); times are in ticks of 1/60 s; distances in metres.
 export const watchTuning = {
+  // Everyone's walk about their business, metres a second, before their own
+  // pace (src/locomotion.ts, the stroll).
+  stroll: 1.35,
   // A drawn weapon is noticed within this range, in view.
   notice: 12,
   // Closer than this it unsettles faster.

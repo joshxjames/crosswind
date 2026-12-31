@@ -1,10 +1,15 @@
+import { drawing, handToBelt, held, palm, Sidearm, worn } from "./sidearms";
+import { sheathMesh } from "./combatVisuals";
+import { usual } from "./manner";
 import { sitting } from "./horseVisuals";
 import { seat } from "./horses";
 import {
   Mesh,
+  Quaternion,
   SubMesh,
   VertexData,
   type AbstractMesh,
+  type Material,
   type MultiMaterial,
   type Scene,
   type TransformNode,
@@ -23,6 +28,7 @@ import {
   type BoneName,
   type Pose,
   type Rig,
+  type Vec,
 } from "./skeleton";
 import type { Library } from "./assets";
 import {
@@ -194,6 +200,7 @@ export function patrolVisuals(
   cast: (m: AbstractMesh) => void,
   library: Library,
   models: FigureModels = {},
+  paint?: (colour: string) => Material,
 ) {
   function figureFor(v: Variant, civic: boolean) {
     const { shoulders } = builds[v.role];
@@ -259,21 +266,71 @@ export function patrolVisuals(
     const role = v.role;
     // A yew longbow held upright across the forearm, its string behind.
     if (role === "Archer") gear("weapon.bow", hand, 0.85, 0.06);
-    // The watch carry arming swords; the melee fighter a round shield too.
+    // The watch carry batons, and arming swords sheathed at the hip until
+    // there is a fight (src/sidearms.ts); the melee fighter a round shield
+    // too.
     const blade = {
       Guard: 0.78,
       Melee: 0.81,
       Elite: 0.86,
       Watchman: 0.78,
     } as const;
-    if (
-      role === "Guard" ||
-      role === "Melee" ||
-      role === "Elite" ||
-      role === "Watchman"
-    ) {
-      hand.rotation.x = 0.7;
-      gear("weapon.sword", hand, blade[role]);
+    const arms =
+      role in blade ? sidearms(blade[role as keyof typeof blade]) : undefined;
+    function sidearms(length: number) {
+      const state = new Sidearm(),
+        hip = figure.socket("Hips");
+      const wear = (id: string, place: typeof worn.sword) => {
+        const m = gear(id, hip, length);
+        m.position.set(...(place.at.map((v) => v * rig.scale) as Vec));
+        m.rotationQuaternion = new Quaternion(...place.turn);
+        return m;
+      };
+      const belted = wear("weapon.sword", worn.sword),
+        loop = wear("weapon.baton", worn.baton);
+      loop.scaling.setAll(1);
+      if (paint) {
+        const sheath = sheathMesh(scene, "sword", paint);
+        sheath.band(0.16);
+        sheath.parent = hip;
+        sheath.position.copyFrom(belted.position);
+        sheath.rotationQuaternion = belted.rotationQuaternion!.clone();
+        sheath.scaling.setAll(length);
+        sheath.setEnabled(true);
+        extras.push(sheath);
+      }
+      // In the hand: each with a node of its own, the blade's moved while it
+      // is drawn.
+      const drawn = figure.socket("RightHand"),
+        fist = figure.socket("RightHand", ...palm);
+      fist.rotation.x = held.baton;
+      extras.push(drawn, fist);
+      const sword = gear("weapon.sword", drawn, length),
+        baton = gear("weapon.baton", fist, 1);
+      return {
+        start: (a: Agent) => state.start(a.group === "Engaged"),
+        // After the clips and before the figure is posed.
+        update(dt: number, a: Agent, pose: Pose, busy: boolean) {
+          const riding = !!a.mount;
+          state.step(
+            dt,
+            a.group === "Engaged" && a.target.hp > 0 && a.state !== "Retreat",
+            !!a.target.windup,
+            busy || !a.target.hp,
+          );
+          if (!busy && a.target.hp) handToBelt(rig, pose, state);
+          const u = state.sword;
+          belted.setEnabled(u <= 0);
+          sword.setEnabled(u > 0);
+          baton.setEnabled(state.baton === "hand" && !riding);
+          loop.setEnabled(state.baton === "belt" || riding);
+          if (u > 0) {
+            const p = drawing(rig, pose, u);
+            drawn.position.set(...p.at);
+            drawn.rotationQuaternion = new Quaternion(...p.turn);
+          }
+        },
+      };
     }
     if (role === "Melee")
       gear("prop.shield", figure.socket("LeftLowerArm", -0.08, -0.12, 0), 1);
@@ -320,6 +377,7 @@ export function patrolVisuals(
         pending = 1 / 60;
         still = 0;
         cloth?.reset();
+        arms?.start(a);
         if (a.carry) {
           load = library.spawn(a.carry);
           load.parent = chest;
@@ -404,6 +462,13 @@ export function patrolVisuals(
               held: !!wall || (alive && !!victimMotion(a)),
               fall: !a.mount,
             },
+          );
+          // The baton and the sword (src/sidearms.ts).
+          arms?.update(
+            dt,
+            a,
+            pose,
+            !!wall || !!a.mount || !!a.thrown || !!victimMotion(a),
           );
           figure.apply(pose);
           // The clothes follow late, posed as drawn: every frame near,
@@ -643,7 +708,11 @@ function standIns(
       most = -Infinity,
       least = Infinity;
     for (let i = 0; i < 150; i++) {
-      const pose = animator.update(1 / 60, { state: "Walk", speed: 1.65 });
+      const pose = animator.update(1 / 60, {
+        state: "Walk",
+        speed: 1.35,
+        manner: usual,
+      });
       if (i < 30) continue;
       const at = solve(rig, pose).at,
         stride = at[boneIndex.LeftFoot][2] - at[boneIndex.RightFoot][2];

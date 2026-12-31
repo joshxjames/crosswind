@@ -115,6 +115,7 @@ it("produces every model within the contract", () => {
   expect(built.manifest.assets.map((a) => a.id)).toEqual([
     "weapon.sword",
     "weapon.dagger",
+    "weapon.baton",
     "weapon.bow",
     "prop.shield",
     "prop.cell",
@@ -198,8 +199,8 @@ it("gives weapons a grip at the origin and their other sockets", () => {
     if (s.id !== "weapon.bow")
       expect(b.max[2], s.id).toBeGreaterThan(-b.min[2]);
   }
-  // No guns: only blades and the bow.
-  expect(sources.filter((x) => x.category === "weapons").length).toBe(3);
+  // No guns: only blades, the watch's baton and the bow.
+  expect(sources.filter((x) => x.category === "weapons").length).toBe(4);
 });
 it("builds cylinders as closed, outward surfaces", () => {
   const ring: Source = {

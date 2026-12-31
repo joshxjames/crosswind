@@ -1,3 +1,5 @@
+import { wrap } from "./steering";
+import { mannerOf, type Manner } from "./manner";
 import type { Motion } from "./animator";
 import { spellTuning } from "./spells";
 import type { Combat } from "./combat";
@@ -242,16 +244,34 @@ const swordsman = (a: Agent) =>
 // Seconds a guard's blow carries on after it lands.
 const followThrough = (a: Agent) =>
   swordsman(a) && a.state !== "Harass" ? 0.75 : 0.22;
+// A person's own way of walking and standing, the same each time they are
+// drawn: from their look and where their rounds begin.
+const soon = (dt: number, over: number) => 1 - Math.exp(-dt / over);
+const bearing = (a: Agent) =>
+  mannerOf(
+    Math.round(a.points[0].x * 7 + a.points[0].z * 131) + a.look * 1009,
+    a.role !== "Civilian",
+  );
 export class AgentDriver {
   private travelled = 0;
   private windup = 0;
   private follow = 0;
   private speed = 0;
-  private yaw = 0;
+  private yaw?: number;
   // Which blow a guard is on, and seconds left of flinching from a hit.
   private cut = 0;
   private flinch = 0;
   private flash = 0;
+  private manner?: Manner;
+  // How far the head has turned ahead of the body, radians, and how fast
+  // the body is turning, radians a second.
+  private lead = 0;
+  private turning = 0;
+  // A watchman knocking a townsperson about does it with the baton
+  // (src/sidearms.ts), not the sword.
+  private cuffing(a: Agent) {
+    return a.state === "Harass" && a.role !== "Archer";
+  }
   motion(dt: number, a: Agent): Motion {
     const t = a.target;
     if (dt > 0) {
@@ -304,13 +324,22 @@ export class AgentDriver {
       facing: a.yaw,
     };
     if (!t.hp) return m;
-    if (a.gaze) m.look = a.gaze;
-    // Turning round on the spot in a search, it steps round.
-    const turned = Math.abs(a.yaw - this.yaw);
+    if (a.group !== "Engaged") m.manner = this.manner ??= bearing(a);
+    // The head turns first and the body follows it round (src/steering.ts).
+    const off = Math.max(-0.7, Math.min(0.7, wrap(a.heading - a.yaw)));
+    this.lead +=
+      ((a.group === "Engaged" ? 0 : off) - this.lead) * soon(dt, 0.12);
+    if (a.gaze || Math.abs(this.lead) > 0.01)
+      m.look = a.gaze + (a.state === "Search" ? 0 : this.lead);
+    // Turning round on the spot, it steps round.
+    const turned = Math.abs(wrap(a.yaw - (this.yaw ?? a.yaw)));
     this.yaw = a.yaw;
-    if (a.state === "Search" && !moving && dt > 0 && turned / dt > 0.5) {
+    if (dt > 0) this.turning += (turned / dt - this.turning) * soon(dt, 0.08);
+    if (!moving && this.turning > 0.5) {
       m.state = "Walk";
       m.speed = 0.7;
+      m.manner ??= this.manner ??= bearing(a);
+      m.round = true;
     }
     const ranged = a.role === "Archer",
       sword = swordsman(a),
@@ -336,10 +365,10 @@ export class AgentDriver {
         ? cut.contact * (1 - Math.min(1, t.windup / 30))
         : 1 - (1 - cut.contact) * (this.follow / followThrough(a));
     } else if (t.windup) {
-      m.upper = ranged ? "aim" : "heavy";
+      m.upper = ranged ? "aim" : this.cuffing(a) ? "batonBlow" : "heavy";
       if (!ranged) m.scrub = 0.55 * (1 - t.windup / 30);
     } else if (this.follow) {
-      m.upper = "heavy";
+      m.upper = this.cuffing(a) ? "batonBlow" : "heavy";
       m.scrub = 0.55 + 0.45 * (1 - this.follow / 0.22);
     } else if (ranged && a.group === "Engaged") m.upper = "aim";
     // A townsperson's load held against the chest (src/crowd.ts).

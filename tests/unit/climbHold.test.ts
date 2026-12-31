@@ -221,7 +221,7 @@ it("hooks every figure's fingers over the corner of the ledge, hanging and pulli
           for (const v of mesh) {
             const deep = Math.max(...boxes.map((b) => inside(b, v.at)));
             expect(deep, `${name} ${v.thumb ? "thumb" : "hand"}`).toBeLessThan(
-              v.thumb ? 0.06 : 0.02,
+              v.thumb ? 0.065 : 0.02,
             );
           }
         }

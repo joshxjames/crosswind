@@ -149,15 +149,16 @@ it("routes the elite over both hurdles and up the east stairs", () => {
   p.x = -24;
   p.z = 30;
   const links = new Set<string>();
-  for (let i = 0; i < 760; i++) {
+  for (let i = 0; i < 900; i++) {
     run(1);
     links.add(agent.traversing);
   }
   expect(links.has("Vault")).toBe(true);
   expect(links.has("Stairs")).toBe(true);
   expect(agent.pos.y).toBe(4);
+  // At a stroll (src/locomotion.ts), down the stairs and over the hurdles.
   let returned = false;
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 1700; i++) {
     run(1);
     if (agent.pos.z < -10 && agent.pos.y === 0) {
       returned = true;

@@ -84,7 +84,7 @@ it("has a searching guard look to each side, then behind, seeing where it looks"
     expect(Math.min(...gazes(from, to))).toBeCloseTo(-1.13);
     expect(Math.max(...gazes(from, to))).toBeCloseTo(1.13);
   }
-  expect(looks[180].turn).toBeCloseTo(Math.PI);
+  expect(looks[190].turn).toBeCloseTo(Math.PI);
   // Someone off to the side is seen only with the head turned that way.
   finder.yaw = Math.PI;
   Object.assign(p, { x: finder.pos.x - 3, y: 0, z: finder.pos.z });

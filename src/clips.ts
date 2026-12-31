@@ -642,6 +642,7 @@ const sources: { [name: string]: Source } = {
       },
     ],
   },
+  stroll: gaitSource("stroll"),
   walk: gaitSource("walk"),
   jog: gaitSource("jog"),
   run: gaitSource("run"),
@@ -1468,6 +1469,55 @@ const sources: { [name: string]: Source } = {
     })),
   },
   // Holding a load against the chest.
+  // A cuff with the watch's baton: up over the shoulder in one hand, the
+  // other out to fend off, and down.
+  batonBlow: {
+    seconds: 0.5,
+    events: [[0.55, "strike"]],
+    keys: [
+      {
+        t: 0,
+        spine: [0, 6],
+        chest: [-2, 10],
+        armR: [-50, 4, 22],
+        foreR: [-95],
+        armL: [-28, 10, -10],
+        foreL: [-50],
+      },
+      {
+        t: 0.4,
+        spine: [-6, 10],
+        chest: [-10, 18],
+        head: [6, -16],
+        armR: [-138, 6, 34],
+        foreR: [-98],
+        handR: [-22],
+        armL: [-52, 12, -8],
+        foreL: [-48],
+      },
+      {
+        t: 0.58,
+        spine: [8, -6],
+        chest: [14, -14],
+        head: [-6, 12],
+        armR: [-72, -14, 6],
+        foreR: [-22],
+        handR: [14],
+        armL: [-24, 10, -12],
+        foreL: [-62],
+      },
+      {
+        t: 1,
+        spine: [6, -8],
+        chest: [10, -14],
+        head: [-6, 12],
+        armR: [-26, -16, 2],
+        foreR: [-30],
+        armL: [-10, 6, -10],
+        foreL: [-42],
+      },
+    ],
+  },
   carry: {
     seconds: 1,
     loop: true,

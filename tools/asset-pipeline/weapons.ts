@@ -14,6 +14,8 @@ export const arms = {
   hilt: "#6c6a66",
   leather: "#5b3a24",
   oak: "#6b4a2f",
+  // A cudgel of ash, darkened with handling.
+  ash: "#8b6b45",
   // Yew: orange-brown heartwood on the belly, pale sapwood on the back.
   heartwood: "#8a4a22",
   sapwood: "#d9c49a",
@@ -138,6 +140,22 @@ export const dagger: Part[] = [
   ...[0.039, -0.116].map((z) => alongZ(z, 0.008, 0.03, 0.03, a.hilt)),
   alongZ(-0.131, 0.014, 0.058, 0.058, a.hilt, { segments: 16 }),
   alongZ(-0.145, 0.014, 0.022, 0.022, a.hilt, { taper: 0.6 }),
+];
+
+// The watch's baton: a turned ash cudgel, 0.62 m, thicker towards the
+// striking end, shod with two iron bands, its grip wound with leather
+// between a small stop and a knob.
+export const baton: Part[] = [
+  alongZ(0.27, 0.4, 0.031, 0.031, a.ash, { taper: 1.26 }),
+  alongZ(0.482, 0.024, 0.039, 0.039, a.ash, { taper: 0.72 }),
+  ...[0.4, 0.452].map((z) => alongZ(z, 0.018, 0.042, 0.042, a.iron)),
+  alongZ(0.066, 0.012, 0.04, 0.04, a.ash),
+  alongZ(0, 0.13, 0.031, 0.031, a.leather),
+  ...[-0.045, -0.015, 0.015, 0.045].map((z) =>
+    alongZ(z, 0.007, 0.0335, 0.0335, a.leather),
+  ),
+  alongZ(-0.077, 0.026, 0.04, 0.04, a.ash, { taper: 1.05 }),
+  alongZ(-0.094, 0.01, 0.028, 0.028, a.ash, { taper: 1.4 }),
 ];
 
 // A yew longbow, braced: the limbs bend back from the handle in one arc to

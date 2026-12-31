@@ -75,6 +75,40 @@
       "provenance": "Generated procedurally. Rondel dagger: a stiff steel blade between iron discs, on an oak grip. Origin at the grip, blade along +Z."
     },
     {
+      "id": "weapon.baton",
+      "category": "weapons",
+      "model": "models/weapons/baton.glb",
+      "lods": [],
+      "dimensions": [
+        0.042,
+        0.0399,
+        0.593
+      ],
+      "scale": 1,
+      "triangles": 432,
+      "bytes": 16916,
+      "sha256": "fa1ddbc6750c61cabd9bc4f1383bc1974900fd7a184ba1803c9ed8a774c9dfe6",
+      "collision": null,
+      "materials": [
+        "#8b6b45",
+        "#5a5752",
+        "#5b3a24"
+      ],
+      "sockets": {
+        "grip": [
+          0,
+          0,
+          0
+        ]
+      },
+      "traversal": [],
+      "animations": [],
+      "skeleton": null,
+      "licence": "Original work made for Crosswind. No third-party content.",
+      "source": "tools/asset-pipeline/sources.ts",
+      "provenance": "Generated procedurally. The watch's baton: a turned ash cudgel with iron bands and a leather-wound grip. Origin at the grip, the striking end along +Z."
+    },
+    {
       "id": "weapon.bow",
       "category": "weapons",
       "model": "models/weapons/bow.glb",
@@ -593,8 +627,8 @@
       ],
       "scale": 1,
       "triangles": 3676,
-      "bytes": 1473996,
-      "sha256": "bcdbb1b6beaef75e6faff97a5c7f76c5ab6a54169bb2b26735d8143bed55f4cc",
+      "bytes": 1501072,
+      "sha256": "9116085def377aabca94da7e850dd68a2972cde0a474d3f8948fdf2148df4792",
       "collision": null,
       "materials": [
         "vertex"
@@ -603,6 +637,7 @@
       "traversal": [],
       "animations": [
         "idle",
+        "stroll",
         "walk",
         "jog",
         "run",
@@ -637,6 +672,7 @@
         "dive",
         "swim",
         "tread",
+        "batonBlow",
         "carry",
         "push",
         "grapple",

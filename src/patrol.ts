@@ -14,6 +14,14 @@ import {
 import { staggerTicks } from "./archery";
 import { guardCue, impactCue, playerMaterial } from "./impacts";
 
+import {
+  corner,
+  passing,
+  steerTuning,
+  turnTo,
+  wrap,
+  type Other,
+} from "./steering";
 import { alarmTuning, barks, cityWatch, watchTuning, yardWatch } from "./watch";
 
 type Role = "Civilian" | "Guard" | "Melee" | "Archer" | "Elite" | "Watchman";
@@ -52,7 +60,30 @@ const roles = {
 export class Agent {
   state: State = "Idle";
   age = 0;
-  yaw = 0;
+  // The way it faces, the way it means to face and the turn under way
+  // (src/steering.ts): to turn someone, set `heading`. Setting `yaw` puts
+  // them facing that way at once.
+  private faces = 0;
+  heading = 0;
+  spin = 0;
+  get yaw() {
+    return this.faces;
+  }
+  set yaw(to: number) {
+    this.faces = this.heading = to;
+    this.spin = 0;
+  }
+  // A tick of turning towards the heading.
+  turn(rate: number) {
+    if (this.heading === this.faces) return;
+    const t = turnTo(this.faces, this.heading, this.spin, rate);
+    this.faces = t.yaw;
+    this.spin = t.spin;
+  }
+  // Its speed over the ground, metres a second, and how far its line is
+  // shifted to pass someone, radians.
+  going = 0;
+  swerve = 0;
   // Which way it faced as it began to search, and how far its head is
   // turned from its body, which its sight follows.
   ahead = 0;
@@ -822,7 +853,7 @@ export class Patrol {
         else if (a.roof) {
           const r = a.roof,
             out = facing(pt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2), a.pos);
-          a.yaw = out + 0.75 * Math.sin(a.age / 55);
+          a.heading = out + 0.75 * Math.sin(a.age / 55);
         }
         break;
       case "Patrol":
@@ -839,21 +870,21 @@ export class Patrol {
           a.crowd &&
           this.crowd &&
           (near < 0.62 ||
-            a.age > 2400 ||
+            a.age > 3000 ||
             (near < 2.5 &&
               !a.path.length &&
               !!a.destination &&
               flat(a.destination, goal) < 0.85))
         )
           this.crowd.arrive(a);
-        else if (dist(a.pos, goal) < 0.62 || a.age > 1200) {
+        else if (dist(a.pos, goal) < 0.62 || a.age > 1500) {
           a.waypoint = (a.waypoint + 1) % a.points.length;
           a.enter("Idle");
         } else this.plan(a, goal);
         break;
       }
       case "Suspicious":
-        a.yaw = facing(a.pos, a.last);
+        a.heading = facing(a.pos, a.last);
         break;
       case "Pursue":
         this.plan(a, a.last);
@@ -888,13 +919,13 @@ export class Patrol {
           a.path = [];
           a.destination = undefined;
         }
-        a.yaw = facing(a.pos, a.last);
+        a.heading = facing(a.pos, a.last);
         break;
       case "Harass":
         this.harass(a, p);
         break;
       case "Cower":
-        if (a.threat) a.yaw = facing(a.pos, a.threat);
+        if (a.threat) a.heading = facing(a.pos, a.threat);
         if (
           a.age > watchTuning.give ||
           !this.watchmen.some((b) => b.victim === a)
@@ -937,7 +968,7 @@ export class Patrol {
         break;
       }
       case "Attack":
-        a.yaw = facing(a.pos, p);
+        a.heading = facing(a.pos, p);
         if (!a.cooldown && !a.target.windup && !a.traversing)
           // An archer draws the bow for longer than a blow winds up.
           a.target.windup = ranged ? 48 : 30;
@@ -1100,7 +1131,7 @@ export class Patrol {
     }
     a.path = [];
     a.destination = undefined;
-    a.yaw = facing(a.pos, v.pos);
+    a.heading = facing(a.pos, v.pos);
     if (a.target.windup || a.cooldown) return;
     if (a.blows <= 0) {
       this.release(a);
@@ -1133,7 +1164,7 @@ export class Patrol {
     });
     v.staggered = Math.max(v.staggered, staggerTicks);
     if (!a.blows && this.rand() < t.knockdown) v.target.stun = t.down;
-    v.yaw = facing(v.pos, a.pos);
+    v.heading = facing(v.pos, a.pos);
     // Pushed back a step, unless something is in the way.
     const away = facing(a.pos, v.pos),
       next: Node = {
@@ -1300,7 +1331,7 @@ export class Patrol {
     if (a.sprint) a.distant = true;
     const step =
       ((a.group === "Routine"
-        ? 1.65 * a.pace
+        ? watchTuning.stroll * a.pace
         : Math.max(
             a.profile.speed * (a.burst ? 1.6 : 1),
             a.sprint ? chaseTuning.speed : 0,
@@ -1320,9 +1351,20 @@ export class Patrol {
     ) {
       a.path.shift();
       a.sprint = false;
-      if (a.hostile && flat(o, a.last) > 0.1) a.yaw = facing(o, a.last);
+      if (a.hostile && flat(o, a.last) > 0.1) a.heading = facing(o, a.last);
       return;
     }
+    if (
+      !a.tier &&
+      !n.link &&
+      !o.link &&
+      !a.traversing &&
+      !(n.climb && length < 1)
+    ) {
+      this.steer(a, p, n, step * 60);
+      return;
+    }
+    a.going = (step * 60) / ticks;
     const fraction = Math.min(1, step / Math.max(0.0001, length));
     const next: Node = {
       x: o.x + (n.x - o.x) * fraction,
@@ -1370,7 +1412,7 @@ export class Patrol {
               z: o.z + step * Math.cos(yaw),
             };
           if (!this.blocking(a, o, side) && this.nav.clear(o, side)) {
-            a.yaw = yaw;
+            a.heading = yaw;
             a.pos = side;
             a.travelled += step;
             Object.assign(a.target.body, {
@@ -1386,7 +1428,7 @@ export class Patrol {
       return;
     }
     a.blocked = 0;
-    a.yaw = a.state === "Defend" ? facing(a.pos, a.last) : facing(o, n);
+    a.heading = a.state === "Defend" ? facing(a.pos, a.last) : facing(o, n);
     a.pos = next;
     a.travelled += step;
     if (fraction === 1 && n.climb) {
@@ -1413,8 +1455,171 @@ export class Patrol {
     }
     Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
   }
+  // A tick on foot over open ground (src/steering.ts): along the way it
+  // faces, turning towards the next point of its path, its line shifted
+  // early for anyone it would run into. A fighter running at someone keeps
+  // more of its speed through a turn.
+  private steer(a: Agent, p: Player, n: Node, most: number): void {
+    const T = steerTuning,
+      o = a.pos,
+      calm = a.group === "Routine",
+      length = flat(o, n),
+      final = a.path.length === 1;
+    // The corners of a route are cut where there is room to.
+    if (!final && !n.climb) {
+      const then = a.path[1];
+      if (
+        length < 0.3 ||
+        (length < 2.5 &&
+          (this.frame + a.path.length) % 6 === 0 &&
+          !a.roof &&
+          !o.y &&
+          !n.y &&
+          !then.y &&
+          !then.link &&
+          this.nav.straight(o, then))
+      ) {
+        a.path.shift();
+        return this.steer(a, p, then, most);
+      }
+    }
+    const aim = length > 0.02 ? facing(o, n) : a.yaw;
+    const { shift, room } = passing(
+      o,
+      calm ? a.yaw : aim,
+      Math.max(0.4, a.going),
+      this.others(a, p),
+    );
+    // Close to where it is going it no longer steps out of its line.
+    const near = Math.min(1, length / 0.8);
+    a.swerve += (shift * near - a.swerve) * T.ease;
+    // Stood up against someone for a while it feels its way round them.
+    if (a.blocked > 20) a.swerve += (1.1 - a.swerve) * T.ease;
+    const heading = aim + a.swerve;
+    a.heading = a.state === "Defend" ? facing(o, a.last) : heading;
+    const off = calm ? wrap(heading - a.yaw) : 0;
+    let speed = most;
+    if (calm) {
+      speed *= corner(off);
+      // Slowing to a stop at the end of its way, not halting mid stride.
+      if (final)
+        speed = Math.min(speed, 0.25 + Math.sqrt(2 * T.slow * 0.6 * length));
+    } else
+      speed *= Math.max(0.55, Math.cos(Math.min(1.2, wrap(heading - a.yaw))));
+    speed = Math.min(speed, Math.max(room, a.blocked > 45 ? most * 0.4 : 0));
+    const quick = calm ? 1 : 5;
+    a.going += Math.min(
+      (T.gather * quick) / 60,
+      Math.max((-T.slow * quick) / 60, speed - a.going),
+    );
+    const step = Math.min(a.going / 60, length);
+    if (step < 0.0008) {
+      a.blocked = room < most * 0.2 ? a.blocked + 1 : 0;
+      return;
+    }
+    // On to the point itself over the last of the way.
+    const arrive = step >= length - 1e-6 || length < 0.05,
+      along = calm && !arrive && length > 0.25 ? a.yaw : heading;
+    const to = (yaw: number): Node => {
+      const next: Node = arrive
+        ? { ...n }
+        : {
+            x: o.x + step * Math.sin(yaw),
+            y: o.y + (n.y - o.y) * Math.min(1, step / length),
+            z: o.z + step * Math.cos(yaw),
+            link: n.link ?? o.link,
+          };
+      if (a.roof) {
+        Object.assign(next, onRoof(a.roof, next));
+        next.link = undefined;
+      }
+      return next;
+    };
+    let next = to(along);
+    if (!a.roof && !this.nav.clear(o, next)) {
+      // Something in the way it faces: straight for the point instead,
+      // or, off its line by a corner, along the side of what is there,
+      // the way nearest to how it was going.
+      a.swerve = 0;
+      const ways = [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]
+        .map((by) => aim + by)
+        .sort(
+          (l, r) =>
+            Math.abs(wrap(l - aim)) +
+            0.4 * Math.abs(wrap(l - a.yaw)) -
+            Math.abs(wrap(r - aim)) -
+            0.4 * Math.abs(wrap(r - a.yaw)),
+        );
+      const way = ways.find((yaw) => this.nav.clear(o, (next = to(yaw))));
+      if (way === undefined) {
+        a.path = [];
+        a.destination = undefined;
+        return;
+      }
+      if (a.state !== "Defend") a.heading = way;
+    }
+    // Stop short of the player.
+    if (dist(next, p) < 0.78 && dist(next, p) < dist(o, p)) {
+      a.going = 0;
+      return;
+    }
+    // Nobody steps into anybody, but not for ever: after a second and a
+    // half it squeezes past, so two cannot hold each other up for good.
+    if (a.blocked < 90 && this.blocking(a, o, next, T.room)) {
+      a.blocked++;
+      a.going *= 0.7;
+      return;
+    }
+    if (a.blocked) a.blocked--;
+    a.travelled += flat(o, next);
+    a.pos = next;
+    if (arrive) {
+      a.pos = { ...n };
+      a.path.shift();
+    }
+    Object.assign(a.target.body, { x: a.pos.x, y: a.pos.y + 0.91, z: a.pos.z });
+  }
+  // Those near enough to be walked round, as they are moving now. The
+  // player counts for people going about their business.
+  private readonly nearby: Other[] = [];
+  private others(a: Agent, p: Player) {
+    const out = this.nearby;
+    out.length = 0;
+    const add = (b: Agent) => {
+      if (
+        b === a ||
+        b === a.escort ||
+        b.escort === a ||
+        b === a.victim ||
+        b.victim === a ||
+        !b.target.hp ||
+        b.inside ||
+        b.climb ||
+        Math.abs(b.pos.y - a.pos.y) > 1
+      )
+        return;
+      out.push({
+        x: b.pos.x,
+        z: b.pos.z,
+        vx: b.going * Math.sin(b.yaw),
+        vz: b.going * Math.cos(b.yaw),
+      });
+    };
+    if (this.crowd) {
+      const c = 2.2;
+      for (const list of this.crowd.around(a.pos)) list.forEach(add);
+      for (const list of this.crowd.around({
+        x: a.pos.x + c * Math.sin(a.yaw),
+        z: a.pos.z + c * Math.cos(a.yaw),
+      }))
+        list.forEach(add);
+    } else this.agents.forEach(add);
+    if (a.group === "Routine" && Math.abs(p.y - a.pos.y) < 1)
+      out.push({ x: p.x, z: p.z, vx: p.vx, vz: p.vz });
+    return out;
+  }
   // Someone in the way of a step from `o` to `next`: closer to it after.
-  private blocking(a: Agent, o: Point, next: Point) {
+  private blocking(a: Agent, o: Point, next: Point, room = 0.7) {
     if (this.combat.horses?.blocking(o, next)) return true;
     for (const list of this.crowd ? this.crowd.around(next) : [this.agents])
       for (const b of list)
@@ -1422,7 +1627,7 @@ export class Patrol {
           b !== a &&
           b.target.hp &&
           !b.inside &&
-          dist(b.pos, next) < 0.7 &&
+          dist(b.pos, next) < room &&
           dist(b.pos, next) < dist(b.pos, o)
         )
           return true;
@@ -1449,7 +1654,7 @@ export class Patrol {
       this.plan(a, goal);
     } else {
       if (a.state !== "Idle") a.enter("Idle");
-      a.yaw = l.yaw;
+      a.heading = l.yaw;
     }
   }
   // A new agent in the city (src/crowd.ts), simulated by distance.
@@ -1538,15 +1743,25 @@ export class Patrol {
         this.decide(a, p);
       if (a.state === "Search") {
         const look = lookAbout(a.age);
-        a.yaw = a.ahead + look.turn;
+        a.heading = a.ahead + look.turn;
         a.gaze = look.gaze;
       }
       if (a.target.windup && !--a.target.windup) {
         if (a.state === "Harass") this.shove(a);
         else this.strike(a, p, yaw);
       }
+      if (!a.path.length) a.going = 0;
       if (a.tier < 2) this.walk(a, p);
       else if ((this.frame + i) % 3 === 0) this.walk(a, p, 3);
+      a.turn(
+        a.group === "Engaged"
+          ? steerTuning.engaged
+          : a.group === "Alert" || a.tier
+            ? steerTuning.alert
+            : a.going > 0.3
+              ? steerTuning.routine
+              : steerTuning.still,
+      );
     }
   }
 }

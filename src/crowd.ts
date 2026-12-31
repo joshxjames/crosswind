@@ -809,18 +809,18 @@ export class Crowd {
       a.age = 0;
       a.dwell = talk;
       b.dwell = b.age + talk;
-      a.yaw = facing(a.pos, b.pos);
-      b.yaw = facing(b.pos, a.pos);
+      a.heading = facing(a.pos, b.pos);
+      b.heading = facing(b.pos, a.pos);
       return;
     }
     if (at?.kind === "stall") {
       r.errand = "browse";
       a.dwell = this.between(crowdTuning.browse);
-      a.yaw = at.face;
+      a.heading = at.face;
     } else {
       r.errand = "stand";
       a.dwell = this.between(crowdTuning.stand);
-      if (at && at.kind !== "street") a.yaw = at.face;
+      if (at && at.kind !== "street") a.heading = at.face;
     }
   }
   // Standing about: talking faces the partner; done, it moves on.
@@ -828,7 +828,7 @@ export class Crowd {
     const r = this.routines.get(a)!;
     if (r.partner) {
       if (r.partner.inside || !r.partner.target.hp) r.partner = undefined;
-      else a.yaw = facing(a.pos, r.partner.pos);
+      else a.heading = facing(a.pos, r.partner.pos);
     }
     if (a.age < a.dwell) return;
     this.partWays(a);

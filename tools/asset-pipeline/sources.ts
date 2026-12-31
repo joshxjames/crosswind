@@ -1,5 +1,5 @@
 import { bounds, type Part, type Source, type Vec3 } from "./model.ts";
-import { bow, dagger, shield, sword } from "./weapons.ts";
+import { baton, bow, dagger, shield, sword } from "./weapons.ts";
 
 // Every model the pipeline builds. Add an entry here, then run
 // `npm run assets`.
@@ -114,6 +114,14 @@ const listed: Source[] = [
       "Rondel dagger: a stiff steel blade between iron discs, on an oak grip. Origin at the grip, blade along +Z.",
     sockets: grip,
     parts: dagger,
+  },
+  {
+    id: "weapon.baton",
+    category: "weapons",
+    description:
+      "The watch's baton: a turned ash cudgel with iron bands and a leather-wound grip. Origin at the grip, the striking end along +Z.",
+    sockets: grip,
+    parts: baton,
   },
   {
     id: "weapon.bow",

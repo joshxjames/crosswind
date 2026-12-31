@@ -34,17 +34,28 @@ export type Gait = {
   plant: number;
   // Feet towards the midline: ankle distance from the centre line, metres.
   track: number;
+  // Toes and knees turned out, degrees; none unless given.
+  toeOut?: number;
   // Foot pitch at touchdown (negative: toes up, a heel strike; positive:
   // landing on the ball) and at toe-off, degrees.
   strike: number;
   push: number;
+  // Share of the stance by which a foot that lands on its heel is flat; 0.22
+  // unless given.
+  flat?: number;
   // Share of the stance at which the heel starts to rise, the foot rolling
   // on to the ball; 0.45 unless given.
   rise?: number;
+  // How late in the roll the heel comes up fast: the power the rise follows.
+  // Left out, the runners' even rise.
+  roll?: number;
   // Up and down travel of the hips over a step, metres. Walking rides
   // highest over the standing foot, running lowest.
   bob: number;
   vault?: boolean;
+  // When the hips ride highest or lowest, a share of the cycle after the
+  // middle of the stance.
+  peak?: number;
   // The least the stance knee bends, degrees.
   knee: number;
   // Swing path of the ankle relative to the hip: heel recovery behind the
@@ -168,12 +179,14 @@ function footAt(g: Gait, u: number, sole: Sole): Foot {
   // Foot pitch through the stance: down from the strike to flat, flat, then
   // the heel rises at an increasing rate until toe-off.
   const stancePitch = (k: number) => {
-    const flat = 0.22,
+    const flat = g.flat ?? 0.22,
       rise = g.rise ?? 0.45;
     if (k < flat) return g.strike * (1 - smooth(k / flat));
     if (k < rise) return 0;
     const r = (k - rise) / (1 - rise);
-    return g.push * r * r * (1.6 - 0.6 * r);
+    return g.roll
+      ? g.push * Math.pow(r, g.roll)
+      : g.push * r * r * (1.6 - 0.6 * r);
   };
   const stanceAt = (k: number): Foot => {
     const a = stancePitch(k),
@@ -249,7 +262,9 @@ function body(g: Gait, t: number) {
   // Bob over each step: lowest (running) or highest (walking) at
   // mid-stance.
   const bob =
-    (g.vault ? 1 : -1) * (g.bob / 2) * Math.cos(4 * Math.PI * (t - mid));
+    (g.vault ? 1 : -1) *
+    (g.bob / 2) *
+    Math.cos(4 * Math.PI * (t - mid - (g.peak ?? 0)));
   // The pelvis turns the swinging leg's hip forward: the left hip leads
   // as the left leg reaches out to land.
   const twist = g.twist * wave(t, strike.left - 0.03);
@@ -303,17 +318,19 @@ function place(g: Gait, t: number, pose: Pose, { rig, sole }: Frame) {
   }));
   legs.forEach(({ foot }, i) => {
     const { side, f } = feet[i];
-    const target: Vec = [side * g.track, f.y, f.z];
-    reach(rig, pose, foot, target, [0, 0.1, 1]);
+    const target: Vec = [side * g.track, f.y, f.z],
+      out = (side * (g.toeOut ?? 0) * Math.PI) / 180;
+    reach(rig, pose, foot, target, [Math.sin(out), 0.1, Math.cos(out)]);
   });
   // Foot pitch: set in the world on the ground, relative to the shin in
   // the swing, eased from the stance at either end.
   const solved = solve(rig, pose);
-  legs.forEach(({ foot, at }, i) => {
+  legs.forEach(({ side, foot, at }, i) => {
     const f = feet[i].f,
-      shin = solved.turn[foot - 1];
+      shin = solved.turn[foot - 1],
+      out = side * (g.toeOut ?? 0);
     const u = (((t - at) % 1) + 1) % 1;
-    const world = (a: number) => multiply(conjugate(shin), euler(a));
+    const world = (a: number) => multiply(conjugate(shin), euler(a, out));
     if (f.stance) {
       pose.q[foot] = world(f.pitch);
       return;
@@ -614,8 +631,70 @@ export const footfalls: [number, string][] = [
 //   what the ankle can take with the heel down. The trunk leans over the
 //   feet, the head comes back level to look ahead, and the arms hang in
 //   front of the trunk for balance rather than trailing behind it.
+//
+// The stroll: how townsfolk and guards walk about their business, at the
+// speed people choose for themselves. The faster walk below, played slowly,
+// kept its bent knees and quick short steps. Fitted to the joint curves of
+// level walking, thigh and knee as measured above, percentages of the stride
+// from touchdown.
+//
+//                         stroll      literature
+//   speed, m/s            1.35        1.3-1.4 chosen freely [1][2]
+//   steps a second        1.90        1.8-2.0 [1]
+//   stance share          .61         .60-.62 [1][3]
+//   touchdown knee        5           0-5, landing on the heel [1][3]
+//   knee taking weight    20          15-20 at 15% [1][3]
+//   knee straightened     5           3-8 at 35-40% [1][3]
+//   knee at toe-off       30          30-40 [1][3]
+//   peak swing knee       60          60-65 at 70-73% [1][3]
+//   thigh behind          -16         -10..-20 at 50% [1][3]
+//   ankle at toe-off      -15         -15..-20 [1][3]
+//   toes turned out       6           5-10
+//   whole arm swing       37          36-53, against the legs [4]
+//
+//   [1] Winter 1991, "The biomechanics and motor control of human gait",
+//       natural cadence.
+//   [2] Bohannon & Andrews 2011, Physiotherapy 97:182: usual speeds of
+//       23,000 adults.
+//   [3] Perry & Burnfield 2010, "Gait analysis: normal and pathological
+//       function", 2nd ed.
+//   [4] Mirelman et al. 2015, PLoS One 10:e0136043.
 const common = { track: 0.08, keys: 24 };
 export const gaits = {
+  // Townsfolk and guards about their business (see the table above).
+  stroll: {
+    ...common,
+    pace: 1.35,
+    seconds: 1.05,
+    duty: 0.61,
+    plant: 0.286,
+    track: 0.07,
+    toeOut: 6,
+    strike: -21,
+    push: 64,
+    rise: 0.13,
+    roll: 3,
+    flat: 0.12,
+    bob: 0.024,
+    peak: 0.03,
+    vault: true,
+    knee: 2,
+    recover: [0.175, -0.275, 0.18],
+    pass: [0.55, 0.022, 0.101],
+    drive: [0.807, 0.307, 0.074],
+    flex: 0,
+    lean: 2.5,
+    rock: 0.8,
+    twist: 5,
+    counter: 4,
+    tilt: 4,
+    sway: 0.02,
+    armFront: 15,
+    armBack: 22,
+    elbowBack: 9,
+    elbowFront: 27,
+    spread: 5,
+  },
   walk: {
     ...common,
     pace: 2.55,

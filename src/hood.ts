@@ -52,6 +52,9 @@ const smooth = (u: number) => {
   return k * k * (3 - 2 * k);
 };
 export function foldHood(v: Vec, n: Vec, t: number): [Vec, Vec] {
+  // Up, it stands clear of the crown of the head, which showed through it.
+  if (t > 0)
+    v = [v[0], v[1] + 0.012 * smooth(t) * smooth((v[1] - 1.7) / 0.08), v[2]];
   const c = cowl,
     down = (1 - smooth(t)) * smooth((v[1] - c.collar) / c.reach);
   if (!down) return [v, n];
@@ -62,8 +65,59 @@ export function foldHood(v: Vec, n: Vec, t: number): [Vec, Vec] {
     y = (v[1] - c.y) * flat(c.height),
     z = (v[2] - c.z) * flat(c.depth);
   // A turn about X that takes up to back.
-  return [
-    [v[0] * flat(c.wide), c.y + y * cos - z * sin, c.z + y * sin + z * cos],
-    [n[0], n[1] * cos - n[2] * sin, n[1] * sin + n[2] * cos],
-  ];
+  const p: Vec = [
+      v[0] * flat(c.wide),
+      c.y + y * cos - z * sin,
+      c.z + y * sin + z * cos,
+    ],
+    m: Vec = [n[0], n[1] * cos - n[2] * sin, n[1] * sin + n[2] * cos];
+  // Falling back it is in the air till near the end.
+  return settle(p, m, v, smooth(1 - t / 0.45));
+}
+// Cloth, laid back, hangs by its own weight. The turn alone leaves the
+// crown standing out behind with the peak of the brim cocked up off its end,
+// and the brim's two sides stood up by the ears. So the crown folds over
+// where it leaves the back, the peak hanging down between the shoulders, and
+// the sides slump on to them.
+export const drape = {
+  // The crease the crown folds over, folded back as above, and how far
+  // round it goes for the middle of the hood, from the back of the crown
+  // forward to the brim.
+  y: 1.45,
+  z: -0.165,
+  turn: 1.5,
+  // How much longer the crown hangs than the flattened cowl is deep.
+  long: 1.5,
+  // Above this height the sides slump: how much of their height is left and
+  // how far out they go for each metre lost.
+  brim: 1.54,
+  left: 0.12,
+  out: 0.2,
+};
+function settle(p: Vec, n: Vec, from: Vec, down: number): [Vec, Vec] {
+  const d = drape,
+    // The crown, from the back of the head forward and up off the sides.
+    crown =
+      down * smooth((from[1] - 1.66) / 0.1) * smooth((from[2] + 0.12) / 0.1);
+  let [x, y, z] = p,
+    m = n;
+  if (crown > 0) {
+    const a = d.turn * crown,
+      cos = Math.cos(a),
+      sin = Math.sin(a),
+      long = 1 + (d.long - 1) * crown,
+      dy = y - d.y,
+      dz = (z - d.z) * long;
+    // Back goes down, and up goes back.
+    y = d.y + dy * cos + dz * sin;
+    z = d.z + dz * cos - dy * sin;
+    m = [n[0], n[1] * cos + n[2] * sin, n[2] * cos - n[1] * sin];
+  }
+  const over = (y - d.brim) * down;
+  if (over > 0) {
+    const lost = over * (1 - d.left);
+    y -= lost;
+    x += Math.sign(x) * lost * d.out * smooth(Math.abs(x) / 0.06);
+  }
+  return [[x, y, z], m];
 }

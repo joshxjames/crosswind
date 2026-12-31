@@ -46,12 +46,14 @@ const anchor = (g: { pace: number; seconds: number }): Anchor => ({
 });
 const families: { [clip: string]: { anchors: Anchor[]; low: number } } = {};
 {
-  const walk = { anchors: [anchor(gaits.walk)], low: 0.45 },
+  const stroll = { anchors: [anchor(gaits.stroll)], low: 0.45 },
+    walk = { anchors: [anchor(gaits.walk)], low: 0.45 },
     crouch = { anchors: [anchor(gaits.crouchWalk)], low: 0.45 },
     running = {
       anchors: [anchor(gaits.jog), anchor(gaits.run), anchor(gaits.sprint)],
       low: 0.31,
     };
+  families.stroll = stroll;
   families.walk = walk;
   families.crouchWalk = crouch;
   families.jog = families.run = families.sprint = running;

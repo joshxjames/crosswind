@@ -382,6 +382,7 @@ export async function create(
     atmosphere.cast,
     library,
     { ranger, rangerf, peasant, peasantf },
+    paint,
   );
   const renderCombat = combatVisuals(mesh, scene, library, flare, paint),
     renderArc = bombArc(scene);

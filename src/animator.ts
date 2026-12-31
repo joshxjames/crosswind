@@ -1,3 +1,4 @@
+import { carry, type Manner } from "./manner";
 import { guardClips } from "./guardMotions";
 import { clips, compile, liveClips, type Clip } from "./clips";
 import { smoothSample } from "./moves/smooth";
@@ -65,6 +66,10 @@ export type Motion = {
   // Moves as a guard does (src/guardMotions.ts), and stands ready to fight.
   guard?: boolean;
   ready?: boolean;
+  // Someone walking about their business, in their own way (src/manner.ts).
+  manner?: Manner;
+  // Stepping round on the spot: the feet lift and set down where they are.
+  round?: boolean;
   // Radians the figure faces, increasing as it turns right, for the lean
   // into turns (src/stride.ts). Left out: no lean into turns.
   facing?: number;
@@ -164,11 +169,12 @@ export function baseClip(m: Motion) {
   // fitted to their own rig (their baked clips are kept for fighting).
   if (m.ready && m.state === "Idle") return "guardStance";
   if (m.state === "Run" && m.speed < jogBelow) return "jog";
+  if (m.state === "Walk" && m.manner) return "stroll";
   return table[m.state] ?? "idle";
 }
 // The gaits share one phase, left foot down at a quarter of the cycle, so
 // changing between them carries on the stride instead of restarting it.
-const gaits = new Set(["walk", "jog", "run", "sprint", "crouchWalk"]);
+const gaits = new Set(["stroll", "walk", "jog", "run", "sprint", "crouchWalk"]);
 // Walk, jog, run, sprint and the crouch placed for a figure's own
 // proportions, so its feet stay planted. Only the hips and legs shape them, and clips store
 // angles and root offsets for the reference height, so figures of one build
@@ -197,6 +203,7 @@ function gaitClips(rig: Rig) {
 // Clips on the feet that the lean into turns applies to.
 const grounded = new Set([
   "idle",
+  "stroll",
   "walk",
   "jog",
   "run",
@@ -207,7 +214,15 @@ const grounded = new Set([
   "guardStance",
 ]);
 const crouching = new Set(["crouch", "crouchWalk"]),
-  standing = new Set(["idle", "walk", "jog", "run", "sprint", "strafe"]);
+  standing = new Set([
+    "idle",
+    "stroll",
+    "walk",
+    "jog",
+    "run",
+    "sprint",
+    "strafe",
+  ]);
 const footed = (a: string, b: string) =>
   (crouching.has(a) || crouching.has(b)) &&
   [a, b].every((c) => crouching.has(c) || standing.has(c));
@@ -402,6 +417,9 @@ export class Animator {
   private sole: Sole;
   private lean = new Lean();
   private leaned = restPose();
+  // A walker's own bearing, on another copy, and how far it is taken up.
+  private held = restPose();
+  private ease = 0;
   constructor(readonly rig: Rig) {
     this.base.clip = clips.idle;
     this.stride = legLength(rig) / referenceLeg;
@@ -487,6 +505,13 @@ export class Animator {
       this.detail && this.own[name] && warped(name) && m.step === undefined
         ? strideFor(name, m.speed, this.stride)
         : undefined;
+    if (stride && m.manner && name === "stroll") {
+      // Longer, slower steps or quicker, shorter ones: as fast over the
+      // ground either way.
+      stride.rate *= m.manner.quick;
+      stride.stretch /= m.manner.quick;
+    }
+    if (stride && m.round) stride.stretch = 0.12;
     this.stretch = stride?.stretch ?? 1;
     this.centre = stride?.centre ?? 0;
     const rate = stride
@@ -639,8 +664,16 @@ export class Animator {
       grounded.has(name) && this.legWeight * this.topWeight < 0.5,
     );
     let out = this.pose;
+    this.ease +=
+      ((m.manner && grounded.has(name) ? 1 : 0) - this.ease) *
+      Math.min(1, dt / 0.25);
+    if (m.manner && this.ease > 0.01 && this.detail) {
+      copyPose(out, this.held);
+      carry(this.held, m.manner, this.ease, name === "stroll");
+      out = this.held;
+    }
     if (this.lean.active && this.detail) {
-      copyPose(this.pose, this.leaned);
+      copyPose(out, this.leaned);
       applyLean(rig, this.leaned, this.lean.bank, this.lean.pitch);
       out = this.leaned;
     }
