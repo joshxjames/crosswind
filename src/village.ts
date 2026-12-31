@@ -18,6 +18,8 @@ import {
 import { Lamplight, windowGlow } from "./materials";
 import { weather } from "./weathering";
 import { applyPacked } from "./packed";
+import { sight } from "./sight";
+import { finish } from "./chores";
 import type { Box } from "./world";
 
 // Runtime side of the village kit (src/facades.ts): loads the module file
@@ -148,6 +150,11 @@ export async function loadVillage(
     // Draws the fronts of these houses, each checked for clashes against
     // the static solids of `world` near it. Returns what removes them.
     draw(houses: Box[], world: Box[]) {
+      return finish(this.raise(houses, world));
+    },
+    // The same a house at a time, all of them appearing together at the end:
+    // a terrace's worth is too long for one frame.
+    *raise(houses: Box[], world: Box[]): Generator<void, () => void> {
       const statics = world.filter((o) => !o.built && Math.max(o.w, o.d) < 100);
       const shared = new Map<Layer, Geo[]>(),
         meshes: Mesh[] = [],
@@ -171,8 +178,12 @@ export async function loadVillage(
           list.push(g);
         }
         mine.push({ b, near });
+        yield;
       }
-      for (const [layer, list] of shared) meshes.push(mesh(layer, merge(list)));
+      for (const [layer, list] of shared) {
+        meshes.push(mesh(layer, merge(list)));
+        yield;
+      }
       fine.push(...mine);
       return () => {
         for (const m of meshes) m.dispose();
@@ -192,21 +203,34 @@ export async function loadVillage(
       );
     },
     // Lamplight in the windows after dark, and the detail of the houses
-    // near the eye: at most two houses are built a frame.
+    // near the eye: one house is built a frame, those in view first and the
+    // nearest of them.
     update(night: number, eye: { x: number; z: number }) {
       const level = windowGlow(night);
       materials.get("glass")!.emissiveColor.copyFrom(glow).scaleInPlace(level);
-      let built = 0;
+      let next: (typeof fine)[number] | undefined,
+        least = Infinity;
       for (const f of fine) {
         const d = gap(f.b, eye.x, eye.z);
-        if (f.meshes && d > detailDistance + 12) drop(f);
-        else if (!f.meshes && d < detailDistance && built < 2) {
-          built++;
-          f.meshes = [...facades.house(f.b, f.near, "detail").sets].map(
-            ([layer, g]) => mesh(layer, g),
-          );
+        if (f.meshes) {
+          if (d > detailDistance + 12) drop(f);
+          continue;
+        }
+        if (d >= detailDistance) continue;
+        const { b } = f,
+          rank = sight.sees(b.x, b.y, b.z, Math.hypot(b.w, b.h, b.d) / 2)
+            ? d
+            : d + detailDistance;
+        if (rank < least) {
+          least = rank;
+          next = f;
         }
       }
+      if (next)
+        next.meshes = [
+          ...facades.house(next.b, next.near, "detail").sets,
+        ].map(([layer, g]) => mesh(layer, g));
+      return !next;
     },
   };
 }

@@ -527,8 +527,12 @@ export async function create(
   }
   // Keeps the chunks about the player in detail: those close by built at
   // once, the rest one a frame, nearest first, with the plain blocks
-  // standing in till then. True once all of them stand.
-  function stream(p: { x: number; y: number; z: number }) {
+  // standing in till then, and after them the fronts of the houses closest
+  // by, in up to `ms` of a frame. True once all of them stand.
+  let facing:
+    | { id: string; work: Generator<void, () => void> }
+    | undefined;
+  function stream(p: { x: number; y: number; z: number }, ms = 2.5) {
     const cell = Math.floor(p.x / 8) + "," + Math.floor(p.z / 8);
     if (cell !== previousCell) {
       previousCell = cell;
@@ -582,19 +586,30 @@ export async function create(
       farTowns.hide(new Set(loaded.keys()));
       return false;
     }
-    next =
-      village &&
-      first(
+    // The fronts of a chunk's houses, a house or so a frame.
+    if (!village) return true;
+    if (!facing) {
+      next = first(
         wanted.filter((c) => !fronting.has(c.id) && chunkDistance(c, p) <= 32),
       );
-    if (next) {
-      fronting.set(
-        next.id,
-        village!.draw(next.solid.filter(fronted), standing(next)),
-      );
-      return false;
+      if (!next) return true;
+      facing = {
+        id: next.id,
+        work: village.raise(next.solid.filter(fronted), standing(next)),
+      };
     }
-    return true;
+    const until = performance.now() + ms;
+    do {
+      const step = facing.work.next();
+      if (!step.done) continue;
+      const { id } = facing;
+      facing = undefined;
+      // Unless it has been left behind meanwhile.
+      if (loaded.has(id)) fronting.set(id, step.value);
+      else step.value();
+      break;
+    } while (performance.now() < until);
+    return false;
   }
   // Rain: a recycled pool of streaks around the camera.
   // One streak drawn many times, so the rain costs one draw call.
@@ -926,10 +941,17 @@ export async function create(
     warm(p) {
       // A few chunks at a time, so the page keeps answering.
       let ready = false;
-      for (let i = 0; i < 6 && !ready; i++) ready = stream(p);
+      for (let i = 0; i < 6 && !ready; i++) ready = stream(p, 12);
       // What was left to do behind the menu, then the streets about the player.
       ready = chores.step(24) && ready;
       if (town) ready = town.ready(p) && ready;
+      // The frames, shutters and doors of the houses close by.
+      if (village) {
+        let trim = false;
+        for (let i = 0; i < 4 && !trim; i++)
+          trim = village.update(countryside.night, p);
+        ready = trim && ready;
+      }
       if (further) ready = further.ready(p) && ready;
       ready = water.warm() && ready;
       riverView.warm(riverLife);

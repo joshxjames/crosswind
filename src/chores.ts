@@ -5,6 +5,13 @@
 // when play begins is finished behind the loading screen (src/babylon.ts
 // `warm`) before anything is shown.
 
+// Runs work that comes in pieces through to its end.
+export function finish<T>(work: Generator<unknown, T>): T {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
 export type Work = Generator<unknown, unknown>;
 export class Chores {
   private list: { name: string; work: Work }[] = [];
