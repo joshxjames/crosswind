@@ -21,7 +21,7 @@ export const work: Topic[] = [
         "How did you come to it?",
         [
           "My mother was a {trade.n}, and her mother. I wanted to be a {who.trade}. I went for a day. They were very kind about it.",
-          "I was sent to deliver {thing} to a {trade.n}, and it was raining, and he handed me a {trade.tool} to hold. That was {many2} years ago.",
+          "I was sent to deliver a {thing} to a {trade.n}, and it was raining, and he handed me a {trade.tool} to hold. That was {many2} years ago.",
         ],
         [
           r(
@@ -433,7 +433,7 @@ export const work: Topic[] = [
     },
     open: [
       "I've an apprentice. {who}'s youngest. Asked me yesterday {asked}. I've not slept.",
-      "They've sent me a boy to train up. All he does is ask questions. Today it was {asked}. I'm {many2}, and I'd never thought of it.",
+      "They've sent me a boy to train up. All he does is ask questions. Today it was {asked}. I'm {age}, and I'd never thought of it.",
     ],
     thing: "your apprentice's question",
     replies: [

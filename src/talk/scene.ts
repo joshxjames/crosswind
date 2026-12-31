@@ -52,6 +52,7 @@ export type Ref = {
   last: string;
   female: boolean;
   trade: string;
+  home?: string;
   // How they stand to the speaker, "my cousin", if they do.
   rel?: string;
   // How they are first mentioned.

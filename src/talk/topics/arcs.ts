@@ -52,7 +52,7 @@ export const arcs: Arc[] = [
         [
           "So you'll go again?",
           [
-            "I've unpacked it to see what I'd have missed. {thing}, {few} stockings, and a cheese. I could walk out of here with my hands in my pockets.",
+            "I've unpacked it to see what I'd have missed. a {thing}, {few} stockings, and a cheese. I could walk out of here with my hands in my pockets.",
           ],
           1,
         ],
@@ -214,7 +214,7 @@ export const arcs: Arc[] = [
     thing: "learning the fiddle",
     first: ch(
       [
-        "I've bought a fiddle. I'm {many2}, I've got fingers like carrots, and I've bought a fiddle. {who} says that it's a waste of {sum}. Is it?",
+        "I've bought a fiddle. I'm {age}, I've got fingers like carrots, and I've bought a fiddle. {who} says that it's a waste of {sum}. Is it?",
       ],
       [
         "Learn one tune. Only one.",
@@ -279,7 +279,7 @@ export const arcs: Arc[] = [
         ],
         [
           "I wish I'd heard it.",
-          ["You have, near enough. It's yours. I'd have been on the wall by now, with {thing}, if you'd said the other thing."],
+          ["You have, near enough. It's yours. I'd have been on the wall by now, with a {thing}, if you'd said the other thing."],
           1,
         ],
       ),
@@ -814,7 +814,7 @@ export const arcs: Arc[] = [
     thing: "what you'd say when you got there",
     first: ch(
       [
-        "I've somebody to see at the end of this road, and I've not worked out what I'll say. We fell out over {thing}. I've got till the gate. What would you say?",
+        "I've somebody to see at the end of this road, and I've not worked out what I'll say. We fell out over a {thing}. I've got till the gate. What would you say?",
       ],
       [
         "Say you're sorry.",

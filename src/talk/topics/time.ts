@@ -180,7 +180,7 @@ export const time: Topic[] = [
         "Have a nap.",
         [
           "I did. I dreamt that I was at work. I got a lot done, and none of it's here.",
-          "I daren't. The last time, somebody put {thing} on my head and I went about in it till supper.",
+          "I daren't. The last time, somebody put a {thing} on my head and I went about in it till supper.",
         ],
       ),
       r(

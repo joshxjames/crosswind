@@ -56,7 +56,7 @@ export const places: Topic[] = [
     about: "place",
     when: at("the Exchange Hall"),
     open: [
-      "In the Exchange Hall they'll swap you anything for anything. {who} went in with {thing} and came out engaged.",
+      "In the Exchange Hall they'll swap you anything for anything. {who} went in with a {thing} and came out engaged.",
       "The floor of the Exchange Hall's worn in a path. It goes from the door to the money-changers and it doesn't come back.",
     ],
     thing: "the Exchange Hall",
@@ -578,7 +578,7 @@ export const places: Topic[] = [
       r(
         "What do you think?",
         [
-          "I think that somebody stood about here with {thing}, and it blew away, and they said something, and that was that.",
+          "I think that somebody stood about here with a {thing}, and it blew away, and they said something, and that was that.",
           "I think if it had a better name it'd have worse people. They'd come for the name.",
         ],
       ),
@@ -630,7 +630,7 @@ export const places: Topic[] = [
         [
           r(
             "You're not afraid to say so?",
-            "I'm {many2}. They can have the bit that's left.",
+            "I'm {age}. They can have the bit that's left.",
             undefined,
             { mood: 1 },
           ),
@@ -1008,7 +1008,7 @@ export const places: Topic[] = [
         [
           r(
             "What if there isn't one?",
-            "Then {who.he}'s the best runner in {town}, at {many2}, in clogs. I think that I'd be more upset.",
+            "Then {who.he}'s the best runner in {town}, at {age}, in clogs. I think that I'd be more upset.",
           ),
           r(
             "I'll let you know what I find.",

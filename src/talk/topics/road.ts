@@ -9,7 +9,7 @@ export const road: Topic[] = [
     when: (_, me) => me.kind === "walker" && 3,
     with: {
       why: [
-        ["to give {thing} back to somebody who's forgotten lending it", "I've rehearsed it {many} times. In some of them, they cry"],
+        ["to give a {thing} back to somebody who's forgotten lending it", "I've rehearsed it {many} times. In some of them, they cry"],
         ["for a funeral. I didn't know him. But there'll be {food}", "It's a long way to go for {food}. It's a good way to think about being alive"],
         ["to see my {kin.rel}, who I've not spoken to for {few} years", "Neither of us can remember why. We've both written to say that we do"],
         ["to have a tooth out. There's a man in {to} who's kind about it", "I could turn round at any time. I've turned round {few} times already"],

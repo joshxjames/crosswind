@@ -262,7 +262,7 @@ export const river: Topic[] = [
         "It looks peaceful.",
         [
           "It is, from there. From here it's like holding a very long argument with a pond.",
-          "It's the only place in {town} where nobody can sell you {thing}.",
+          "It's the only place in {town} where nobody can sell you a {thing}.",
         ],
         undefined,
         { mood: 1 },

@@ -287,7 +287,7 @@ export const tales: Topic[] = [
         ["the moon's the lid of something", "And I'd not want to be here when it's done"],
         ["cats own the houses and we pay them in fish", "Look who's asked to leave when there's company. It isn't the cat"],
         ["there's only {few} faces, and they go round", "You've got the third one. It's a good one, it was {who}'s uncle's"],
-        ["left is heavier than right", "Pick up {thing} in each hand. You see? You were already leaning"],
+        ["left is heavier than right", "Pick up a {thing} in each hand. You see? You were already leaning"],
       ],
     },
     open: [
@@ -424,7 +424,7 @@ export const tales: Topic[] = [
         "You're easily pleased.",
         [
           "I am. It took {many} years of practice. I used to need all sorts.",
-          "I'm {many2}. I've been hard to please, and it was no better, and I had to wear a ruff.",
+          "I'm {age}. I've been hard to please, and it was no better, and I had to wear a ruff.",
         ],
       ),
       r(
@@ -673,7 +673,7 @@ export const tales: Topic[] = [
     when: (_, me) => (me.temper === "grand" || me.temper === "warm" ? 1.6 : 0.9),
     with: {
       wise: [
-        ["never lend {thing} to anyone called {who.first}", "I've had to buy {few}"],
+        ["never lend a {thing} to anyone called {who.first}", "I've had to buy {few}"],
         ["if a door's open, knock. If it's shut, wait", "I don't know why. It's never once been wrong"],
         ["eat the {food} first", "You never know who's coming"],
         ["always leave while they're still laughing", "I've been trying to for {many} years. I've never been able to get my coat on in time"],
@@ -766,7 +766,7 @@ export const tales: Topic[] = [
           ),
           r(
             "Back to being a {trade.n}, then.",
-            "That's what {kin} said, and in that voice. All right. But when they put up a statue, it'll be holding {thing}.",
+            "That's what {kin} said, and in that voice. All right. But when they put up a statue, it'll be holding a {thing}.",
           ),
         ],
       ),

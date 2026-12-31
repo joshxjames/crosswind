@@ -388,7 +388,7 @@ export const you: Topic[] = [
     when: (s, me) =>
       !isGuard(me.kind) && s.player.infamy >= 20 && s.player.infamy >= s.player.renown && 4,
     open: [
-      "I don't want any trouble. I've got {food}, and {sum}, and {thing}, and you can have any one of them.",
+      "I don't want any trouble. I've got {food}, and {sum}, and a {thing}, and you can have any one of them.",
       "You're that one. {who} has a list of what you've done, and it's {few} feet long, and {who.he} says that you're not even tall.",
       "Everyone's just gone indoors. Did you notice? I'd have gone too, but my knee's bad. So. Good day.",
     ],
@@ -615,7 +615,7 @@ export const you: Topic[] = [
     with: {
       dither: [
         "whether to tell {who} that everyone can hear {who.him} singing",
-        "whether to buy {thing} or have {food} every day until {season}",
+        "whether to buy a {thing} or have {food} every day until {season}",
         "whether to go to {kin}'s, where I'll be shouted at, or not go, and be shouted at later",
         "whether you can give somebody back a {beast}",
         "whether to grow a beard. It'd be my third",
@@ -688,7 +688,7 @@ export const you: Topic[] = [
       r(
         "What should I look out for?",
         [
-          "Guards, geese, and {who}. The guards you can hear. The geese you can't reason with. {who.He}'ll want to show you {thing}.",
+          "Guards, geese, and {who}. The guards you can hear. The geese you can't reason with. {who.He}'ll want to show you a {thing}.",
           "The step outside {who}'s. It's half an inch taller than you think. It's had the whole town, one after another.",
         ],
         [

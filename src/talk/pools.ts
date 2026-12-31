@@ -19,12 +19,14 @@ export const pools: { [name: string]: Pool } = {
   drink: list(
     "small beer; dark ale; cider; elderflower wine; mulled wine; mead; perry; blackberry cordial; warm milk; sloe gin",
   ),
-  season: list(
-    "spring; summer; autumn; winter; harvest; lambing time; the thaw; hay time",
+  season: list("spring; summer; autumn; winter"),
+  // How old somebody is who is old enough to mention it.
+  age: list(
+    "forty-one; forty-four; forty-eight; fifty; fifty-one; fifty-three; fifty-six; fifty-nine; sixty; sixty-one; sixty-three; sixty-six; sixty-eight; seventy; seventy-two; seventy-seven",
   ),
   // When something was, not long ago; and a day coming round.
   when: list(
-    "market day; the night before last; three days back; last washday; the feast of lanterns; the last full moon; the big wind; a week ago; the morning of the frost; the night of the fog; the spring fair; the day the bell cracked; pay day; the first of the month",
+    "the last market day; the night before last; the day of the hail; the last washday; the feast of lanterns; the night of the full moon; the day of the big wind; the longest day; the morning of the frost; the night of the fog; the day of the spring fair; the day the bell cracked; the last pay day; the first of the month; the day the river froze; the night the brewery burned; the day of the eclipse; the eve of the feast",
   ),
   day: list(
     "market day; washday; pay day; baking day; feast day; fish day; rest day; bath day",

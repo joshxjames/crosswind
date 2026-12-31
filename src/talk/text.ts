@@ -92,10 +92,11 @@ export function tidy(text: string) {
   return (
     text
       .replace(/\s+/g, " ")
-      .replace(/ ([,.;:!?])/g, "$1")
+      .replace(/ (?!\.\.\.)([,.;:!?])/g, "$1")
       .replace(/([,;:])\1+/g, "$1")
       .replace(/,([.!?])/g, "$1")
       .replace(/([.!?]),/g, "$1")
+      .replace(/([!?])\.(?!\.)/g, "$1")
       .trim()
       .replace(/\b([Aa])n? ("?)([A-Za-z]+)/g, (all, a, quote, word) => {
         // The letter itself, "from A to B", is not the article.

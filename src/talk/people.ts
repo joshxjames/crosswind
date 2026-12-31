@@ -143,12 +143,27 @@ export function tieOf(a: Person, folk: readonly Person[]) {
       kind === "sister" ? (b.female ? "sister" : "brother") : (kind as string);
   return { person: b, rel };
 }
+// Whoever a person calls their own: one of the town's people if they are
+// tied to one, or else somebody out of sight, always the same.
+export function kinOf(me: Person, folk: readonly Person[]): Ref {
+  const tie = tieOf(me, folk);
+  if (tie) return refOf(tie.person, tie.rel);
+  const h = hash(me.key, 23),
+    ref = stranger(h, "nobody"),
+    ways = ref.female ? ["sister", "aunt", "cousin", "wife", "mother"] : ["brother", "uncle", "cousin", "husband", "father"];
+  const rel = ways[(h >>> 5) % ways.length];
+  if (rel === "mother" || rel === "father" || rel === "wife" || rel === "husband")
+    return { ...ref, rel, full: "my " + rel };
+  return { ...ref, rel, full: "my " + rel + " " + ref.first };
+}
+export const surnameOf = (h: number) => surnames[h % surnames.length];
 export const refOf = (p: Person, rel?: string): Ref => ({
   key: p.key,
   first: p.first,
   last: p.last,
   female: p.female,
   trade: p.trade.n,
+  home: p.home,
   ...(rel ? { rel } : {}),
   full: rel ? "my " + rel + " " + p.first : p.first + " " + p.last,
 });
@@ -158,5 +173,9 @@ export function stranger(h: number, trade: string): Ref {
     list = female ? women : men,
     first = list[(h >>> 3) % list.length],
     last = surnames[(h >>> 11) % surnames.length];
-  return { first, last, female, trade, full: first + " " + last };
+  return {
+    ...{ first, last, female, trade },
+    home: "the pump",
+    full: first + " " + last,
+  };
 }

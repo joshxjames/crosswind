@@ -122,7 +122,7 @@ export const news: Topic[] = [
       r(
         "How did it start?",
         [
-          "With their grandfathers and {thing}. The {thing}'s gone, the grandfathers are gone, and here we are.",
+          "With their grandfathers and a {thing}. The {thing}'s gone, the grandfathers are gone, and here we are.",
           "One of them said 'good morning' in a certain way. That's all I ever got out of anyone.",
         ],
       ),
@@ -134,7 +134,7 @@ export const news: Topic[] = [
     with: {
       snag: [
         "The bride's mother has asked for a room with no windows, and won't say why",
-        "He's {many} and says he's thirty, and all his cousins are coming",
+        "He's {age} and says he's thirty, and all his cousins are coming",
         "They've each invited the same {few} people they can't stand, to please the other",
         "The ring's been swallowed by a {beast}, and everyone is waiting",
         "Nobody's told the first husband, and he's making the {food}",
@@ -190,7 +190,7 @@ export const news: Topic[] = [
       bet: [
         "eat {many} pickled eggs before the noon bell",
         "keep quiet from {day} to {day2}",
-        "walk to {place} and back with {thing} on {who.his} head",
+        "walk to {place} and back with a {thing} on {who.his} head",
         "make {office} laugh",
         "live a week without complaining about {nuisance}",
         "teach a {beast} to climb stairs",
@@ -557,7 +557,7 @@ export const news: Topic[] = [
       r(
         "I'll sleep there, for a price.",
         [
-          "{who.first}'d pay {sum}. The last one who tried it took the money, and left {thing} behind and hasn't come back for it.",
+          "{who.first}'d pay {sum}. The last one who tried it took the money, and left a {thing} behind and hasn't come back for it.",
           "Would you? I'll tell {who.him}. Take a candle. Take two, the first one goes out.",
         ],
       ),
@@ -1169,7 +1169,7 @@ export const news: Topic[] = [
         "How does {who.he} know when to eat?",
         [
           "When {who.he} can smell mine.",
-          "{who.He} leans out and asks whoever's going by. It's {who.he}'s way of having visitors.",
+          "{who.He} leans out and asks whoever's going by. It's {who.his} way of having visitors.",
         ],
       ),
       r(
@@ -1197,7 +1197,7 @@ export const news: Topic[] = [
       ],
     },
     open: [
-      "They came to blows last night over whether {claim}. {who} started it. {who.He}'s got {thing} to prove it.",
+      "They came to blows last night over whether {claim}. {who} started it. {who.He}'s got a {thing} to prove it.",
       "Settle something. {who} says {claim}. It's gone on for {few2} nights and nobody's had a proper drink.",
     ],
     thing: "whether {claim}",
@@ -1439,7 +1439,7 @@ export const news: Topic[] = [
         "Who thought of it?",
         [
           "{who2}, who can't stand {who.him}. I think it was meant unkindly. It's a funny old world.",
-          "{who.His} grandmother, in a dream, holding {thing}. You don't argue with that.",
+          "{who.His} grandmother, in a dream, holding a {thing}. You don't argue with that.",
         ],
         [
           r(
@@ -1601,7 +1601,7 @@ export const news: Topic[] = [
         [
           r(
             "What do you give a baby?",
-            "{who2} gave it {thing}. The rest of us gave {food}, and told {who.him} to go to bed.",
+            "{who2} gave it a {thing}. The rest of us gave {food}, and told {who.him} to go to bed.",
           ),
           r(
             "How are they sleeping?",

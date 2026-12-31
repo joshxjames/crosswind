@@ -22,7 +22,7 @@ const told: { [id: string]: Told } = {
   },
   "c-captain": {
     good: [
-      "They read out Captain Voss's accounts in front of the magistrate. Every farthing. {who} says that he straightened his gloves the whole time. You could've heard a purse drop.",
+      "They read out Captain Voss's accounts in front of the magistrate. Every farthing. {who} says that the captain straightened his gloves the whole time. You could've heard a purse drop.",
     ],
     bad: [
       "Somebody's sold Captain Voss's ledger to the Crows. So now he's still captain, but he does as he's told. {who} says it's the same as before. It's only that somebody else has got the string.",
@@ -307,7 +307,7 @@ const bad: Reply[] = [
   r(
     "Somebody ought to put it right.",
     [
-      "They ought. I'd do it, only I'm {many2}, and I've got a bad back, and I'm frightened. That's three things. I only ever tell people about the back.",
+      "They ought. I'd do it, only I'm {age}, and I've got a bad back, and I'm frightened. That's three things. I only ever tell people about the back.",
       "I keep hoping it'll be somebody by {place}. It's a big town. There must be somebody in it who isn't me.",
     ],
     undefined,

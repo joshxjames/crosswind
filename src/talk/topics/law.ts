@@ -64,7 +64,7 @@ export const law: Topic[] = [
         "Do they ever smile?",
         [
           "Who'd know? There's the visor. {who} swears that one hummed.",
-          "My {kin.rel}'s one. He smiled at my wedding. We've a drawing of it.",
+          "My {kin.rel}'s one. {kin.He} smiled at my wedding. We've a drawing of it.",
         ],
       ),
       r(
@@ -434,7 +434,7 @@ export const law: Topic[] = [
         "I dropped something.",
         [
           "Up? You dropped something up?",
-          "They all did. I've got a list. {thing}, a hat, 'my balance'. It's quite a good list.",
+          "They all did. I've got a list. a {thing}, a hat, 'my balance'. It's quite a good list.",
         ],
       ),
       r(
@@ -479,7 +479,7 @@ export const law: Topic[] = [
       r(
         "Have you ever shot anyone?",
         [
-          "I've shot {thing}. It was in a window, and it moved. We don't bring it up.",
+          "I've shot a {thing}. It was in a window, and it moved. We don't bring it up.",
           "I've loosed {few} arrows in {many} months. Two of them at a wasp.",
         ],
       ),

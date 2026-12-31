@@ -12,6 +12,10 @@ const hello: { [t in Temper]: string[] } = {
     "Good {part} to you.",
     "Hello, you look as if you've come a long way.",
     "There's a new face, and a nice one.",
+    "Oh, good. Somebody to talk to.",
+    "Hello! Mind that puddle. There, now you're here.",
+    "Come out of the road, and say hello.",
+    "Good {part}! You've got a face that wants {food}.",
   ],
   blunt: [
     "What?",
@@ -20,13 +24,21 @@ const hello: { [t in Temper]: string[] } = {
     "You're in my light.",
     "Go on, then.",
     "I'm listening. I'm not stopping, but I'm listening.",
+    "You've got till I get bored.",
+    "Say it, then.",
+    "If you're selling, no. If you're buying, still no.",
+    "Good {part}. That's the pleasantries.",
   ],
   gloomy: [
     "Oh. Hello.",
-    "{part}. If you can call it that.",
+    "Good {part}. If you can call it that.",
     "I suppose that you want something.",
     "You've caught me at a bad time. They all are.",
     "Hello. It'll only end in goodbye, but hello.",
+    "I knew it. I knew that somebody'd stop.",
+    "Hello. Don't stand too close, it might be catching.",
+    "Oh, it's a person. I'd hoped that it was a cloud.",
+    "Yes? What's gone wrong?",
   ],
   merry: [
     "Ha! At last, somebody.",
@@ -35,6 +47,10 @@ const hello: { [t in Temper]: string[] } = {
     "Now, you look like fun.",
     "Hello, hello.",
     "You've got to hear this.",
+    "There you are! I don't know who you are, but there you are.",
+    "Oh, perfect timing.",
+    "Come here, come here, come here.",
+    "Good {part}! Isn't it? No? It will be.",
   ],
   sly: [
     "Psst. You.",
@@ -42,6 +58,10 @@ const hello: { [t in Temper]: string[] } = {
     "I saw you looking.",
     "Walk with me. No, stand still, and look as if you're walking.",
     "Hello, friend. We are friends, are we?",
+    "Don't look round. Good {part}.",
+    "You'll be wanting something, then. Everybody does.",
+    "Ah. I've heard about you. Or somebody your height.",
+    "You didn't get this from me.",
   ],
   grand: [
     "Ah. You may approach.",
@@ -49,6 +69,10 @@ const hello: { [t in Temper]: string[] } = {
     "You find me at leisure.",
     "One does like to be asked.",
     "Good {part}. I'll be brief, which is rare.",
+    "At last, an audience.",
+    "Do stand in the light. There.",
+    "You'll want to remember this.",
+    "I was just thinking that somebody ought to be told.",
   ],
   shy: [
     "Oh! Me? Hello.",
@@ -56,6 +80,10 @@ const hello: { [t in Temper]: string[] } = {
     "Sorry. Was I in the way?",
     "Hello. I don't usually. But hello.",
     "Oh. You're talking to me.",
+    "Hello. Is it... did you want somebody else?",
+    "Good {part}. I practised that.",
+    "Oh, no. I mean, yes. Hello.",
+    "Hello. I was just going. I wasn't, really.",
   ],
 };
 const guarded = [
@@ -65,6 +93,13 @@ const guarded = [
   "State your business. Or don't, I've {few} hours to fill.",
   "Good {part}. That's as friendly as I'm allowed.",
   "Yes, citizen?",
+  "What's all this, then? Oh, it's just you.",
+  "Eyes front. Not you. I'm telling myself.",
+  "You there. Yes. Good {part}.",
+  "Not so close. ...That's fine. That's a nice distance.",
+  "If you're lost, so am I. Officially, I'm not.",
+  "Is it trouble? Say that it isn't trouble.",
+  "Stop where you are. Now, what's the news from out there?",
 ];
 const reined = [
   "Whoa, there.",
@@ -72,6 +107,21 @@ const reined = [
   "You want to be careful, stepping out like that.",
   "Whoa. ...She'll stand for a minute. She won't stand for two.",
   "Good {part}. Mind the hooves.",
+  "Hold up, hold up. Good girl. ...Not you.",
+  "I nearly had you, then. Good {part}.",
+  "What's the matter? Is the road out?",
+  "You've got a nerve, standing there. I like that.",
+  "Easy, now. She doesn't care for hoods. Or hats. Or {day}.",
+];
+const afoot = [
+  "Good {part}. Which way have you come?",
+  "Somebody else! I thought I'd got the whole road to myself.",
+  "Hold on, let me get this off my shoulder. There.",
+  "Well met. I'd begun to talk to the milestones.",
+  "Are you real? Good. The last one wasn't.",
+  "Good {part}. Is it much further? Don't tell me.",
+  "You're walking as if you know the way. I'll stand near you.",
+  "Oh, thank goodness, an excuse to stop.",
 ];
 // To somebody they know, by how long it has been.
 const again = {
@@ -82,6 +132,10 @@ const again = {
     "Still here? So am I.",
     "Oh, it's you again.",
     "I'd only just stopped thinking about you.",
+    "I've hardly had time to do anything worth telling.",
+    "Couldn't keep away?",
+    "Again! I'll have to start charging.",
+    "You've not aged a day. That's because it's been no time at all.",
   ],
   day: [
     "It's you.",
@@ -89,6 +143,11 @@ const again = {
     "I was hoping that you'd be by.",
     "I know that walk.",
     "Good {part}. We've met, I think. No, I know we have.",
+    "I said to {kin}, 'I'll bet I see that one again.' {kin.He} wouldn't take the bet.",
+    "Ah! You've got the same boots on. Good.",
+    "I saw you coming, and I thought of {few} things to say, and they've gone.",
+    "Hello again. You've caught me on a better day.",
+    "Now, where had we got to?",
   ],
   long: [
     "Well! I thought you'd gone for good.",
@@ -96,6 +155,9 @@ const again = {
     "It's been days. You've got thinner. Or that's a better coat.",
     "I said that you'd be back. {who} owes me {sum}.",
     "You! I've been saving things up to tell you.",
+    "They said that you'd been taken. Or married. Somebody had been.",
+    "I'd given your place to a {beast}. You can have it back.",
+    "Where've you been? No, don't, I'd only be jealous.",
   ],
 };
 const fond = [
@@ -103,12 +165,18 @@ const fond = [
   "Oh, good, it's you.",
   "I was only saying to {kin}, I hope that one comes by again.",
   "Here's somebody I'm pleased to see.",
+  "You! Good. Stand here. This is where you stand.",
+  "I'd have saved you some {food}, if I'd known. I'd have had to fight {who} for it.",
+  "It's been dull without you. {who} has been trying, bless {who.him}.",
 ];
 const cold = [
   "Oh. You.",
   "I've not forgotten the last time.",
   "I'd half a mind to look the other way.",
   "You've got a nerve. But I suppose you've got ears, too.",
+  "What is it this time?",
+  "I'm talking to you because I'm polite. Don't mix it up with anything.",
+  "Come to say sorry? No. I didn't think so.",
 ];
 // Reminded of what they last talked about.
 const recall = [
@@ -120,6 +188,10 @@ const recall = [
   "I never did finish telling you about {matter}. Another day.",
   "I was awake half the night, over {matter}.",
   "I still say I was right about {matter}.",
+  "Everybody I've met since has had to hear about {matter}. That's your fault.",
+  "Don't ask me about {matter}. All right, do. But later.",
+  "I dreamt about {matter}. You were in it. You were no help.",
+  "{who} says that I went on too long about {matter}. I'll be quicker, today.",
 ];
 export type Known = {
   // Times spoken before, game hours since the last, and how they feel.
@@ -135,7 +207,9 @@ export function greetings(me: Person, _: Scene, k: Known): string[] {
       ? guarded
       : me.kind === "rider" || me.kind === "horseman" || me.kind === "carter"
         ? reined
-        : hello[me.temper];
+        : me.kind === "walker"
+          ? [...afoot, ...hello[me.temper]]
+          : hello[me.temper];
   const base =
     k.mood <= -2
       ? cold
@@ -163,7 +237,7 @@ export const farewells: { [t in Temper]: string[] } = {
   blunt: [
     "Right. That's that. {trade.doing} won't do itself.",
     "Good. I've {few} things to do, and you weren't one of them.",
-    "Go on, then. Shut the {place} behind you.",
+    "Go on, then. Don't let {place} fall on you.",
     "Off you go. I've said more than I've said since {when}.",
     "That'll do. If you want more, it's {sum}.",
     "Done? Good. I've got {nuisance} to get back to.",
@@ -206,37 +280,131 @@ export const farewells: { [t in Temper]: string[] } = {
     "Goodbye. I'll tell {who} that I spoke to somebody. {who.He} won't believe me.",
   ],
 };
+// And some that anybody might say.
+export const anyBye = [
+  "Till next time. I'll have found out about {who} by then.",
+  "Goodbye, then. If you see a {thing} lying about, it's mine. So's the {thing2}.",
+  "Go on, then. I'll be here, or by {place}, or at home with {food}. I'm not hard to find.",
+  "Good {part} to you. If it rains, blame {who}.",
+  "Right you are. I'll stand here and think about {food}.",
+  "Off you go, then. Watch the step by {place}. It moves.",
+  "Well, goodbye. That's {few} people I've spoken to today, and you're in the top {few2}.",
+  "Bye, now. Come by on {day}, if you want to hear about {who}'s {beast}.",
+  "Is that all? Good. I mean, what a shame. {trade.doing}, that's what I should be at.",
+  "Mind yourself. {who} said that to me on {when}, and I didn't, and look.",
+  "Go gently. There's {nuisance} about.",
+  "Farewell. I'd wave, but I've only just got this arm comfortable.",
+  "I'll see you before you see me. Most people do. I mean the other way about.",
+  "All right. I'll finish that story when you've got an hour and I've got {drink}.",
+  "Goodbye. I'm going to walk to {place} and tell the whole thing to {who}, and I'm going to be much funnier.",
+  "You go on. I'm waiting for {who}. I've been waiting since {when}, so it can't be long.",
+  "Then I'll say good {part}. I had a longer word for it, but {who} borrowed it.",
+  "There you go. Everybody goes. It's what the streets are for.",
+];
 export const guardBye = [
   "Move along, then. If the sergeant asks, I asked you {few} questions and you answered them.",
   "On your way. Keep to the light by {place}. It's not an order. It's just nicer.",
   "Carry on, citizen. I'll be here. I'm always here. I'll be here on {day}.",
-  "That's my {few} minutes. I've {place} to walk round, and it won't walk round itself.",
   "Go on, before {who} sees me being pleasant. It'd be all over {place}.",
-  "Mind the {nuisance}. There's been {many} reports.",
+  "Mind the {beast}. There's been {many} reports.",
+  "Right. Nothing to see. There never is. I've been looking for {few} years.",
+  "Off you go. Keep off the roofs. ...I've got to say that. I say it to everybody. I've said it to a {beast}.",
+  "Go home. Or go to {place}. Only go somewhere, or I'll have to write it down.",
+  "Stay out of trouble. If you can't, have it over by {place}. That's {who}'s side.",
+  "Good {part}, citizen. That was the best {few} minutes I'll have till {day}.",
+  "Be off with you. And if anybody asks who told you about that, it was {who}.",
+  "Go careful. There's a loose stone by {place}. I've been guarding it since {when}.",
 ];
 export const roadBye = [
-  "Good road to you. Mind {wayside}, there's {nuisance}.",
-  "We'd best get on. It's {few} miles, and it's further if you think about it.",
+  "Good road to you. Mind {wayside}. {who} didn't.",
   "Go well. If you meet {who} on the way, say that I'm behind, or in front.",
   "Off we go. I've {food} waiting at the far end, and somebody I owe {sum}.",
   "Good road. If you get there first, tell them it's {few} of us and we're hungry.",
+  "Keep to the middle, and whistle by {wayside}. I don't know why. {who} told me to, and I've never dared not.",
+  "Goodbye. I'll think about that as far as {wayside}, and then I'll think of what I should have said.",
+  "Safe road. There's a dry spot by {wayside}, if it comes on. It's big enough for {few}, if they're friends.",
+  "Till we meet again. It'll be here. It's always about here.",
 ];
 // They have had enough of standing about: something calls them away.
 export const mustGo = [
   "Is that the time? I'm due at {place}, and {who} counts.",
   "I'd better get on. There's {trade.doing}, and then there's {food}, and I'd like to be alive for the second.",
-  "{who} is waving at me from {place}. Either it's urgent, or {who.he}'s got a wasp.",
+  "{who} is waving at me from over there. Either it's urgent, or {who.he}'s got a wasp.",
   "I've got to go. I've left {food} on, and it's got a temper.",
   "That's me done. {many} words before supper, that's my limit.",
   "Well, this won't pay {who} the {sum} I owe {who.him}.",
   "I must be off. I promised {kin} that I'd be back before {kin.he} noticed.",
   "There's {trade.ware} wanting me. I can feel it in my elbow.",
+  "I only came out for {few} minutes, and that was a while ago. They'll have sold my chair.",
+  "I'm going to have to leave you there. If I'm late for {who} once more, {who.he}'s keeping my {thing}.",
+  "Hold that thought. No, I mean it, you hold it. I've got {trade.doing} to do.",
+  "Right. Legs. Come on, legs. I'm wanted by {place}.",
+  "I could stand here all {part}. I've done it before, and that's why I'm not allowed to.",
+  "I'd best go, before {who} finishes my {food} for me.",
+  "And that's as much as you're getting for nothing. I'm off to {place}.",
+  "Listen to that. That's {who} shouting. It isn't always for me, but I like to be ready.",
+  "Now I'm behind. I was {few} things behind when I got up. I'll see you about.",
+  "I've got a {beast} tied up round the corner, and it's just occurred to me that I can't hear it.",
+  "I said that I'd be at {place} by the bell. I didn't say which bell. But there are limits.",
+  "Look at that sky. If I don't start now it'll be {day} before I'm done with {trade.doing}.",
+  "I'll let you go. That's what people say when it's them who wants to go. I want {food}.",
+  "There, you've cheered me up, and I was due to be miserable with {who}. I'll have to work at it on the way.",
+  "You'll have to excuse me. My {kin.rel} is making {food}, and somebody has to stop {kin.him}.",
+  "I had something to do. I wrote it on my hand. It says '{thing}'. I'd better find out why.",
+  "I'm late, and I've got no excuse, so I'll need the walk to think of one. It worked on {when}.",
+  "Off I go. {trade.ware} by {day}, I told {who}. I didn't tell {who.him} how many.",
+  "Somebody's got to be {trade.n} round here, and {who} says that it's me.",
+  "Well! If I stop any longer I'll be furniture. They'll put a {thing} on me.",
+  "I'm wanted. I don't know what for. {who} just stands at {place} and points.",
+  "You've made me late, and I've enjoyed it. I'll tell {who} it was a funeral.",
+  "I'm going to go, while I'm still ahead. It hasn't happened since {when}.",
+  "That's my {trade.tool} getting cold. They do, you know. I can't stop.",
+  "I'll have to run. Well. I'll have to walk, and look as if I'd been running, by {place}.",
+  "Enough. My mouth's had its turn. It's my hands that get paid, and it's {sum} if I'm done by dark.",
+  "I've just remembered {trade.bane}. Oh, no. Oh, I've got to go.",
+  "I'm supposed to be holding a ladder for {who}. I was. I only came over to see who you were.",
+  "If I'm not back by {place} soon, {who} starts singing, and then nobody's back.",
+  "Here's where I leave you. I've {few} doors to knock on, and a face to get ready for each.",
+  "{who} is looking for me. I can tell by the way that everybody's pretending not to know where I am.",
+  "I'll be off. Don't watch me go. I've got a hole in the back of this, and I'd sooner you remembered the talk.",
+  "That's all I've got in me today. I'll get some more in by {day}.",
+];
+export const guardGo = [
+  "That's my {few} minutes. The sergeant can hear a man leaning from two streets away.",
+  "I've got to walk to {place} and back, now, and try to look surprised when I get there.",
+  "Move along. Not for the law. It's only that {who} is coming, and I owe {who.him} {sum}.",
+  "Somebody's watching from {place}. It might be the captain. It might be a chimney. Go on, to be safe.",
+  "I'm meant to be looking out for something. If it's gone past while we've been talking, you were never here.",
+  "There's {few} more hours of this, and I can't use up all the good talk in one go. On your way.",
+  "I'd better shout at somebody. It's expected. Not you. Go that way, I'll shout at {who}.",
+  "Back to work. If you see anything, tell me. If it's bigger than me, tell {who}.",
+  "That'll do. We're allowed to be civil. We're not allowed to be sat down. I've {place} to get to.",
+  "Stand up straight, I've got to be seen moving you on. Thank you. That was very good. Mind the {beast}.",
+  "The next watch is late. They're always late on {day}. I'd better look like {few} people.",
+  "Right. I've had my quiet minute, and I'll have to make it last till {day}.",
+  "I can hear boots. They're either mine, or they're {office}'s. Off you go.",
+  "Time I was somewhere else. {place}, by the rota. I've never seen the rota. {who} has got it.",
+];
+export const roadGo = [
+  "We'd best get on. It's {few} miles, and it's further if you think about it.",
+  "I'll have to move. If I stop any longer my feet will start to like it.",
+  "The light won't wait. I've asked it. I want to be past {wayside} before it goes.",
+  "That's my rest over. I give myself {few} a day, and I've had {few2}.",
+  "I've got to be in {to} for {food}. They don't keep it for you. They say they will.",
+  "I'd better go, while I still remember which way I was facing.",
+  "On I go. If I don't get there, tell them that I was {many} paces off, and singing.",
+  "I'm losing the road, standing here. It's got a way of getting longer behind your back.",
+  "Somebody's waiting for me in {to}. At least, they were on {when}.",
+  "I'd stop longer, but the last time that I stood still out here a {beast} took me for a post.",
+  "It's going to rain by {wayside}. It always does. It's got a favourite cloud.",
+  "Good. That's the stiffness gone. I'll need it all back by {to}.",
+  "I must be off. They shut the good inn early on {day}, and the other one's got {nuisance}.",
 ];
 // The player has gone quiet for a good while.
 export const drifting = [
   "Are you still with me? ...No. {who} does that. I'll leave you to it.",
   "You've gone somewhere. I hope it's got {food}. I'll be getting along.",
-  "Well, I can't stand here being looked at. I'm not {thing}.",
+  "Well, I can't stand here being looked at. I'm not a {thing}.",
   "I'll take that as the end. I've had longer ones with a {beast}.",
 ];
 // Something is happening: they break off.
@@ -281,17 +449,17 @@ export const quirks: string[][] = [
   ],
   // Similes that don't quite.
   [
-    "It's like a {beast} with {thing}, isn't it? You see it, but you don't know where to look.",
+    "It's like a {beast} with a {thing}, isn't it? You see it, but you don't know where to look.",
     "It fits like {food} in a boot.",
     "It's as plain as {office} in the bath.",
-    "It went down like {thing} at a wedding.",
+    "It went down like a {thing} at a wedding.",
   ],
   // Interrupts themselves.
   [
     "Where was I? {food}. No.",
     "I had a point. It was about here.",
     "I'll come back to that. No, I won't.",
-    "What was I holding? I had {thing} when I came out.",
+    "What was I holding? I had a {thing} when I came out.",
   ],
   // Weather in the bones.
   [
