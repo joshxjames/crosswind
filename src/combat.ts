@@ -3,7 +3,7 @@ import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
-import { strike } from "./terrain";
+import { strike, strikeTrunk } from "./terrain";
 import { waterAt } from "./waterBody";
 import { barrels, breakables, nudge, pushables } from "./props";
 import { blastPush } from "./blast";
@@ -81,6 +81,8 @@ export const bots = [-23, -19, -15].map((x) => ({
 // What a shot into a hillside strikes: ground as wide as the town's own, so
 // it is taken for ground, and not one of the solids.
 const earth = box(0, -50, 0, 256, 1, 256, "#7d8a4e");
+// What an arrow stopped by the trunk of a tree out there strikes.
+const timber = box(0, -50, 0, 1, 1, 1, "#6b4d30");
 export function restoreRange() {
   for (const b of [...crates, ...bots, ...breakables])
     if (!solids.includes(b)) solids.push(b);
@@ -247,6 +249,8 @@ export type Pluck = {
   s: Stuck;
   grip: Point;
   band: PluckBand;
+  // Not an arrow but an animal brought down, being taken up (src/hunt.ts).
+  quarry?: Animal;
 };
 // Ticks a lit fuse burns before the bomb goes off, from when it catches.
 export const fuseTicks = 180;
@@ -317,6 +321,8 @@ export function intersect(a: Point, d: Point, b: Box) {
 import { Builder } from "./building";
 import { Sling, carried as putAway, slingTuning } from "./sling";
 import { Hood } from "./hood";
+import type { Hunt } from "./hunt";
+import type { Animal } from "./animals";
 import { Pockets } from "./pickpocket";
 import { blowStrength, noteBlow } from "./ragdoll";
 // Putting a drawn weapon away by itself: after `idle` ticks unused with
@@ -405,7 +411,7 @@ export class Combat {
   private entry = 0;
   // The targets a sweeping move has struck, and where a planted move holds
   // the player, once its first strides are shed.
-  private swept = new Set<Target>();
+  private swept = new Set<unknown>();
   private anchor?: { x: number; z: number };
   // Crouch held this tick: an attack in the air goes down onto the mark.
   private crouched = false;
@@ -448,6 +454,8 @@ export class Combat {
   hood = new Hood();
   pockets = new Pockets();
   horses?: import("./horses").Horses;
+  // The wild animals out in the country, and hunting them (src/hunt.ts).
+  hunt?: Hunt;
   // Infamy earned since it was last taken into the profile (src/main.ts).
   infamy = 0;
   // A blow pressed with the blade sheathed, waiting for it to be drawn,
@@ -1055,7 +1063,7 @@ export class Combat {
     range: number,
     amount: number,
     arc = 0.58,
-    once?: Set<Target>,
+    once?: Set<unknown>,
   ) {
     const start = { x: p.x, y: p.y + p.height * 0.66, z: p.z };
     const f = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
@@ -1099,6 +1107,7 @@ export class Combat {
         struck = true;
       }
     }
+    if (this.hunt?.swing(this, p, yaw, range, amount, arc, once)) struck = true;
     if (riposte && struck) {
       this.riposteHit = false;
       this.notify("Riposte  -" + amount);
@@ -1138,6 +1147,7 @@ export class Combat {
     this.cue("blast", at);
     this.patrol?.hear(at, 26);
     this.shove(at, radius);
+    this.hunt?.blast(this, at, radius, power);
     for (const t of this.targets.slice()) {
       if (!t.hp) continue;
       // Built pieces are big and flat, so they measure from their nearest
@@ -1236,7 +1246,18 @@ export class Combat {
       0,
       (from.x - eye.x) * d.x + (from.y - eye.y) * d.y + (from.z - eye.z) * d.z,
     );
-    return this.cast(plus(eye, d, skip), d, Math.max(1, range - skip));
+    const o = plus(eye, d, skip),
+      reach = Math.max(1, range - skip),
+      hit = this.cast(o, d, reach),
+      far = Math.hypot(
+        hit.point.x - o.x,
+        hit.point.y - o.y,
+        hit.point.z - o.z,
+      ),
+      wild = this.hunt?.meets(o, d, far)?.t ?? this.hunt?.over(o, d, far);
+    return wild !== undefined
+      ? { point: plus(o, d, wild), body: undefined, target: undefined }
+      : hit;
   }
   // The collect key with nothing else to take reaches for the nearest
   // stuck arrow in reach: the player turns to it and steps in, stooping to
@@ -1247,12 +1268,28 @@ export class Combat {
     const grip = this.stuck.grip(s);
     this.pluck = { tick: 0, s, grip, band: bandOf(grip.y - p.y) };
   }
+  // The same for an animal brought down: a hand laid on it, and up it comes.
+  private startTake(p: Player, m: Animal) {
+    const grip = { x: m.pos.x, y: m.pos.y + 0.22 * m.size, z: m.pos.z };
+    this.pluck = {
+      tick: 0,
+      // The hand closes this far back from a point (src/archery.ts).
+      s: {
+        id: 0,
+        at: { ...grip, y: grip.y - stuckArrows.grip },
+        dir: { x: 0, y: -1, z: 0 },
+      },
+      grip,
+      band: bandOf(grip.y - p.y),
+      quarry: m,
+    };
+  }
   private stepPluck(p: Player) {
     const k = this.pluck!,
       t = pluckTuning;
     k.tick++;
     p.vx = p.vz = 0;
-    if (k.tick <= t.tug) {
+    if (k.tick <= t.tug && !k.quarry) {
       // Gone from under the hand, broken out or fallen with what it was
       // in: the reach is let go.
       if (!this.stuck.list.includes(k.s)) {
@@ -1286,7 +1323,9 @@ export class Combat {
         }
       }
     }
-    if (k.tick === t.tug && this.stuck.take(k.s)) {
+    if (k.quarry) {
+      if (k.tick === t.tug) this.hunt?.take(k.quarry, this);
+    } else if (k.tick === t.tug && this.stuck.take(k.s)) {
       this.pack.give(ids.arrows, 1);
       this.cue("collect", p);
       this.notify("+1 Arrow");
@@ -1630,6 +1669,43 @@ export class Combat {
       const length = a.spent ? speed / 60 : Math.min(speed / 60, a.remaining);
       const dir = unit({ x: 0, y: 0, z: 0 }, v);
       const hit = this.cast(a.origin, dir, length);
+      // Trees stand in the way out on the hills.
+      const bark = strikeTrunk(a.origin, hit.point);
+      if (bark !== undefined) {
+        const to = hit.point,
+          o = a.origin;
+        hit.point = {
+          x: o.x + (to.x - o.x) * bark,
+          y: o.y + (to.y - o.y) * bark,
+          z: o.z + (to.z - o.z) * bark,
+        };
+        hit.body = timber;
+        hit.target = undefined;
+      }
+      // A wild animal in its way before anything else.
+      const wild =
+        !a.spent &&
+        this.hunt?.meets(
+          a.origin,
+          dir,
+          Math.hypot(
+            hit.point.x - a.origin.x,
+            hit.point.y - a.origin.y,
+            hit.point.z - a.origin.z,
+          ),
+        );
+      if (wild) {
+        const at = plus(a.origin, dir, wild.t);
+        this.arrowNoise(a, at, p);
+        this.cue("arrow.flesh", at, 0.8);
+        this.hunt!.hit(this, wild.m, a.damage, "arrow", wild.zone, {
+          x: at.x - dir.x * 8,
+          y: at.y,
+          z: at.z - dir.z * 8,
+        });
+        return false;
+      }
+      if (hit.body && !hit.target) this.hunt?.thud(hit.point);
       this.arrowNoise(a, hit.point, p);
       // It stays where it struck (in arrowStrike), under water too.
       if (hit.body && !a.wet)
@@ -1772,6 +1848,15 @@ export class Combat {
         this.pockets.start(this.patrol, p, yaw)
       ) {
         this.swing = this.guard = 0;
+      } else if (
+        tap("KeyG") &&
+        !this.lit &&
+        !this.lob &&
+        this.hunt?.fell(p)
+      ) {
+        const m = this.hunt.canTake(p, this);
+        if (m) this.startTake(p, m);
+        else this.notify(this.hunt.prompt(p, this));
       } else if (tap("KeyG")) {
         const result = this.pack.collect(p);
         if (result.slot !== undefined) this.equip(result.slot);

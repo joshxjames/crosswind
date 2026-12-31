@@ -182,6 +182,21 @@ const told: { [id: string]: Told } = {
       "Sly Teodor's dead. He sold people. I won't say that I'm sorry. But {who} said something funny, {who.he} said, 'So who does the deciding, now?'",
     ],
   },
+  "h-pot": {
+    good: [
+      "Marta's got game on again. There were forty drovers in, and nobody talked for a quarter of an hour. {who} had {few} bowls, and is walking about very carefully.",
+    ],
+  },
+  "h-pelt": {
+    plain: [
+      "Wynn's made a quiver out of one pelt, and there's not a hole in it. {who} looked all over for the mend. It's sat in the window now, and people go past it slowly.",
+    ],
+  },
+  "h-boar": {
+    good: [
+      "Dunstan's sleeping on the ground again. That boar's gone from the wood, so he's come down out of his tree. {who} says that he waved to it, though. To the tree.",
+    ],
+  },
   "l-beacon": {
     good: [
       "The Beacon's lit! With Marl's leg how it is, nobody could think who'd done it. {who} came in off the moor that night, and said that {who.he}'d walked the last mile with {who.his} hat off.",

@@ -167,11 +167,11 @@ import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createRocks } from "./rockVisuals";
 import { createAnimals } from "./animalVisuals";
-import { wildLand } from "./wild";
+import { createSigns } from "./signVisuals";
 import { createMeadow } from "./meadowVisuals";
 import { createUndergrowth } from "./undergrowthVisuals";
 import { createWoodland } from "./woodlandVisuals";
-import { birdCountry, disturbing } from "./birdCountry";
+import { birdCountry, stirring } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
 import { createSquirrels } from "./squirrelVisuals";
 import { WoodBirds } from "./woodBirds";
@@ -527,19 +527,6 @@ export async function create(
   const home = solids.filter((b) => !moving.has(b)),
     standing = (c: Chunk) => (leewardCity.has(c.id) ? leewardSolids : home);
   // Who and what is about that birds fly from.
-  const startles = (
-    p: Parameters<View["draw"]>[0],
-    combat: Parameters<View["draw"]>[5],
-  ) =>
-    disturbing(p, [
-      ...(combat.patrol?.agents ?? []).map((a) => ({ at: a.pos, loud: 0.4 })),
-      ...(combat.horses?.list ?? []).map((h) => ({
-        at: h.pos,
-        loud: Math.min(1.7, 0.2 + Math.abs(h.speed) * 0.15),
-      })),
-      ...combat.arrows.map((a) => ({ at: a.origin, loud: 0.5 })),
-      ...combat.blasts.map((b) => ({ at: b, loud: 6 })),
-    ]);
   let previousCell = "",
     wanted: Chunk[] = [];
   // Puts a chunk up, in steps of a millisecond or so.
@@ -824,7 +811,9 @@ export async function create(
     camera.fov = 0.62;
   }
   // Deer, boar, foxes and rabbits (src/animals.ts).
-  const animals = createAnimals(scene, wildLand, (m) => atmosphere.cast(m));
+  const animals = createAnimals(scene, (m) => atmosphere.cast(m));
+  // And the tracks they leave (src/hunt.ts).
+  const signs = createSigns(scene);
   chores.add("animals", animals.begin());
   mark("country");
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
@@ -1217,7 +1206,6 @@ export async function create(
       }
     },
     software,
-    animals: animals.show,
     treeLife(calm, close) {
       tame = calm;
       filmed = close;
@@ -1349,9 +1337,10 @@ export async function create(
       settled &&= trim;
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
-      const about = startles(p, combat),
-        dusk = (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
-      const wary = tame ? [] : about;
+      const dusk =
+        (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
+      const about = stirring(p, combat),
+        wary = tame ? [] : about;
       squirrels.update(seconds, p, wary, { night: now.night, rain: wet });
       woodBirds.step(
         seconds,
@@ -1360,13 +1349,21 @@ export async function create(
         { night: now.night, rain: wet },
         treeLife,
       );
-      birds.update(seconds, p, about, { night: now.night, rain: wet, dusk });
-      animals.update(seconds, p, about, { night: now.night, dusk });
       woodland.update(
         seconds,
         { night: now.night, rain: wet, daylight: now.daylight },
         p,
       );
+      birds.update(seconds, p, about, {
+        night: now.night,
+        rain: wet,
+        dusk,
+      });
+      animals.update(seconds, p, combat.hunt);
+      signs.update(combat.hunt, p, seconds, now.daylight);
+      // A little dust and loose hair where one is struck or taken up.
+      for (const at of combat.hunt?.puffs.splice(0) ?? [])
+        effects.burst("dust", at, 7);
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
       anglerView.update(anglers, v, seconds, now.daylight);

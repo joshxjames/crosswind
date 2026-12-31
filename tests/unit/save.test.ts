@@ -303,8 +303,8 @@ it("upgrades a version 6 save: guns out, grenades to bombs, ids shifted", () => 
   expect(r.slot).toBe(0);
   expect(r.gear).toEqual(six.run.gear.slice(0, 4));
   // Arrows, bandages, medkits and bombs, five empty bomb materials, and the
-  // silver purse added since, padded in empty.
-  expect(r.other).toEqual([5, 3, 1, 2, 0, 0, 0, 0, 0, 0]);
+  // silver purse and what hunting yields added since, padded in empty.
+  expect(r.other).toEqual([5, 3, 1, 2, ...Array(10).fill(0)]);
   // Version 7 added four mineral piles; they have since gone again.
   expect(r.remaining).toEqual(run.remaining.slice(0, 15));
   expect(r.remaining.length).toBe(sites.length);

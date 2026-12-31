@@ -105,3 +105,27 @@ export function strike(
   }
   return;
 }
+
+// Where an arrow flying from one point to another meets the trunk of a tree
+// outside the towns, 0..1 along the way, or nothing. For the short way it
+// goes in a tick: only the tree nearest the middle of it is looked at.
+export function strikeTrunk(
+  a: { x: number; y: number; z: number },
+  b: { x: number; y: number; z: number },
+) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    run = dx * dx + dz * dz;
+  if (run < 1e-8) return;
+  const t = trunkAt((a.x + b.x) / 2, (a.z + b.z) / 2, Math.sqrt(run) / 2);
+  if (!t) return;
+  const ox = a.x - t.x,
+    oz = a.z - t.z,
+    along = (ox * dx + oz * dz) / run,
+    off = along * along - (ox * ox + oz * oz - t.r * t.r) / run;
+  // Loosed from against the bark, it is let by.
+  if (off <= 0 || ox * ox + oz * oz <= t.r * t.r) return;
+  const k = -along - Math.sqrt(off);
+  if (k < 0 || k > 1 || a.y + (b.y - a.y) * k > t.y + 5) return;
+  return k;
+}

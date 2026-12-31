@@ -137,6 +137,7 @@ async function run() {
                 z: z + Math.cos(face) * a.off - Math.sin(face) * (a.side ?? 0),
               },
               a.doing,
+              a.turned === undefined ? undefined : face + a.turned,
             ),
           [s.animals, s.x, s.z, s.face * deg],
         );
@@ -153,6 +154,21 @@ async function run() {
         );
         console.log(s.name, JSON.stringify(all));
       }
+      // One of them hurt, so many seconds since: now, or just before the
+      // picture.
+      const wound = async () =>
+        console.log(
+          s.name,
+          JSON.stringify(
+            await page.evaluate((n) => window.crosswindBench.wound(n), s.wound),
+          ),
+        );
+      if (s.wound !== undefined && !s.late) await wound();
+      for (const [id, qty] of s.give ?? [])
+        await page.evaluate(
+          ([id, qty]) => window.crosswindBench.give(id, qty),
+          [id, qty],
+        );
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)
@@ -161,6 +177,10 @@ async function run() {
       }, !!s.plain);
       await frames(page, 2);
       for (const k of s.keys ?? []) await page.keyboard.press(k);
+      for (const k of s.hold ?? [])
+        if (k === "aim")
+          await page.evaluate(() => window.crosswindBench.aim(true));
+        else await page.keyboard.down(k);
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);
@@ -173,6 +193,10 @@ async function run() {
         .catch(() => console.log(s.name, "still being put up"));
       await page.evaluate(() => window.crosswindBench.reset());
       await frames(page, 3);
+      if (s.late) {
+        await wound();
+        await frames(page, 1);
+      }
       const r = await page.evaluate(() => ({
         ...window.crosswindBench.report(),
         at: window.crosswindBench.at(),
@@ -182,6 +206,10 @@ async function run() {
         type: "jpeg",
         quality: 72,
       });
+      for (const k of s.hold ?? [])
+        if (k === "aim")
+          await page.evaluate(() => window.crosswindBench.aim(false));
+        else await page.keyboard.up(k);
       // Where the pictures themselves cannot be fetched, the log can be.
       if (process.env.LOG_PICTURES) {
         const text = fs

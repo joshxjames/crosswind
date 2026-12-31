@@ -52,7 +52,14 @@ import {
   type Mission,
   type Mode,
 } from "./missions";
-import { award, discover, next, perks, points } from "./progression";
+import {
+  award,
+  discover,
+  hunted,
+  next,
+  perks,
+  points,
+} from "./progression";
 import { capture, restore, type Run } from "./checkpoint";
 import { Vault, browserStore, notices } from "./save";
 import { board, standing, trackerText } from "./missionHud";
@@ -71,6 +78,8 @@ import { ChallengeWorld, gate as gateOpen, offered } from "./challengeWorld";
 import { challengeVisuals } from "./challengeVisuals";
 import { isChallenge } from "./challenges";
 import { Entry } from "./wardens";
+import { Hunt } from "./hunt";
+import { wildLand } from "./wild";
 import { regionEnd } from "./regionEnd";
 import { sight } from "./sight";
 import { Warmup } from "./warmup";
@@ -325,7 +334,14 @@ async function launch() {
     () => {},
   );
   let shownResources = "";
+  // The wild animals of the hills, whichever game is being played
+  // (src/hunt.ts).
+  const hunt = new Hunt(wildLand(), (q) => sight.sees(q.x, q.y + 0.8, q.z, 2));
+  const stalk = document.querySelector<HTMLElement>("#stalk")!,
+    pins = document.querySelector<HTMLElement>("#pins")!;
+  let shownPins = "";
   let combat = new Combat();
+  combat.hunt = hunt;
   combat.conditions.hour = day.hour;
   combat.apply(perks(profile()));
   // The mission in progress, a checkpoint waiting for safe footing, and a
@@ -554,6 +570,7 @@ async function launch() {
     weather = new Weather();
     cues = new Cues();
     combat = new Combat();
+    combat.hunt = hunt;
     combat.conditions.hour = day.hour;
     combat.apply(perks(profile()));
     p = spawn();
@@ -858,6 +875,7 @@ async function launch() {
     for (const i of t.update(facts(), events)) {
       const o = t.mission.objectives[i];
       combat.notify((o.side ? "Side objective: " : "Objective: ") + o.text);
+      deeds.handOver(o);
       audio.play({ name: "objective" });
       // No checkpoint so late in a timed mission that it cannot be won.
       if (o.checkpoint && (t.remaining === undefined || t.remaining > 15))
@@ -1466,8 +1484,28 @@ async function launch() {
         steps: () => steps,
         census: () => view.census?.(),
         programs: () => view.programs?.(),
-        animals: view.animals,
         treeLife: view.treeLife,
+        animals: hunt.show,
+        // Hurts the nearest animal and lets some seconds go by, and puts
+        // things in the pack, for pictures of a hunt.
+        wound(seconds: number) {
+          const [m] = hunt.wild.list
+            .filter(
+              (a) => a.doing !== "gone" && a.doing !== "down" && a.size > 0.75,
+            )
+            .sort(
+              (a, b) =>
+                Math.hypot(a.pos.x - p.x, a.pos.z - p.z) -
+                Math.hypot(b.pos.x - p.x, b.pos.z - p.z),
+            );
+          if (!m) return;
+          hunt.calm = false;
+          hunt.step(p, combat);
+          hunt.hit(combat, m, 60, "arrow", "haunch", p);
+          for (let i = 0; i < seconds * 60; i++) hunt.step(p, combat);
+          return { kind: m.kind, doing: m.doing, at: m.pos };
+        },
+        give: (id: number, qty: number) => combat.pack.give(id, qty),
         drawnWith: (program: string) => view.drawnWith?.(program),
         go(x: number, z: number, facing: number, tilt = 0.12, y?: number) {
           combat.horses?.release(p);
@@ -1484,6 +1522,12 @@ async function launch() {
           pitch = tilt;
           p.tr = traversal();
           rig = new Rig();
+        },
+        // Aims for as long as it is told to: a mouse button held by a script
+        // is let go again by the browser's own idea of the mouse.
+        aim(on: boolean) {
+          if (on) keys.add("Aim");
+          else keys.delete("Aim");
         },
         at: () => ({ x: p.x, y: p.y, z: p.z, state: p.state }),
         hour(h: number) {
@@ -1725,6 +1769,7 @@ async function launch() {
           (horses.mounted ||
             (!held?.busy &&
               !deeds.prompt(p, tracker) &&
+              !hunt.fell(p) &&
               !combat.pockets.opening(combat.patrol!, p, yaw))),
         riding = horses?.step(p, input, yaw, jump, use);
       if (use && riding) {
@@ -1786,6 +1831,7 @@ async function launch() {
         keys.delete("KeyG");
       }
       combat.step(p, input, aimYaw, aimPitch, lastEye);
+      hunt.step(p, combat);
       // Thefts that were seen are remembered.
       if (combat.infamy) {
         adjust(profile(), 0, combat.infamy);
@@ -1855,6 +1901,13 @@ async function launch() {
         combat.notify("Power cell delivered");
         audio.play({ name: "objective" });
       }
+      if (cityStart)
+        for (const e of events)
+          if (e.type === "hunt") {
+            const gain = hunted(profile(), e.kind, e.clean);
+            if (gain) announce(credit(gain, "First clean " + e.kind));
+            vault.commit();
+          }
       if (cityStart)
         for (const l of [...landmarks, ...leewardLandmarks]) {
           if (Math.hypot(l.x - p.x, l.z - p.z) > 6) continue;
@@ -2118,6 +2171,10 @@ async function launch() {
       for (const h of combat.horses?.list ?? [])
         if (!h.rider && h !== combat.horses!.mine)
           blips.push({ x: h.pos.x, z: h.pos.z, colour: "#b98a5a" });
+      // One brought down, so as not to lose it in the grass.
+      for (const m of hunt.wild.list)
+        if (m.doing === "down" && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < 200)
+          blips.push({ x: m.pos.x, z: m.pos.z, colour: "#e8c98a", edge: true });
       const goal = tracker?.mission.objectives.find(
         (o, i) => o.on === "reach" && tracker!.live(i),
       );
@@ -2198,6 +2255,42 @@ async function launch() {
         .filter(Boolean)
         .join("  /  ");
     }
+    // Out after game: what a hunter would notice, and the sight on the bow.
+    {
+      const open = active && !build.active && pack.root.hidden && !expanded,
+        text = open ? hunt.panel(p, combat, eye, aimYaw, aimPitch) : "";
+      stalk.hidden = !text;
+      if (text && stalk.textContent !== text) stalk.textContent = text;
+      const marks =
+          open && combat.weapon.mode === "arrow" && hunt.afield(p)
+            ? hunt.pins(combat.draw)
+            : [],
+        half = Math.tan((rig.field * Math.PI) / 360),
+        at = marks
+          .map((m) =>
+            Math.round((Math.tan(m.angle) / half) * (innerHeight / 2)),
+          )
+          .join();
+      pins.hidden = !marks.length;
+      if (at !== shownPins) {
+        shownPins = at;
+        pins.replaceChildren(
+          ...at
+            .split(",")
+            .filter(Boolean)
+            .map((y, i) => {
+              const el = document.createElement("span"),
+                b = document.createElement("b");
+              el.style.top = y + "px";
+              el.style.width = 18 - i * 4 + "px";
+              el.style.left = i * 2 - 9 + "px";
+              b.textContent = String(marks[i].d);
+              el.append(b);
+              return el;
+            }),
+        );
+      }
+    }
     const warning = combat.targets.some(
       (t) =>
         t.hp &&
@@ -2260,6 +2353,7 @@ async function launch() {
             : "") ||
             fixture ||
             (cityStart ? deeds.prompt(p, tracker) || entry.prompt(p) : "") ||
+            hunt.prompt(p, combat) ||
             [purse, word].filter(Boolean).join("   /   ") ||
             saddle ||
             drop ||

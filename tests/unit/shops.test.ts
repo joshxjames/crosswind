@@ -46,7 +46,9 @@ test("every shop on the row has a counter and wares with prices", () => {
   for (const c of counters) expect(shop(c.shop), c.shop).toBeDefined();
   for (const s of shops) {
     expect(s.wares.length).toBeGreaterThan(1);
-    for (const w of s.wares) expect(w.price).toBeGreaterThan(0);
+    // In silver, or in something brought in for it.
+    for (const w of s.wares)
+      expect(w.price > 0 || !!w.takes?.qty, w.name).toBe(true);
   }
 });
 

@@ -74,7 +74,9 @@ export type GameEvent =
   | { type: "collect"; id: number; qty: number }
   | { type: "build"; slot: number; mat: number }
   | { type: "distract" }
-  | { type: "deliver" };
+  | { type: "deliver" }
+  // A wild animal brought down and taken up (src/hunt.ts).
+  | { type: "hunt"; tribe: string; kind: string; clean: boolean };
 // Moments that make a sound, drained once per tick by the audio layer.
 export type SoundCue = {
   name: string;

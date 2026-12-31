@@ -1174,6 +1174,8 @@ export type Bearing = {
   graze: number;
   alert: number;
   lie: number;
+  // Fallen on its side: the head and the legs let go.
+  fall?: number;
   // Which way its head is turned from its body's way, in radians, and how
   // hard it is turning.
   look: number;
@@ -1211,6 +1213,9 @@ const heads: Record<Beast, { down: Vec; up: Vec; nod: number }> = {
 };
 // How the parts of a leg are turned, lying down, from the shoulder or hip.
 const folded = { fore: [-58, 92, 120], hind: [-48, 22, -78, -60] };
+// The same for one fallen on its side: out before it, a little bent, one of
+// each pair further than the other.
+const slack = { fore: [-20, 24, 52], hind: [10, -14, 16, 44] };
 // How far each tips its body to feed, in degrees.
 const lowers: Record<Beast, number> = {
   hind: 9,
@@ -1269,7 +1274,8 @@ export function beastPose(kind: Beast, out: BeastPose, i: Bearing) {
     // In from standing as it moves off.
     going = smooth(v / (size * 0.5)),
     wave = (n: number, at = 0) => Math.sin(2 * Math.PI * (i.phase * n + at)),
-    lie = kind === "rabbit" ? 0 : i.lie * (1 - going);
+    lie = kind === "rabbit" ? 0 : i.lie * (1 - going),
+    fall = smooth(i.fall ?? 0);
   x.fill(0);
   y.fill(0);
   z.fill(0);
@@ -1314,7 +1320,8 @@ export function beastPose(kind: Beast, out: BeastPose, i: Bearing) {
       (rock + flex * 0.8) * [0.5, 0.2, 0.15][k] +
       nod * [0.6, 0.3, -0.5][k] +
       (k === 2 ? chew : 0) +
-      lie * [-6, -4, 4][k];
+      lie * [-6, -4, 4][k] +
+      fall * (kind === "boar" ? [6, 5, 4] : [34, 12, -14])[k];
   y[id.Neck] = turned * 0.38 + i.turn * 8;
   y[id.Crest] = turned * 0.34 + i.turn * 6;
   y[id.Head] = turned * 0.28 + i.turn * 3;
@@ -1441,7 +1448,11 @@ export function beastPose(kind: Beast, out: BeastPose, i: Bearing) {
       last = total;
     for (let k = 0; k <= turns.length; k++) {
       total = k < turns.length ? total + turns[k] : curl;
-      const now = total + (folded[which][k] - total) * lie;
+      const down = total + (folded[which][k] - total) * lie,
+        now =
+          down +
+          (slack[which][k] + (n % 2 ? 9 : -7) * (k < 2 ? 1 : -0.6) - down) *
+            fall;
       x[id[links[k] + s]] = now - last;
       last = now;
     }

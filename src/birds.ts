@@ -184,6 +184,8 @@ export type Threat = {
   z: number;
   // How far off they are minded, as a share of what the player's walk is.
   loud: number;
+  // How well hidden it is, 0 to 1, for the animals (src/animals.ts).
+  hidden?: number;
 };
 export type Doing =
   // On foot or on a branch.

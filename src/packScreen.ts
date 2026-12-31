@@ -9,6 +9,7 @@ import {
   bowSlot,
   bombCap,
   retired,
+  spoils,
 } from "./inventory";
 import type { Player } from "./controller";
 import type { Combat } from "./combat";
@@ -82,6 +83,8 @@ export function packScreen(say = (text: string) => text) {
         ? "Heal +" + supply.heal
         : selected === ids.bomb
           ? say("Throw with K")
+          : spoils.includes(selected)
+            ? "Sold on Shop Row"
           : "Used automatically";
     action.disabled =
       busy ||

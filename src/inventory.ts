@@ -23,6 +23,12 @@ export const supplies = [
   // The purse: coin earned from challenges and spent in the city's shops.
   // Dropped a handful at a time.
   { name: "Silver", tier: 1, drop: 10, heal: 0 },
+  // What the wild animals yield (src/hunt.ts), sold and cooked on Shop Row.
+  // A pelt is a hide taken whole, by a clean shot.
+  { name: "Game", tier: 0, drop: 1, heal: 0 },
+  { name: "Hide", tier: 1, drop: 1, heal: 0 },
+  { name: "Fine pelt", tier: 2, drop: 1, heal: 0 },
+  { name: "Antlers", tier: 2, drop: 1, heal: 0 },
 ];
 export const items = [
   ...weapons.map((w, i) => ({ name: w.name, tier: [0, 1, 1, 2][i] })),
@@ -46,15 +52,40 @@ export const ids = {
   powder: first + 10,
   fuse: first + 11,
   silver: first + 12,
+  game: first + 13,
+  hide: first + 14,
+  pelt: first + 15,
+  antlers: first + 16,
 };
+// Everything hunting yields, in the order the profile keeps it.
+export const spoils = [ids.game, ids.hide, ids.pelt, ids.antlers];
 // The most bombs the pack holds. Bombs are bought on Shop Row, so this is
 // what makes them precious.
 export const bombCap = 3;
 // How many of an item the pack can hold, Infinity for no limit.
-export const capOf = (id: number) => (id === ids.bomb ? bombCap : Infinity);
+const caps: { [id: number]: number } = {
+  [ids.bomb]: bombCap,
+  // A few animals' worth, and then it is time to go to market.
+  [ids.game]: 12,
+  [ids.hide]: 4,
+  [ids.pelt]: 4,
+  [ids.antlers]: 2,
+};
+export const capOf = (id: number) => caps[id] ?? Infinity;
 // What the player is told when the pack is full of an item.
-export const fullNotice = (id: number) =>
-  "You can carry " + capOf(id) + " " + items[id].name.toLowerCase() + "s";
+export const fullNotice = (id: number) => {
+  const name = items[id].name.toLowerCase();
+  return (
+    "You can carry " +
+    capOf(id) +
+    " " +
+    (id === ids.game
+      ? "cuts of game"
+      : id === ids.antlers
+        ? "sets of antlers"
+        : name + "s")
+  );
+};
 // Old bomb ingredients nothing hands out any more. Older packs may still
 // hold some; the pack screen hides them once there are none.
 export const retired = [ids.saltpetre, ids.sulfur, ids.charcoal, ids.fuse];
@@ -152,6 +183,8 @@ export const recipes: { makes: number; qty: number; cost: Stack[] }[] = [
     cost: [of(ids.bandage, 2), of(ids.metal, 6)],
   },
   { makes: ids.arrows, qty: 4, cost: [of(ids.wood, 4), of(ids.stone, 2)] },
+  // Soft leather, cut into strips.
+  { makes: ids.bandage, qty: 2, cost: [of(ids.hide, 1)] },
 ];
 export const recipeText = (r: (typeof recipes)[number]) =>
   items[r.makes].name +

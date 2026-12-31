@@ -33,13 +33,19 @@ export type Ware = {
   weapon?: number;
   health?: number;
   stamina?: number;
+  // Something of the player's own handed over for it, as well as the silver
+  // or, with a price of nothing, in place of any.
+  takes?: { id: number; qty: number };
 };
+// What a shop will give for something the player brings in.
+export type Offer = { id: number; price: number; note: string };
 export type Shop = {
   id: string;
   name: string;
   keeper: string;
   greeting: string;
   wares: Ware[];
+  buys?: Offer[];
 };
 const slot = (name: string) => weapons.findIndex((w) => w.name === name);
 const goods = (id: number, qty: number, price: number, note: string): Ware => ({
@@ -68,8 +74,17 @@ export const shops: Shop[] = [
         stamina: 100,
         note: "Drunk here. Restores all stamina",
       },
+      {
+        name: "Your own game, roasted",
+        price: 0,
+        takes: { id: ids.game, qty: 1 },
+        health: 60,
+        stamina: 100,
+        note: "Eaten here. 60 health and all stamina, for one cut of game",
+      },
       goods(ids.bandage, 1, 9, "Carried. Heals 25 with the heal key"),
     ],
+    buys: [{ id: ids.game, price: 4, note: "For the spit" }],
   },
   {
     id: "provisioner",
@@ -125,7 +140,16 @@ export const shops: Shop[] = [
         price: 60,
         note: "Weapon 4. Only if you have none",
       },
+      {
+        ...goods(ids.arrows, 16, 0, "Tipped with horn, for a set of antlers"),
+        takes: { id: ids.antlers, qty: 1 },
+      },
       goods(ids.wood, 12, 6, "Building and arrows"),
+    ],
+    buys: [
+      { id: ids.hide, price: 9, note: "Holed, but it'll do" },
+      { id: ids.pelt, price: 22, note: "Not a mark on it" },
+      { id: ids.antlers, price: 18, note: "For nocks and handles" },
     ],
   },
   {
@@ -149,7 +173,20 @@ export const shops: Shop[] = [
 export const shop = (id: string) => shops.find((s) => s.id === id);
 // What a ware costs at a standing factor.
 export const priceOf = (w: Ware, factor = 1) =>
-  Math.max(1, Math.round(w.price * factor));
+  w.takes && !w.price ? 0 : Math.max(1, Math.round(w.price * factor));
+// What it pays for something brought in: more to somebody well thought of.
+export const offerOf = (o: Offer, factor = 1) =>
+  Math.max(1, Math.round(o.price / factor));
+export function sell(o: Offer, pack: Pack, factor = 1) {
+  if (!pack.spend(o.id))
+    return { ok: false, message: "You have none to sell" };
+  const pay = offerOf(o, factor);
+  pack.give(ids.silver, pay);
+  return {
+    ok: true,
+    message: "Sold " + items[o.id].name + " for " + pay + " silver",
+  };
+}
 // Why a ware cannot be bought now, or "" if it can.
 export function refusal(w: Ware, pack: Pack, body: Body, factor = 1) {
   if (w.weapon !== undefined && pack.gear[w.weapon]?.owned)
@@ -163,6 +200,8 @@ export function refusal(w: Ware, pack: Pack, body: Body, factor = 1) {
     (!w.stamina || body.stamina >= 99.5)
   )
     return w.stamina && !w.health ? "Stamina full" : "No need of it now";
+  if (w.takes && pack.count(w.takes.id) < w.takes.qty)
+    return "Needs " + w.takes.qty + " " + items[w.takes.id].name.toLowerCase();
   // Nothing is sold past what the pack can hold.
   if (w.item !== undefined && pack.count(w.item) + (w.qty ?? 1) > capOf(w.item))
     return fullNotice(w.item);
@@ -177,6 +216,7 @@ export function buy(w: Ware, pack: Pack, body: Body, factor = 1) {
   const cost = priceOf(w, factor);
   if (!pack.spend(ids.silver, cost))
     return { ok: false, message: "Not enough silver" };
+  if (w.takes) pack.spend(w.takes.id, w.takes.qty);
   if (w.item !== undefined) pack.give(w.item, w.qty ?? 1);
   if (w.weapon !== undefined) {
     const g = pack.gear[w.weapon];
@@ -196,11 +236,7 @@ export function buy(w: Ware, pack: Pack, body: Body, factor = 1) {
   return {
     ok: true,
     message:
-      "Bought " +
-      w.name +
-      " for " +
-      cost +
-      " silver" +
+      (cost ? "Bought " + w.name + " for " + cost + " silver" : w.name) +
       (said.length ? "  /  " + said.join(", ") : ""),
   };
 }

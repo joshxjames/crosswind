@@ -88,6 +88,10 @@ export function wildLand(): WildLand {
       );
     },
     forest: (x, z) => (land(x, z) ? lie(x, z).forest : 0),
+    growth: (x, z) => {
+      const g = growthAt(x, z);
+      return g ? g.tall * Math.min(1, g.cover * 1.2) : 0;
+    },
     site(kind, near, from, to, roll) {
       for (let i = 0; i < 14; i++) {
         const a = roll() * Math.PI * 2,
