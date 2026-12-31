@@ -30,6 +30,7 @@ import { weather } from "./weathering";
 import { createFogHalos } from "./fogHaloVisuals";
 import { lanternGlass, scatter } from "./scatter";
 import { sight } from "./sight";
+import { applyPacked } from "./packed";
 
 // Draws the town dressing laid out by dressing.ts. Static pieces are baked
 // into a few meshes (wood and cloth, metal, the props' atlas and ivy) for
@@ -336,13 +337,7 @@ export function dressingVisuals(
     const made: Mesh[] = [];
     for (const [kind, b] of batches) {
       const m = new Mesh("dressing " + kind, scene);
-      Object.assign(new VertexData(), {
-        positions: new Float32Array(b.positions),
-        normals: new Float32Array(b.normals),
-        indices: new Uint32Array(b.indices),
-        colors: new Float32Array(b.colours),
-        uvs: b.uvs.length ? new Float32Array(b.uvs) : null,
-      }).applyToMesh(m);
+      applyPacked(m, b);
       m.material = finishes[kind];
       m.isPickable = false;
       m.receiveShadows = true;

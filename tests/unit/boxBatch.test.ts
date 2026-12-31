@@ -72,7 +72,8 @@ test("boxes written straight into a batch are the boxes merged", () => {
       let worst = 0;
       for (let i = 0; i < a.length; i++)
         worst = Math.max(worst, Math.abs(a[i] - b[i]));
-      expect(worst, k).toBeLessThan(1e-4);
+      // Normals are kept in bytes (src/packed.ts).
+      expect(worst, k).toBeLessThan(k === VertexBuffer.NormalKind ? 0.005 : 1e-4);
     }
     expect([...got[0].mesh.getIndices()!]).toEqual([...want.getIndices()!]);
   }

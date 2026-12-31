@@ -4,10 +4,10 @@ import {
   Mesh,
   Scene,
   Vector4,
-  VertexData,
   type Material,
 } from "@babylonjs/core";
 import type { Box } from "./world";
+import { applyPacked } from "./packed";
 import { faceUVs, finishOf, shade, type Finish } from "./materials";
 
 // Many boxes as few meshes: every box that shares a material within one 32
@@ -121,13 +121,7 @@ export function boxBatch(
       at += v.positions.length / 3;
     }
     const mesh = new Mesh("blocks", scene);
-    Object.assign(new VertexData(), {
-      positions,
-      normals,
-      uvs,
-      colors: colours,
-      indices,
-    }).applyToMesh(mesh);
+    applyPacked(mesh, { positions, normals, uvs, colours, indices });
     mesh.material = g.material;
     mesh.receiveShadows = true;
     mesh.isPickable = false;

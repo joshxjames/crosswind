@@ -45,7 +45,7 @@ const frames = (page, n, from, by) =>
   page.evaluate(
     ([n, from, by]) =>
       new Promise((done) => {
-        const until = performance.now() + 150000;
+        const until = performance.now() + 60000;
         let k = 0;
         const next = () => {
           if (k >= n || performance.now() > until) return done(k);
@@ -68,14 +68,14 @@ const places = [
   { name: "Leeward", x: 128, z: 790, face: 0 },
 ];
 const ways = [
-  { name: "standing", n: 10 },
-  // Round once in twelve frames: a flick of the mouse.
-  { name: "turning", n: 12, by: { x: 0, z: 0, face: Math.PI / 6 } },
-  { name: "riding", n: 40, by: { x: 0, z: 1.5, face: 0 } },
+  { name: "standing", n: 5 },
+  // Round once in eight frames: a flick of the mouse.
+  { name: "turning", n: 8, by: { x: 0, z: 0, face: Math.PI / 4 } },
+  { name: "riding", n: 16, by: { x: 0, z: 4, face: 0 } },
 ];
 async function visit(browser, build, dist, preset) {
   const server = await serve(dist),
-    page = await browser.newPage({ viewport: { width: 480, height: 270 } }),
+    page = await browser.newPage({ viewport: { width: 320, height: 180 } }),
     errors = [],
     rows = [];
   page.setDefaultTimeout(240000);
@@ -103,7 +103,7 @@ async function visit(browser, build, dist, preset) {
   // Builds from before the bench could travel are only timed loading.
   const travels = await page.evaluate(() => !!window.crosswindBench.go);
   for (const place of travels ? places : []) {
-    await frames(page, 24, place, { x: 0, z: 0, face: 0 });
+    await frames(page, 10, place, { x: 0, z: 0, face: 0 });
     for (const way of ways) {
       await page.evaluate(() => window.crosswindBench.reset());
       const drawn = await frames(

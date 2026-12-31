@@ -44,6 +44,8 @@ import { rigs, victimHands } from "./takedownPose";
 import { bodyFalling, bodyReaction, restoreBody } from "./ragdollVisuals";
 import { figureJoints } from "./figureJoints";
 import { sight } from "./sight";
+import { simplify } from "./simplify";
+import { chores } from "./chores";
 import { figureCloth } from "./clothVisuals";
 import { AgentJumps, JumpPose } from "./jumpPose";
 
@@ -159,6 +161,9 @@ export const figureTiers = {
   sort: 6,
   // Out of view, a full figure is posed once in this many frames.
   unseen: 8,
+  // The finest detail kept in a stand-in, in metres: under two pixels where
+  // the nearest of them stand.
+  grain: 0.06,
   // How far from its middle a figure may reach, rolling or falling too.
   girth: 2,
 };
@@ -791,6 +796,14 @@ function standIns(
   // How far each was last seen to have walked, to tell walkers from those
   // standing.
   const walked = new WeakMap<Agent, number>();
+  // Baked while the menu is up, not as each first comes in sight.
+  function* bakeAll() {
+    for (const id of looks.keys()) {
+      if (!baked.has(id)) bakeLook(id);
+      yield;
+    }
+  }
+  chores.add("stand-ins", bakeAll());
   return {
     clear() {
       for (const b of baked.values())
@@ -946,23 +959,38 @@ function bake(
     normals[v * 3 + 1] = qy / l;
     normals[v * 3 + 2] = qz / l;
   }
+  // A figure has some thirty thousand triangles, for the face and hands of
+  // someone close by. A crowd of them far off is most of what there is to
+  // draw, for a few pixels each: a tenth of that looks the same there.
+  const subs = figure.mesh.subMeshes,
+    plain = simplify(
+      {
+        positions,
+        normals,
+        uvs,
+        indices,
+        parts: subs.map((s) => ({ first: s.indexStart, count: s.indexCount })),
+      },
+      figureTiers.grain,
+    );
   const data = new VertexData();
-  data.positions = positions;
-  data.normals = normals;
-  data.uvs = uvs;
-  data.indices = indices;
+  data.positions = plain.positions;
+  data.normals = plain.normals;
+  data.uvs = plain.uvs;
+  data.indices = plain.indices;
   const out = new Mesh(name, scene);
   data.applyToMesh(out);
   out.subMeshes = [];
-  for (const sub of figure.mesh.subMeshes)
-    new SubMesh(
-      sub.materialIndex,
-      sub.verticesStart,
-      sub.verticesCount,
-      sub.indexStart,
-      sub.indexCount,
-      out,
-    );
+  for (const [i, part] of plain.parts.entries())
+    if (part.count)
+      new SubMesh(
+        subs[i].materialIndex,
+        part.start,
+        part.corners,
+        part.first,
+        part.count,
+        out,
+      );
   out.material = (figure.mesh.material as MultiMaterial).clone(name);
   out.isPickable = false;
   out.alwaysSelectAsActiveMesh = true;

@@ -3,7 +3,6 @@ import {
   Mesh,
   PBRMaterial,
   Texture,
-  VertexData,
   type AbstractMesh,
   type Scene,
 } from "@babylonjs/core";
@@ -18,6 +17,7 @@ import {
 } from "./facades";
 import { Lamplight, windowGlow } from "./materials";
 import { weather } from "./weathering";
+import { applyPacked } from "./packed";
 import type { Box } from "./world";
 
 // Runtime side of the village kit (src/facades.ts): loads the module file
@@ -111,15 +111,14 @@ export async function loadVillage(
   const glow = new Color3(1, 0.62, 0.3);
   function mesh(layer: Layer, g: Geo) {
     const set = layer.replace("detail ", "") as KitSet,
-      data = new VertexData();
-    data.positions = new Float32Array(g.p);
-    data.normals = new Float32Array(g.n);
-    data.uvs = new Float32Array(g.t);
-    if (g.c) data.colors = new Float32Array(g.c);
-    data.indices =
-      g.p.length / 3 > 65535 ? new Uint32Array(g.i) : new Uint16Array(g.i);
-    const m = new Mesh("village " + layer, scene);
-    data.applyToMesh(m, false);
+      m = new Mesh("village " + layer, scene);
+    applyPacked(m, {
+      positions: g.p,
+      normals: g.n,
+      uvs: g.t,
+      colours: g.c,
+      indices: g.i,
+    });
     m.material = materials.get(set)!;
     m.receiveShadows = true;
     m.isPickable = false;
