@@ -50,7 +50,7 @@ const deg = Math.PI / 180;
 const stops = JSON.parse(
   fs.readFileSync(path.join(__dirname, "tour.json"), "utf8"),
 );
-const only = process.env.ONLY && process.env.ONLY.split(",");
+const only = process.env.ONLY ? process.env.ONLY.split(",") : undefined;
 // PART=2/4 takes every fourth stop from the second, for several at once.
 const [part, parts] = (process.env.PART || "1/1").split("/").map(Number);
 async function run() {
@@ -65,7 +65,7 @@ async function run() {
     const page = await browser.newPage({
       viewport: { width: 960, height: 540 },
     });
-    page.setDefaultTimeout(240000);
+    page.setDefaultTimeout(180000);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -88,7 +88,9 @@ async function run() {
     console.log("Menu shown after", loaded, "ms; city after", entered, "ms");
     await page.evaluate(() => window.crosswindBench.clear());
     for (const [i, s] of stops.entries()) {
-      if (only ? !only.includes(s.name) : i % parts !== part - 1) continue;
+      if (only && !only.includes(s.name)) continue;
+      const turn = only ? only.indexOf(s.name) : i;
+      if (turn % parts !== part - 1) continue;
       await page.evaluate(
         ([s, k]) => {
           window.crosswindBench.hour(s.hour ?? 11);
@@ -96,6 +98,23 @@ async function run() {
         },
         [s, deg],
       );
+      // To where a flock is, `off` metres short of it, or right among them.
+      if (s.birds) {
+        await frames(page, 6);
+        const found = await page.evaluate(
+          ([b, tilt]) => {
+            const all = window.crosswindBench.report().flocks ?? [],
+              f =
+                all.find((f) => f.kind === b.kind && f.on === b.on) ??
+                all.find((f) => f.on === b.on);
+            if (!f) return all;
+            window.crosswindBench.go(f.x, f.z - b.off, 0, tilt);
+            return f;
+          },
+          [s.birds, s.tilt],
+        );
+        console.log(s.name, JSON.stringify(found));
+      }
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)
@@ -143,6 +162,9 @@ async function run() {
       path.join(out, "tour-" + part + ".json"),
       JSON.stringify({ loaded, entered, rows, errors }, null, 1),
     );
+  } catch (e) {
+    console.error("Page errors:", errors.slice(0, 10));
+    throw e;
   } finally {
     await browser.close();
   }

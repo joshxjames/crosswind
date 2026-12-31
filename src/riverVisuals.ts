@@ -713,7 +713,9 @@ export function createRiver(
     return scene.meshes.filter((m) => {
       if (own.has(m) || options.skip(m) || !m.isEnabled() || !m.isVisible)
         return false;
-      if (m.infiniteDistance || m.name === "nature.terrain") return true;
+      // Not the grass: too fine to tell in the water, and dear to draw again.
+      if (m.name.startsWith("meadow.")) return false;
+      if (m.infiniteDistance || m.name === "nature.hills") return true;
       const bounds = m.getBoundingInfo(),
         sphere = bounds.boundingSphere;
       if (bounds.boundingBox.maximumWorld.y < river.level) return false;

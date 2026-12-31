@@ -5,17 +5,20 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      only:
+        description: Names of tour stops to picture, by commas, and nothing else
+        default: ""
+      preset:
+        description: Graphics preset for the pictures
+        default: medium
       base:
-        description: What to compare the branch with, a branch or a commit
+        description: What to compare the drawing time with
         default: main
-      pictures:
-        description: Take the pictures too
-        type: boolean
-        default: true
 permissions:
   contents: read
 jobs:
   verify:
+    if: ${{ !inputs.only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +52,7 @@ jobs:
   # Pictures of the game as a branch has it, and what the same walks cost to
   # draw against main, both drawn in software on one machine.
   pictures:
-    if: github.ref != 'refs/heads/main' && inputs.pictures != false
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,6 +69,8 @@ jobs:
       - run: npm run tour
         env:
           PART: ${{ matrix.part }}/4
+          ONLY: ${{ inputs.only }}
+          PRESET: ${{ inputs.preset }}
           LOG_PICTURES: 1
       - if: always()
         uses: actions/upload-artifact@v4
@@ -74,8 +79,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
   compare:
-    if: github.ref != 'refs/heads/main'
+    if: ${{ github.ref != 'refs/heads/main' && !inputs.only }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

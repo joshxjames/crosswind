@@ -1,4 +1,5 @@
 import type { Mesh } from "@babylonjs/core";
+import { river } from "./nature";
 import { sight } from "./sight";
 
 // Copies of one model scattered over the country, drawn only where they can
@@ -19,6 +20,9 @@ type Copies = {
   shown: Uint32Array;
   count: number;
 };
+// Twice the height of the river's surface: what stands so far over it is seen
+// in it as far under.
+const waterline = 2 * river.level;
 export class InView {
   private all = new Map<Mesh, Copies>();
   // `tall` and `wide`: the model's own height and half its width in metres.
@@ -69,16 +73,13 @@ export class InView {
       changed = false;
     for (let i = 0; i < reach.length / 2; i++) {
       const o = i * 16,
-        half = reach[i * 2] / 2;
-      if (
-        !sight.sees(
-          matrices[o + 12],
-          matrices[o + 13] + half,
-          matrices[o + 14],
-          Math.hypot(half, reach[i * 2 + 1]) + 0.5,
-          half,
-        )
-      )
+        half = reach[i * 2] / 2,
+        x = matrices[o + 12],
+        y = matrices[o + 13] + half,
+        z = matrices[o + 14],
+        r = Math.hypot(half, reach[i * 2 + 1]) + 0.5;
+      // Itself, its shadow, or its image in the river below it.
+      if (!sight.sees(x, y, z, r, half) && !sight.sees(x, waterline - y, z, r))
         continue;
       if (n >= c.count || shown[n] !== i) {
         shown[n] = i;

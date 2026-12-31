@@ -2,8 +2,10 @@ import { decor, solids, type Box } from "./world";
 import { city, lawns } from "./district";
 import { river, riverDistance, riverSlope, riverZ } from "./riverCourse";
 import { quarter as riverside, riversideGround } from "./riverside";
+import { highland } from "./highland";
 import {
   crosswind,
+  edge,
   leeward,
   outOf,
   road,
@@ -69,26 +71,6 @@ export function fbm(x: number, z: number, octaves: number, seed = 0) {
   }
   return sum / total;
 }
-// Sharp crests where the noise crosses its middle: mountain ridges.
-function ridged(x: number, z: number, octaves: number, seed = 0) {
-  let sum = 0,
-    amp = 0.5,
-    total = 0,
-    weight = 1;
-  for (let o = 0; o < octaves; o++) {
-    let n = 1 - Math.abs(noise(x, z, seed + o * 17) * 2 - 1);
-    n *= n * weight;
-    weight = clamp(n * 1.6);
-    sum += n * amp;
-    total += amp;
-    const nx = x * 1.7 - z * 1.1 + 3.1,
-      nz = x * 1.1 + z * 1.7 + 1.9;
-    x = nx;
-    z = nz;
-    amp *= 0.5;
-  }
-  return sum / total;
-}
 // A river winds east to west through the valley south of the town. Its
 // course lives in src/riverCourse.ts, so the riverside quarter can follow
 // its banks.
@@ -103,20 +85,25 @@ function outland(x: number, z: number) {
   const t = Math.min(1, Math.max(0, z / leeward.z));
   return Math.hypot(x - leeward.x * t, z - leeward.z * t);
 }
-// Ground height outside the towns. Inside them the ground is flat.
+// Ground height outside the towns. Inside them the ground is flat. Past the
+// edge of the playable land it rises into the mountains (src/highland.ts),
+// which meet the land inside it at the edge.
 export function heightAt(x: number, z: number) {
+  const out = Math.max(edge.x0 - x, x - edge.x1, edge.z0 - z, z - edge.z1);
+  if (out <= 0) return rolling(x, z);
+  const h = highland(x, z);
+  return out < 40 ? mix(rolling(x, z), h, smooth(0, 40, out)) : h;
+}
+// The meadows, dales and hills between the towns.
+export function rolling(x: number, z: number) {
   const e = beyond(x, z);
   if (e <= 0) return 0;
-  const r = outland(x, z);
-  // Meadow at the towns' edges, rolling into hills, then highland and a
-  // ring of mountains on the horizon.
+  // Meadow at the towns' edges, rolling into hills, then highland.
   let h = (fbm(x / 190, z / 190, 4, 3) - 0.4) * 44 * smooth(4, 150, e);
   h +=
     Math.pow(fbm(x / 520 + 7.3, z / 520 - 2.1, 4, 5), 1.5) *
     300 *
     smooth(70, 520, e);
-  const ridge = ridged(x / 820, z / 820, 5, 9);
-  h += ridge * ridge * 700 * smooth(600, 1500, r);
   // The castle crag: a plateau with steep, broken sides.
   const dc = Math.hypot(x - castle.x, z - castle.z);
   const crag =
@@ -226,6 +213,25 @@ export function fieldAt(x: number, z: number) {
   };
 }
 
+// What is growing in a field, by its place in the grid. Worked in small
+// whole numbers, so the shader (src/landShading.ts) gets the very same
+// answer and the blades that stand there match the ground under them.
+export type Crop = "wheat" | "plough" | "greens" | "stubble" | "fallow" | "ley";
+export const cropShare: [Crop, number][] = [
+  ["wheat", 0.24],
+  ["plough", 0.37],
+  ["greens", 0.53],
+  ["stubble", 0.68],
+  ["fallow", 0.79],
+  ["ley", 1],
+];
+export const fieldRoll = (col: number, row: number) =>
+  ((((col * 7 + row * 13 + col * row * 3) % 23) + 23) % 23) / 23;
+export function cropIn(col: number, row: number): Crop {
+  const r = fieldRoll(col, row);
+  return cropShare.find(([, to]) => r < to)![0];
+}
+
 // Planting outside the towns.
 export type TreeKind = "oak" | "beech" | "pine" | "poplar" | "bush";
 export type Tree = {
@@ -301,7 +307,9 @@ function treeIn(i: number, j: number): Tree | undefined {
   if (roll >= chance) return;
   return {
     x,
-    y: land.h - 0.15,
+    // Sunk a little further out in the hills, where the land is drawn more
+    // coarsely.
+    y: land.h - (x < edge.x0 || x > edge.x1 || z < edge.z0 || z > edge.z1 ? 0.45 : 0.15),
     z,
     scale: (kind === "bush" ? 0.7 : 0.75) + hash(i, j, 75) * 0.55,
     turn: hash(i, j, 76) * Math.PI * 2,
