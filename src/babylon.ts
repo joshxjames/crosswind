@@ -168,8 +168,8 @@ import { createBirds } from "./birdVisuals";
 import { createFarTowns } from "./farTowns";
 import { laps, step as mark } from "./ledger";
 import { census } from "./census";
-import { boxBatch } from "./boxBatch";
-import { chores } from "./chores";
+import { boxBatches } from "./boxBatch";
+import { chores, finish } from "./chores";
 import { sight } from "./sight";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
@@ -276,36 +276,41 @@ export async function create(
   // within one 32 metre cell becomes a single mesh, solid or decoration
   // alike, and all of the solid boxes share one physics body. Returns the
   // function that removes the batch.
-  function batch(solid: Box[], drawn: Box[] = []) {
-    const meshes = boxBatch(scene, [...solid, ...drawn], (colour, finish) =>
-      materials.blend(colour, finish),
-    ).map((made) => {
-      // The ground and boundary walls stay apart and cast no shadow.
-      if (!made.wide) atmosphere.cast(made.mesh);
-      return made.mesh;
-    });
+  const batch = (solid: Box[], drawn: Box[] = []) =>
+    finish(batches(solid, drawn));
+  // The same in steps, for a chunk put up while the game runs.
+  function* batches(solid: Box[], drawn: Box[]): Generator<void, () => void> {
+    const made = yield* boxBatches(
+      scene,
+      [...solid, ...drawn],
+      (colour, finish) => materials.blend(colour, finish),
+    );
+    // The ground and boundary walls stay apart and cast no shadow.
+    for (const m of made) if (!m.wide) atmosphere.cast(m.mesh);
     let release = () => {};
     if (solid.length) {
       const node = new TransformNode("static", scene),
         shape = new PhysicsShapeContainer(scene),
-        parts = solid.map((b) => {
-          const part = new PhysicsShapeBox(
-            Vector3.Zero(),
-            Quaternion.Identity(),
-            new Vector3(b.w, b.h, b.d),
-            scene,
-          );
-          shape.addChild(
-            part,
-            new Vector3(b.x, b.y, b.z),
-            Quaternion.RotationYawPitchRoll(
-              b.cross ? Math.PI / 2 : 0,
-              b.angle,
-              0,
-            ),
-          );
-          return part;
-        });
+        parts: PhysicsShapeBox[] = [];
+      for (const b of solid) {
+        const part = new PhysicsShapeBox(
+          Vector3.Zero(),
+          Quaternion.Identity(),
+          new Vector3(b.w, b.h, b.d),
+          scene,
+        );
+        shape.addChild(
+          part,
+          new Vector3(b.x, b.y, b.z),
+          Quaternion.RotationYawPitchRoll(
+            b.cross ? Math.PI / 2 : 0,
+            b.angle,
+            0,
+          ),
+        );
+        parts.push(part);
+        if (parts.length % 24 === 0) yield;
+      }
       const body = new PhysicsBody(
         node,
         PhysicsMotionType.STATIC,
@@ -322,7 +327,7 @@ export async function create(
     }
     return () => {
       release();
-      for (const m of meshes) m.dispose();
+      for (const m of made) m.mesh.dispose();
     };
   }
   // Markers, bars and tracers ignore lighting so they read at night.
@@ -524,8 +529,9 @@ export async function create(
     ]);
   let previousCell = "",
     wanted: Chunk[] = [];
-  function build(c: Chunk) {
-    if (!dressed.has(c.id))
+  // Puts a chunk up, in steps of a millisecond or so.
+  function* raise(c: Chunk): Generator<void, () => void> {
+    if (!dressed.has(c.id)) {
       dressed.set(
         c.id,
         architecture(
@@ -533,23 +539,25 @@ export async function create(
           standing(c),
         ),
       );
-    const blocks = batch(c.solid, [
-        ...c.detail.filter((b) => !ribbon(b)),
-        ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
-      ]),
-      dress = ornament(dressed.get(c.id)!);
-    loaded.set(c.id, () => {
+      yield;
+    }
+    const blocks = yield* batches(c.solid, [
+      ...c.detail.filter((b) => !ribbon(b)),
+      ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
+    ]);
+    yield;
+    const dress = ornament(dressed.get(c.id)!);
+    return () => {
       blocks();
       dress();
-    });
+    };
   }
   // Keeps the chunks about the player in detail: those close by built at
-  // once, the rest one a frame, nearest first, with the plain blocks
-  // standing in till then, and after them the fronts of the houses closest
-  // by, in up to `ms` of a frame. True once all of them stand.
-  let facing:
-    | { id: string; work: Generator<void, () => void> }
-    | undefined;
+  // once, the rest in up to `ms` of a frame, nearest first, with the plain
+  // blocks standing in till then, and after them the fronts of the houses
+  // closest by. True once all of them stand.
+  type Raising = { c: Chunk; work: Generator<void, () => void> };
+  let raising: Raising | undefined, facing: Raising | undefined;
   function stream(p: { x: number; y: number; z: number }, ms = 2.5) {
     const cell = Math.floor(p.x / 8) + "," + Math.floor(p.z / 8);
     if (cell !== previousCell) {
@@ -594,36 +602,56 @@ export async function create(
       }
       return best;
     };
-    let next = first(wanted.filter((c) => !loaded.has(c.id)));
-    if (next) {
-      do build(next);
-      while (
-        (next = first(
-          wanted.filter((c) => !loaded.has(c.id) && chunkDistance(c, p) < 24),
-        ))
+    const until = performance.now() + ms,
+      stood = (r: Raising, take: () => void) => {
+        // Unless it has been left behind meanwhile.
+        if (!wanted.includes(r.c)) return take();
+        loaded.set(r.c.id, take);
+        farTowns.hide(new Set(loaded.keys()));
+      };
+    // Where the player is about to be is never waited for: one set down
+    // somewhere stands among whole houses at once.
+    for (;;) {
+      const next = first(
+        wanted.filter((c) => !loaded.has(c.id) && chunkDistance(c, p) < 24),
       );
-      farTowns.hide(new Set(loaded.keys()));
+      if (!next) break;
+      const r = raising?.c === next ? raising : { c: next, work: raise(next) };
+      if (r === raising) raising = undefined;
+      stood(r, finish(r.work));
+    }
+    if (!raising) {
+      const next = first(wanted.filter((c) => !loaded.has(c.id)));
+      if (next) raising = { c: next, work: raise(next) };
+    }
+    if (raising) {
+      do {
+        const step = raising.work.next();
+        if (!step.done) continue;
+        const r = raising;
+        raising = undefined;
+        stood(r, step.value);
+        break;
+      } while (performance.now() < until);
       return false;
     }
     // The fronts of a chunk's houses, a house or so a frame.
     if (!village) return true;
     if (!facing) {
-      next = first(
+      const next = first(
         wanted.filter((c) => !fronting.has(c.id) && chunkDistance(c, p) <= 32),
       );
       if (!next) return true;
       facing = {
-        id: next.id,
+        c: next,
         work: village.raise(next.solid.filter(fronted), standing(next)),
       };
     }
-    const until = performance.now() + ms;
     do {
       const step = facing.work.next();
       if (!step.done) continue;
-      const { id } = facing;
+      const { id } = facing.c;
       facing = undefined;
-      // Unless it has been left behind meanwhile.
       if (loaded.has(id)) fronting.set(id, step.value);
       else step.value();
       break;
@@ -1069,6 +1097,10 @@ export async function create(
         meshes: scene.meshes.length,
         active: scene.getActiveMeshes().length,
         chunks: loaded.size,
+        // Shader programs made so far: any made in play hold a frame up.
+        programs: Object.keys(
+          (engine as unknown as { _compiledEffects: object })._compiledEffects,
+        ).length,
         // Where the flocks are, for the picture tour (tests/tour.cjs).
         flocks: birds.flocks.map((f) => ({
           kind: f.kind,

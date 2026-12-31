@@ -70,6 +70,7 @@ import { challengeVisuals } from "./challengeVisuals";
 import { isChallenge } from "./challenges";
 import { Entry } from "./wardens";
 import { regionEnd } from "./regionEnd";
+import { sight } from "./sight";
 import { Warmup } from "./warmup";
 import { touchControls, touchScreen } from "./touch";
 import { follow, followStep, looked } from "./followCamera";
@@ -1950,6 +1951,7 @@ async function launch() {
         loading.hidden = false;
       }
     }
+    sight.all = warmup.active && warmup.linking;
     view.draw(
       p,
       eye,

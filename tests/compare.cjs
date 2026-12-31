@@ -74,6 +74,8 @@ const ways = [
   { name: "standing", n: 5 },
   // Round once in eight frames: a flick of the mouse.
   { name: "turning", n: 8, by: { x: 0, z: 0, face: Math.PI / 4 } },
+  // Many times a gallop, so that a few frames cover some streets: the worst
+  // frame here is far worse than one in play.
   { name: "riding", n: 16, by: { x: 0, z: 4, face: 0 } },
 ];
 async function visit(browser, build, dist, preset) {
@@ -108,7 +110,10 @@ async function visit(browser, build, dist, preset) {
   for (const place of travels ? places : []) {
     await frames(page, 10, place, { x: 0, z: 0, face: 0 });
     for (const way of ways) {
-      await page.evaluate(() => window.crosswindBench.reset());
+      const made = await page.evaluate(() => {
+        window.crosswindBench.reset();
+        return window.crosswindBench.report().programs;
+      });
       const drawn = await frames(
         page,
         way.n,
@@ -138,6 +143,8 @@ async function visit(browser, build, dist, preset) {
         "k tris": sum("sent"),
         unseen: sum("unseen"),
         "geometry MB": sum("mb"),
+        // Shaders built meanwhile.
+        shaders: r.programs - made,
         "script MB": Math.round(heap / 1e6),
         errors: errors.length,
       });

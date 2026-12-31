@@ -24,6 +24,14 @@ test("sight takes in what is ahead and leaves out what is behind", () => {
   expect(s.sees(0, 1, 20, 1)).toBe(false);
   expect(s.sees(0, 1, -20, 1)).toBe(true);
 });
+test("everything is seen while shaders build", () => {
+  const s = new Sight();
+  s.update(looking(0));
+  s.all = true;
+  expect(s.sees(0, 1, -20, 1)).toBe(true);
+  s.all = false;
+  expect(s.sees(0, 1, -20, 1)).toBe(false);
+});
 test("someone behind the camera is seen while their shadow falls ahead", () => {
   const s = new Sight(),
     low = new Vector3(0, -0.2, 1);

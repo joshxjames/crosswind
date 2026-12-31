@@ -14,6 +14,9 @@ export class Sight {
   private light = new Vector3(0, -1, 0);
   private shaded = false;
   private known = false;
+  // Everything counts as seen: while shaders build behind the loading screen,
+  // so that whatever a turn of the head brings into view has its own ready.
+  all = false;
   update(camera: Camera, light?: Vector3) {
     camera
       .getViewMatrix(true)
@@ -26,7 +29,7 @@ export class Sight {
   // Whether a ball at a point can be seen, or the shadow it throws on ground
   // up to `drop` metres below it. Before the first frame everything can.
   sees(x: number, y: number, z: number, r: number, drop = 0) {
-    if (!this.known) return true;
+    if (!this.known || this.all) return true;
     const run =
         this.shaded && drop
           ? Math.min(30, (drop + r) / Math.max(0.05, -this.light.y))
