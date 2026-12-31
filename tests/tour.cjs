@@ -87,6 +87,8 @@ async function run() {
     const entered = Date.now() - pressed;
     console.log("Menu shown after", loaded, "ms; city after", entered, "ms");
     await page.evaluate(() => window.crosswindBench.clear());
+    // Where a press comes later, so that getting there turns no view.
+    await page.mouse.move(480, 270);
     for (const [i, s] of stops.entries()) {
       if (only && !only.includes(s.name)) continue;
       const turn = only ? only.indexOf(s.name) : i;
@@ -142,14 +144,16 @@ async function run() {
           [s.animals, s.x, s.z, s.face * deg],
         );
       }
-      // One of them hurt, so many seconds since.
-      if (s.wound !== undefined)
+      // One of them hurt, so many seconds since: now, or just before the
+      // picture.
+      const wound = async () =>
         console.log(
           s.name,
           JSON.stringify(
             await page.evaluate((n) => window.crosswindBench.wound(n), s.wound),
           ),
         );
+      if (s.wound !== undefined && !s.late) await wound();
       for (const [id, qty] of s.give ?? [])
         await page.evaluate(
           ([id, qty]) => window.crosswindBench.give(id, qty),
@@ -164,10 +168,8 @@ async function run() {
       await frames(page, 2);
       for (const k of s.keys ?? []) await page.keyboard.press(k);
       for (const k of s.hold ?? [])
-        if (k === "aim") {
-          await page.mouse.move(480, 270);
-          await page.mouse.down({ button: "right" });
-        } else await page.keyboard.down(k);
+        if (k === "aim") await page.mouse.down({ button: "right" });
+        else await page.keyboard.down(k);
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.
       await frames(page, s.frames ?? 14);
@@ -180,6 +182,10 @@ async function run() {
         .catch(() => console.log(s.name, "still being put up"));
       await page.evaluate(() => window.crosswindBench.reset());
       await frames(page, 3);
+      if (s.late) {
+        await wound();
+        await frames(page, 1);
+      }
       const r = await page.evaluate(() => ({
         ...window.crosswindBench.report(),
         at: window.crosswindBench.at(),

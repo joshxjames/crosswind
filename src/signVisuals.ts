@@ -13,8 +13,9 @@ import type { Hunt } from "./hunt";
 // look for them, and those of one that is hurt a little even when not. One
 // quad, a thin instance per track, lying on the ground.
 //
-// Grass stands over them, so each is drawn as if it lay a little nearer the
-// eye than it does: through the blades, and not through a hill or a rock.
+// Grass stands over them, so each is drawn as if it lay nearer the eye, where
+// the look to it comes in over the blades: through those, and not through a
+// hill or a rock further off.
 //
 // Each instance's "matrix" carries the track: the first row where it is and
 // which way it points, the second its size, its kind, how plain it is and
@@ -38,7 +39,8 @@ void main(void) {
   gl_Position = viewProjection * vec4(at, 1.0);
   vec3 toEye = cameraPosition - at;
   float d = max(length(toEye), 0.001);
-  vec4 nearer = viewProjection * vec4(at + toEye / d * min(1.6, d * 0.45), 1.0);
+  float over = d * min(0.62, 0.9 / max(toEye.y, 0.4));
+  vec4 nearer = viewProjection * vec4(at + toEye / d * over, 1.0);
   gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   if (world1.z <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;

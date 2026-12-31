@@ -134,13 +134,13 @@ export function createTrade(h: Hooks) {
     return (s.buys ?? [])
       .filter((o) => pack.count(o.id))
       .map((o) => ({
-        label: "Sell " + items[o.id].name,
-        note:
-          offerOf(o, factor()) +
-          " silver each  /  you have " +
+        label:
+          "Sell " +
+          items[o.id].name.toLowerCase() +
+          " (" +
           pack.count(o.id) +
-          "  /  " +
-          o.note,
+          ")",
+        note: offerOf(o, factor()) + " silver each  /  " + o.note,
         act: () => {
           const r = sell(o, pack, factor());
           message = r.message;
