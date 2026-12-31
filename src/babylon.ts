@@ -1090,6 +1090,9 @@ export async function create(
           // limit (40 s) on entering the city and on every return to play.
           m.isReady(true);
         }
+      // And whatever is out of reach or hidden, so that nothing waits for its
+      // shader when it is first seen.
+      ready = foresight.step(12) && ready;
       scene.activeCamera?.isReady(true);
       for (const layer of scene.effectLayers ?? [])
         if (!layer.isLayerReady()) ready = false;
