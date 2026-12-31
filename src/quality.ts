@@ -21,6 +21,11 @@ export type Quality = {
   grass: boolean;
   // Density of grass, wildflowers, moss and shrubs in town, 0 to about 1.3.
   foliage: number;
+  // How far out grass stands blade by blade in the open country, in metres
+  // (src/meadowVisuals.ts). Past it, and at zero, the ground is painted.
+  meadow: number;
+  // How many birds are about, as a share of the most (src/birds.ts).
+  birds: number;
   // Density of the trees on the hills beyond the walls.
   trees: number;
   // Anti-aliasing, bloom, sharpening and vignette.
@@ -82,6 +87,8 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     contact: false,
     grass: false,
     foliage: 0.5,
+    meadow: 0,
+    birds: 0.4,
     trees: 0.35,
     post: false,
     samples: 1,
@@ -110,6 +117,8 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     contact: false,
     grass: true,
     foliage: 0.75,
+    meadow: 46,
+    birds: 0.75,
     trees: 0.6,
     post: false,
     samples: 1,
@@ -141,6 +150,8 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     contact: false,
     grass: true,
     foliage: 1,
+    meadow: 62,
+    birds: 1,
     trees: 0.85,
     post: true,
     samples: 1,
@@ -169,6 +180,8 @@ export const presets: Record<"low" | "medium" | "high" | "ultra", Quality> = {
     contact: true,
     grass: true,
     foliage: 1.3,
+    meadow: 80,
+    birds: 1.25,
     trees: 1.1,
     post: true,
     samples: 4,
@@ -201,6 +214,7 @@ export const tierQuality: Record<Tier, Quality> = {
   minimal: {
     ...presets.low,
     foliage: 0,
+    birds: 0.25,
     trees: 0.15,
     weathering: 0,
     scale: 1.5,
@@ -210,6 +224,8 @@ export const tierQuality: Record<Tier, Quality> = {
     ...presets.medium,
     shadows: 0,
     foliage: 0.5,
+    meadow: 30,
+    birds: 0.5,
     trees: 0.35,
     clouds: 3,
     caustics: false,
@@ -260,6 +276,8 @@ export function resolve(
       contact,
       grass: custom.grass,
       foliage: 0.75,
+      meadow: 46,
+      birds: 0.75,
       trees: 0.6,
       post: custom.post,
       samples: 1,

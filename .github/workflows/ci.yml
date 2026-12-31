@@ -4,10 +4,21 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Names of tour stops to picture, by commas, and nothing else
+        default: ""
+      preset:
+        description: Graphics preset for the pictures
+        default: medium
+      base:
+        description: What to compare the drawing time with
+        default: main
 permissions:
   contents: read
 jobs:
   verify:
+    if: ${{ !inputs.only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +69,8 @@ jobs:
       - run: npm run tour
         env:
           PART: ${{ matrix.part }}/4
+          ONLY: ${{ inputs.only }}
+          PRESET: ${{ inputs.preset }}
           LOG_PICTURES: 1
       - if: always()
         uses: actions/upload-artifact@v4
@@ -66,7 +79,7 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
   compare:
-    if: github.ref != 'refs/heads/main'
+    if: ${{ github.ref != 'refs/heads/main' && !inputs.only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,8 +92,10 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: Compare with main
+        env:
+          BASE: ${{ inputs.base }}
         run: |
-          git worktree add ../base origin/main
+          git worktree add ../base "origin/${BASE:-main}"
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build)
           node tests/compare.cjs ../base/dist dist

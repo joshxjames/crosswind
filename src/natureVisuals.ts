@@ -12,13 +12,13 @@ import {
   VertexBuffer,
   VertexData,
   type AbstractMesh,
+  type BaseTexture,
   type Material,
   type MaterialDefines,
   type UniformBuffer,
 } from "@babylonjs/core";
 import {
   castle,
-  fields,
   heightAt,
   noise,
   parkTrees,
@@ -30,6 +30,8 @@ import {
   type TreeKind,
 } from "./nature";
 import type { Quality } from "./quality";
+import { landDefinitions, landFragment, landLight } from "./landShading";
+import { blow, gustGlsl, wind } from "./wind";
 import { weather } from "./weathering";
 import { scatter } from "./scatter";
 
@@ -62,6 +64,15 @@ export const shared = {
   eye: new Vector4(0, 0, 0, 0),
   // How dark it is, 0 to 1, for the lamps in far windows.
   night: 0,
+  // How hard it rains, 0 to 1: it brings the wind.
+  rain: 0,
+  // Who the grass parts for: the player or the horse under them, and how
+  // wide a way they make.
+  walker: new Vector4(0, -1000, 0, 0.6),
+  // How far out blades of grass are drawn in the open country, in metres.
+  meadow: 0,
+  // The lie of the land read off its heights (src/highlandShade.ts).
+  relief: undefined as undefined | { form: BaseTexture; horizon: BaseTexture },
 };
 export type PlantMode = {
   // Sway in metres at full bend, and the distances over which instances
@@ -78,78 +89,25 @@ export type PlantMode = {
   water?: boolean;
   stone?: boolean;
   lawn?: boolean;
+  // Blades of grass: lit as a sward, parting for whoever walks through.
+  blade?: boolean;
   // A town seen from afar: windows in rows, some of them lit by night.
   town?: boolean;
 };
-const glslNoise = `
+// Value noise on a lattice, whose twin in the game is in src/wind.ts.
+const glslHash = `
 float natHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
-float natHash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float natNoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
  return mix(mix(natHash(i),natHash(i+vec2(1.,0.)),u.x),mix(natHash(i+vec2(0.,1.)),natHash(i+vec2(1.,1.)),u.x),u.y);}
+`;
+const glslNoise = `
+${glslHash}
+float natHash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float natNoise3(vec3 p){vec3 i=floor(p),f=fract(p);vec3 u=f*f*(3.-2.*f);
  float a=mix(mix(natHash3(i),natHash3(i+vec3(1,0,0)),u.x),mix(natHash3(i+vec3(0,1,0)),natHash3(i+vec3(1,1,0)),u.x),u.y);
  float b=mix(mix(natHash3(i+vec3(0,0,1)),natHash3(i+vec3(1,0,1)),u.x),mix(natHash3(i+vec3(0,1,1)),natHash3(i+vec3(1,1,1)),u.x),u.y);
  return mix(a,b,u.z);}
 float natFbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*natNoise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(5.3,-2.7);a*=.5;}return s/.9375;}
-`;
-// Terrain colour from the masks in the vertex colour: forest, farmland and
-// wet ground. Fields follow the same grid as fieldAt in nature.ts.
-const glslTerrain = `
-vec3 natTerrain(vec3 P,vec3 N,vec3 m,float dist,float way){
- float slope=1.-clamp(N.y,0.,1.);
- float n1=natFbm(P.xz*.045),n2=natNoise(P.xz*.7),n3=natNoise(P.xz*.006+3.1);
- float fine=mix(n2,.5,smoothstep(60.,260.,dist));
- vec3 grass=mix(vec3(.21,.33,.10),vec3(.36,.45,.15),n1);
- grass=mix(grass,vec3(.47,.46,.22),smoothstep(.55,.85,n3)*.7);
- grass*=.86+.28*fine;
- vec3 col=grass;
- float farm=smoothstep(.25,.75,m.g);
- if(farm>0.){
-  float c=cos(${fields.angle.toFixed(4)}),s=sin(${fields.angle.toFixed(4)});
-  vec2 uv=vec2(P.x*c+P.z*s,-P.x*s+P.z*c);
-  float row=floor(uv.y/${fields.wide.toFixed(1)});
-  float shift=mod(row,2.)*${(fields.long / 2).toFixed(1)};
-  float colm=floor((uv.x+shift)/${fields.long.toFixed(1)});
-  vec2 f=vec2(uv.x+shift-colm*${fields.long.toFixed(1)},uv.y-row*${fields.wide.toFixed(1)});
-  float edge=min(min(f.x,${fields.long.toFixed(1)}-f.x),min(f.y,${fields.wide.toFixed(1)}-f.y));
-  float h=natHash(vec2(colm,row)+.5);
-  float lines=.5+.5*sin((h>.5?f.y:f.x)*2.4);
-  lines=mix(lines,.5,smoothstep(80.,300.,dist));
-  vec3 crop;
-  if(h<.2) crop=mix(vec3(.66,.53,.22),vec3(.76,.63,.30),fine)*(.92+.12*lines);
-  else if(h<.38) crop=mix(vec3(.38,.26,.15),vec3(.27,.18,.10),lines);
-  else if(h<.56) crop=mix(vec3(.30,.45,.12),vec3(.20,.33,.09),lines);
-  else if(h<.68) crop=vec3(.72,.66,.38)*(.9+.2*fine);
-  else if(h<.78) crop=mix(vec3(.45,.40,.20),vec3(.36,.30,.16),lines);
-  else crop=grass*1.06;
-  col=mix(col,crop,farm*smoothstep(1.4,3.,edge));
-  col=mix(col,vec3(.13,.21,.08),farm*(1.-smoothstep(.6,2.,edge))*.85);
- }
- float canopy=mix(natNoise(P.xz*.33),n2,.4);
- col=mix(col,vec3(.09,.16,.06)*(.65+.7*canopy),m.r*.88);
- col=mix(col,vec3(.27,.27,.16)*(.85+.3*fine),smoothstep(.3,1.,m.b));
- float rock=smoothstep(.32,.55,slope+(n2-.5)*.14+(n1-.5)*.1);
- vec3 stone=mix(vec3(.36,.34,.31),vec3(.52,.49,.44),natNoise(P.xz*.07+P.y*.05)*.7+n2*.3);
- col=mix(col,stone,rock);
- float alpine=smoothstep(180.,320.,P.y+n1*40.);
- col=mix(col,mix(col,vec3(.42,.42,.33),.6),alpine*(1.-rock));
- float snow=smoothstep(380.,450.,P.y+n1*90.)*(1.-smoothstep(.5,.8,slope));
- col=mix(col,vec3(.93,.95,.98),snow);
- // The road: packed earth and gravel, worn into two ruts, with a ragged
- // trodden verge. way is metres from its middle.
- if(way<7.){
-  float rag=(natNoise(P.xz*.55)-.5)*1.5+(natNoise(P.xz*2.1)-.5)*.5*(1.-smoothstep(30.,120.,dist));
-  float w=way+rag*smoothstep(1.2,3.,way);
-  float gravel=mix(natNoise(P.xz*7.),.5,smoothstep(18.,60.,dist));
-  vec3 dirt=mix(vec3(.45,.37,.26),vec3(.56,.48,.36),n1*.6+gravel*.4);
-  float rut=(1.-smoothstep(.1,.34,abs(way-.82+(n2-.5)*.25)))*(1.-smoothstep(40.,110.,dist));
-  dirt*=1.-.28*rut;
-  dirt=mix(dirt,col*.95,.35*(1.-smoothstep(.1,.5,way))*n2);
-  col=mix(col,mix(col,vec3(.42,.38,.24),.55),1.-smoothstep(3.,5.4,w));
-  col=mix(col,dirt,1.-smoothstep(2.2,3.1,w));
- }
- return pow(col,vec3(2.2));
-}
 `;
 const flags = [
   "NATURE",
@@ -163,6 +121,7 @@ const flags = [
   "NATURE_WATER",
   "NATURE_STONE",
   "NATURE_LAWN",
+  "NATURE_BLADE",
   "NATURE_TOWN",
 ] as const;
 class PlantPlugin extends MaterialPluginBase {
@@ -200,11 +159,25 @@ class PlantPlugin extends MaterialPluginBase {
     defines.NATURE_WATER = !!m.water;
     defines.NATURE_STONE = !!m.stone;
     defines.NATURE_LAWN = !!m.lawn;
+    defines.NATURE_BLADE = !!m.blade;
     defines.NATURE_TOWN = !!m.town;
   }
   getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
     if ((mesh as Mesh).isVerticesDataPresent?.("nature"))
       attributes.push("nature");
+  }
+  override getSamplers(samplers: string[]) {
+    if (this.mode.terrain) samplers.push("natureForm", "natureHorizon");
+  }
+  override getActiveTextures(active: BaseTexture[]) {
+    if (this.mode.terrain && shared.relief)
+      active.push(shared.relief.form, shared.relief.horizon);
+  }
+  override hasTexture(t: BaseTexture) {
+    return (
+      !!this.mode.terrain &&
+      (t === shared.relief?.form || t === shared.relief?.horizon)
+    );
   }
   getUniforms() {
     const names = [
@@ -214,6 +187,9 @@ class PlantPlugin extends MaterialPluginBase {
       "natureSunDir",
       "natureEye",
       "natureRise",
+      "natureWind",
+      "natureBlow",
+      "natureWalker",
     ];
     const decl = names.map((n) => `uniform vec4 ${n};`).join("\n");
     return {
@@ -237,6 +213,19 @@ class PlantPlugin extends MaterialPluginBase {
     ubo.updateVector4("natureEye", shared.eye);
     const rise = this.mode.rise ?? [-2, -1];
     ubo.updateFloat4("natureRise", rise[0], rise[1], shared.night, 0);
+    ubo.updateFloat4(
+      "natureWind",
+      wind.awayX,
+      wind.awayZ,
+      wind.strength,
+      wind.time,
+    );
+    ubo.updateFloat4("natureBlow", wind.x, wind.z, shared.meadow, shared.rain);
+    ubo.updateVector4("natureWalker", shared.walker);
+    if (this.mode.terrain && shared.relief) {
+      ubo.setTexture("natureForm", shared.relief.form);
+      ubo.setTexture("natureHorizon", shared.relief.horizon);
+    }
   }
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === "vertex")
@@ -245,6 +234,20 @@ class PlantPlugin extends MaterialPluginBase {
 #ifdef NATURE_DATA
 attribute vec2 nature;
 varying vec2 vNature;
+#endif
+#ifdef NATURE_BLADE
+varying vec2 vBlade;
+#endif
+#ifdef NATURE_WIND
+${glslHash}
+${gustGlsl}
+#endif
+#ifdef NATURE_FADE
+float natGrown(vec3 root){
+ float d=distance(root.xz,natureEye.xz);
+ return clamp((natureTime.w-d)/max(natureTime.w-natureTime.z,.01),0.,1.)
+  *clamp((d-natureRise.x)/max(natureRise.y-natureRise.x,.01),0.,1.);
+}
 #endif`,
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 #ifdef NATURE
@@ -254,25 +257,59 @@ varying vec2 vNature;
  vNature=nature;
 #endif
 #if defined(NATURE_WIND) && defined(NATURE_DATA)
- float natPh=dot(natRoot.xz,vec2(.37,.23));
- float natT=natureTime.x;
- float natGust=.55+.45*sin(natT*.7+natRoot.x*.021+natRoot.z*.013);
- float natSway=(sin(natT*1.9+natPh)*.6+sin(natT*3.3+natPh*1.7)*.25)*natGust+natGust*.5;
- worldPos.xz+=vec2(.8,.6)*natSway*nature.y*natureTime.y;
- worldPos.y-=abs(natSway)*nature.y*natureTime.y*.2;
+ // The twin of this for trees is treeSway in src/wind.ts.
+ float natPh=dot(natRoot.xz,vec2(.37,.23)),natT=natureWind.w;
+ float natG=natGust(natRoot.xz);
+#ifdef NATURE_BLADE
+ // Laid over by the gust, with a quick shiver of its own on top.
+ natPh+=position.x*3.7+position.z*2.9;
+ float natLean=natureWind.z*(.18+1.5*natG+(sin(natT*3.1+natPh)*.2+sin(natT*7.3+natPh*2.3)*.07)*(.4+natG));
+ vec2 natPush=natureBlow.xy*natLean*natureTime.y;
+ // Across the wind a little too, or a field would move like a comb.
+ natPush+=vec2(-natureBlow.y,natureBlow.x)*sin(natT*2.1+natPh*1.3)*.14*natureTime.y;
+ // Parting for whoever comes through.
+ vec2 natAway=natRoot.xz-natureWalker.xz;
+ float natNear=length(natAway);
+ float natTread=(1.-smoothstep(natureWalker.w*.35,natureWalker.w*1.5,natNear))*step(abs(natRoot.y-natureWalker.y),1.2);
+ natPush+=natAway/max(natNear,.05)*natTread*.75;
+ // Coming up out of the ground with distance, one ring of detail as the
+ // next goes down.
+ float natGrow=natGrown(natRoot);
+ float natRise=length(finalWorld[1].xyz);
+ worldPos.y-=position.y*natRise*(1.-natGrow);
+ vec2 natMove=natPush*nature.y*natRise*natGrow;
+ // A blade is as long bent as straight: what goes sideways comes off the top.
+ float natTall=max(position.y*natRise*natGrow,.001);
+ float natOver=length(natMove);
+ natMove*=min(1.,natTall*.92/max(natOver,.0001));
+ natOver=min(natOver,natTall*.92);
+ worldPos.xz+=natMove;
+ worldPos.y-=natTall-sqrt(natTall*natTall-natOver*natOver);
+ if(natGrow<=.001) worldPos.xyz=natRoot;
+ vBlade=vec2(natG*natureWind.z,natTread);
+ vNormalW=normalize(vNormalW+vec3(natPush.x,0.,natPush.y)*.55);
+#else
+ float natLean=natureWind.z*(.25+.85*natG+(sin(natT*1.25+natPh)*.34+sin(natT*2.3+natPh*1.7)*.14)*(.35+natG));
+ worldPos.xz+=natureBlow.xy*natLean*nature.y*natureTime.y;
+ worldPos.y-=abs(natLean)*nature.y*natureTime.y*.2;
+#ifdef NATURE_LEAF
+ // Leaves shiver as the gust goes over.
+ if(nature.x>.5) worldPos.xyz+=vNormalW*sin(natT*6.+dot(worldPos.xyz,vec3(3.1,2.3,2.7)))*.035*natG*natureWind.z*min(1.,nature.y*4.);
 #endif
-#ifdef NATURE_FADE
- float natD=distance(natRoot.xz,natureEye.xz);
- float natGrow=clamp((natureTime.w-natD)/max(natureTime.w-natureTime.z,.01),0.,1.);
- natGrow*=clamp((natD-natureRise.x)/max(natureRise.y-natureRise.x,.01),0.,1.);
- worldPos.xyz=natRoot+(worldPos.xyz-natRoot)*natGrow;
+#endif
+#endif
+#if defined(NATURE_FADE) && !defined(NATURE_BLADE)
+ worldPos.xyz=natRoot+(worldPos.xyz-natRoot)*natGrown(natRoot);
 #endif
  vPositionW=worldPos.xyz;
 }
 #endif`,
         CUSTOM_VERTEX_MAIN_END: `
 #ifdef NATURE_FAR
-gl_Position.z=min(gl_Position.z,gl_Position.w*.99999);
+// The far plane is 1600 m out and the mountains stand past it. From 500 m
+// what is left of the depth range is shared out to infinity instead, so
+// ridge still sorts behind ridge.
+if(gl_Position.w>500.) gl_Position.z=gl_Position.w*(.99978+.00021*(1.-500./gl_Position.w));
 #endif`,
       };
     if (shaderType !== "fragment") return null;
@@ -283,32 +320,28 @@ gl_Position.z=min(gl_Position.z,gl_Position.w*.99999);
 varying vec2 vNature;
 #endif
 ${glslNoise}
+#ifdef NATURE_BLADE
+varying vec2 vBlade;
+#endif
 #ifdef NATURE_TERRAIN
-${glslTerrain}
+${gustGlsl}
+${landDefinitions}
 #endif
 #endif`,
+      ...landLight,
       CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef NATURE
 {
  float natDist=length(vPositionW-vEyePosition.xyz);
 #ifdef NATURE_TERRAIN
-#ifdef VERTEXCOLOR
- vec3 natMask=vColor.rgb;
-#else
- vec3 natMask=vec3(0.);
+${landFragment}
 #endif
-#ifdef NATURE_DATA
- float natWay=vNature.x;
-#else
- float natWay=99.;
-#endif
- surfaceAlbedo=natTerrain(vPositionW,normalW,natMask,natDist,natWay);
- if(natDist<300.){
-  float natK=1.-smoothstep(40.,300.,natDist);
-  float natN0=natNoise(vPositionW.xz*.8);
-  vec2 natG=vec2(natN0-natNoise(vPositionW.xz*.8+vec2(.35,0.)),natN0-natNoise(vPositionW.xz*.8+vec2(0.,.35)));
-  normalW=normalize(normalW+vec3(natG.x,0.,natG.y)*1.4*natK);
- }
+#ifdef NATURE_BLADE
+ // Close by each blade is lit by its own side; further out as part of the
+ // sward, which is what the eye sees there, and which does not sparkle.
+ normalW=normalize(mix(normalW,vec3(0.,1.,0.),smoothstep(6.,34.,natDist)*.8));
+ // Bent over, a blade turns its paler, shinier side up.
+ surfaceAlbedo*=1.+(vBlade.x-.42)*.3*vColor.a-.18*vBlade.y;
 #endif
 #if defined(NATURE_LEAF) && defined(NATURE_DATA)
  if(vNature.x>.5&&vNature.x<1.5){
@@ -476,7 +509,7 @@ export class Geo {
   }
 }
 let seedCounter = 1;
-const rand = () => {
+export const rand = () => {
   seedCounter = (Math.imul(seedCounter, 1664525) + 1013904223) >>> 0;
   return seedCounter / 4294967296;
 };
@@ -863,21 +896,21 @@ export function createNature(
   const grassMat = plantMaterial(
     scene,
     "nature.grass",
-    { wind: 0.09, fade: [13, 17] },
-    0.8,
+    { wind: 0.5, blade: true, fade: [13, 17] },
+    0.62,
   );
   grassMat.backFaceCulling = false;
   const farGrassMat = plantMaterial(
     scene,
     "nature.grass.far",
-    { wind: 0.09, rise: [13, 17], fade: [27, 37] },
-    0.8,
+    { wind: 0.5, blade: true, rise: [13, 17], fade: [27, 37] },
+    0.62,
   );
   farGrassMat.backFaceCulling = false;
   const flowerMat = plantMaterial(
     scene,
     "nature.flowers",
-    { wind: 0.07, fade: [20, 30] },
+    { wind: 0.42, blade: true, fade: [20, 30] },
     0.75,
   );
   flowerMat.backFaceCulling = false;
@@ -1014,7 +1047,9 @@ export function createNature(
   let frame = 0;
   const haze = new Color3();
   scene.onBeforeRenderObservable.add(() => {
-    shared.time = performance.now() / 1000;
+    const now = performance.now() / 1000;
+    blow(Math.min(0.1, Math.max(0, now - shared.time)), shared.rain);
+    shared.time = now;
     // PBR materials take the fog colour as linear, so use it as it is: the
     // far land then fades into the same colour as fogged streets.
     haze.copyFrom(scene.fogColor);
@@ -1037,7 +1072,7 @@ export function createNature(
         0,
       );
     }
-    if (sails) sails.rotation.z = shared.time * 0.6;
+    if (sails) sails.rotation.z = wind.time * 0.6;
     const cam = scene.activeCamera;
     const eye = cam && (cam.parent ? cam.globalPosition : cam.position);
     if (eye) shared.eye.set(eye.x, eye.y, eye.z, 0);
@@ -1106,7 +1141,7 @@ const shrubTint = (s: Spot): Rgb =>
 function grassClump(blades: number, wide: number) {
   const g = new Geo();
   const base = lin([0.1, 0.18, 0.05]),
-    tip = lin([0.42, 0.56, 0.2]);
+    tip = lin([0.41, 0.49, 0.2]);
   for (let b = 0; b < blades; b++) {
     const t = rand() * Math.PI * 2,
       r = Math.sqrt(rand()) * 0.16;
@@ -1131,7 +1166,7 @@ function grassClump(blades: number, wide: number) {
       const half = w * (1 - k * 0.9);
       const col = scale(blend(base, tip, k ** 0.8), shade);
       const nrm: Rgb = [lx * 0.3, 1, lz * 0.3];
-      const bend = k * k * h * 2.2;
+      const bend = k * k * h;
       if (k === 1) rows.push([g.v([cx, y, cz], nrm, col, 2, bend)]);
       else
         rows.push([
@@ -1186,7 +1221,7 @@ function shrub() {
 }
 // One wildflower: a stem, two leaves and a head. Kinds: daisy, poppy,
 // cornflower, buttercup.
-function flower(kind: number) {
+export function flower(kind: number) {
   const g = new Geo();
   const stem = lin([0.16, 0.3, 0.08]);
   const petal = lin(
@@ -1201,7 +1236,7 @@ function flower(kind: number) {
   );
   const heart = lin(kind === 1 ? [0.08, 0.06, 0.05] : [0.95, 0.75, 0.1]);
   const h = [0.5, 0.62, 0.64, 0.46][kind];
-  const bend = (y: number) => (y / h) ** 2 * h * 2;
+  const bend = (y: number) => (y / h) ** 2 * h;
   // The stem as a thin crossed pair of strips.
   for (const [sx, sz] of [
     [1, 0],

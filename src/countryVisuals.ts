@@ -17,6 +17,9 @@ import {
   type Tree,
   type TreeKind,
 } from "./nature";
+import { grid, heights } from "./highland";
+import { place, rim, triangulate } from "./highlandMesh";
+import { createRelief } from "./highlandShade";
 import { edge, roadDistance, spurDistance } from "./realm";
 import { cell, lattice, node, sheer } from "./terrain";
 import {
@@ -138,67 +141,110 @@ function fine(g: Patch, x: number, z: number) {
       g.i.push(p00, p10, p11, p00, p11, p01);
     }
 }
-// The hills and mountains past the edge of the playable land, in rings
-// from its border out to a great circle, wider the further out.
-export function farLand(): Patch {
-  const g = patch(),
+// The hills and mountains past the edge of the playable land, in wedges
+// round it, so that those behind the player are not drawn.
+export const wedges = 12;
+export function farLand(): Patch[] {
+  const h = heights(),
+    { points, triangles } = triangulate(h),
     cx = (edge.x0 + edge.x1) / 2,
     cz = (edge.z0 + edge.z1) / 2,
-    hx = (edge.x1 - edge.x0) / 2,
-    hz = (edge.z1 - edge.z0) / 2,
-    far = 3000,
-    segs = 420,
-    outs: number[] = [];
-  for (let d = 0; d < 1; d += (9 + d * far * 0.035) / (far - hz)) outs.push(d);
-  outs.push(1);
-  const place = (s: number, d: number) => {
-    // Round the border by distance along it, so its corners are met.
-    const t = (s / segs) * 4 * (hx + hz);
-    let x: number, z: number;
-    if (t < 2 * hx) [x, z] = [t - hx, -hz];
-    else if (t < 2 * hx + 2 * hz) [x, z] = [hx, t - 2 * hx - hz];
-    else if (t < 4 * hx + 2 * hz) [x, z] = [3 * hx + 2 * hz - t, hz];
-    else [x, z] = [-hx, 4 * hx + 3 * hz - t];
-    const l = Math.hypot(x, z),
-      px = cx + x,
-      pz = cz + z;
-    return [
-      px + (cx + (x / l) * far - px) * d,
-      pz + (cz + (z / l) * far - pz) * d,
-    ];
+    masks = new Float32Array(points.length * 3),
+    normals = new Float32Array(points.length * 3),
+    n = grid.size + 1;
+  points.forEach((k, p) => {
+    const { x, z } = place(k),
+      i = k % n,
+      j = Math.floor(k / n),
+      gx =
+        (h[i < n - 1 ? k + 1 : k] - h[i ? k - 1 : k]) / (2 * grid.cell),
+      gz =
+        (h[j < n - 1 ? k + n : k] - h[j ? k - n : k]) / (2 * grid.cell),
+      l = Math.hypot(gx, 1, gz),
+      land = landAt(x, z, h[k], Math.hypot(gx, gz));
+    masks.set([land.forest, land.farm, land.wet], p * 3);
+    normals.set([-gx / l, 1 / l, -gz / l], p * 3);
+  });
+  const out = Array.from({ length: wedges }, patch),
+    seen = out.map(() => new Map<number, number>());
+  const wedge = (x: number, z: number) =>
+    Math.floor(
+      ((Math.atan2(z - cz, x - cx) / Math.PI + 1) / 2) * wedges * 0.99999,
+    );
+  const corner = (w: number, p: number) => {
+    const g = out[w],
+      had = seen[w].get(p);
+    if (had !== undefined) return had;
+    const { x, z } = place(points[p]),
+      at = g.p.length / 3;
+    g.p.push(x, h[points[p]], z);
+    g.n.push(normals[p * 3], normals[p * 3 + 1], normals[p * 3 + 2]);
+    g.c.push(masks[p * 3], masks[p * 3 + 1], masks[p * 3 + 2], 1);
+    g.a.push(roadAt(x, z), 1);
+    seen[w].set(p, at);
+    return at;
   };
-  // A lip tucked under the border first, so no gap shows between the two.
-  for (let r = -1; r < outs.length; r++)
-    for (let s = 0; s < segs; s++) {
-      let [x, z] = place(s, Math.max(0, outs[Math.max(0, r)]));
-      if (r < 0) {
-        x += (cx - x) * 0.03;
-        z += (cz - z) * 0.03;
-      }
-      g.p.push(x, heightAt(x, z) - (r < 0 ? 5 : 0), z);
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((q) => place(points[triangles[t + q]])),
+      w = wedge((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3);
+    out[w].i.push(
+      corner(w, triangles[t]),
+      corner(w, triangles[t + 1]),
+      corner(w, triangles[t + 2]),
+    );
+  }
+  // A lip tucked under the border, so no gap shows between the two.
+  const border = rim();
+  border.forEach((k, q) => {
+    const a = place(k),
+      b = place(border[(q + 1) % border.length]),
+      g = out[wedge((a.x + b.x) / 2, (a.z + b.z) / 2)],
+      at = g.p.length / 3;
+    for (const [e, down] of [
+      [a, 0],
+      [b, 0],
+      [a, 6],
+      [b, 6],
+    ] as const) {
+      const x = e.x + (cx - e.x) * (down ? 0.02 : 0),
+        z = e.z + (cz - e.z) * (down ? 0.02 : 0);
+      g.p.push(x, heightAt(e.x, e.z) - down, z);
+      g.n.push(0, 1, 0);
+      g.c.push(0, 0, 0, 1);
       g.a.push(99, 0);
     }
-  // Far rings first, so overlapping ridges past the far plane still sort.
-  for (let ring = outs.length - 1; ring >= 0; ring--)
-    for (let s = 0; s < segs; s++) {
-      const p = ring * segs + s,
-        q = ring * segs + ((s + 1) % segs);
-      g.i.push(p, p + segs, q, q, p + segs, q + segs);
-    }
-  VertexData.ComputeNormals(g.p, g.i, g.n);
-  if (g.n[1] < 0) for (let i = 0; i < g.n.length; i++) g.n[i] = -g.n[i];
-  for (let i = 0; i < g.p.length; i += 3) {
-    const ny = Math.max(0.05, g.n[i + 1]),
-      land = landAt(
-        g.p[i],
-        g.p[i + 2],
-        g.p[i + 1],
-        Math.sqrt(1 - ny * ny) / ny,
-      );
-    g.c.push(land.forest, land.farm, land.wet, 1);
-  }
-  return g;
+    g.i.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
+    g.i.push(at, at + 2, at + 1, at + 1, at + 2, at + 3);
+  });
+  return out;
 }
+
+// Places near the top of a tree model where a bird can sit: leaves that
+// face the sky with nothing over them. In the model's own metres, with how
+// far each bends in the wind.
+export type TreePerch = { x: number; y: number; z: number; sway: number };
+export function perchesOf(g: { p: number[]; n: number[]; a: number[] }) {
+  const all: TreePerch[] = [];
+  let top = 0;
+  for (let i = 0; i < g.p.length / 3; i++) top = Math.max(top, g.p[i * 3 + 1]);
+  for (let i = 0; i < g.p.length / 3; i++) {
+    const y = g.p[i * 3 + 1];
+    if (g.a[i * 2] !== 1 || g.n[i * 3 + 1] < 0.5 || y < top * 0.6) continue;
+    all.push({
+      x: g.p[i * 3],
+      y,
+      z: g.p[i * 3 + 2],
+      sway: g.a[i * 2 + 1] * treeWind,
+    });
+  }
+  // Not one under another.
+  return all.filter(
+    (p) =>
+      !all.some((o) => o.y > p.y + 0.3 && Math.hypot(o.x - p.x, o.z - p.z) < 0.7),
+  );
+}
+// How far the trees sway: metres for each unit of the model's bend.
+const treeWind = 0.35;
 
 // How near the eye trees cast shadows, and how near they are drawn in full.
 const close = 52,
@@ -215,7 +261,10 @@ export function createCountry(
     { terrain: true, haze: true, far: true },
     0.95,
   );
-  land.environmentIntensity = 0.25;
+  land.environmentIntensity = 0.45;
+  // The sky's light by the ground's own bumps, not the slope of its corners.
+  land.forceIrradianceInFragment = true;
+  shared.relief = createRelief(scene);
   function lay(name: string, g: Patch) {
     const m = new Mesh(name, scene),
       vd = new VertexData();
@@ -232,9 +281,7 @@ export function createCountry(
     all.push(m);
     return m;
   }
-  // The mountains first: past the far plane the order they are drawn in is
-  // all that sorts them.
-  lay("nature.hills", farLand()).alwaysSelectAsActiveMesh = true;
+  for (const g of farLand()) lay("nature.hills", g);
   const waiting: { a: number; b: number; x: number; z: number }[] = [];
   for (let a = 0; a < across; a++)
     for (let b = 0; b < down; b++)
@@ -269,16 +316,18 @@ export function createCountry(
 
   // ---- Trees ----
   const treeMat = plantMaterial(scene, "nature.trees", {
-    wind: 0.35,
+    wind: treeWind,
     leaf: true,
     haze: true,
     far: true,
   });
   // Sun through the crowns: far trees only on the higher presets.
   scatter(treeMat, "leaf", { from: 2 });
+  const perches = {} as Record<TreeKind, TreePerch[]>;
   const models = kinds.map((kind) => {
     // The two nearer sizes are the same tree, so none changes shape close by.
     const full = treeModel(kind, 1);
+    perches[kind] = perchesOf(full);
     return [full, full, treeModel(kind, 0)].map((g, tier) => {
       const m = g.apply(new Mesh(`nature.${kind}.${tier}`, scene));
       m.isPickable = false;
@@ -384,6 +433,7 @@ export function createCountry(
   });
   let density = -1;
   return {
+    perches,
     // Everything near a point made at once, before it is first shown there.
     begin(x: number, z: number) {
       begun = true;

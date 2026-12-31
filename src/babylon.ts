@@ -159,6 +159,9 @@ import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
+import { createMeadow } from "./meadowVisuals";
+import { birdCountry, disturbing } from "./birdCountry";
+import { createBirds } from "./birdVisuals";
 import { createFarTowns } from "./farTowns";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
@@ -501,6 +504,19 @@ export async function create(
   // are not the ones in play while the player is in another.
   const home = solids.filter((b) => !moving.has(b)),
     standing = (c: Chunk) => (leewardCity.has(c.id) ? leewardSolids : home);
+  // Who and what is about that birds fly from.
+  const startles = (
+    p: Parameters<View["draw"]>[0],
+    combat: Parameters<View["draw"]>[5],
+  ) =>
+    disturbing(p, [
+      ...(combat.patrol?.agents ?? []).map((a) => ({ at: a.pos, loud: 0.4 })),
+      ...(combat.horses?.list ?? []).map((h) => ({
+        at: h.pos,
+        loud: Math.min(1.7, 0.2 + Math.abs(h.speed) * 0.15),
+      })),
+      ...combat.blasts.map((b) => ({ at: b, loud: 6 })),
+    ]);
   let previousCell = "",
     wanted: Chunk[] = [];
   function build(c: Chunk) {
@@ -530,6 +546,7 @@ export async function create(
     if (cell !== previousCell) {
       previousCell = cell;
       country.begin(p.x, p.z);
+      meadow.begin(p.x, p.z);
       wanted = visibleChunks(p, chunksAll, loaded);
       let gone = false;
       for (const [id, dispose] of loaded)
@@ -620,6 +637,11 @@ export async function create(
   const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
   // The land out there, its road and its trees (src/countryVisuals.ts).
   const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
+  // The grass and the crops standing on it (src/meadowVisuals.ts).
+  const meadow = createMeadow(scene);
+  // Rooks, starlings and pigeons about the fields, the parks and the trees
+  // (src/birds.ts).
+  const birds = createBirds(scene, () => birdCountry(country.perches));
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
   const riverView = createRiverLifeVisuals(scene, {
     cast: (m) => atmosphere.cast(m),
@@ -727,6 +749,8 @@ export async function create(
   function configure(q: Quality) {
     nature.quality(q);
     country.quality(q);
+    meadow.quality(q);
+    birds.quality(q);
     riverView.quality(q);
     anglerView.quality(q);
     blobs.enable(!q.shadows);
@@ -973,6 +997,14 @@ export async function create(
         meshes: scene.meshes.length,
         active: scene.getActiveMeshes().length,
         chunks: loaded.size,
+        // Where the flocks are, for the picture tour (tests/tour.cjs).
+        flocks: birds.flocks.map((f) => ({
+          kind: f.kind,
+          on: f.settled ? f.site.kind : "air",
+          x: f.birds[0].pos.x,
+          y: f.birds[0].pos.y,
+          z: f.birds[0].pos.z,
+        })),
         // Nanoseconds, averaged over the last second. Zero when the
         // browser does not expose GPU timers.
         gpu: Math.max(0, probe.gpuFrameTimeCounter.lastSecAverage) / 1e6,
@@ -1014,6 +1046,9 @@ export async function create(
         lit * (1 + 0.06 * now.night),
       );
       countryside.night = now.night;
+      countryside.rain = wet;
+      // The grass parts round the player's legs, or the horse's.
+      countryside.walker.set(p.x, p.y, p.z, combat.horses?.mine ? 1.15 : 0.55);
       town.update(v, now.night, seconds);
       dressLeeward(p);
       further?.update(v, now.night, seconds);
@@ -1021,6 +1056,11 @@ export async function create(
       village?.update(now.night, camera.position);
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
+      birds.update(seconds, p, startles(p, combat), {
+        night: now.night,
+        rain: wet,
+        dusk: (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight,
+      });
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
       anglerView.update(anglers, v, seconds, now.daylight);
