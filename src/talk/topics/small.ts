@@ -293,7 +293,7 @@ export const small: Topic[] = [
       ],
     },
     open: [
-      "There's a tax coming in on {on}. {who} has started hiding {who.his} under a sheet.",
+      "There's a tax coming in on {on}. {who} has started hiding {who.his} own under a sheet.",
       "They were round this morning, counting {on}. It'll be a tax by {day}. It's never just that they like counting.",
     ],
     thing: "the tax on {on}",
