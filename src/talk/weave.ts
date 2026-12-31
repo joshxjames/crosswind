@@ -168,7 +168,9 @@ export class Weave {
       case "here":
         return scene.here;
       case "place": {
-        const away = places[scene.town].filter((p) => p !== scene.here);
+        const away = places[scene.town].filter(
+          (p) => p !== scene.here && p !== this.extra.at,
+        );
         return choose(away, seed, "place", nth);
       }
       case "part": {

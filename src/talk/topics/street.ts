@@ -754,7 +754,7 @@ export const street: Topic[] = [
     when: out(1.4),
     open: [
       "Don't look at my feet. The left one's all right. It's the right one that's been to {othertown} and back {few} times.",
-      "You need {few} things for the road. Boots, {food}, and one good grudge. It's the grudge that gets you up the hill.",
+      "You need three things for the road. Boots, {food}, and one good grudge. It's the grudge that gets you up the hill.",
     ],
     thing: "what you take on the road",
     replies: [

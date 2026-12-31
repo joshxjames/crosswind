@@ -456,4 +456,107 @@ export const road: Topic[] = [
       ]),
     ],
   },
+  // The wild things of the hills (src/animals.ts) and what lies about there.
+  {
+    id: "r-deer",
+    about: "road",
+    when: (_, me) => (out(me.kind) ? 2 : 0.6),
+    open: [
+      "There's deer out past {wayside}. I counted {few}. Then one of them looked up, and I'd the feeling that it was counting me.",
+      "Have you seen the deer? {who} walked right up to one, by {wayside}. It let {who.him} get as far as 'Hello'.",
+    ],
+    thing: "the deer by {wayside}",
+    replies: [
+      r("How close can you get?", [
+        "Depends how you walk. Go bent low, and slowly, and don't want anything. It's the last bit that people can't do.",
+        "Closer than you'd think, and never as close as you'd like. Leave the horse behind. They know what a horse means.",
+      ]),
+      r("They'd make a good stew.", [
+        "That's what they say about you. They've got {few2} words, and one of them's for that.",
+        "{who2} says so too. {who2} has been out after them for {many} years, and lives on {food}.",
+      ]),
+      r(
+        "I like to watch them run.",
+        [
+          "All at once, and not a word said. I've never got {few2} people to leave a room like that.",
+          "I do too. They go like something being poured. And then there's only the hill, and you, feeling like furniture.",
+        ],
+        undefined,
+        { mood: 1 },
+      ),
+    ],
+  },
+  {
+    id: "r-boar",
+    about: "road",
+    when: (_, me) => (out(me.kind) ? 2 : 0.6),
+    open: [
+      "Mind the woods by {wayside}. There's boar in there. {who} went in after mushrooms, and came out up a tree.",
+      "I met a boar, on {when}, near {wayside}. We both stopped. We both thought about our lives.",
+    ],
+    thing: "the boar near {wayside}",
+    replies: [
+      r("What did you do?", [
+        "I said that I was sorry. I don't know what for. It seemed to be what was wanted.",
+        "Nothing. It's harder than it sounds. I did nothing for a good {few} minutes, and I've never been so tired.",
+      ]),
+      r("Pigs, that's all they are.", [
+        "And {who2}'s a clerk, that's all. You'd still not want {who2.him} coming at you through the bracken.",
+        "Go and tell them. I'll hold your things.",
+      ]),
+      r("I'll keep to the road.", [
+        "Do. The boar think that it's ours. I'd not like to be there on the day that they ask to see something in writing.",
+        "That's wise. It's dull, and it's wise. I find that they go about together.",
+      ]),
+    ],
+  },
+  {
+    id: "r-fox",
+    about: "road",
+    when: (s, me) =>
+      (out(me.kind) ? 1.6 : 0.7) * (s.hour > 17 || s.hour < 8 ? 2 : 1),
+    open: [
+      "A fox went by just now with somebody's glove. It'd got the look of a fox that already had the other one.",
+      "There's a fox who sits by {wayside}, and watches who goes past. {who} nods to it. It's started nodding back.",
+    ],
+    thing: "that fox",
+    replies: [
+      r("Foxes are thieves.", [
+        "They're honest ones. They've never once told me that it was for my own good.",
+        "So's {who2}, and {who2.he} hasn't got the tail.",
+      ]),
+      r("What does it want?", [
+        "Hens, mostly. After that, to be left alone. I've known people who wanted a good deal more, and were worse company.",
+        "I asked it. It thought about it. Then it went off to see about something, and I felt that I'd been dismissed.",
+      ]),
+      r("I'd have followed it.", [
+        "{who2} did, one time. Got shown {few} bramble bushes and a very cold stream, and was home by supper with no hat.",
+        "You'd not have kept up. It isn't the speed. It's that they've somewhere to be.",
+      ]),
+    ],
+  },
+  {
+    id: "r-boulder",
+    about: "road",
+    when: (_, me) => (out(me.kind) ? 1.6 : 0.6),
+    open: [
+      "You see those great boulders, out on the hill? {who} says that giants threw them. I say, what at?",
+      "I had my dinner on a boulder out by {wayside}. Warm as a loaf, on the sunny side. There were {few} rabbits waiting for me to finish.",
+    ],
+    thing: "the boulders on the hill",
+    replies: [
+      r("How did they get there?", [
+        "Ice, says {who2}. Ice! I said that I'd seen ice, and it's never brought me anything.",
+        "They came down off the mountain. Slowly, I hope. I walk under it {few2} times a week.",
+      ]),
+      r("There's a good view from the top.", [
+        "You'd know. I go round things. It's a shorter life, going over them, but I can see that you'd have more to say.",
+        "Is there? I got up on one, the summer that I was {few} and ten. The view was mostly of how I'd get down.",
+      ]),
+      r("A rock's a rock.", [
+        "I used to think so. Then I sat on one for an afternoon with nothing to do. They're all different. It's people who start to look the same.",
+        "Until it's in the dark, and it's got {who2} behind it, wanting to be a robber.",
+      ]),
+    ],
+  },
 ];
