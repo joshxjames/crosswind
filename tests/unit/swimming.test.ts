@@ -1,3 +1,4 @@
+import { terrainAt } from "../../src/terrain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   diveAngle,
@@ -127,14 +128,16 @@ describe("the river", () => {
   });
   it("lets a swimmer wade out up the shelving bank", () => {
     // The north bank is towards +z.
-    const p = at(x0, float, z0);
+    // West of the quarter's quays, where the river runs between fields.
+    const x = -240,
+      p = at(x, float, riverZ(x));
     run(p, ["KeyW"], north, 2);
     let n = 0;
     for (; n < 900 && (p.tr.swim || !p.grounded); n++)
       move(p, new Set(["KeyW"]), north, false, ground);
     expect(n).toBeLessThan(900);
     expect(p.tr.swim).toBe(false);
-    expect(p.y).toBeCloseTo(heightAt(p.x, p.z), 1);
+    expect(p.y).toBeCloseTo(terrainAt(p.x, p.z), 1);
     // Out of the deep part: where it stands the water is shallow.
     expect(riverDistance(p.x, p.z)).toBeGreaterThan(4);
     // Walking on, it climbs out of the water altogether.

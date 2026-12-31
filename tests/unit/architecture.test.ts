@@ -37,16 +37,16 @@ function proud(p: Box, owner: Box) {
 const overlap = (a: number, b: number, c: number, d: number) =>
   Math.min(b, d) - Math.max(a, c);
 
-it("dresses the yard, the city, the gates and the town wall", () => {
+it("dresses the yard, the city and the gates", () => {
   const count = (kind: string) =>
     dressed.filter((d) => d.kind === kind && d.pieces.length).length;
   expect(count("house")).toBeGreaterThan(100);
   expect(count("keep")).toBeGreaterThanOrEqual(4);
   expect(count("masonry")).toBeGreaterThanOrEqual(8);
-  // The market gate, the Watch Keep's, and the four in the town wall.
+  // The market gate, the Watch Keep's, and the four where the roads leave.
   expect(count("gate")).toBe(6);
-  // The south wall in two lengths either side of the South Gate.
-  expect(count("wall")).toBe(5);
+  // No wall stands round the town.
+  expect(count("wall")).toBe(0);
   // Every building of the training yard is dressed too.
   const bare = solids
     .slice(0, before)
@@ -174,14 +174,12 @@ it("raises gate arches over the road between the piers", () => {
 
 it("puts battlements only on walls nobody can climb", () => {
   const bad: Box[] = [];
-  let battlements = 0;
   for (const { owner, kind, pieces } of dressed) {
     if (kind === "gate") continue;
     const top = owner.y + owner.h / 2;
     for (const p of pieces) {
       const q = bounds(p);
       if (q.y1 > top + eps) {
-        battlements++;
         if (top < unreachable || storeyed(owner)) bad.push(p);
       }
       // Deep relief, like the corbelled parapet, is far out of reach.
@@ -189,7 +187,6 @@ it("puts battlements only on walls nobody can climb", () => {
     }
   }
   expect(bad.slice(0, 5)).toEqual([]);
-  expect(battlements).toBeGreaterThan(300);
 });
 
 it("replaces ribbon windows and stays within a draw budget", () => {

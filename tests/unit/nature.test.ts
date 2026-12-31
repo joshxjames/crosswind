@@ -5,7 +5,6 @@ import {
   castle,
   fieldAt,
   heightAt,
-  ivy,
   landAt,
   landscapeTrees,
   onPath,
@@ -16,28 +15,36 @@ import {
   townPlanting,
   treeMargin,
   treeReach,
-  wallInner,
+  townEdge,
 } from "../../src/nature";
+import { road, roadDistance } from "../../src/realm";
 import { city, installCity } from "../../src/district";
 import { solids } from "../../src/world";
 import { presets, resolve, defaultCustom } from "../../src/quality";
 
 beforeAll(() => installCity());
 
-describe("terrain beyond the walls", () => {
-  it("is flat inside the town and level at the foot of the walls", () => {
+describe("terrain beyond the town", () => {
+  it("is flat inside the towns and level at their edges", () => {
     for (const [x, z] of [
       [0, 0],
       [127, -127],
-      [-128.5, 40],
-      [60, 128.5],
+      [128, 864],
+      [220, 780],
     ])
       expect(heightAt(x, z)).toBe(0);
-    expect(Math.abs(heightAt(130, 0))).toBeLessThan(0.5);
+    for (const [x, z] of [
+      [-129, 40],
+      [60, 129],
+      [130, 0],
+      [128, 766],
+      [30, 900],
+    ])
+      expect(Math.abs(heightAt(x, z))).toBeLessThan(0.3);
   });
-  it("rises into hills and mountains that show over the walls", () => {
+  it("rises into hills and mountains that show over the roofs", () => {
     // The castle crag stands high enough to be seen from the yard over
-    // walls 36 metres tall and 128 away.
+    // anything 34 metres tall at the edge of the town.
     const over = (x: number, z: number, top: number) =>
       top / Math.hypot(x, z) > 34 / 128;
     expect(over(castle.x, castle.z, heightAt(castle.x, castle.z) + 30)).toBe(
@@ -71,7 +78,7 @@ describe("terrain beyond the walls", () => {
     }
   });
 });
-describe("trees beyond the walls", () => {
+describe("trees beyond the towns", () => {
   const trees = landscapeTrees(1);
   it("are deterministic and scale with density", () => {
     expect(landscapeTrees(1)).toEqual(trees);
@@ -80,7 +87,7 @@ describe("trees beyond the walls", () => {
     expect(landscapeTrees(0)).toEqual([]);
     expect(trees.length).toBeGreaterThan(2000);
   });
-  it("stand well outside the town walls, off the river and the castle", () => {
+  it("stand well outside the towns, off the river, the road and the castle", () => {
     for (const t of trees) {
       expect(beyond(t.x, t.z)).toBeGreaterThanOrEqual(treeMargin);
       expect(Math.hypot(t.x, t.z)).toBeLessThanOrEqual(treeReach);
@@ -91,7 +98,9 @@ describe("trees beyond the walls", () => {
       // Rooted on the ground.
       expect(Math.abs(t.y - heightAt(t.x, t.z))).toBeLessThan(0.5);
     }
-    // A crown of eight metres cannot lean over a wall nine metres away.
+    for (const t of trees)
+      expect(roadDistance(t.x, t.z)).toBeGreaterThan(road.half + 4);
+    // A crown of eight metres cannot lean over a street nine metres away.
     expect(treeMargin).toBeGreaterThan(8);
   });
   it("mix several kinds", () => {
@@ -106,7 +115,7 @@ describe("planting in town", () => {
     expect(townPlanting(1)).toEqual(plan);
     expect(townPlanting(0.5).grass.length).toBeLessThan(plan.grass.length);
   });
-  it("keeps every plant off solids and painted paths, inside the walls", () => {
+  it("keeps every plant off solids and painted paths, inside the town", () => {
     const spots = [
       ...plan.grass,
       ...plan.flowers,
@@ -117,7 +126,7 @@ describe("planting in town", () => {
     for (const s of spots) {
       expect(blocked(s.x, s.z, 0, 1)).toBe(false);
       expect(onPath(s.x, s.z, 0.05)).toBe(false);
-      expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeLessThan(wallInner);
+      expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeLessThan(townEdge);
     }
     // Shrubs keep a metre from anything standing.
     for (const b of plan.bushes) expect(blocked(b.x, b.z, 0.9, 1)).toBe(false);
@@ -147,21 +156,6 @@ describe("planting in town", () => {
     for (const t of trees) {
       expect(solids.some((b) => b === t.crown)).toBe(true);
       expect(t.crown.w).toBeLessThan(4);
-    }
-  });
-  it("hangs ivy flat on the inner face of the town walls", () => {
-    const leaves = ivy();
-    expect(ivy()).toEqual(leaves);
-    expect(leaves.length).toBeGreaterThan(1000);
-    for (const l of leaves) {
-      const along = l.nx ? Math.abs(l.x) : Math.abs(l.z);
-      // On the face, or on the plinth and pilasters that stand off it.
-      expect(along).toBeGreaterThan(wallInner - 0.2);
-      expect(along).toBeLessThan(wallInner);
-      if (l.y < 1.4) expect(along).toBeLessThan(wallInner - 0.13);
-      expect(l.y).toBeGreaterThanOrEqual(-0.1);
-      // Below the first string course.
-      expect(l.y).toBeLessThan(12);
     }
   });
 });

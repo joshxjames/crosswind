@@ -3,6 +3,8 @@ import {
   city,
   generate,
   visibleChunks,
+  chunkDistance,
+  detail,
   installCity,
   districtSpawn,
   Survey,
@@ -24,13 +26,24 @@ it("preserves the same layout per seed and changes peripheral blocks", () => {
   expect(generate(812)).toEqual(city);
   expect(generate(813)).not.toEqual(city);
 });
-it("streams different neighbourhoods and clips to the perimeter", () => {
+it("streams the neighbourhood round the player, nearest first", () => {
   const start = visibleChunks({ x: 0, z: 0, y: 0 });
-  expect(start.length).toBe(25);
-  // The north-west corner: nothing beyond the walls there.
+  expect(start.length).toBeGreaterThan(10);
+  expect(start.length).toBeLessThan(26);
+  const far = start.map((c) => chunkDistance(c, { x: 0, y: 0, z: 0 }));
+  expect(far).toEqual([...far].sort((a, b) => a - b));
+  expect(Math.max(...far)).toBeLessThan(detail.reach);
+  // From the corner of the town only what stands there.
   const edge = visibleChunks({ x: -127, y: 0, z: 127 });
-  expect(edge.length).toBe(9);
+  expect(edge.length).toBeLessThan(9);
   expect(edge.some((c) => !start.includes(c))).toBe(true);
+  // One already built stays a little longer than it takes to be built.
+  const c = start[start.length - 1],
+    away = { x: (c.x + 0.5) * 32, y: 0, z: (c.z + 1) * 32 + detail.reach + 4 };
+  expect(visibleChunks(away)).not.toContain(c);
+  expect(visibleChunks(away, city.values(), new Set([c.id]))).toContain(c);
+  // Out on the moor nothing of the town is in detail.
+  expect(visibleChunks({ x: 60, y: 0, z: 440 })).toEqual([]);
 });
 it("walks through market and hall without claiming the crossing below deck", () => {
   const s = new Survey(),

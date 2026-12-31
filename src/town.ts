@@ -3,7 +3,7 @@ import { doorAt, hash } from "./architecture";
 import { plainBays } from "./facades";
 import { ladderShape } from "./ladder";
 
-// The walled town around the yard: quarters, streets and the terraced
+// The town around the yard: quarters, streets and the terraced
 // houses that line them. Generated from a seed with src/district.ts, which
 // owns the landmarks and the hand-built core (the market street, the Watch
 // Keep, the parks). Pure arithmetic, so it can be tested without a renderer.
@@ -111,7 +111,7 @@ export const keepout: Rect[] = [
   rect(-128, -100, -3.5, 3.5),
   rect(59, 69, -128, -64),
 ];
-// The town wall's inner face is at 127.5; a lane runs inside it.
+// The paving ends at 128; a lane runs round the town inside it.
 export const bound = 123;
 
 type Style = {
@@ -182,8 +182,22 @@ const styles: Record<"poor" | "crafts" | "rich" | "common", Style> = {
     timber: 0.45,
   },
 };
-const styleOf = (q: Quarter) =>
-  styles[q === "poor" || q === "crafts" || q === "rich" ? q : "common"];
+// What a town is built to: its land and what is kept free of houses, the
+// bands of it that are cut into blocks, how its quarters lie, the colours of
+// its walls where they are not the usual ones, and of its tiles.
+export type Plan = {
+  edge: Rect;
+  bands: Rect[];
+  keepout: Rect[];
+  // Those of them no stair or ladder may stand in either.
+  kept: Rect[];
+  quarterAt: (x: number, z: number) => Quarter;
+  tints?: string[];
+  tile: string;
+  ridge: string;
+  ladders: number;
+  stairs: number;
+};
 
 // Roof pitch, how far the slopes stand back from the eaves (a gutter walk,
 // so climbers can stand at the top of a wall), and the slab thickness.
@@ -194,7 +208,10 @@ export const TILE = "#9a4a35",
   RIDGE = "#6e3326",
   DECK = "#7a5a3a",
   CHIMNEY = "#8a7d6e",
-  TIMBER = "#6b4b2f";
+  TIMBER = "#6b4b2f",
+  // Leeward's roofs and ridges (src/leeward.ts, src/materials.ts).
+  SLATE = "#456b87",
+  SLATE_RIDGE = "#3f6079";
 // Cloths on the washing lines: undyed linen (canvas) and the town's dyes.
 const linen = ["#cfa66b", "#e8dcc4", "#8e2a22", "#2c4a73", "#b8862b"];
 
@@ -257,7 +274,34 @@ type Api = {
   taken: Rect[];
 };
 
-export function buildTown({ random, add, paint, taken }: Api): Town {
+// Crosswind's: four bands round the yard, each with its own grain.
+const crosswind: Plan = {
+  edge: rect(-bound, bound, -bound, bound),
+  bands: [
+    rect(-bound, bound, 38, bound),
+    rect(-bound, bound, -bound, -38),
+    rect(-bound, -38, -38, 38),
+    rect(38, bound, -38, 38),
+  ],
+  keepout,
+  kept: keepout.slice(0, 3),
+  quarterAt: (x, z) => quarterAt(x, z).kind,
+  tile: TILE,
+  ridge: RIDGE,
+  ladders: ladderTarget,
+  stairs: 40,
+};
+
+export function buildTown(
+  { random, add, paint, taken }: Api,
+  plan: Plan = crosswind,
+): Town {
+  const { keepout, edge, quarterAt } = plan;
+  const styleOf = (q: Quarter): Style => {
+    const s =
+      styles[q === "poor" || q === "crafts" || q === "rich" ? q : "common"];
+    return plan.tints ? { ...s, tints: plan.tints } : s;
+  };
   const range = ([a, b]: [number, number]) => a + random() * (b - a);
   const pick = <T>(list: readonly T[]) =>
     list[Math.floor(random() * list.length)];
@@ -268,7 +312,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
   function cut(r: Rect, level: number) {
     const w = r.x1 - r.x0,
       d = r.z1 - r.z0,
-      q = quarterAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2).kind,
+      q = quarterAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2),
       s = styleOf(q);
     if (Math.max(w, d) <= s.block || Math.min(w, d) < 8) {
       blocks.push({ r, q });
@@ -297,14 +341,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       cut(rect(r.x0, r.x1, z + gap / 2, r.z1), level + 1);
     }
   }
-  // Four bands round the yard, each with its own grain.
-  for (const r of [
-    rect(-bound, bound, 38, bound),
-    rect(-bound, bound, -bound, -38),
-    rect(-bound, -38, -38, 38),
-    rect(38, bound, -38, 38),
-  ])
-    cut(r, 0);
+  for (const r of plan.bands) cut(r, 0);
   // Blocks and streets stop at the land kept for other things, whose edges
   // are streets already: what is left of a block is built up to them.
   const clip = (list: Rect[]) =>
@@ -314,7 +351,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       .filter((p) => Math.min(p.x1 - p.x0, p.z1 - p.z0) >= 4.5)
       .map((p) => ({
         r: p,
-        q: quarterAt((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2).kind,
+        q: quarterAt((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2),
       })),
   );
   blocks.splice(0, blocks.length, ...parts);
@@ -509,7 +546,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
         length,
         slab,
         span / cos,
-        TILE,
+        plan.tile,
       );
       p.angle = s < 0 ? -pitch : pitch;
       if (hs.along === "z") p.cross = true;
@@ -522,7 +559,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       hs.along === "x" ? length : 0.32,
       0.16,
       hs.along === "x" ? 0.32 : length,
-      RIDGE,
+      plan.ridge,
     );
     ridge.feature = "beam";
     // Gables: stepped boards under the slopes at both ends.
@@ -770,18 +807,16 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
   const ladders: Ladder[] = [];
   const footprint = (b: Box) =>
     rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2);
-  const kept = keepout.slice(0, 3);
+  const kept = plan.kept;
   const clearOf = (r: Rect, ahead: Rect) =>
     !houses.some((h) => overlap(ahead, footprint(h.box), -0.01)) &&
     !kept.some((k) => overlap(k, ahead)) &&
     !taken.some((t) => overlap(t, ahead)) &&
     !extras.some((t) => overlap(t, r, 0.3)) &&
-    Math.max(
-      Math.abs(ahead.x0),
-      Math.abs(ahead.x1),
-      Math.abs(ahead.z0),
-      Math.abs(ahead.z1),
-    ) < bound;
+    ahead.x0 > edge.x0 &&
+    ahead.x1 < edge.x1 &&
+    ahead.z0 > edge.z0 &&
+    ahead.z1 < edge.z1;
   // A strip along a face: from `u0` to `u1` along it, `out` deep from it.
   const strip = (
     b: Box,
@@ -819,7 +854,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       const length = axis === "x" ? b.d : b.w,
         centre = axis === "x" ? b.z : b.x,
         face = axis === "x" ? b.x + (s * b.w) / 2 : b.z + (s * b.d) / 2;
-      if (top <= 9 && stairs < 40 && length >= 3 && random() < 0.6) {
+      if (top <= 9 && stairs < plan.stairs && length >= 3 && random() < 0.6) {
         // Wooden steps along the wall, 0.25 up for every 0.35 along, the
         // head at this house's roof, the foot along the terrace.
         const steps = top * 4,
@@ -915,7 +950,7 @@ export function buildTown({ random, add, paint, taken }: Api): Town {
       .sort((a, b) => hash(a.box, 911) - hash(b.box, 911)),
   ];
   for (const hs of pool) {
-    if (ladders.length >= ladderTarget) break;
+    if (ladders.length >= plan.ladders) break;
     const b = hs.box,
       top = b.y + b.h / 2;
     if (hs.pitched || top < 6 || stepped.has(hs)) continue;

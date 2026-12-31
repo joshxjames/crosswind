@@ -1,5 +1,6 @@
-import { heightAt, river, riverDistance, riverSlope, riverZ } from "./nature";
+import { river, riverDistance, riverSlope, riverZ } from "./nature";
 import { onLand } from "./riverside";
+import { terrainAt } from "./terrain";
 
 // The river south of the town as a body of water: where it is, how deep,
 // and the current. Pure arithmetic over src/nature.ts's course, so the
@@ -30,7 +31,7 @@ export function riverWater(x: number, z: number) {
   if (Math.abs(z - riverZ(x)) > river.half * 2 + 4) return;
   // The riverside quarter's quays and land are dry (src/riverside.ts).
   if (onLand(x, z)) return;
-  const floor = heightAt(x, z);
+  const floor = terrainAt(x, z);
   if (floor >= river.level - 0.02) return;
   return { surface: river.level, floor };
 }

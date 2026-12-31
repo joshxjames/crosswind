@@ -5,6 +5,8 @@ import { sites } from "./inventory";
 import { solids, type Box } from "./world";
 import { extent, type Extent } from "./grapple";
 import { onLand, quarter } from "./riverside";
+import { leewardSolids, leewardTown } from "./leeward";
+import { leeward, outOf } from "./realm";
 
 // Grapple anchors about the town, made from the buildings rather than
 // placed by hand: an iron hoist beam jutting out over the street from the
@@ -317,4 +319,18 @@ export const riversideAnchors = placeAnchors(
     throwsAt: (x, z) => onLand(x, z, 1.2),
   },
   8,
+);
+// And on Leeward's flat roofs (src/leeward.ts), thrown from its streets.
+const within = (m: number) => (x: number, z: number) => outOf(leeward, x, z) < m;
+export const leewardAnchors = placeAnchors(
+  {
+    tops: leewardSolids.slice(1),
+    boxes: leewardSolids,
+    ladders: leewardTown.ladders,
+    avoid: [],
+    keepout: [],
+    topsAt: within(-10),
+    throwsAt: within(-6),
+  },
+  12,
 );

@@ -1,5 +1,4 @@
 import { holds } from "./holds";
-import { wallBoxes, wallTrim } from "./riverside";
 export type Box = {
   x: number;
   y: number;
@@ -56,19 +55,6 @@ for (let i = 0; i < 16; i++)
   solids.push(
     box(9, (i + 1) / 8, -3.3125 + i * 0.375, 2, (i + 1) / 4, 0.375, stone),
   );
-for (const sign of [-1, 1]) {
-  solids.push(box(128 * sign, 18, 0, 1, 36, 256, stone));
-  if (sign > 0) solids.push(box(0, 18, 128, 256, 36, 1, stone));
-  // The south wall is open at the South Gate, the way down to the river
-  // (src/riverside.ts): a length either side of it and, over the arch, a
-  // panel set back in the wall's thickness, too thin to climb.
-  else
-    solids.push(
-      box(-65.75, 18, -128, 124.5, 36, 1, stone),
-      box(65.75, 18, -128, 124.5, 36, 1, stone),
-      box(0, 21.3, -128, 7, 29.4, 0.45, stone),
-    );
-}
 // Clearance tunnel and west tower access.
 solids.push(box(-4, 1.47, 5, 3, 0.24, 4, orange));
 for (const x of [-5.4, -2.6]) solids.push(box(x, 0.68, 5, 0.2, 1.36, 4, dark));
@@ -130,10 +116,6 @@ for (const x of [-19, 19]) {
 }
 for (let i = 0; i < 4; i++)
   decor.push(box(0, 0.014, i, 0.26, 0.02, 0.55, orange));
-// The riverside quarter's own walls and water gates stand with the town
-// wall, always there (src/riverside.ts).
-solids.push(...wallBoxes);
-decor.push(...wallTrim);
 export function avatar(x: number, y: number, z: number) {
   return [
     box(x, y + 0.96, z, 0.62, 0.81, 0.41, "#182e42"),

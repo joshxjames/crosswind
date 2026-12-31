@@ -17,6 +17,8 @@ import {
   type Pixels,
   type Surface,
 } from "./textures";
+import { crosswind, leeward } from "./realm";
+import { SLATE, SLATE_RIDGE } from "./town";
 import { recipes } from "./surfaceRecipes";
 import { surface as surfaceOf } from "./surfaces";
 import { facade, storey } from "./holds";
@@ -59,6 +61,7 @@ export type Kind =
   | "oak"
   | "painted"
   | "tiles"
+  | "slate"
   | "earth"
   | "turf"
   | "iron"
@@ -138,6 +141,15 @@ const specs: Record<Exclude<Kind, "plain">, Spec> = {
     ref: 0.16,
     parallax: 0.016,
   },
+  // Leeward's roofs (src/leeward.ts): the clay tiles' own images, dyed to
+  // the blue grey of slate by a strong tint, so they cost no texture.
+  slate: {
+    ...recipes.tiles,
+    metres: 2,
+    tint: "strong",
+    ref: 0.16,
+    parallax: 0.016,
+  },
   earth: {
     ...recipes.earth,
     metres: 4,
@@ -177,6 +189,8 @@ fixed.set(palette.PLANK, "planks");
 fixed.set(palette.STONE, "ashlar");
 fixed.set(palette.IRON, "iron");
 fixed.set(palette.GLASS, "glass");
+fixed.set(SLATE, "slate");
+fixed.set(SLATE_RIDGE, "slate");
 // Water volume, rope.
 fixed.set("#2f8fb0", "plain");
 fixed.set("#cfa66b", "canvas");
@@ -284,7 +298,7 @@ function woodAlbedo(colour: string, c: Color3) {
 }
 // Plaster colour for a house: the palette colour, lightened like a
 // limewash and clear of the stone storey below.
-function washFor(colour: string) {
+export function washFor(colour: string) {
   const c = linear(colour),
     top = Math.max(c.r, c.g, c.b, 0.01),
     l = luminance(c),
@@ -449,6 +463,8 @@ if (roofK > 0.0) {
   // Sun-bleached and sooty: less fresh red than new clay.
   tiles = mix(tiles, vec3(dot(tiles, vec3(0.3, 0.55, 0.15))), 0.3);
   tiles *= mix(vec3(1.0, 0.94, 0.88), vec3(0.66, 0.64, 0.6), age);
+  // North of the moor they roof in slate (src/leeward.ts).
+  tiles = mix(tiles, vec3(dot(tiles, vec3(0.4, 0.4, 0.2))) * vec3(0.72, 0.86, 1.02), step(${((crosswind.half + leeward.z - leeward.half) / 2).toFixed(1)}, vPositionW.z));
   vec3 bumped = texture2D(roofNormal, roofUV).xyz * 2.0 - 1.0;
   roofOrm = texture2D(roofPacked, roofUV).rg;
   surfaceAlbedo = mix(surfaceAlbedo, tiles, roofK);
@@ -580,7 +596,8 @@ export function createMaterials(scene: Scene) {
   };
   const sets = new Map<Kind, Set>();
   // Textures are generated the first time a material needs them.
-  function textures(kind: Exclude<Kind, "plain">) {
+  function textures(kind: Exclude<Kind, "plain">): Set {
+    if (kind === "slate") return textures("tiles");
     let s = sets.get(kind);
     if (s) return s;
     const spec = specs[kind],

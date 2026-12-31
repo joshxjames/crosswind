@@ -23,7 +23,6 @@ import {
   runs,
   southFace,
   walkable,
-  waterGates,
   waterStairs,
 } from "../../src/riverside";
 
@@ -109,18 +108,19 @@ it("lets a swimmer out by the water stairs", () => {
   }
 });
 
-it("keeps a swimmer inside the quarter at its water gates", () => {
-  for (const g of waterGates) {
-    const p = Object.assign(spawn(), {
-      x: g.x + (g.x < 0 ? 6 : -6),
-      y: river.level - 1.45,
-      z: (g.north + g.south) / 2,
-    });
-    const yaw = g.x < 0 ? -Math.PI / 2 : Math.PI / 2;
-    for (let i = 0; i < 600; i++) move(p, new Set(["KeyW"]), yaw, false);
-    expect(Math.abs(p.x - g.x)).toBeLessThan(6.5);
-    if (g.x < 0) expect(p.x).toBeGreaterThan(g.x);
-    else expect(p.x).toBeLessThan(g.x);
+it("lets a swimmer out of the quarter along the river, both ways", () => {
+  for (const x of [quarter.x0, quarter.x1]) {
+    const west = x === quarter.x0,
+      from = x + (west ? 6 : -6),
+      p = Object.assign(spawn(), {
+        x: from,
+        y: river.level - 1.45,
+        z: (northFace(from) + southFace(from)) / 2,
+      });
+    const yaw = west ? -Math.PI / 2 : Math.PI / 2;
+    for (let i = 0; i < 900; i++) move(p, new Set(["KeyW"]), yaw, false);
+    if (west) expect(p.x).toBeLessThan(x - 5);
+    else expect(p.x).toBeGreaterThan(x + 5);
   }
 });
 

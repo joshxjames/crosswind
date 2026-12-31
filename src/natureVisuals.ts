@@ -20,9 +20,6 @@ import {
   castle,
   fields,
   heightAt,
-  ivy,
-  landAt,
-  landscapeTrees,
   noise,
   parkTrees,
   townPlanting,
@@ -30,7 +27,6 @@ import {
   yardLawn,
   parkLawns,
   type Spot,
-  type Tree,
   type TreeKind,
 } from "./nature";
 import type { Quality } from "./quality";
@@ -43,7 +39,7 @@ import { scatter } from "./scatter";
 // detail, ripples, and for the far landscape its own aerial haze and a
 // depth clamp so mountains past the far plane still draw.
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 const lin = (c: Rgb): Rgb => [c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2];
 const hex = (h: string): Rgb => {
   const c = Color3.FromHexString(h);
@@ -57,13 +53,15 @@ const blend = (a: Rgb, b: Rgb, t: number): Rgb => [
 ];
 
 // Values every plant material reads, refreshed once a frame.
-const shared = {
+export const shared = {
   time: 0,
   // Linear haze colour and its density per metre.
   haze: new Vector4(0.7, 0.8, 0.9, 1 / 300),
   sun: new Vector4(1, 1, 1, 0),
   sunDir: new Vector4(0, 1, 0, 0),
   eye: new Vector4(0, 0, 0, 0),
+  // How dark it is, 0 to 1, for the lamps in far windows.
+  night: 0,
 };
 export type PlantMode = {
   // Sway in metres at full bend, and the distances over which instances
@@ -80,6 +78,8 @@ export type PlantMode = {
   water?: boolean;
   stone?: boolean;
   lawn?: boolean;
+  // A town seen from afar: windows in rows, some of them lit by night.
+  town?: boolean;
 };
 const glslNoise = `
 float natHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -95,7 +95,7 @@ float natFbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*natNoise(p);p=mat
 // Terrain colour from the masks in the vertex colour: forest, farmland and
 // wet ground. Fields follow the same grid as fieldAt in nature.ts.
 const glslTerrain = `
-vec3 natTerrain(vec3 P,vec3 N,vec3 m,float dist){
+vec3 natTerrain(vec3 P,vec3 N,vec3 m,float dist,float way){
  float slope=1.-clamp(N.y,0.,1.);
  float n1=natFbm(P.xz*.045),n2=natNoise(P.xz*.7),n3=natNoise(P.xz*.006+3.1);
  float fine=mix(n2,.5,smoothstep(60.,260.,dist));
@@ -135,6 +135,19 @@ vec3 natTerrain(vec3 P,vec3 N,vec3 m,float dist){
  col=mix(col,mix(col,vec3(.42,.42,.33),.6),alpine*(1.-rock));
  float snow=smoothstep(380.,450.,P.y+n1*90.)*(1.-smoothstep(.5,.8,slope));
  col=mix(col,vec3(.93,.95,.98),snow);
+ // The road: packed earth and gravel, worn into two ruts, with a ragged
+ // trodden verge. way is metres from its middle.
+ if(way<7.){
+  float rag=(natNoise(P.xz*.55)-.5)*1.5+(natNoise(P.xz*2.1)-.5)*.5*(1.-smoothstep(30.,120.,dist));
+  float w=way+rag*smoothstep(1.2,3.,way);
+  float gravel=mix(natNoise(P.xz*7.),.5,smoothstep(18.,60.,dist));
+  vec3 dirt=mix(vec3(.45,.37,.26),vec3(.56,.48,.36),n1*.6+gravel*.4);
+  float rut=(1.-smoothstep(.1,.34,abs(way-.82+(n2-.5)*.25)))*(1.-smoothstep(40.,110.,dist));
+  dirt*=1.-.28*rut;
+  dirt=mix(dirt,col*.95,.35*(1.-smoothstep(.1,.5,way))*n2);
+  col=mix(col,mix(col,vec3(.42,.38,.24),.55),1.-smoothstep(3.,5.4,w));
+  col=mix(col,dirt,1.-smoothstep(2.2,3.1,w));
+ }
  return pow(col,vec3(2.2));
 }
 `;
@@ -150,6 +163,7 @@ const flags = [
   "NATURE_WATER",
   "NATURE_STONE",
   "NATURE_LAWN",
+  "NATURE_TOWN",
 ] as const;
 class PlantPlugin extends MaterialPluginBase {
   constructor(
@@ -186,6 +200,7 @@ class PlantPlugin extends MaterialPluginBase {
     defines.NATURE_WATER = !!m.water;
     defines.NATURE_STONE = !!m.stone;
     defines.NATURE_LAWN = !!m.lawn;
+    defines.NATURE_TOWN = !!m.town;
   }
   getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
     if ((mesh as Mesh).isVerticesDataPresent?.("nature"))
@@ -221,7 +236,7 @@ class PlantPlugin extends MaterialPluginBase {
     ubo.updateVector4("natureSunDir", shared.sunDir);
     ubo.updateVector4("natureEye", shared.eye);
     const rise = this.mode.rise ?? [-2, -1];
-    ubo.updateFloat4("natureRise", rise[0], rise[1], 0, 0);
+    ubo.updateFloat4("natureRise", rise[0], rise[1], shared.night, 0);
   }
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === "vertex")
@@ -282,7 +297,12 @@ ${glslTerrain}
 #else
  vec3 natMask=vec3(0.);
 #endif
- surfaceAlbedo=natTerrain(vPositionW,normalW,natMask,natDist);
+#ifdef NATURE_DATA
+ float natWay=vNature.x;
+#else
+ float natWay=99.;
+#endif
+ surfaceAlbedo=natTerrain(vPositionW,normalW,natMask,natDist,natWay);
  if(natDist<300.){
   float natK=1.-smoothstep(40.,300.,natDist);
   float natN0=natNoise(vPositionW.xz*.8);
@@ -309,6 +329,20 @@ ${glslTerrain}
   float natJoint=smoothstep(0.,.06,min(min(natF.x,1.-natF.x)*1.6,min(natF.y,1.-natF.y)*.9));
   float natFar=smoothstep(60.,220.,natDist);
   surfaceAlbedo*=mix((.8+.35*natB)*mix(.55,1.,natJoint),1.,natFar)*(.85+.3*natNoise3(vPositionW*.6));
+ }
+#endif
+#if defined(NATURE_TOWN) && defined(NATURE_DATA)
+ // Walls take rows of shuttered windows a storey apart, by world position,
+ // softening to a plain wash with distance. nature.x is 1 on a house wall.
+ if(vNature.x>.5){
+  vec3 natA=abs(normalW);
+  float natU=(natA.x>natA.z?vPositionW.z:vPositionW.x)/2.1;
+  float natS=vPositionW.y/3.;
+  vec2 natF=vec2(fract(natU),fract(natS));
+  float natPane=step(.3,natF.x)*step(natF.x,.68)*step(.34,natF.y)*step(natF.y,.76);
+  float natSoft=smoothstep(140.,420.,natDist);
+  surfaceAlbedo*=mix(1.-.72*natPane,.88,natSoft);
+  surfaceAlbedo*=mix(1.,.74,step(vPositionW.y,2.7)*(1.-natSoft));
  }
 #endif
 #ifdef NATURE_LAWN
@@ -342,6 +376,17 @@ ${glslTerrain}
 }
 #endif`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+#if defined(NATURE_TOWN) && defined(NATURE_DATA)
+ // One window in five has a lamp in it after dark.
+ if(vNature.x>.5&&natureRise.z>.02){
+  vec3 natA=abs(normalW);
+  vec2 natC=vec2((natA.x>natA.z?vPositionW.z:vPositionW.x)/2.1,vPositionW.y/3.);
+  vec2 natF=fract(natC);
+  float natOn=step(.8,natHash(floor(natC)+floor(vPositionW.xz/9.)*.37+natA.xz*3.));
+  float natPane=step(.3,natF.x)*step(natF.x,.68)*step(.34,natF.y)*step(natF.y,.76);
+  finalColor.rgb+=vec3(1.,.62,.26)*natOn*natPane*natureRise.z*.85;
+ }
+#endif
 #ifdef NATURE_HAZE
 {
  vec3 natV=vPositionW-vEyePosition.xyz;
@@ -364,7 +409,7 @@ ${glslTerrain}
   }
 }
 // A PBR material dressed for plants or ground.
-function plantMaterial(
+export function plantMaterial(
   scene: Scene,
   name: string,
   mode: PlantMode,
@@ -391,7 +436,7 @@ export function hazeLike(material: PBRMaterial) {
 // Geometry assembled in code: positions, normals, vertex colours and a
 // per-vertex pair for the plugin: (kind, bend). Kind 0 is bark, 1 leaves,
 // 2 grass and flowers. Bend scales the wind sway.
-class Geo {
+export class Geo {
   p: number[] = [];
   n: number[] = [];
   c: number[] = [];
@@ -579,7 +624,7 @@ const leaves: Record<string, [Rgb, Rgb]> = {
 };
 // Tree models in metres, rooted at the origin. Detail 1 is the near model,
 // 0 the distant one.
-function treeModel(kind: TreeKind, detail: number) {
+export function treeModel(kind: TreeKind, detail: number) {
   const g = new Geo();
   const near = detail > 0;
   const [top, bottom] = leaves[kind];
@@ -721,75 +766,8 @@ export function createNature(
     all.push(m);
     return m;
   };
-  // Far landscape: one terrain mesh of rings around the walls, from the
-  // wall foot to the mountains, drawn far to near.
-  const terrainMat = plantMaterial(
-    scene,
-    "nature.terrain",
-    {
-      terrain: true,
-      haze: true,
-      far: true,
-    },
-    0.95,
-  );
-  terrainMat.environmentIntensity = 0.25;
-  const terrain = keep(new Mesh("nature.terrain", scene));
-  {
-    const radii: number[] = [];
-    for (let r = 128.5; r < 2700; r += 2.2 + (r - 128) * 0.026) radii.push(r);
-    const segs = 560;
-    const p: number[] = [],
-      n: number[] = [],
-      c: number[] = [],
-      idx: number[] = [];
-    for (const r of radii) {
-      // Square at the walls, round by half a kilometre out.
-      const round = Math.min(1, Math.max(0, (r - 128.5) / 420));
-      const k = round * round * (3 - 2 * round);
-      for (let s = 0; s < segs; s++) {
-        const t = (s / segs) * Math.PI * 2,
-          cx = Math.cos(t),
-          cz = Math.sin(t);
-        const sq = 1 / Math.max(Math.abs(cx), Math.abs(cz));
-        const reach = r * (sq + (1 - sq) * k);
-        const x = cx * reach,
-          z = cz * reach;
-        p.push(x, heightAt(x, z), z);
-      }
-    }
-    // Far rings first, so overlapping ridges past the far plane still sort.
-    for (let ring = radii.length - 2; ring >= 0; ring--)
-      for (let s = 0; s < segs; s++) {
-        const a = ring * segs + s,
-          b = ring * segs + ((s + 1) % segs),
-          d = a + segs,
-          e = b + segs;
-        idx.push(a, d, b, b, d, e);
-      }
-    // Normals from the grid itself, then the masks, which need the slope.
-    VertexData.ComputeNormals(p, idx, n);
-    if (n[1] < 0) for (let i = 0; i < n.length; i++) n[i] = -n[i];
-    for (let i = 0; i < p.length; i += 3) {
-      const ny = Math.max(0.05, n[i + 1]);
-      const land = landAt(
-        p[i],
-        p[i + 2],
-        p[i + 1],
-        Math.sqrt(1 - ny * ny) / ny,
-      );
-      c.push(land.forest, land.farm, land.wet, 1);
-    }
-    const vd = new VertexData();
-    vd.positions = p;
-    vd.normals = n;
-    vd.colors = c;
-    vd.indices = idx;
-    vd.applyToMesh(terrain);
-    terrain.material = terrainMat;
-    terrain.alwaysSelectAsActiveMesh = true;
-    terrain.freezeWorldMatrix();
-  }
+  // The land itself, its road, its trees and the towns seen from afar are
+  // drawn by src/countryVisuals.ts.
   // The river is drawn by src/riverVisuals.ts, hazed like the land
   // through hazeLike below.
   // The castle on its crag and the windmill on its rise.
@@ -804,69 +782,8 @@ export function createNature(
     0.9,
   );
   const sails = buildLandmarks(scene, stoneMat, keep);
-  // Trees beyond the walls: near and far models of each kind, all drawn
-  // with thin instances.
-  const treeMat = plantMaterial(scene, "nature.trees", {
-    wind: 0.35,
-    leaf: true,
-    haze: true,
-    far: true,
-  });
-  // Sun through the crowns: far trees only on the higher presets.
-  scatter(treeMat, "leaf", { from: 2 });
-  const kinds: TreeKind[] = ["oak", "beech", "pine", "poplar", "bush"];
-  const models = kinds.map((kind) =>
-    [1, 0].map((detail) => {
-      const m = keep(
-        treeModel(kind, detail).apply(
-          new Mesh(`nature.${kind}.${detail}`, scene),
-        ),
-      );
-      m.material = treeMat;
-      m.alwaysSelectAsActiveMesh = true;
-      return m;
-    }),
-  );
-  let treeDensity = -1;
-  function plantTrees(density: number) {
-    if (density === treeDensity) return;
-    treeDensity = density;
-    const trees = landscapeTrees(density);
-    for (const [k, kind] of kinds.entries()) {
-      const mine = trees.filter((t) => t.kind === kind);
-      for (const detail of [1, 0]) {
-        const set = mine.filter(
-          (t) => Math.hypot(t.x, t.z) < 250 === (detail === 1),
-        );
-        fill(models[k][1 - detail], set, kind);
-      }
-    }
-  }
-  function fill(m: Mesh, set: Tree[], kind: TreeKind) {
-    const matrices = new Float32Array(set.length * 16),
-      colours = new Float32Array(set.length * 4);
-    set.forEach((t, i) => {
-      const s = t.scale,
-        tall = s * (0.9 + ((i * 7919) % 100) / 500);
-      compose(matrices, i, t.x, t.y, t.z, s, tall, t.turn);
-      // Some crowns run yellower or darker; a few turn early.
-      const pick = ((i * 104729) % 1000) / 1000;
-      const tint: Rgb =
-        kind !== "pine" && pick > 0.93
-          ? [1.35, 1.05, 0.55]
-          : pick > 0.6
-            ? [1.08, 1.06, 0.86]
-            : pick < 0.25
-              ? [0.82, 0.9, 0.85]
-              : [1, 1, 1];
-      colours.set([...tint, 1], i * 4);
-    });
-    m.thinInstanceSetBuffer("matrix", matrices, 16, true);
-    m.thinInstanceSetBuffer("color", colours, 4, true);
-    m.setEnabled(set.length > 0);
-  }
-  // Inside the walls: leafy crowns over the district's box trees, shrubs,
-  // grass, wildflowers, moss and ivy. None of it collides.
+  // In town: leafy crowns over the district's box trees, shrubs, grass,
+  // wildflowers and moss. None of it collides.
   const leafMat = plantMaterial(scene, "nature.leaves", {
     wind: 0.12,
     leaf: true,
@@ -935,38 +852,6 @@ export function createNature(
       m.receiveShadows = true;
       options.cast?.(m);
     }
-  }
-  // Ivy up the inside of the town walls.
-  {
-    const g = new Geo();
-    const [top, bottom] = [lin([0.3, 0.44, 0.14]), lin([0.1, 0.18, 0.05])];
-    for (const l of ivy()) {
-      const t = rand() * Math.PI * 2,
-        s = l.size;
-      // In the wall plane: along it (ax, az) and up.
-      const ax = l.nz,
-        az = -l.nx;
-      const corner = (u: number, v: number, out: number): Rgb => {
-        const cu = Math.cos(t) * u - Math.sin(t) * v,
-          cv = Math.sin(t) * u + Math.cos(t) * v;
-        return [
-          l.x + ax * cu + l.nx * out,
-          l.y + cv,
-          l.z + az * cu + l.nz * out,
-        ];
-      };
-      const col = scale(blend(bottom, top, l.tint), 0.8 + rand() * 0.4);
-      const nrm: Rgb = [l.nx, 0.35, l.nz];
-      const bend = 0.04;
-      const a = g.v(corner(0, -s, 0), nrm, col, 1, bend),
-        b = g.v(corner(s * 0.7, 0, 0.03), nrm, col, 1, bend),
-        c = g.v(corner(0, s, 0.05), nrm, col, 1, bend),
-        d = g.v(corner(-s * 0.7, 0, 0.03), nrm, col, 1, bend);
-      g.quad(a, b, c, d);
-    }
-    const m = keep(g.apply(new Mesh("nature.ivy", scene)));
-    m.material = leafMat;
-    m.receiveShadows = true;
   }
   // Grass, flowers, shrubs and moss in tiles, so distant ones are skipped.
   // Full clumps near the eye, lighter ones beyond, crossing over at 15 m.
@@ -1160,7 +1045,6 @@ export function createNature(
   });
   return {
     quality(q: Quality) {
-      plantTrees(q.trees);
       const density = q.grass ? q.foliage : 0;
       grassOn = density > 0;
       if (grassOn && density !== foliage) {
@@ -1175,7 +1059,7 @@ export function createNature(
     },
   };
 }
-function compose(
+export function compose(
   out: Float32Array,
   i: number,
   x: number,

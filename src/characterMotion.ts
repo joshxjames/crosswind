@@ -29,6 +29,7 @@ import {
   type Vec,
 } from "./skeleton";
 import { solids, type Box } from "./world";
+import { terrainAt } from "./terrain";
 import { holds as holdsOf } from "./holds";
 import { drawnProud } from "./drawnRelief";
 import { bowUpper, parryUpper, staggerTicks } from "./archery";
@@ -379,7 +380,9 @@ export class AgentDriver {
 
 // Highest walkable surface under a point, no more than `step` above height y.
 export function floorAt(x: number, z: number, y: number, step = 0.45) {
-  let best = -Infinity;
+  // Open country is as good a floor as any (src/terrain.ts).
+  let best = terrainAt(x, z);
+  if (best > y + step) best = -Infinity;
   for (const b of solids) {
     const side = b.cross ? z - b.z : x - b.x,
       run = b.cross ? x - b.x : z - b.z;

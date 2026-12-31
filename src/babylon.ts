@@ -29,7 +29,13 @@ import {
   HavokPlugin,
   VertexBuffer,
 } from "@babylonjs/core";
-import { city, installCity, visibleChunks } from "./district";
+import {
+  chunkDistance,
+  city,
+  installCity,
+  visibleChunks,
+  type Chunk,
+} from "./district";
 import HavokPhysics from "@babylonjs/havok";
 import wasm from "../node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { box, solids, decor, waters, type Box } from "./world";
@@ -150,7 +156,9 @@ import { WorldFit, fitOptions, fitting } from "./worldFit";
 import { LadderLimbs, ladderPhase } from "./ladderLimbs";
 import { ParkourPose } from "./parkourPose";
 import { JumpPose, playerCue } from "./jumpPose";
-import { createNature } from "./natureVisuals";
+import { createNature, shared as countryside } from "./natureVisuals";
+import { createCountry } from "./countryVisuals";
+import { createFarTowns } from "./farTowns";
 import { riverLife } from "./riverLife";
 import { createRiverLifeVisuals } from "./riverLifeVisuals";
 import { anglers } from "./anglers";
@@ -197,8 +205,9 @@ export async function create(
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.0065;
   scene.fogColor = new Color3(0.81, 0.89, 0.94);
-  // Far enough for the hills and mountains beyond the city.
-  camera.maxZ = 700;
+  // Far enough for the neighbouring city and the hills beyond it. The
+  // mountains lie further still, and are drawn as if at this distance.
+  camera.maxZ = 1600;
   camera.minZ = 0.08;
   camera.fov = 1.12;
   const materials = createMaterials(scene),
@@ -453,54 +462,78 @@ export async function create(
   const dressed = new Map<string, Box[]>();
   const loaded = new Map<string, () => void>(),
     fronting = new Map<string, () => void>();
-  let previousCell = "";
-  function stream(p: Parameters<typeof visibleChunks>[0]) {
-    const cell = Math.floor(p.x / 32) + "," + Math.floor(p.z / 32);
-    if (cell === previousCell) return;
-    previousCell = cell;
-    const chunks = visibleChunks(p);
-    for (const [id, dispose] of loaded)
-      if (!chunks.some((c) => c.id === id)) {
-        dispose();
-        loaded.delete(id);
-      }
-    for (const c of chunks) {
-      if (loaded.has(c.id)) continue;
-      if (!dressed.has(c.id))
-        dressed.set(
-          c.id,
-          architecture(
-            c.solid.filter((b) => !fronted(b)),
-            solids,
-          ),
-        );
-      const blocks = batch(c.solid, [
-          ...c.detail.filter((b) => !ribbon(b)),
-          ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
-        ]),
-        dress = ornament(dressed.get(c.id)!);
-      loaded.set(c.id, () => {
-        blocks();
-        dress();
-      });
-    }
-    // Kit house fronts on the chunks round the player only: further out
-    // the houses keep their painted boxes, which read the same at range.
-    const cx = Math.floor(p.x / 32),
-      cz = Math.floor(p.z / 32),
-      near = chunks.filter(
-        (c) => Math.abs(c.x - cx) <= 1 && Math.abs(c.z - cz) <= 1,
+  // Every town's chunks, and all of them again as plain blocks for as long
+  // as they are too far off to stand in detail (src/farTowns.ts).
+  const chunksAll = [...city.values()],
+    farTowns = createFarTowns(scene, [{ chunks: city.values() }]);
+  // What a chunk's houses are fitted against: its own town's boxes, which
+  // are not the ones in play while the player is in another.
+  const home = solids.filter((b) => !moving.has(b)),
+    standing = (_: Chunk) => home;
+  let previousCell = "",
+    wanted: Chunk[] = [];
+  function build(c: Chunk) {
+    if (!dressed.has(c.id))
+      dressed.set(
+        c.id,
+        architecture(
+          c.solid.filter((b) => !fronted(b)),
+          standing(c),
+        ),
       );
-    for (const [id, dispose] of fronting)
-      if (!near.some((c) => c.id === id)) {
-        dispose();
-        fronting.delete(id);
+    const blocks = batch(c.solid, [
+        ...c.detail.filter((b) => !ribbon(b)),
+        ...c.solid.filter(storeyed).flatMap((b) => strips(b)),
+      ]),
+      dress = ornament(dressed.get(c.id)!);
+    loaded.set(c.id, () => {
+      blocks();
+      dress();
+    });
+  }
+  // Keeps the chunks about the player in detail: those close by built at
+  // once, the rest one a frame, nearest first, with the plain blocks
+  // standing in till then. True once all of them stand.
+  function stream(p: { x: number; y: number; z: number }) {
+    const cell = Math.floor(p.x / 8) + "," + Math.floor(p.z / 8);
+    if (cell !== previousCell) {
+      previousCell = cell;
+      country.begin(p.x, p.z);
+      wanted = visibleChunks(p, chunksAll, loaded);
+      let gone = false;
+      for (const [id, dispose] of loaded)
+        if (!wanted.some((c) => c.id === id)) {
+          dispose();
+          loaded.delete(id);
+          gone = true;
+        }
+      if (gone) farTowns.hide(new Set(loaded.keys()));
+      // Kit house fronts on the chunks round the player only: further out
+      // the houses keep their painted boxes, which read the same at range.
+      for (const [id, dispose] of fronting) {
+        const c = wanted.find((o) => o.id === id);
+        if (!c || chunkDistance(c, p) > 40) {
+          dispose();
+          fronting.delete(id);
+        }
       }
-    for (const c of near) {
-      if (fronting.has(c.id)) continue;
-      const fronts = village?.draw(c.solid.filter(fronted), solids);
-      if (fronts) fronting.set(c.id, fronts);
     }
+    let next = wanted.find((c) => !loaded.has(c.id));
+    if (next) {
+      do build(next);
+      while (
+        (next = wanted.find((c) => !loaded.has(c.id))) &&
+        chunkDistance(next, p) < 24
+      );
+      farTowns.hide(new Set(loaded.keys()));
+      return false;
+    }
+    for (const c of wanted) {
+      if (!village || fronting.has(c.id) || chunkDistance(c, p) > 32) continue;
+      fronting.set(c.id, village.draw(c.solid.filter(fronted), standing(c)));
+      return false;
+    }
+    return true;
   }
   // Rain: a recycled pool of streaks around the camera.
   // One streak drawn many times, so the rain costs one draw call.
@@ -551,9 +584,11 @@ export async function create(
   // caustics under them (src/waterVisuals.ts). The carried cell and the
   // ropes are drawn each frame from gameplay state.
   const water = createWater(scene, waters);
-  // Countryside beyond the walls, and grass, flowers, moss, shrubs and
-  // ivy in town (src/natureVisuals.ts).
+  // The castle and the windmill, and grass, flowers, moss and
+  // shrubs in town (src/natureVisuals.ts).
   const nature = createNature(scene, { cast: (m) => atmosphere.cast(m) });
+  // The land out there, its road and its trees (src/countryVisuals.ts).
+  const country = createCountry(scene, { cast: (m) => atmosphere.cast(m) });
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
   const riverView = createRiverLifeVisuals(scene, {
     cast: (m) => atmosphere.cast(m),
@@ -659,6 +694,7 @@ export async function create(
   let stood = 0;
   function configure(q: Quality) {
     nature.quality(q);
+    country.quality(q);
     riverView.quality(q);
     anglerView.quality(q);
     blobs.enable(!q.shadows);
@@ -821,8 +857,10 @@ export async function create(
     // the scene is not drawn until all are linked, and the page keeps
     // answering meanwhile.
     warm(p) {
-      stream(p);
-      let ready = water.warm();
+      // A few chunks at a time, so the page keeps answering.
+      let ready = false;
+      for (let i = 0; i < 6 && !ready; i++) ready = stream(p);
+      ready = water.warm() && ready;
       riverView.warm(riverLife);
       anglerView.warm(anglers);
       warmAt.set(p.x, p.y, p.z);
@@ -943,6 +981,7 @@ export async function create(
         lit,
         lit * (1 + 0.06 * now.night),
       );
+      countryside.night = now.night;
       town.update(v, now.night, seconds);
       materials.update(now.night, wet);
       village?.update(now.night, camera.position);

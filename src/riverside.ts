@@ -25,17 +25,16 @@ import { ladderShape } from "./ladder";
 // stairs and timber landing stages, a stone bridge on piers at the foot of
 // the gate road and a timber footbridge downstream, warehouses, fishermen's
 // houses, a tavern, a boathouse and a water mill, all in the town's own
-// building kit. Its own walls close it off from the countryside, crossing
-// the river on water gates with grilles below the surface, so a swimmer
-// stays in the quarter while boats pass over.
+// building kit. It lies open to the country at either end: the lanes run out
+// into the meadows, and a swimmer can follow the river on.
 //
 // The plan (where the quays, the bridges and the land are) is pure numbers
 // worked out when this module loads, so the terrain, the navigation, the
 // river life and the swimmer can read it; `buildRiverside` lays the boxes
 // down when the district is built (src/district.ts).
 
-// The quarter's extent: its west and east walls, the town wall's outer
-// face to the north and its own south wall beyond the far bank. The quays
+// The quarter's extent: its west and east ends, the town's edge to the
+// north and its own south side beyond the far bank. The quays
 // run straight for `run` metres at a time, stepping out or back where the
 // river bends.
 export const quarter = {
@@ -44,8 +43,6 @@ export const quarter = {
   top: -128.5,
   south: -256,
   run: 16,
-  // Height of the quarter's walls: well above any roof near them.
-  wall: 16,
   // The land is level with the town's ground.
   ground: 0,
 };
@@ -85,7 +82,7 @@ function faces(x0: number, x1: number, bank: "north" | "south") {
   return { out: bank === "north" ? Math.max(...values) : Math.min(...values) };
 }
 const inside = (x: number) => x >= quarter.x0 && x <= quarter.x1;
-// The quarter's ground, `pad` metres in from the quay faces and the walls.
+// The quarter's ground, `pad` metres in from the quay faces and the edges.
 export function onLand(x: number, z: number, pad = 0) {
   if (x < quarter.x0 + pad || x > quarter.x1 - pad) return false;
   const r = runAt(x);
@@ -111,12 +108,12 @@ export function inChannel(x: number, z: number) {
 export function riversideGround(x: number, z: number, h: number) {
   const { x0, x1, top, south } = quarter,
     r = runAt(x);
-  // Beyond the walls and the water gates the land and river resume.
+  // Beyond its ends the land and the river resume.
   const out = Math.max(x0 - x, x - x1, south - z, 0),
     channel = z < r.north + 6 && z > r.south - 6;
   if (channel && out < 24) {
     // A dredged channel: four metres deep at the quays, deeper mid-stream,
-    // eased back to the river's own bed beyond the water gates. Under the
+    // eased back to the river's own bed beyond its ends. Under the
     // quay walls the ground stays as low, so the terrain's triangles never
     // rise into the water in front of them.
     const u = Math.min(1, Math.max(0, (z - r.south) / (r.north - r.south)));
@@ -124,13 +121,24 @@ export function riversideGround(x: number, z: number, h: number) {
     const k = Math.min(1, out / 24);
     return Math.min(h, bed + (h - bed) * k * k * (3 - 2 * k));
   }
-  // Beyond the south wall a raised verge covers the far ends of the
-  // quarter's ground slabs.
+  // Beyond the south side, and east of the town along the north one, a
+  // raised verge covers the far ends of the quarter's ground slabs.
   const verge = z < south && x > x0 - 1 && x < x1 + 1 && z > south - 120;
-  if (z > top || (out > 40 && !verge)) return h;
-  const level = quarter.ground - 0.4;
-  if (out <= 0) return level;
-  const from = verge ? quarter.ground + 0.4 : level,
+  if (z > top) {
+    const back = z - top;
+    if (x < 127 || x > x1 + 5 || back > 48) return h;
+    const k = Math.min(1, back / 48);
+    return Math.max(h, quarter.ground + 0.05 + 0.35 * Math.min(1, back / 6)) *
+      (1 - k * k) + h * k * k;
+  }
+  if (out > 40 && !verge) return h;
+  // Under the paving the land lies well down; at its edges it comes up
+  // level with it, so nobody has a step to climb coming in.
+  if (out <= 0)
+    return x > x0 + 0.5 && x < x1 - 0.5 && z > south + 0.5
+      ? quarter.ground - 0.4
+      : quarter.ground - 0.02;
+  const from = verge ? quarter.ground + 0.4 : quarter.ground - 0.02,
     k = Math.min(1, out / 40),
     eased = from + (h - from) * k * k * (3 - 2 * k);
   return verge ? Math.max(eased, quarter.ground + 0.3) : eased;
@@ -334,13 +342,6 @@ export const riverObstacles: { x: number; z: number; r: number }[] =
         : { x: (b.x0 + b.x1) / 2, z: b.z0 + d * t, r: r * 1.15 };
     });
   });
-// Where the river passes the quarter's walls: water gates with grilles
-// under the surface. Boats pass over them; nothing else gets through.
-export const waterGates = [quarter.x0, quarter.x1].map((x) => {
-  const r = runAt(x);
-  return { x, north: r.north, south: r.south, grille: -2.2, arch: 3.6 };
-});
-
 // A quay watch walking the north quay and back over the Gate Bridge.
 export const quayWatch: [number, number][] = [
   [-26, northFace(-26) + 3],
@@ -379,117 +380,6 @@ const STONE = "#b9ad97",
   OAK = "#5a3f28",
   IRON = "#3d3b38",
   CANVAS = "#cfa66b";
-// The quarter's walls and water gates, part of the world's own solids
-// like the town wall (src/world.ts): drawn and solid wherever the player
-// is, not streamed with the district's chunks.
-export const wallBoxes: Box[] = [],
-  wallTrim: Box[] = [];
-const wallBox =
-  (list: Box[]) =>
-  (
-    x0: number,
-    x1: number,
-    y0: number,
-    y1: number,
-    z0: number,
-    z1: number,
-    colour: string,
-  ) => {
-    const b: Box = {
-      x: (x0 + x1) / 2,
-      y: (y0 + y1) / 2,
-      z: (z0 + z1) / 2,
-      w: x1 - x0,
-      h: y1 - y0,
-      d: z1 - z0,
-      colour,
-      angle: 0,
-    };
-    list.push(b);
-    return b;
-  };
-{
-  const block = wallBox(wallBoxes),
-    drawn = wallBox(wallTrim);
-  const wallThick = 0.48;
-  const H = quarter.wall,
-    { x0, x1, top } = quarter;
-  // A curtain wall too thin to give a climber a ledge: only its top holds,
-  // far out of reach. Drawn with a plinth, a string course and merlons.
-  const curtain = (
-    xa: number,
-    xb: number,
-    za: number,
-    zb: number,
-    y0 = 0,
-    y1 = H,
-  ) => {
-    const alongX = xb - xa > zb - za;
-    block(xa, xb, y0, y1, za, zb, STONE);
-    const o = 0.06;
-    if (y0 <= 0.01) drawn(xa - o, xb + o, 0, 1.2, za - o, zb + o, TRIM);
-    drawn(xa - o, xb + o, y1 - 3.2, y1 - 2.95, za - o, zb + o, TRIM);
-    const length = alongX ? xb - xa : zb - za;
-    for (let u = 0.6; u < length - 0.6; u += 2.4) {
-      const c = (alongX ? xa : za) + u;
-      if (alongX) drawn(c - 0.6, c + 0.6, y1, y1 + 1.2, za, zb, STONE);
-      else drawn(xa, xb, y1, y1 + 1.2, c - 0.6, c + 0.6, STONE);
-    }
-  };
-  // North, along the line of the town wall past its corner.
-  curtain(127.6, x1 + wallThick, top - wallThick, top);
-  for (const [x, side] of [
-    [x0, -1],
-    [x1, 1],
-  ] as const) {
-    const xa = side < 0 ? x - wallThick : x,
-      xb = xa + wallThick,
-      r = runAt(x);
-    curtain(xa, xb, r.north, top);
-    curtain(xa, xb, quarter.south, r.south);
-    // Over the river: a wall on an arch high enough for boats, and an iron
-    // grille under the water.
-    curtain(xa, xb, r.south, r.north, waterGates[0].arch, H);
-    block(xa, xb, -9, waterGates[0].grille, r.south, r.north, IRON);
-    for (let z = r.south + 0.4; z < r.north - 0.2; z += 0.6)
-      drawn(
-        xa + 0.1,
-        xb - 0.1,
-        waterGates[0].grille,
-        river.level - 0.15,
-        z - 0.04,
-        z + 0.04,
-        IRON,
-      );
-    // The arch under the wall: voussoirs round from bank to bank.
-    const span = r.north - r.south,
-      mid = (r.north + r.south) / 2,
-      rad = span / 2;
-    for (let k = 0; k < 9; k++) {
-      const a0 = (Math.PI * k) / 9,
-        a1 = (Math.PI * (k + 1)) / 9,
-        za = mid - Math.cos(a0) * rad,
-        zb = mid - Math.cos(a1) * rad,
-        ya = waterGates[0].arch - rad * 0.32 + Math.sin(a0) * rad * 0.32,
-        yb = waterGates[0].arch - rad * 0.32 + Math.sin(a1) * rad * 0.32;
-      drawn(
-        xa - 0.08,
-        xb + 0.08,
-        Math.min(ya, yb) - 0.1,
-        waterGates[0].arch,
-        Math.min(za, zb),
-        Math.max(za, zb),
-        TRIM,
-      );
-    }
-  }
-  curtain(
-    x0 - wallThick,
-    x1 + wallThick,
-    quarter.south - wallThick,
-    quarter.south,
-  );
-}
 type Api = {
   add: (
     x: number,
@@ -1132,7 +1022,7 @@ export function buildRiverside({ add, paint, town }: Api) {
   };
   const xFrom = x0 + 4,
     xTo = x1 - 4;
-  // The back row under the town wall and the row across Fish Street.
+  // The back row under the town's edge and the row across Fish Street.
   const market = [-20, -5];
   for (const [a, b] of segments(backStreets, xFrom, xTo)) {
     terrace(
@@ -1177,7 +1067,7 @@ export function buildRiverside({ add, paint, town }: Api) {
       -1,
     );
   }
-  // The south bank: a row behind the quay, cottages under the south wall,
+  // The south bank: a row behind the quay, cottages along the south side,
   // the chapel by the bridge, the boathouse and the mill on the water.
   const southSkip: [number, number][] = [
     ...southStreets,

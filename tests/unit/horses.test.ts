@@ -6,6 +6,7 @@ import { districtSpawn, installCity } from "../../src/district";
 import { ids, installSites } from "../../src/inventory";
 import { installRides } from "../../src/rides";
 import { plantCover } from "../../src/stealth";
+import { northFace } from "../../src/riverside";
 import { solids } from "../../src/world";
 import {
   dismountTicks,
@@ -204,12 +205,18 @@ it("mounts a tied horse, trots, gallops, jumps and gets down", () => {
   expect(dismountTicks).toBeGreaterThan(0);
 });
 
-it("is stopped by a wall and can turn away from it again", () => {
+it("is stopped by the river and can turn away from it again", () => {
   const { horses, p, keys, tick, mount, look } = stable(),
     h = horses.list.find((x) => x.tied)!;
   h.owner!.inside = true;
   mount(h);
-  Object.assign(h.pos, { x: 0, y: 0, z: -110 });
+  // At the river's edge, out of the South Gate: it will not go in.
+  const open = (x: number) =>
+      Array.from({ length: 12 }, (_, i) => northFace(x) + 3 + i).every(
+        (z) => footing(x, z, Math.PI, 0) !== undefined,
+      ),
+    x = Array.from({ length: 200 }, (_, i) => i + 12).find(open)!;
+  Object.assign(h.pos, { x, y: 0, z: northFace(x) + 14 });
   h.yaw = Math.PI;
   look(Math.PI);
   keys.add("KeyW").add("ShiftLeft");
@@ -217,11 +224,11 @@ it("is stopped by a wall and can turn away from it again", () => {
     tick();
     expect(footing(h.pos.x, h.pos.z, h.yaw, h.pos.y)).toBeDefined();
   }
-  expect(p.z).toBeGreaterThan(-127.5);
-  expect(p.z).toBeLessThan(-122);
+  expect(p.z).toBeGreaterThan(northFace(x));
+  expect(p.z).toBeLessThan(northFace(x) + 5);
   look(0);
   for (let i = 0; i < 300; i++) tick();
-  expect(p.z).toBeGreaterThan(-115);
+  expect(p.z).toBeGreaterThan(northFace(x) + 7);
 });
 
 it("pulls a rider off to steal the horse, and is known for it", () => {

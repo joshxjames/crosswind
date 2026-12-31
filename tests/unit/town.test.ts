@@ -7,6 +7,9 @@ import {
   town,
 } from "../../src/district";
 import { Navigation, cellKey } from "../../src/navigation";
+import { move, spawn } from "../../src/controller";
+import { beyond } from "../../src/nature";
+import { terrainAt } from "../../src/terrain";
 import { quarterAt } from "../../src/town";
 import { solids, type Box } from "../../src/world";
 
@@ -76,7 +79,7 @@ it("leaves the West Arcade's ground to the shop street", () => {
   expect(inside).toEqual([]);
 });
 
-it("keeps every landmark, with the North Gate in the north wall", () => {
+it("keeps every landmark, with the North Gate open on the road", () => {
   expect(landmarks.map((l) => l.name).sort()).toEqual(
     [
       "Spice Market",
@@ -97,17 +100,17 @@ it("keeps every landmark, with the North Gate in the north wall", () => {
   );
   const gate = landmarks.find((l) => l.name === "North Gate")!;
   expect(gate.z).toBeGreaterThan(110);
-  // Barred leaves close the arch for now.
-  expect(
-    solids.some(
-      (b) =>
-        Math.abs(b.x - gate.x) < 1 &&
-        b.z > 125 &&
-        b.z < 127.5 &&
-        b.h >= 6 &&
-        b.w >= 6,
-    ),
-  ).toBe(true);
+  // Every gate can be walked through, out onto the road and the tracks.
+  for (const [x, z, yaw] of [
+    [-27, 112, 0],
+    [-114, 0, -Math.PI / 2],
+    [114, 1, Math.PI / 2],
+  ]) {
+    const p = Object.assign(spawn(), { x, z });
+    for (let i = 0; i < 480; i++) move(p, new Set(["KeyW", "Run"]), yaw, false);
+    expect(beyond(p.x, p.z)).toBeGreaterThan(20);
+    expect(p.y).toBeCloseTo(terrainAt(p.x, p.z), 2);
+  }
 });
 
 it("joins every quarter to the market by street", () => {

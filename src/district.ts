@@ -226,12 +226,13 @@ function plan(seed = 812) {
     add(x, 6.3, z, 9, 0.6, 2, rust);
     paint(x, 6.3, z - 1.04, 4, 0.2, 0.1, gold);
   }
-  // A gate in a wall running along z: piers either side of the road, a
-  // lintel the arch is drawn under, and barred leaves behind it.
+  // A gate across a road running along x: piers either side and a lintel
+  // the arch is drawn under, its leaves swung back against the passage.
   function gateZ(x: number, z: number, out: number) {
     for (const s of [-1, 1]) add(x, 3, z + s * 4, 2, 6, 1, slate);
     add(x, 6.3, z, 2, 0.6, 9, rust);
-    add(x + out * 1.6, 3, z, 0.4, 6, 7, leaves);
+    for (const s of [-1, 1])
+      paint(x + out * 1.9, 3, z + s * 3.35, 1.8, 5.6, 0.22, leaves);
   }
   // Flagstones over the town, cobbles on the market street's old grid.
   for (const c of chunks.values()) {
@@ -351,10 +352,12 @@ function plan(seed = 812) {
     [116, 8],
   ])
     stall(x, z, [rust, woad][Math.round(x + z) % 2 === 0 ? 0 : 1]);
-  // The town wall's gates. The North Gate leads out of the region; the
-  // South Gate stands open on the riverside quarter; the others are barred.
+  // The town's gates, where its roads meet the country. All of them stand
+  // open: the North Gate on the road to the next city (src/realm.ts), the
+  // South Gate on the riverside quarter, the others on the horse lines.
   gate(-27, 124.5);
-  add(-27, 3, 126.1, 7, 6, 0.4, leaves);
+  for (const s of [-1, 1])
+    paint(-27 + s * 3.35, 3, 126.4, 0.22, 5.6, 1.8, leaves);
   tower(-36, 122.5, 16);
   tower(-18, 122.5, 16);
   gate(0, -124.5);
@@ -524,21 +527,26 @@ export function installCity() {
   for (const c of city.values())
     for (const b of c.solid) if (!solids.includes(b)) solids.push(b);
 }
-// The town wall hides what is on its other side, but for the view through
-// the South Gate: from the gate road on either side of it the chunks
-// beyond show too.
-const walled = (i: number, j: number) => i >= -4 && i < 4 && j >= -4 && j < 4;
-const throughGate = (i: number, j: number) =>
-  (i === -1 || i === 0) && j >= -6 && j <= -3;
-export function visibleChunks(p: Point) {
-  const x = Math.floor(p.x / 32),
-    z = Math.floor(p.z / 32),
-    inside = walled(x, z),
-    gate = throughGate(x, z);
-  return [...city.values()].filter(
-    (c) =>
-      Math.abs(c.x - x) <= 2 &&
-      Math.abs(c.z - z) <= 2 &&
-      (gate || walled(c.x, c.z) === inside),
+// The chunks drawn in detail about a point: those with any ground within
+// `reach` metres of it. Everything further off is drawn plainly
+// (src/farTowns.ts). `kept` ones stay until they are a little further than
+// that, so that walking to and fro over a line does not build one twice.
+export const detail = { reach: 58, slack: 10 };
+export const chunkDistance = (c: { x: number; z: number }, p: Point) =>
+  Math.hypot(
+    Math.max(c.x * 32 - p.x, p.x - (c.x + 1) * 32, 0),
+    Math.max(c.z * 32 - p.z, p.z - (c.z + 1) * 32, 0),
   );
+export function visibleChunks(
+  p: Point,
+  chunks: Iterable<Chunk> = city.values(),
+  kept: { has(id: string): boolean } = new Set<string>(),
+) {
+  return [...chunks]
+    .map((c) => ({ c, d: chunkDistance(c, p) }))
+    .filter(
+      ({ c, d }) => d < detail.reach + (kept.has(c.id) ? detail.slack : 0),
+    )
+    .sort((a, b) => a.d - b.d)
+    .map(({ c }) => c);
 }

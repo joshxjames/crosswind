@@ -6,6 +6,9 @@ import type { Agent } from "./patrol";
 import { clearAt } from "./controller";
 import { solids } from "./world";
 import { waterAt } from "./waterBody";
+import { trunkAt } from "./nature";
+import { inRealm } from "./realm";
+import { terrainAt, terrainSlope } from "./terrain";
 
 // The city's horses: some tied up by their owners, some ridden about the
 // main roads. The player can take any of them, pulling a rider off if there
@@ -31,6 +34,8 @@ export const horseTuning = {
   fall: 17,
   // The highest step it takes in its stride.
   step: 0.4,
+  // The steepest hillside it will go on, in metres up to the metre along.
+  climb: 0.85,
   // Stamina a second for the gallop, out of the rider's bar, and back.
   effort: 4.5,
   rest: 9,
@@ -138,11 +143,29 @@ export function footing(x: number, z: number, yaw: number, y: number) {
   const s = Math.sin(yaw),
     c = Math.cos(yaw),
     r = 0.4;
+  // Out in the open country it keeps to ground it can climb, clear of
+  // trees and inside the edge of the world (src/terrain.ts).
   let floor = -Infinity;
-  if (Math.abs(x) > 126 || Math.abs(z) > 126) return;
+  if (!inRealm(x, z, 2)) return;
+  // What is under each part of it.
+  const under = [-Infinity, -Infinity, -Infinity];
+  for (const [i, k] of circles.entries()) {
+    const cx = x + s * k,
+      cz = z + c * k,
+      h = terrainAt(cx, cz);
+    if (h === -Infinity) continue;
+    under[i] = h;
+    if (h > y + horseTuning.step + Math.abs(k) * horseTuning.climb) return;
+    const t = trunkAt(cx, cz, r);
+    if (t && y < t.y + 5) return;
+    if (k) continue;
+    const slope = terrainSlope(cx, cz);
+    if (Math.hypot(slope.x, slope.z) > horseTuning.climb) return;
+    floor = h;
+  }
   for (const b of solids) {
     if (Math.abs(b.x - x) + Math.abs(b.z - z) > b.w + b.d + 3) continue;
-    for (const k of circles) {
+    for (const [i, k] of circles.entries()) {
       const cx = x + s * k,
         cz = z + c * k,
         side = b.cross ? cz - b.z : cx - b.x,
@@ -158,12 +181,18 @@ export function footing(x: number, z: number, yaw: number, y: number) {
       if (low >= y + 2.35) continue;
       if (top > y + horseTuning.step) return;
       if (top > floor) floor = top;
+      if (top > under[i]) under[i] = top;
     }
   }
   // A horse wades into shallows but will not go in over its belly.
   const wet = waterAt(x, z, y, 0.6);
   if (wet && y < wet.surface && (wet.tank || wet.surface - wet.floor > 0.9))
     return;
+  // Nor will it step off a quay or a bank into deep water.
+  for (const [i, k] of circles.entries()) {
+    const deep = waterAt(x + s * k, z + c * k);
+    if (deep && y >= deep.surface && under[i] < deep.surface - 0.9) return;
+  }
   return floor;
 }
 // Whether a horse can walk straight from `a` to `b`.

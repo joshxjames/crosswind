@@ -1,6 +1,14 @@
 import type { Player, Point } from "./controller";
 import { box, decor, solids, type Box } from "./world";
-import { cityAnchors, hoist, riversideAnchors, type Anchor } from "./anchors";
+import {
+  cityAnchors,
+  hoist,
+  leewardAnchors,
+  riversideAnchors,
+  type Anchor,
+} from "./anchors";
+import { leewardCity, leewardTown } from "./leeward";
+import { leeward } from "./realm";
 import {
   grappleTick,
   sightClear,
@@ -43,7 +51,8 @@ const towerLadder = {
   nx: 1,
   nz: 0,
 };
-export const ladders = [towerLadder, ...town.ladders];
+// Leeward's come after them (src/leeward.ts).
+export const ladders = [towerLadder, ...town.ladders, ...leewardTown.ladders];
 // The tower's front behind its ladder is plain wall.
 plainSpots.push({ x: towerLadder.x, z: towerLadder.z });
 // A zip line runs downhill from `from` to `to`. Riders hang beneath it.
@@ -67,6 +76,7 @@ export const anchors: Anchor[] = [
   ...cityAnchors,
   // Out of the South Gate (src/riverside.ts).
   ...riversideAnchors,
+  ...leewardAnchors,
 ];
 // A rope hangs from an anchor. The swinger's feet are the bob of a pendulum.
 export const ropes = [{ x: -26, y: 9.5, z: 6.5, length: 4 }];
@@ -85,6 +95,15 @@ const fixtures = [
   ),
 ];
 const trim: Box[] = [];
+// Leeward's is drawn with the rest of what stands there, chunk by chunk.
+const away = (z: number) => z > leeward.z - leeward.half;
+const fit = (b: Box) => {
+  if (!away(b.z)) trim.push(b);
+  else
+    leewardCity
+      .get(Math.floor(b.x / 32) + "," + Math.floor(b.z / 32))
+      ?.detail.push(b);
+};
 for (const l of ladders) {
   // Rails from the ground to a metre past the roof edge, rungs between them
   // up to the last below the roof (src/ladder.ts).
@@ -93,7 +112,7 @@ for (const l of ladders) {
     wallZ = l.z + l.nz * ladderShape.out,
     high = l.top + ladderShape.above;
   for (const side of [-1, 1])
-    trim.push(
+    fit(
       box(
         wallX + along.x * side * ladderShape.half,
         (l.base + high) / 2,
@@ -105,7 +124,7 @@ for (const l of ladders) {
       ),
     );
   for (const y of rungHeights(l))
-    trim.push(
+    fit(
       box(
         wallX,
         y,
@@ -171,14 +190,15 @@ for (const a of anchors) {
       b = along(hoist.out + 0.22 + hoist.postIn, 0.14),
       h = across(hoist.postSide + 0.14, 0.14),
       ring = across(0.28, 0.05);
-    trim.push(
+    for (const part of [
       box(foot.x, T + hoist.beam / 2, foot.z, 0.14, hoist.beam, 0.14, post),
       box(head.x, top, head.z, h.w, 0.14, h.d, post),
       box(beam.x, top, beam.z, b.w, 0.14, b.d, post),
       box(a.x, top, a.z, 0.18, 0.18, 0.18, iron),
       box(a.x, (top + a.y) / 2, a.z, 0.05, top - a.y, 0.05, iron),
       box(a.x, a.y, a.z, ring.w, 0.28, ring.d, gold),
-    );
+    ])
+      fit(part);
     continue;
   }
   trim.push(

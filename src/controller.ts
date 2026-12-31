@@ -1,6 +1,6 @@
 import { solids, type Box } from "./world";
 import { waterAt, type WaterHere } from "./waterBody";
-import { heightAt } from "./nature";
+import { barred, steepest, terrainAt, terrainSlope } from "./terrain";
 import { tick, traversal, surface, timed, rollTuning } from "./traversal";
 import { powers } from "./powers";
 import { anticipation, gravity, jumpTuning, ticksTo } from "./jumpArc";
@@ -61,6 +61,8 @@ export const spawn = () => ({
   // Swimming, how steeply the body heads down (positive) or up, radians,
   // for the figure to pitch with it.
   swimPitch: 0,
+  // Ticks left of having just been turned back at the edge of the world.
+  edge: 0,
 });
 export type Player = ReturnType<typeof spawn>;
 export type Point = { x: number; y: number; z: number };
@@ -128,8 +130,22 @@ function blocked(p: Player, y: number, h = p.height) {
 export const clearAt = (at: Point, height = 1.81) =>
   !blocked({ ...at, height } as Player, at.y);
 function slide(p: Player, axis: "x" | "z", amount: number) {
-  const old = p[axis];
+  const x = p.x,
+    z = p.z,
+    old = p[axis];
   p[axis] += amount;
+  // Trunks, crags and the edge of the world (src/terrain.ts).
+  const bar = barred(x, z, p.x, p.z, p.y, radius);
+  if (bar) {
+    if (bar === "edge") p.edge = 90;
+    p[axis] = old;
+    if (axis === "x") p.vx = 0;
+    else p.vz = 0;
+    return;
+  }
+  // A hillside is walked up as it comes.
+  const rise = terrainAt(p.x, p.z);
+  if (rise > p.y && !blocked(p, rise)) p.y = rise;
   let step = p.y;
   for (const b of solids) {
     const span = bounds(p, b);
@@ -233,7 +249,7 @@ function swim(
   p.grounded = false;
   // The bed where the stroke arrived: a river's rises towards its banks.
   const here = waterAt(p.x, p.z, p.y);
-  let bed = here ? here.floor : pool.tank ? pool.floor : heightAt(p.x, p.z),
+  let bed = here ? here.floor : pool.tank ? pool.floor : terrainAt(p.x, p.z),
     next = p.y + p.vy * dt;
   for (const b of solids) {
     const span = bounds(p, b);
@@ -312,12 +328,19 @@ function blink(p: Player, yaw: number) {
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw),
     from = { x: p.x, y: p.y, z: p.z };
-  let moved = 0;
+  let moved = 0,
+    y = p.y;
   for (let d = 0.1; d <= blinkRange + 1e-9; d += 0.1) {
     const at = { ...p, x: from.x + dx * d, z: from.z + dz * d };
-    if (Math.abs(at.x) > 125 || Math.abs(at.z) > 125 || blocked(at, at.y))
-      break;
+    const was = d - 0.1,
+      x0 = from.x + dx * was,
+      z0 = from.z + dz * was;
+    // Over a hillside the mist follows the ground.
+    if (barred(x0, z0, at.x, at.z, y, radius)) break;
+    y = at.y = Math.max(y, terrainAt(at.x, at.z));
+    if (blocked(at, at.y)) break;
     moved = d;
+    p.y = y;
   }
   p.x = from.x + dx * moved;
   p.z = from.z + dz * moved;
@@ -416,7 +439,7 @@ function floorUnder(
   ground?: (p: Player) => number | undefined,
 ) {
   const at = { ...p, x, z };
-  let floor = ground?.(at) ?? -Infinity;
+  let floor = Math.max(ground?.(at) ?? -Infinity, terrainAt(x, z));
   for (const b of solids) {
     const span = bounds(at, b);
     if (span && span.high <= p.y + 0.01) floor = Math.max(floor, span.high);
@@ -447,6 +470,7 @@ export function move(
   if (p.tr.blink) p.tr.blink--;
   if (p.flip > 0) p.flip--;
   if (p.landed < 600) p.landed++;
+  if (p.edge > 0) p.edge--;
   const wasGrounded = p.grounded;
   // Read the taps before the traversal tick records this tick's keys.
   const tap = (k: string) => keys.has(k) && !p.tr.pressed.has(k);
@@ -738,6 +762,15 @@ export function move(
     startY = p.y;
   slide(p, "x", p.vx * dt);
   slide(p, "z", p.vz * dt);
+  // Nobody stands on a crag: the feet go from under, down the slope.
+  if (p.grounded && terrainAt(p.x, p.z) >= p.y - 0.05) {
+    const s = terrainSlope(p.x, p.z),
+      k = Math.hypot(s.x, s.z);
+    if (k > steepest) {
+      slide(p, "x", ((-s.x / k) * 3.5) * dt);
+      slide(p, "z", ((-s.z / k) * 3.5) * dt);
+    }
+  }
   // On a floor that moves and is not a solid, a canoe's hull, the feet
   // are kept on its free part (src/riverLife.ts `keep`).
   if (p.grounded) footing.keep?.(p);
@@ -763,7 +796,7 @@ export function move(
   // Plain gravity, or a jump's arc with its float at the top.
   p.vy -= gravity(p.arc, p.vy, p.y, p.arcFrom) * dt;
   let next = p.y + p.vy * dt;
-  let floor = ground?.(p) ?? -Infinity;
+  let floor = Math.max(ground?.(p) ?? -Infinity, terrainAt(p.x, p.z));
   for (const b of solids) {
     const span = bounds(p, b);
     if (!span) continue;

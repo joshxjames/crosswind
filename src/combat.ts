@@ -3,6 +3,7 @@ import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
+import { strike } from "./terrain";
 import { waterAt } from "./waterBody";
 import { barrels, breakables, nudge, pushables } from "./props";
 import { blastPush } from "./blast";
@@ -77,6 +78,9 @@ export const bots = [-23, -19, -15].map((x) => ({
   ...box(x, 1, -11.5, 1.08, 2, 0.72, "#ba394c"),
   feature: "bot" as const,
 }));
+// What a shot into a hillside strikes: ground as wide as the town's own, so
+// it is taken for ground, and not one of the solids.
+const earth = box(0, -50, 0, 256, 1, 256, "#7d8a4e");
 export function restoreRange() {
   for (const b of [...crates, ...bots, ...breakables])
     if (!solids.includes(b)) solids.push(b);
@@ -610,6 +614,13 @@ export class Combat {
     for (const t of this.targets)
       if (t.hp && (t.kind === "bot" || t.kind === "npc") && t.body !== ignore)
         check(t.body);
+    // The open country stops it where nothing else has.
+    const far = plus(origin, d, distance),
+      met = strike(origin, far);
+    if (met !== undefined) {
+      distance *= met;
+      body = earth;
+    }
     const point = plus(origin, d, distance);
     if (this.rays && this.rays.length < 2000)
       this.rays.push([{ ...origin }, point]);

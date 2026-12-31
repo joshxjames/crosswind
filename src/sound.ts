@@ -1,5 +1,6 @@
 import type { Player, Point } from "./controller";
 import type { Box } from "./world";
+import { sheer, terrainAt } from "./terrain";
 import { waterAt } from "./waterBody";
 import { materials } from "./catalog";
 import { lawns } from "./district";
@@ -44,6 +45,8 @@ export function surfaceUnder(p: Point, b?: Box): Surface {
     Math.abs(p.y) < 0.1 &&
     lawns.some((l) => Math.hypot(p.x - l.x, p.z - l.z) < l.r)
   )
+    return "grass";
+  if (!b && Math.abs(terrainAt(p.x, p.z) - p.y) < 0.25 && !sheer(p.x, p.z))
     return "grass";
   return "concrete";
 }
