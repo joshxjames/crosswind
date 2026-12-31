@@ -16,13 +16,16 @@ export type Species = "oak" | "beech" | "spruce" | "scots" | "poplar" | "thorn";
 export type Bark = "rough" | "smooth" | "scaly";
 export const atlasSize = 1024;
 const strip = 128,
+  // Kept off a strip's neighbours, which would bleed in from afar.
+  margin = 9,
   columns = 3,
   rows = 5,
   left = strip * 3,
   cellW = Math.floor((atlasSize - left) / columns),
   cellH = Math.floor(atlasSize / rows);
-// Metres of trunk that a strip of bark covers before it repeats.
-export const barkRepeat = 4;
+// Metres of trunk that a strip of bark covers before it repeats: as many
+// pixels a metre up the trunk as half way round it.
+export const barkRepeat = 12;
 const barks: Bark[] = ["rough", "smooth", "scaly"];
 // Which cells hold each species' sprays.
 const cells: Record<Species, number[]> = {
@@ -51,12 +54,10 @@ export function sprayAt(s: Species, i: number): Patch {
 }
 // The strip of a kind of bark, left to right.
 export function barkAt(b: Bark) {
-  const i = barks.indexOf(b),
-    // Kept off its neighbours, which would bleed in from afar.
-    pad = 9;
+  const i = barks.indexOf(b);
   return {
-    u0: (i * strip + pad) / atlasSize,
-    u1: ((i + 1) * strip - pad) / atlasSize,
+    u0: (i * strip + margin) / atlasSize,
+    u1: ((i + 1) * strip - margin) / atlasSize,
   };
 }
 
@@ -401,12 +402,14 @@ function tufts(c: Canvas, seed: number) {
     }
 }
 
-// Value noise whose rows repeat, so bark meets itself up the trunk.
+// Value noise that repeats both ways, so bark meets itself up the trunk and
+// round it.
 function ring(seed: number, down: number) {
   const next = random(seed),
     size = 64,
     v = Float32Array.from({ length: size * down }, () => next());
-  return (x: number, y: number) => {
+  // `round`: whole squares after which it repeats across as well.
+  return (x: number, y: number, round: number) => {
     const i = Math.floor(x),
       j = Math.floor(y),
       fx = x - i,
@@ -414,7 +417,7 @@ function ring(seed: number, down: number) {
       u = fx * fx * (3 - 2 * fx),
       w = fy * fy * (3 - 2 * fy),
       at = (a: number, b: number) =>
-        v[(((b % down) + down) % down) * size + (a & (size - 1))],
+        v[(((b % down) + down) % down) * size + (((a % round) + round) % round)],
       p = at(i, j) + (at(i + 1, j) - at(i, j)) * u,
       q = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * u;
     return p + (q - p) * w;
@@ -432,32 +435,33 @@ function* paintBark(data: Uint8Array) {
     for (let y = 0; y < h; y++) {
       const v = y / h;
       for (let x = 0; x < strip; x++) {
-        const u = x / strip,
-          bend = (mid(u * 6 + 9, v * 64) - 0.5) * 0.13,
-          grain = fine(u * 44, v * 256),
+        // The strip goes round once between its margins.
+        const u = (x + 0.5 - margin) / (strip - 2 * margin),
+          bend = (mid(u * 6 + 9, v * 64, 6) - 0.5) * 0.13,
+          grain = fine(u * 44, v * 256, 44),
           // Lichen and damp in broad patches.
-          patch = slow(u * 3, v * 16);
+          patch = slow(u * 3, v * 16, 3);
         let high: number, c: Rgb;
         if (kind === "rough") {
           // Long ridges that split and join.
-          const r = Math.abs(slow((u + bend) * 13 + 3, v * 16) - 0.5) * 2,
-            s = Math.abs(mid((u + bend) * 17, v * 64) - 0.5) * 2,
+          const r = Math.abs(slow((u + bend) * 13 + 3, v * 16, 13) - 0.5) * 2,
+            s = Math.abs(mid((u + bend) * 17, v * 64, 17) - 0.5) * 2,
             crack = smooth(0.05, 0.42, r) * (0.55 + 0.45 * smooth(0.02, 0.4, s));
           high = crack * (0.82 + 0.18 * grain);
           c = mix([0.135, 0.105, 0.08], [0.45, 0.385, 0.31], high);
           c = mix(c, [0.36, 0.385, 0.25], smooth(0.55, 0.8, patch) * 0.45 * high);
         } else if (kind === "smooth") {
           // Grey skin, ringed and scarred.
-          const wave = mid(u * 3, v * 64),
-            scar = smooth(0.8, 0.9, mid(u * 5 + 20, v * 64));
+          const wave = mid(u * 3, v * 64, 3),
+            scar = smooth(0.8, 0.9, mid(u * 5 + 20, v * 64, 5));
           high = 0.74 + 0.16 * wave + 0.1 * grain - 0.4 * scar;
           c = mix([0.36, 0.345, 0.31], [0.55, 0.535, 0.485], wave * 0.6 + grain * 0.4);
           c = mix(c, [0.19, 0.17, 0.145], scar * 0.7);
           c = mix(c, [0.42, 0.47, 0.32], smooth(0.5, 0.85, patch) * 0.5);
         } else {
           // Plates that flake, warm where they have come away.
-          const r = Math.abs(mid((u + bend) * 11 + 5, v * 64) - 0.5) * 2,
-            s = Math.abs(slow(u * 9 + 30, v * 16) - 0.5) * 2;
+          const r = Math.abs(mid((u + bend) * 11 + 5, v * 64, 11) - 0.5) * 2,
+            s = Math.abs(slow(u * 9 + 30, v * 16, 9) - 0.5) * 2;
           high = smooth(0.04, 0.34, r) * smooth(0.02, 0.22, s) * (0.8 + 0.2 * grain);
           c = mix([0.165, 0.115, 0.085], [0.47, 0.345, 0.265], high);
           c = mix(c, [0.4, 0.37, 0.33], smooth(0.4, 0.75, patch) * 0.5);

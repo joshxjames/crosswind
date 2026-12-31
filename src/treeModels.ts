@@ -271,8 +271,10 @@ function clothe(
       if (k === kept.length - 1) r *= 0.4;
       const start = g.p.length / 3,
         dim = shade(at);
-      for (let s = 0; s < rounds; s++) {
-        const t = (s / rounds) * Math.PI * 2,
+      // The bark goes twice round: a corner more where each time ends.
+      for (let q = 0; q < rounds + 2; q++) {
+        const s = q <= half ? q : q - 1,
+          t = (s / rounds) * Math.PI * 2,
           c = Math.cos(t),
           n = Math.sin(t);
         // The trunk spreads into its roots, not evenly.
@@ -288,17 +290,22 @@ function clothe(
         g.n.push(...unit(add(d, [0, 1, 0], low * flare * 0.3)));
         g.c.push(dim, dim, dim, 1);
         g.a.push(0, bend(at, r));
-        // Round and back again, so there is no seam, and as large on a twig
-        // as on the trunk.
-        const m = s <= half ? s / half : 2 - s / half,
+        // As large on a twig as on the trunk.
+        const m = q <= half ? s / half : s / half - 1,
           share = Math.min(1, (Math.PI * r) / 1.1 + 0.12);
         g.uv.push(u0 + (u1 - u0) * m * share, along / barkRepeat);
       }
       if (base >= 0)
-        for (let s = 0; s < rounds; s++) {
-          const q = (s + 1) % rounds;
-          g.i.push(base + s, start + s, start + q, base + s, start + q, base + q);
-        }
+        for (let q = 0; q < rounds + 1; q++)
+          if (q !== half)
+            g.i.push(
+              base + q,
+              start + q,
+              start + q + 1,
+              base + q,
+              start + q + 1,
+              base + q + 1,
+            );
       base = start;
     });
   };

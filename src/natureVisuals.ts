@@ -154,20 +154,22 @@ const cutOut = `
 #ifdef NATURE_DATA
  natIsLeaf=vNature.x>.5;
 #endif
+#ifdef NATURE_CARD
+ // Leaves and branches keep out of the way of the eye: gone right before
+ // it, and where they would come between it and the player.
+ if(natIsLeaf||vNature.y>.012){
+  float natClear=smoothstep(1.15,1.75,natDist);
+  vec3 natMe=natureWalker.xyz+vec3(0.,1.1,0.)-vEyePosition.xyz;
+  float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
+  float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
+  if(natAlong>0.&&natAlong<.97) natClear*=smoothstep(.62,.9,natOff);
+  if(natDots>=natClear) discard;
+ }
+#endif
  if(natIsLeaf){
   float natCut=natShape*(1.+natLevel*.15);
   alpha=clamp((natCut-.45)/max(fwidth(natCut),.001)+.5,0.,1.);
   if(alpha<.12) discard;
-#ifdef NATURE_CARD
-  // Out of the way of the eye: thinned to nothing right before it, and
-  // where they would come between it and the player.
-  float natClear=smoothstep(.7,2.6,natDist);
-  vec3 natMe=natureWalker.xyz+vec3(0.,1.1,0.)-vEyePosition.xyz;
-  float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
-  float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
-  if(natAlong>0.&&natAlong<.97) natClear*=mix(.12,1.,smoothstep(.55,1.25,natOff));
-  if(natDots>=natClear) discard;
-#endif
  }
 #ifdef NATURE_CARD
  else{
