@@ -954,6 +954,11 @@ export async function create(
   }
   quality(presets.medium);
   mark("player");
+  // The shader programs made so far, by all that tells them apart.
+  const programs = () =>
+    Object.keys(
+      (engine as unknown as { _compiledEffects: object })._compiledEffects,
+    );
   // Set by warm() while programs link: the next frame is not drawn.
   let withheld = false;
   const warmAt = new Vector3();
@@ -1117,9 +1122,7 @@ export async function create(
         chunks: loaded.size,
         settled,
         // Shader programs made so far: any made in play hold a frame up.
-        programs: Object.keys(
-          (engine as unknown as { _compiledEffects: object })._compiledEffects,
-        ).length,
+        programs: programs().length,
         // Where the flocks are, for the picture tour (tests/tour.cjs).
         flocks: birds.flocks.map((f) => ({
           kind: f.kind,
@@ -1136,6 +1139,7 @@ export async function create(
       };
     },
     census: () => census(scene),
+    programs,
     draw(p, v, y, t, fov, combat, seconds = 0) {
       laps.begin();
       // More of a frame where frames are long: fewer of them pass before the

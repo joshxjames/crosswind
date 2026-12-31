@@ -99,6 +99,7 @@ export type View = {
     scale: number;
     renderer: string;
   };
+  programs?: () => string[];
   // What the scene holds and drew, for the benchmark (src/census.ts).
   census?: () => import("./census").Tally[];
   ground?: (p: Player) => number | undefined;
