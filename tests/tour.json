@@ -32,6 +32,12 @@
   { "name": "31-pines", "x": 6, "z": 176, "face": 12, "tilt": -0.05, "plain": true, "frames": 9 },
   { "name": "32-park", "x": -64, "z": -88, "face": 0, "tilt": 0.02, "plain": true, "frames": 9 },
   { "name": "33-wood", "x": 112, "z": 362, "face": 40, "tilt": 0.0, "plain": true, "frames": 9 },
-  { "name": "34-boulder", "x": -2, "z": 387, "face": 10, "tilt": 0.12, "plain": true, "frames": 9 },
-  { "name": "35-crags", "x": 120, "z": 446, "face": 35, "tilt": 0.05, "plain": true, "frames": 9 }
+  { "name": "34-boulder", "x": 30, "z": 632, "face": 40, "tilt": 0.12, "plain": true, "frames": 9 },
+  { "name": "35-crags", "x": 120, "z": 446, "face": 35, "tilt": 0.05, "plain": true, "frames": 9 },
+  { "name": "36-deer", "x": 60, "z": 334, "face": 20, "tilt": 0.1, "animals": { "tribe": "deer", "doing": "feed", "off": 9 }, "plain": true, "frames": 9 },
+  { "name": "37-deer-running", "x": 60, "z": 334, "face": 20, "tilt": 0.1, "animals": { "tribe": "deer", "doing": "flee", "off": 11 }, "plain": true, "frames": 8 },
+  { "name": "38-boar", "x": 112, "z": 362, "face": 40, "tilt": 0.14, "animals": { "tribe": "boar", "doing": "feed", "off": 6 }, "plain": true, "frames": 9 },
+  { "name": "39-fox", "x": -44, "z": 208, "face": -30, "tilt": 0.2, "animals": { "tribe": "fox", "doing": "alert", "off": 4 }, "plain": true, "frames": 9 },
+  { "name": "40-rabbits", "x": 60, "z": 334, "face": 20, "tilt": 0.25, "animals": { "tribe": "rabbit", "doing": "look", "off": 4 }, "plain": true, "frames": 9 },
+  { "name": "41-deer-dusk", "x": 60, "z": 334, "face": 200, "tilt": 0.06, "hour": 17.6, "animals": { "tribe": "deer", "doing": "alert", "off": 12 }, "plain": true, "frames": 9 }
 ]

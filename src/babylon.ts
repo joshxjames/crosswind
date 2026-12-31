@@ -164,6 +164,8 @@ import { JumpPose, playerCue } from "./jumpPose";
 import { createNature, shared as countryside } from "./natureVisuals";
 import { createCountry } from "./countryVisuals";
 import { createRocks } from "./rockVisuals";
+import { createAnimals } from "./animalVisuals";
+import { wildLand } from "./wild";
 import { createMeadow } from "./meadowVisuals";
 import { birdCountry, disturbing } from "./birdCountry";
 import { createBirds } from "./birdVisuals";
@@ -528,6 +530,7 @@ export async function create(
         at: h.pos,
         loud: Math.min(1.7, 0.2 + Math.abs(h.speed) * 0.15),
       })),
+      ...combat.arrows.map((a) => ({ at: a.origin, loud: 0.5 })),
       ...combat.blasts.map((b) => ({ at: b, loud: 6 })),
     ]);
   let previousCell = "",
@@ -746,6 +749,9 @@ export async function create(
   // Rooks, starlings and pigeons about the fields, the parks and the trees
   // (src/birds.ts).
   const birds = createBirds(scene, () => birdCountry(country.perches));
+  // Deer, boar, foxes and rabbits (src/animals.ts).
+  const animals = createAnimals(scene, wildLand, (m) => atmosphere.cast(m));
+  chores.add("animals", animals.begin());
   mark("country");
   // Fish in the river and townsfolk paddling canoes (src/riverLifeVisuals.ts).
   const riverView = createRiverLifeVisuals(scene, {
@@ -860,6 +866,7 @@ export async function create(
     rocks.quality(q);
     meadow.quality(q);
     birds.quality(q);
+    animals.quality(q);
     riverView.quality(q);
     anglerView.quality(q);
     blobs.enable(!q.shadows);
@@ -1056,6 +1063,7 @@ export async function create(
       if (further) ready = further.ready(p) && ready;
       ready = water.warm() && ready;
       riverView.warm(riverLife);
+      animals.warm(p);
       anglerView.warm(anglers);
       warmAt.set(p.x, p.y, p.z);
       for (const m of scene.meshes)
@@ -1128,6 +1136,7 @@ export async function create(
       }
     },
     software,
+    animals: animals.show,
     stats(gpu) {
       if (probe.captureGPUFrameTime !== gpu) probe.captureGPUFrameTime = gpu;
       // Only while someone measures: the timers cost a little themselves.
@@ -1152,6 +1161,14 @@ export async function create(
           x: f.birds[0].pos.x,
           y: f.birds[0].pos.y,
           z: f.birds[0].pos.z,
+        })),
+        // And the wild animals.
+        animals: animals.list.map((a) => ({
+          kind: a.kind,
+          doing: a.doing,
+          x: a.pos.x,
+          y: a.pos.y,
+          z: a.pos.z,
         })),
         // Nanoseconds, averaged over the last second. Zero when the
         // browser does not expose GPU timers.
@@ -1222,11 +1239,10 @@ export async function create(
       settled &&= trim;
       characterConditions(now.night, wet);
       scatterConditions(now, wet, p);
-      birds.update(seconds, p, startles(p, combat), {
-        night: now.night,
-        rain: wet,
-        dusk: (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight,
-      });
+      const about = startles(p, combat),
+        dusk = (1 - Math.min(1, Math.abs(now.sun[1]) / 0.35)) * now.daylight;
+      birds.update(seconds, p, about, { night: now.night, rain: wet, dusk });
+      animals.update(seconds, p, about, { night: now.night, dusk });
       water.update(now, wet, seconds, p, p.tr.swim);
       riverView.update(riverLife, v, seconds, now.daylight);
       anglerView.update(anglers, v, seconds, now.daylight);

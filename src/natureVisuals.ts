@@ -209,10 +209,10 @@ const stoneSkin = `
  float grain=a.x*.42+b.x*.3+c.x*.18+e.x*.1;
  float bed=natNoise(vec2(Q.y*2.6+a.x*1.4,3.1));
  // Cracks where two swells of the noise meet.
- float split=1.-smoothstep(.0,.055,abs(b.x-.5)*(1.4-a.x));
+ float split=(1.-smoothstep(.0,.035,abs(b.x-.5)*(1.4-a.x)))*smoothstep(.42,.6,natNoise3(Q*1.1+4.));
  vec3 stone=mix(vec3(.30,.285,.265),vec3(.555,.53,.485),clamp(grain*1.35-.2+bed*.16,0.,1.));
  stone=mix(stone,vec3(.47,.415,.345)*(.7+.6*grain),smoothstep(.56,.78,a.x)*.45);
- stone*=1.-.5*split*natMid;
+ stone*=1.-.38*split*natMid;
  stone*=.9+.2*e.x;
  // Lichen: pale rounds with darker hearts, and here and there an orange one.
  float round=natNoise3(Q*4.6+11.),speck=natNoise3(Q*17.);

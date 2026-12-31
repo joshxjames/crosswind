@@ -57,21 +57,75 @@ type Cut = {
 const cuts: Record<RockShape, Cut[]> = {
   // Weathered round, the size of a cow.
   boulder: [
-    { planes: 17, near: 0.74, far: 1.02, sharp: 13, size: [1.08, 0.84, 0.94], rough: 0.05, seed: 3 },
-    { planes: 13, near: 0.66, far: 1.04, sharp: 20, size: [1.0, 0.92, 1.1], rough: 0.045, seed: 8 },
+    {
+      planes: 17,
+      near: 0.74,
+      far: 1.02,
+      sharp: 13,
+      size: [1.08, 0.84, 0.94],
+      rough: 0.05,
+      seed: 3,
+    },
+    {
+      planes: 13,
+      near: 0.66,
+      far: 1.04,
+      sharp: 20,
+      size: [1.0, 0.92, 1.1],
+      rough: 0.045,
+      seed: 8,
+    },
   ],
   // Low and flat, parting along its beds.
   slab: [
-    { planes: 11, near: 0.72, far: 1.05, sharp: 30, size: [1.35, 0.46, 0.95], rough: 0.035, beds: [0.17, 0.05], tilt: 0.16, seed: 21 },
+    {
+      planes: 11,
+      near: 0.72,
+      far: 1.05,
+      sharp: 30,
+      size: [1.35, 0.46, 0.95],
+      rough: 0.035,
+      beds: [0.17, 0.05],
+      tilt: 0.16,
+      seed: 21,
+    },
   ],
   // A piece of the hill's own bones, standing on end.
   crag: [
-    { planes: 12, near: 0.62, far: 1.05, sharp: 34, size: [0.92, 1.28, 0.8], rough: 0.05, beds: [0.26, 0.055], tilt: 0.3, seed: 34 },
-    { planes: 14, near: 0.62, far: 1.02, sharp: 30, size: [1.2, 1.02, 0.86], rough: 0.05, beds: [0.22, 0.05], tilt: -0.24, seed: 55 },
+    {
+      planes: 12,
+      near: 0.62,
+      far: 1.05,
+      sharp: 34,
+      size: [0.92, 1.28, 0.8],
+      rough: 0.05,
+      beds: [0.26, 0.055],
+      tilt: 0.3,
+      seed: 34,
+    },
+    {
+      planes: 14,
+      near: 0.62,
+      far: 1.02,
+      sharp: 30,
+      size: [1.2, 1.02, 0.86],
+      rough: 0.05,
+      beds: [0.22, 0.05],
+      tilt: -0.24,
+      seed: 55,
+    },
   ],
   // Lying about loose.
   cobble: [
-    { planes: 10, near: 0.7, far: 1.02, sharp: 12, size: [1.05, 0.68, 0.9], rough: 0.04, seed: 61 },
+    {
+      planes: 10,
+      near: 0.7,
+      far: 1.02,
+      sharp: 12,
+      size: [1.05, 0.68, 0.9],
+      rough: 0.04,
+      seed: 61,
+    },
   ],
 };
 export const rockShapes = Object.keys(cuts) as RockShape[];
@@ -91,15 +145,40 @@ function random(seed: number) {
 function ball(times: number) {
   const g = (1 + Math.sqrt(5)) / 2,
     v: number[][] = [
-      [-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0],
-      [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g],
-      [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1],
+      [-1, g, 0],
+      [1, g, 0],
+      [-1, -g, 0],
+      [1, -g, 0],
+      [0, -1, g],
+      [0, 1, g],
+      [0, -1, -g],
+      [0, 1, -g],
+      [g, 0, -1],
+      [g, 0, 1],
+      [-g, 0, -1],
+      [-g, 0, 1],
     ].map((a) => a.map((k) => k / Math.hypot(1, g)));
   let f: number[][] = [
-    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+    [0, 11, 5],
+    [0, 5, 1],
+    [0, 1, 7],
+    [0, 7, 10],
+    [0, 10, 11],
+    [1, 5, 9],
+    [5, 11, 4],
+    [11, 10, 2],
+    [10, 7, 6],
+    [7, 1, 8],
+    [3, 9, 4],
+    [3, 4, 2],
+    [3, 2, 6],
+    [3, 6, 8],
+    [3, 8, 9],
+    [4, 9, 5],
+    [2, 4, 11],
+    [6, 2, 10],
+    [8, 6, 7],
+    [9, 8, 1],
   ];
   for (let t = 0; t < times; t++) {
     const mid = new Map<number, number>(),
@@ -118,7 +197,12 @@ function ball(times: number) {
       const x = half(a, b),
         y = half(b, c),
         z = half(c, a);
-      return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]];
+      return [
+        [a, x, z],
+        [b, y, x],
+        [c, z, y],
+        [x, y, z],
+      ];
     });
   }
   return { v, f };
@@ -131,7 +215,11 @@ const noise3 = (x: number, y: number, z: number, seed: number) =>
   0.5;
 // A rock about a metre from its middle to its sides. `detail` is how many
 // times the ball is halved: 3 close by, 1 far off.
-export function rockGeo(shape: RockShape, form: number, detail: number): RockGeo {
+export function rockGeo(
+  shape: RockShape,
+  form: number,
+  detail: number,
+): RockGeo {
   const cut = cuts[shape][form],
     next = random(cut.seed),
     planes: number[][] = [];
@@ -153,13 +241,13 @@ export function rockGeo(shape: RockShape, form: number, detail: number): RockGeo
     st = Math.sin(cut.tilt ?? 0),
     at = v.map(([x, y, z]) => {
       // How far out the nearest plane cuts, with the meeting of two rounded.
-      let sum = 0;
+      // Nothing sticks out past a ball, so no corner runs to a spike.
+      let sum = (1 / 1.03) ** cut.sharp;
       for (const [nx, ny, nz, d] of planes) {
         const k = x * nx + y * ny + z * nz;
         if (k > 0.05) sum += (k / d) ** cut.sharp;
       }
-      let r = sum > 0 ? sum ** (-1 / cut.sharp) : cut.far;
-      r = Math.min(r, 1.25);
+      let r = sum ** (-1 / cut.sharp);
       r *= 1 + noise3(x * 1.7, y * 1.7, z * 1.7, cut.seed) * 0.22;
       r *= 1 + noise3(x * 5, y * 5, z * 5, cut.seed + 3) * cut.rough * 2.4;
       if (detail > 2)
@@ -169,10 +257,18 @@ export function rockGeo(shape: RockShape, form: number, detail: number): RockGeo
         const [thick, step] = cut.beds,
           h = (y * r * ct + x * r * st) / thick + noise3(x, y, z, 77),
           b = h - Math.floor(h);
-        r *= 1 - step * (smooth(0, 0.16, b) * (1 - smooth(0.72, 0.98, b)) * -1 + 1);
+        r *=
+          1 -
+          step * (smooth(0, 0.16, b) * (1 - smooth(0.72, 0.98, b)) * -1 + 1);
         r *= 1 + (hash(Math.floor(h), cut.seed, 5) - 0.5) * step * 1.8;
       }
-      return [x * r * cut.size[0], y * r * cut.size[1], z * r * cut.size[2]];
+      // It spreads toward its foot, as what stands in the ground does.
+      const foot = 1 + 0.42 * smooth(0.25, -0.75, y);
+      return [
+        x * r * cut.size[0] * foot,
+        y * r * cut.size[1],
+        z * r * cut.size[2] * foot,
+      ];
     }),
     n = at.map(() => [0, 0, 0]);
   for (const [a, b, c] of f) {
@@ -223,8 +319,16 @@ function topOf(shape: RockShape, form: number) {
       cz = at(g.p[c + 2]),
       area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
     if (Math.abs(area) < 1e-9) continue;
-    for (let j = Math.ceil(Math.min(az, bz, cz)); j <= Math.max(az, bz, cz); j++)
-      for (let i = Math.ceil(Math.min(ax, bx, cx)); i <= Math.max(ax, bx, cx); i++) {
+    for (
+      let j = Math.ceil(Math.min(az, bz, cz));
+      j <= Math.max(az, bz, cz);
+      j++
+    )
+      for (
+        let i = Math.ceil(Math.min(ax, bx, cx));
+        i <= Math.max(ax, bx, cx);
+        i++
+      ) {
         const u = ((i - ax) * (cz - az) - (cx - ax) * (j - az)) / area,
           w = ((bx - ax) * (j - az) - (i - ax) * (bz - az)) / area;
         if (u < 0 || w < 0 || u + w > 1) continue;
@@ -287,7 +391,7 @@ function lay(
 ): Rock {
   const form = Math.floor(roll(1) * formsOf(shape)),
     [w, h, d] = cuts[shape][form].size,
-    r = scale * Math.max(w, d) * 0.72,
+    r = scale * Math.max(w, d) * 0.95,
     tall = scale * (0.85 + roll(2) * 0.3);
   let low = Infinity;
   for (const [i, j] of [
@@ -304,7 +408,10 @@ function lay(
     // Its middle stands a little over the lowest ground round it.
     // and never goes under altogether on a steep one.
     y: Math.max(
-      Math.min(low + tall * h * (0.3 + roll(3) * 0.18), middle + tall * h * 0.42),
+      Math.min(
+        low + tall * h * (0.3 + roll(3) * 0.18),
+        middle + tall * h * 0.42,
+      ),
       middle - tall * h * 0.35,
     ),
     z,
@@ -327,7 +434,10 @@ function* rocksIn(i: number, j: number): Generator<Rock> {
     // They come in patches, not one here and one there.
     patch = smooth(0.42, 0.72, noise(x / 46, z / 46, 420)),
     // How steep it is a little way up the hill: what falls comes from there.
-    up = slope > 0.06 ? lattice(x + (gx / slope) * 15, z + (gz / slope) * 15) : undefined,
+    up =
+      slope > 0.06
+        ? lattice(x + (gx / slope) * 15, z + (gz / slope) * 15)
+        : undefined,
     over = up ? Math.hypot(up.gx, up.gz) : 0;
   let chance = 0.007 + 0.03 * patch,
     shape: RockShape = "boulder",
@@ -453,7 +563,8 @@ function topAt(r: Rock, x: number, z: number) {
   return (
     r.y +
     r.tall *
-      ((h00 * (1 - fu) + h10 * fu) * (1 - fv) + (h01 * (1 - fu) + h11 * fu) * fv)
+      ((h00 * (1 - fu) + h10 * fu) * (1 - fv) +
+        (h01 * (1 - fu) + h11 * fu) * fv)
   );
 }
 // The height of the rock over a point, or -Infinity where there is none.
