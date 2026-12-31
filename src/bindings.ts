@@ -75,7 +75,7 @@ export const actions: Action[] = [
     "Movement",
     "play",
     "assist",
-    "Hold to climb and mantle. Grab ladders, lines and ropes",
+    "Hold to climb and mantle. Grab ladders, lines and ropes. Talk to somebody in front of you",
     "KeyE",
   ),
   act("Movement", "play", "roll", "Roll", "KeyF", "Roll"),

@@ -160,7 +160,11 @@ it("puts every subject into proper sentences", () => {
     expect(ids.has(t.id), t.id).toBe(false);
     ids.add(t.id);
     const rand = seeded(hash(t.id)),
-      who = all.filter(
+      // Whoever could speak of it, somebody of each trade among them.
+      who = [
+        ...all,
+        ...everyTrade.map((trade) => ({ ...folk.crosswind[0], trade })),
+      ].filter(
         (me) =>
           !t.when ||
           Array.from({ length: 30 }, () =>

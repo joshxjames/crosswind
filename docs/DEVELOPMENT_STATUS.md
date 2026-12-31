@@ -1,3 +1,13 @@
+# Talk to anyone: people with names, trades and things on their minds, and nothing ever said twice
+
+- What is said (src/talk): some 250 subjects, 50 trades with a tale each, 13 stories that go on over three meetings and nine messages to carry, written as templates and filled in by who is speaking, where, when, what the player looks like and has done, and who else lives in the town. Whoever is named is one of the town's own and can be found and asked.
+- Never twice (src/talk/ledger.ts, src/talk/engine.ts): every line said goes into a set of marks in the save, a Bloom filter that grows, whose only mistake can be to pass over a line that was new. A line in it is not said again; a reply is offered only when there is a new answer to it. The marks outlast a new career. When everything has been said the number of the conversation makes the line new.
+- Wording that has never been used is taken before wording that has, so it is about a hundred conversations before phrases come round again with other names and things in them.
+- In the game (src/parley.ts, src/talkScreen.ts): the interact key talks to whoever is in front; they stop, turn and are let go when it ends or something happens; riders and carters rein in; canoes rest. The world runs on. The camera comes in over the shoulder.
+- Townsfolk (src/patrol.ts `townsperson`) let somebody unarmed walk up to them. They ran from anyone within 4 m before.
+- Saves: `voice` and `talk`, both optional, so older saves read as they are. About 40 KB after a thousand conversations.
+- New tests: tests/unit/talk (12,000 conversations over saves and new careers with no line repeated; every template filled in and checked for grammar), tests/unit/parley. Tour stops 29 to 34.
+- Not checked: any of it played by a person; there is no speech, only text, and faces do not move.
 # Loading and drawing what can be seen: a shorter wait for the menu, far-off people at a sixth of the detail, nobody moved who is out of view
 
 - What it cost before (tests/compare.cjs, src/ledger.ts and src/census.ts new): of 6.5 million triangles drawn standing in Crosswind's market, 4.6 million were townsfolk 30 to 170 m off, each drawn with as many as one close by, and more than half of them stood behind the camera. Street dressing took 83 MB of 200. Both cities, both maps and every barrel were laid out before the menu showed.
