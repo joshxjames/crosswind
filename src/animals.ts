@@ -198,7 +198,7 @@ export class Animals {
   // Brings one group in where it cannot be seen to appear.
   private found(eye: Point, seen: (p: Point) => boolean) {
     const have = this.groups.map((g) => g.tribe),
-      left = [...order.slice(0, this.wanted)];
+      left = order.slice(0, this.wanted);
     for (const t of have) {
       const i = left.indexOf(t);
       if (i >= 0) left.splice(i, 1);
