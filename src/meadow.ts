@@ -30,7 +30,7 @@ export function swardAt(x: number, z: number): Rgb {
   const a = shaderFbm(x * 0.045, z * 0.045),
     b = shaderNoise(x * 0.006 + 3.1, z * 0.006 + 3.1);
   return blend(
-    blend([0.255, 0.335, 0.125], [0.405, 0.455, 0.19], a),
+    blend([0.28, 0.355, 0.135], [0.43, 0.475, 0.205], a),
     [0.49, 0.455, 0.255],
     smooth(0.5, 0.85, b) * 0.75,
   );
@@ -64,7 +64,7 @@ export function growthAt(x: number, z: number): Growth | undefined {
   // Sheep have been over some of it, and some has been left to stand.
   const lush = fbm(x / 38, z / 38, 2, 83),
     tuft = noise(x / 2.3, z / 2.3, 84);
-  let tall = mix(0.17, 0.62, smooth(0.32, 0.72, lush)) * (0.72 + 0.56 * tuft),
+  let tall = mix(0.21, 0.64, smooth(0.32, 0.72, lush)) * (0.72 + 0.56 * tuft),
     cover = 1,
     colour = swardAt(x, z),
     wild = true;

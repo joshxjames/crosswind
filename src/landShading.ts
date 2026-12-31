@@ -53,7 +53,7 @@ vec4 natDetail3(vec3 p,float dist,float grain){
 // src/meadow.ts, which colours the blades standing on it.
 vec3 natSward(vec2 xz){
  float a=natFbm(xz*.045),b=natNoise(xz*.006+3.1);
- vec3 c=mix(vec3(.255,.335,.125),vec3(.405,.455,.19),a);
+ vec3 c=mix(vec3(.28,.355,.135),vec3(.43,.475,.205),a);
  return mix(c,vec3(.49,.455,.255),smoothstep(.5,.85,b)*.75);
 }
 `;
@@ -190,7 +190,7 @@ export const landFragment = `
  // Under standing blades the ground is thatch in their shade; where they
  // stop it takes the colour of their tops.
  float under=sward*(1.-bare)*(1.-smoothstep(natureBlow.z*.45,max(natureBlow.z,.01),dist))*step(.5,natureBlow.z);
- col=mix(col,col*vec3(.78,.75,.68),under);
+ col=mix(col,col*vec3(.86,.85,.78)*(.72+.56*natNoise(P.xz*19.)),under);
  // Waves of light over the far grass where a gust lays it down.
  float comb=sward*(1.-bare)*smoothstep(18.,55.,dist)*(1.-smoothstep(420.,900.,dist));
  if(comb>.01) col*=1.+(natGust(P.xz)-.42)*.3*comb*natureBlow.z/max(natureBlow.z,1.);

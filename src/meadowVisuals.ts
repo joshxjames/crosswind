@@ -52,7 +52,7 @@ export function rings(reach: number, density: number): Ring[] {
   return [
     {
       size: 7,
-      gap: 0.4 * thin,
+      gap: 0.34 * thin,
       blades: 15,
       levels: 4,
       wide: 1,
@@ -61,7 +61,7 @@ export function rings(reach: number, density: number): Ring[] {
     },
     {
       size: 13,
-      gap: 0.6 * thin,
+      gap: 0.55 * thin,
       blades: 11,
       levels: 3,
       wide: 1.7,
@@ -273,13 +273,13 @@ export function createMeadow(scene: Scene) {
           const drift = noise(x / 11 + 40, z / 11, 91);
           if (drift < 0.62 || pick > (drift - 0.5) * 2) return;
           if (Math.floor(noise(x / 30, z / 30 + 9, 92) * 5.2) % 4 !== k) return;
-          tall = Math.max(0.75, Math.min(1.35, g.tall * 2.1));
-          wide = tall;
+          tall = Math.max(0.5, Math.min(1.2, g.tall * 1.9));
+          wide = 0.45 + 0.25 * tall;
         } else {
           const d = tint(g, pick);
           colour = d.map((c) => c ** 2.2);
-          // Short grass is finer, but as thick on the ground.
-          wide = 0.8 + 0.45 * g.tall;
+          // Short grass is as thick on the ground as long.
+          wide = 0.95 + 0.25 * g.tall;
         }
         plant(t.matrices, count, x, z, g, wide, tall, turn);
         t.colours.set([colour[0], colour[1], colour[2], 1], count * 4);

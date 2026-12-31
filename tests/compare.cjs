@@ -56,10 +56,17 @@ async function visit(browser, build, dist, preset) {
   await page.waitForTimeout(2000);
   await page.locator("#loading").waitFor({ state: "hidden" });
   const city = Date.now() - pressed;
-  for (const [what, keys] of [
+  for (const [what, keys, at] of [
     ["standing", []],
     ["running", ["w", "Shift"]],
+    // Out on the moor, looking over the fields to the mountains.
+    ["the moor", [], [60, 334, 0.35]],
   ]) {
+    if (at)
+      await page.evaluate(
+        ([x, z, face]) => window.crosswindBench.go(x, z, face, 0.08),
+        at,
+      );
     for (const k of keys) await page.keyboard.down(k);
     await page.waitForTimeout(6000);
     await page.evaluate(() => window.crosswindBench.reset());
