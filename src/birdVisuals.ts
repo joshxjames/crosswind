@@ -424,7 +424,9 @@ class BirdPlugin extends MaterialPluginBase {
     material: Material,
     readonly span: number,
   ) {
-    super(material, "Bird", 210, { BIRD: false });
+    super(material, "Bird", 210, { BIRD: false }, false);
+    // Joined only now: its code, written out at once, asks the span.
+    this._pluginManager._addPlugin(this);
     this._enable(true);
     this.doNotSerialize = true;
   }
