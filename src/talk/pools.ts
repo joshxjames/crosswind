@@ -61,7 +61,7 @@ export const pools: { [name: string]: Pool } = {
   ),
   // Something small and bad.
   nuisance: list(
-    "wet stockings; a stone in the boot; people who whistle; soup that's nearly hot; a door that won't quite shut; other people's cockerels; stairs; being woken; splinters; anyone who says 'trust me'; a queue; gravel in the lentils; cold porridge; pigeons",
+    "wet stockings; a stone in the boot; people who whistle; soup that's nearly hot; a door that won't quite shut; other people's cockerels; stairs; being woken; splinters; anyone who asks to be trusted; a queue; gravel in the lentils; cold porridge; pigeons",
   ),
   // Somebody with a post in the town, of no name.
   office: list(
