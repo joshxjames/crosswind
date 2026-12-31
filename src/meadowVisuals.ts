@@ -156,19 +156,25 @@ export function bladeClump(
       const x = rx + lx * lean * h,
         z = rz + lz * lean * h,
         y = h * (1 - 0.28 * lean),
-        col: Rgb = [1.75 * shade, 1.42 * shade, 1.0 * shade],
+        // Wider further out, or it would come and go between pixels.
+        thick = 0.0055 * Math.sqrt(wide),
+        col: Rgb = [1.4 * shade, 1.2 * shade, 0.92 * shade],
         at = (d: number, up: number) =>
           g.v(
-            [x - lz * d * 0.011 * wide + lx * up * 0.5, y + up, z + lx * d * 0.011 * wide + lz * up * 0.5],
+            [
+              x - lz * d * thick + lx * up * 0.5,
+              y + up,
+              z + lx * d * thick + lz * up * 0.5,
+            ],
             [lx * 0.4 - lz * d * 0.4, 0.8, lz * 0.4 + lx * d * 0.4],
             col,
             2,
             h,
           );
-      const a = at(0, -0.05),
-        b1 = at(1, 0.03),
-        c = at(0, 0.17),
-        d = at(-1, 0.03);
+      const a = at(0, -0.03),
+        b1 = at(1, 0.02),
+        c = at(0, 0.1),
+        d = at(-1, 0.02);
       g.quad(a, b1, c, d);
     }
   }
@@ -208,7 +214,10 @@ export function createMeadow(scene: Scene) {
         ring.flowers ? 0.75 : 0.62,
       );
       mat.backFaceCulling = false;
-      mat.environmentIntensity = 0.45;
+      mat.environmentIntensity = 0.5;
+      // The sun or moon and the sky: lamps this far out of town light
+      // nothing worth the working.
+      mat.maxSimultaneousLights = 2;
       scatter(mat, "leaf");
       this.materials.push(mat);
       this.geo = ring.flowers

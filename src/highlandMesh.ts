@@ -21,7 +21,7 @@ const inner = {
 function leave(i: number, j: number) {
   const dx = Math.max(inner.i0 - i, i - inner.i1, 0),
     dz = Math.max(inner.j0 - j, j - inner.j1, 0);
-  return 0.5 + Math.hypot(dx, dz) * cell * 0.0019;
+  return 0.7 + Math.hypot(dx, dz) * cell * 0.0024;
 }
 export type HighlandMesh = {
   // Grid points used, as index into the heights, and triangles of them.

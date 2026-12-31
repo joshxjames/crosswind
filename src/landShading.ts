@@ -127,7 +127,7 @@ export const landFragment = `
   float lump=mix(w.x*.6+v.x*.4,d.x,smoothstep(500.,1500.,dist));
   vec3 leaf=mix(vec3(.135,.195,.085),vec3(.10,.15,.09),high)*(.5+1.05*lump);
   float under=smoothstep(140.,420.,dist);
-  col=mix(col,mix(vec3(.20,.185,.11)*(.7+.6*d.x),leaf,under),m.r*.9);
+  col=mix(col,mix(vec3(.27,.275,.145)*(.75+.5*d.x),leaf,under),m.r*.9);
   bump+=(vec3(w.y,0.,w.z)*.55+vec3(v.y,0.,v.z)*.35)*m.r*under*(1.-smoothstep(700.,2000.,dist)*.6);
   sward*=1.-m.r;
  }
@@ -190,7 +190,7 @@ export const landFragment = `
  // Under standing blades the ground is thatch in their shade; where they
  // stop it takes the colour of their tops.
  float under=sward*(1.-bare)*(1.-smoothstep(natureBlow.z*.45,max(natureBlow.z,.01),dist))*step(.5,natureBlow.z);
- col=mix(col,col*vec3(.68,.65,.58),under);
+ col=mix(col,col*vec3(.78,.75,.68),under);
  // Waves of light over the far grass where a gust lays it down.
  float comb=sward*(1.-bare)*smoothstep(18.,55.,dist)*(1.-smoothstep(420.,900.,dist));
  if(comb>.01) col*=1.+(natGust(P.xz)-.42)*.3*comb*natureBlow.z/max(natureBlow.z,1.);

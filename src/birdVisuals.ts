@@ -546,6 +546,15 @@ export function createBirds(scene: Scene, country: () => Country | undefined) {
     mesh.setEnabled(false);
     return { kind, mesh, matrices, a, b, total };
   });
+  // Only birds on screen are posed and sent to be drawn.
+  function inView({ x, y, z }: Point) {
+    const planes = scene.frustumPlanes;
+    if (!planes) return true;
+    for (const p of planes)
+      if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.d < -1.5)
+        return false;
+    return true;
+  }
   function draw() {
     for (const w of views) {
       let n = 0;
@@ -553,6 +562,7 @@ export function createBirds(scene: Scene, country: () => Country | undefined) {
         if (flock.kind !== w.kind) continue;
         for (const bird of flock.birds) {
           if (n >= w.total) break;
+          if (!inView(bird.pos)) continue;
           const pose = birdPose(w.kind, bird),
             s = species[w.kind].length * bird.size;
           setMatrix(w.matrices, n * 16, bird, s);

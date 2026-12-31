@@ -659,11 +659,11 @@ const bark = lin(hex("#5b4433")),
   birchBark = lin(hex("#8a7b68"));
 // Leaf palettes, top and underside, in linear light.
 const leaves: Record<string, [Rgb, Rgb]> = {
-  oak: [lin([0.36, 0.48, 0.17]), lin([0.1, 0.17, 0.06])],
-  beech: [lin([0.44, 0.55, 0.2]), lin([0.14, 0.22, 0.07])],
-  pine: [lin([0.2, 0.32, 0.16]), lin([0.05, 0.1, 0.05])],
+  oak: [lin([0.35, 0.43, 0.18]), lin([0.1, 0.155, 0.065])],
+  beech: [lin([0.41, 0.49, 0.21]), lin([0.135, 0.2, 0.075])],
+  pine: [lin([0.2, 0.29, 0.165]), lin([0.05, 0.09, 0.05])],
   poplar: [lin([0.46, 0.56, 0.22]), lin([0.14, 0.2, 0.07])],
-  bush: [lin([0.33, 0.46, 0.16]), lin([0.09, 0.16, 0.05])],
+  bush: [lin([0.32, 0.41, 0.17]), lin([0.09, 0.145, 0.055])],
 };
 // Tree models in metres, rooted at the origin. Detail 1 is the near model,
 // 0 the distant one.
