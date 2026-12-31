@@ -26,5 +26,11 @@
   { "name": "25-rooks-feeding", "x": 40, "z": 300, "face": 0, "tilt": 0.12, "birds": { "kind": "rook", "on": "ground", "off": 17 }, "plain": true, "frames": 10 },
   { "name": "26-starlings", "x": 40, "z": 420, "face": 0, "tilt": 0.12, "birds": { "kind": "starling", "on": "ground", "off": 12 }, "plain": true, "frames": 10 },
   { "name": "27-birds-up", "x": 40, "z": 300, "face": 0, "tilt": -0.05, "birds": { "kind": "rook", "on": "ground", "off": 5 }, "keys": ["Space"], "plain": true, "frames": 24 },
-  { "name": "28-roost", "x": 40, "z": 250, "face": 0, "tilt": -0.25, "birds": { "kind": "starling", "on": "tree", "off": 12 }, "plain": true, "frames": 10 }
+  { "name": "28-roost", "x": 40, "z": 250, "face": 0, "tilt": -0.25, "birds": { "kind": "starling", "on": "tree", "off": 12 }, "plain": true, "frames": 10 },
+  { "name": "29-talk-market", "x": 64, "z": -40, "face": 0, "tilt": 0.1, "meet": { "kind": "folk", "say": [] } },
+  { "name": "30-talk-prompt", "x": 0, "z": 0, "face": 0, "tilt": 0.1, "meet": { "kind": "folk" } },
+  { "name": "31-talk-watch", "x": -64, "z": 64, "face": 0, "tilt": 0.1, "meet": { "kind": "watch", "say": [0] } },
+  { "name": "32-talk-road", "x": 6, "z": 250, "face": 20, "tilt": 0.1, "meet": { "kind": "walker", "say": [] } },
+  { "name": "33-talk-carter", "x": 60, "z": 420, "face": 20, "tilt": 0.1, "meet": { "kind": "carter", "say": [1], "off": 5 } },
+  { "name": "34-talk-warden", "x": 128, "z": 838, "face": 0, "tilt": 0.1, "meet": { "kind": "warden", "say": [] } }
 ]

@@ -227,7 +227,9 @@ export class Travellers {
           trek.held >= 0 && this.close(h.pos, p) && stable.ahead(h, player);
       trek.held = trek.held < 0 ? trek.held + 1 : busy ? trek.held + 1 : 0;
       if (trek.held > 200) trek.held = -240;
-      const want = busy ? 0 : trek.pace,
+      // Reined in for a word with the player (src/parley.ts).
+      const halt = !!h.rider?.talking,
+        want = busy || halt ? 0 : trek.pace,
         rate = (want < h.speed ? horseTuning.rein : 2) / 60;
       h.speed += Math.max(-rate, Math.min(rate, want - h.speed));
       trek.at += h.speed / 60;
@@ -271,6 +273,13 @@ export class Travellers {
         a.enter("Patrol");
         this.rejoin(a, t);
       }
+      return true;
+    }
+    if (a.talking) {
+      a.going = 0;
+      a.state = "Idle";
+      a.heading = Math.atan2(a.talking.x - a.pos.x, a.talking.z - a.pos.z);
+      a.turn(steerTuning.still);
       return true;
     }
     if (t.stay > 0) {

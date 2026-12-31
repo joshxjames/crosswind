@@ -115,6 +115,16 @@ async function run() {
         );
         console.log(s.name, JSON.stringify(found));
       }
+      // Before the nearest person of a kind, talking to them if there are
+      // answers to give.
+      if (s.meet) {
+        await frames(page, 6);
+        const said = await page.evaluate(
+          (m) => window.crosswindBench.meet(m.kind, m.say, m.off),
+          s.meet,
+        );
+        console.log(s.name, JSON.stringify(said));
+      }
       // A plain picture leaves out everything that is drawn over the view.
       await page.evaluate((plain) => {
         for (const e of document.body.children)

@@ -174,6 +174,8 @@ export class Entry {
       return;
     }
     this.unseen = 0;
+    // Nobody is marched off in the middle of a talk (src/parley.ts).
+    if (patrol.partner) return;
     if (!this.grace) {
       this.grace = T.grace;
       this.told = 0;

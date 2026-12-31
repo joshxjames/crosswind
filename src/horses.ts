@@ -1048,9 +1048,9 @@ export class Horses {
     const off = wrap(Math.atan2(goal.x - h.pos.x, goal.z - h.pos.z) - h.yaw),
       // Someone in the way ahead: it waits for them a while, and
       // then it comes on and they step aside.
-      busy = h.held >= 0 && this.ahead(h, p);
+      busy = !!a.talking || (h.held >= 0 && this.ahead(h, p));
     h.held = h.held < 0 ? h.held + 1 : busy ? h.held + 1 : 0;
-    if (h.held > 200) h.held = -240;
+    if (h.held > 200) h.held = a.talking ? 1 : -240;
     if (h.held < 0) this.trample(h);
     const want = busy ? 0 : Math.abs(off) > 0.8 ? 1 : h.pace,
       rate = (want < h.speed ? horseTuning.rein : 2.5) / 60;

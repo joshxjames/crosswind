@@ -484,7 +484,6 @@ export function createRiverLifeVisuals(
       look: 0,
     };
   }
-  let made = 0;
   const boats = new Map<Canoe, Boat>();
   function boatFor(c: Canoe): Boat {
     let b = boats.get(c);
@@ -497,7 +496,7 @@ export function createRiverLifeVisuals(
     mine.push(hull);
     const seats = seatsOf(c.crew, c.length);
     const crew = seats.map((z, seat) => {
-      const m = crewMember(made++, seat, z);
+      const m = crewMember(c.id * 2 + seat, seat, z);
       m.root.parent = node;
       m.root.position.set(0, hullShape.floor, z);
       m.paddle.parent = node;

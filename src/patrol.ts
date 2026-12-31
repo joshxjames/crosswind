@@ -181,6 +181,11 @@ export class Agent {
   // Somebody on the road between the towns, and how far along it they have
   // come (src/travellers.ts): they walk it rather than the town's grid.
   trek?: import("./travellers").Trek;
+  // Whom it has stopped to talk to, or to stand by while its partner does
+  // (src/parley.ts); and ticks a guard who has been talked to lets the
+  // player be where they should not.
+  talking?: { readonly x: number; readonly z: number };
+  leave = 0;
   // One of Leeward's Wardens, not Crosswind's watch, and the decisions they
   // have put up with a drawn blade for.
   warden = false;
@@ -356,6 +361,8 @@ export class Patrol {
   watchmen: Agent[] = [];
   // The busy city, once populated (src/crowd.ts).
   crowd?: Crowd;
+  // Whoever the player is talking to (src/parley.ts).
+  partner?: Agent;
   lull = 0;
   // A fixed sequence, so a run of the simulation repeats.
   private seed = 0x2f6e2b1;
@@ -812,7 +819,14 @@ export class Patrol {
     }
     if (a.group === "Routine" && a.state !== "Harass") a.warned = false;
     if (a.role === "Civilian")
-      this.townsperson(a, sight, distance, !!noise || hit);
+      this.townsperson(
+        a,
+        sight,
+        distance,
+        // Someone at ease in a talk does not start at every footstep.
+        hit || (!!noise && (!a.talking || dist(noise, p) > 1.5)),
+        Math.hypot(p.vx, p.vz) > 4.4,
+      );
     else if (!a.hostile) this.watch(a, p, sight, distance, noise);
     else if (a.state !== "Retreat") {
       if (
@@ -879,6 +893,13 @@ export class Patrol {
     ) {
       a.burst = 45;
       a.rest = 240;
+    }
+    // Stood talking, it goes nowhere till that is done.
+    if (a.talking && a.group === "Routine") {
+      a.path = [];
+      a.destination = undefined;
+      a.heading = Math.atan2(a.talking.x - a.pos.x, a.talking.z - a.pos.z);
+      return;
     }
     switch (a.state) {
       case "Idle":
@@ -1020,22 +1041,33 @@ export class Patrol {
         a.title + ": " + lines[Math.floor(this.rand() * lines.length)],
       );
   }
-  // Townsfolk run from noise, blows and the player close by (further when a
-  // weapon is drawn), and step out of a watchman's way.
+  // Townsfolk run from noise, blows and a drawn weapon close by, and step
+  // out of a watchman's way. Somebody walking up to them with empty hands
+  // they let come: they can be talked to (src/parley.ts). One running at
+  // them, or about while the guards are out, is another matter.
   private townsperson(
     a: Agent,
     sight: boolean,
     distance: number,
     startled: boolean,
+    running: boolean,
   ) {
     const c = this.combat,
-      shy = c.armed ? watchTuning.shy : a.counter ? 0 : 4;
+      shy = c.armed
+        ? watchTuning.shy
+        : a.counter || a.talking
+          ? 0
+          : this.alarm
+            ? 4
+            : running
+              ? 2
+              : 0;
     if (startled || (sight && (distance < shy || c.swing > 0))) {
       a.enter("Retreat");
       a.threat = undefined;
       return;
     }
-    if (a.group !== "Routine" || a.state === "Avoid") return;
+    if (a.group !== "Routine" || a.state === "Avoid" || a.talking) return;
     for (const w of this.watchmen)
       if (
         w.target.hp &&
@@ -1061,7 +1093,13 @@ export class Patrol {
     const t = watchTuning,
       c = this.combat,
       // A sentry will not have anyone on the roofs about its own.
-      trespass = sight && !!a.roof && p.y > 2.2 && distance < t.notice * 2,
+      trespass =
+        sight &&
+        !!a.roof &&
+        p.y > 2.2 &&
+        distance < t.notice * 2 &&
+        !a.talking &&
+        !a.leave,
       drawn = (sight && c.armed && distance < t.notice) || trespass;
     if (drawn)
       a.wary = Math.min(
@@ -1112,6 +1150,7 @@ export class Patrol {
       a.state !== "Harass" &&
       !a.warden &&
       !a.spite &&
+      !a.talking &&
       !this.lull &&
       !a.roof &&
       !a.tier
@@ -1127,6 +1166,7 @@ export class Patrol {
         v.role !== "Civilian" ||
         !v.target.hp ||
         v.inside ||
+        v.talking ||
         v.group !== "Routine" ||
         // One already knocked about to the floor is left alone.
         v.target.hp <= watchTuning.floor ||
@@ -1850,6 +1890,7 @@ export class Patrol {
       if (a.burst) a.burst--;
       if (a.rest) a.rest--;
       if (a.spite) a.spite--;
+      if (a.leave) a.leave--;
       if (a.climb) {
         this.scale(a);
         continue;

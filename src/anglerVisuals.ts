@@ -459,7 +459,7 @@ export function createAnglerVisuals(
   function figureFor(a: Angler): Figure {
     let f = figures.get(a);
     if (f) return f;
-    const which = looks[made % looks.length],
+    const which = looks[a.id % looks.length],
       model = models[which.model],
       tall =
         1.68 *

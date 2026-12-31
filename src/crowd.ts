@@ -741,6 +741,7 @@ export class Crowd {
         r.errand !== "home" &&
         r.errand !== "visit" &&
         a.group === "Routine" &&
+        !a.talking &&
         moved < 4
       ) {
         moved++;

@@ -5,6 +5,8 @@ import { laps, step as mark, steps } from "./ledger";
 import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
 import { promptText } from "./takedown";
+import { Parley } from "./parley";
+import { talkScreen } from "./talkScreen";
 import { Survey, districtSpawn, landmarks } from "./district";
 import { leewardLandmarks } from "./leeward";
 import { fixture as nearFixture, surface } from "./traversal";
@@ -366,6 +368,7 @@ async function launch() {
     announce,
     sound: (name) => audio.play({ name }),
     relabel: (text) => keymap.relabel(text),
+    chat: (keeper) => void parley.start(p, yaw, keeper),
     learned(name) {
       magic.learn(known(profile()));
       announce(
@@ -379,6 +382,28 @@ async function launch() {
       );
     },
   });
+  // Talking to anybody at all (src/parley.ts), with the replies along the
+  // foot of the screen (src/talkScreen.ts).
+  const parley = new Parley(
+      {
+        combat: () => combat,
+        profile,
+        travellers: () => places?.travellers.agents ?? [],
+        river: riverLife,
+        anglers,
+        keep(voice, talk) {
+          vault.save.voice = voice;
+          vault.save.talk = talk;
+          void vault.commit();
+        },
+      },
+      vault.save.voice,
+      vault.save.talk,
+    ),
+    talking = talkScreen(answer, () => !!touch);
+  function answer(i: number) {
+    if (parley.choose(i)) audio.play({ name: "ui.click" });
+  }
   // The witch's black magic for the session (src/spells.ts).
   const magic = new Grimoire();
   mark("menu parts");
@@ -512,6 +537,7 @@ async function launch() {
     // Whether the player has been told the hills go nowhere, this time.
     turned = false;
   function reset() {
+    parley.end();
     places?.home();
     places = undefined;
     magic.clear();
@@ -675,6 +701,7 @@ async function launch() {
   // Walking into a practice area sets it up round the player, who stays
   // where they are: the stealth yard's guards, build mode, the city's people.
   function enterArea(mode: Mode) {
+    parley.end();
     staging = true;
     choose(mode);
     staging = false;
@@ -951,6 +978,7 @@ async function launch() {
     () => {
       abandon();
       vault.erase();
+      parley.forget();
       combat.apply(perks(profile()));
     },
     (text) => keymap.relabel(text),
@@ -979,6 +1007,7 @@ async function launch() {
       if (armed) {
         abandon();
         vault.erase();
+        parley.forget();
         combat.apply(perks(profile()));
       }
       // The tutorial first, until it has been finished or skipped once.
@@ -1105,15 +1134,32 @@ async function launch() {
       e.preventDefault();
       return skipLesson();
     }
+    // Whatever the number keys are bound to, they answer somebody first.
+    const said = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    if (said && parley.turn && !parley.turn.over) {
+      e.preventDefault();
+      return answer(Number(said[1]) - 1);
+    }
     // Bound keys must not also scroll the page or move the focus.
     if (hits.length && !mouse) e.preventDefault();
     for (const h of hits) press(h.token, h.build);
   }
+  // Whether the interact key has something nearer to hand than a talk.
+  const busyHands = () =>
+    !!nearFixture(p, yaw)?.prompt || !!carryPrompt(p) || riverLife.boarding;
   function press(code: string, building: boolean) {
     if (!active) return;
     if (code === "KeyI") return togglePack();
     if (code === "KeyP") return pause();
     const b = combat.build;
+    // The interact key and the attack take the reply that is marked.
+    if (
+      (code === "KeyE" || code === "Fire") &&
+      !b.active &&
+      parley.turn &&
+      !parley.turn.over
+    )
+      return answer(talking.marked);
     if (code === "Fire" || code === "Aim") {
       if (b.active) {
         // In build mode the aim key arrives as remove instead, and Z
@@ -1160,6 +1206,13 @@ async function launch() {
     // E at a counter on Shop Row talks to whoever serves, and is not also
     // a climb (src/trade.ts). G is the challenges'.
     if (code === "KeyE" && !combat.horses?.mine && trade.use(p)) return;
+    // Then anybody else in front of them who could be talked to, unless it
+    // is for a ladder or the like, or to climb with on the move.
+    const wall = keys.has("KeyW") && climbable(p, 1.5).length > 0;
+    if (code === "KeyE" && !wall && !busyHands() && parley.start(p, yaw)) {
+      audio.play({ name: "ui.open" });
+      return;
+    }
     if (code === "KeyQ") rig.shoulder *= -1;
     if (code === "KeyB") {
       if (tutor)
@@ -1264,6 +1317,8 @@ async function launch() {
     window.addEventListener(kind, (e) => (ctrl = e.ctrlKey));
   window.addEventListener("blur", () => (ctrl = false));
   window.onwheel = (e) => {
+    if (active && parley.turn && !parley.turn.over)
+      return talking.turn(Math.sign(e.deltaY));
     if (active)
       rig.distance = Math.max(
         2,
@@ -1427,6 +1482,40 @@ async function launch() {
         },
         clear() {
           weather.force = 0;
+        },
+        // Stands the player before the nearest person of a kind and, unless
+        // they are only to be looked at, begins to talk and answers.
+        meet(kind: string, picks?: number[], off = 1.9) {
+          const { patrol } = combat;
+          if (!patrol) return;
+          const near = [...parley.town(patrol).by.values()]
+            .filter(
+              (a) =>
+                a.target.hp &&
+                !a.inside &&
+                !a.hostile &&
+                parley.kindOf(a) === kind,
+            )
+            .sort(
+              (a, b) =>
+                Math.hypot(a.pos.x - p.x, a.pos.z - p.z) -
+                Math.hypot(b.pos.x - p.x, b.pos.z - p.z),
+            );
+          for (const a of near) {
+            this.go(
+              a.pos.x + Math.sin(a.yaw) * off,
+              a.pos.z + Math.cos(a.yaw) * off,
+              a.yaw + Math.PI,
+              0.1,
+              a.pos.y,
+            );
+            if (parley.mark(p, yaw)?.agent !== a) continue;
+            if (picks) {
+              parley.start(p, yaw);
+              for (const i of picks) answer(i);
+            }
+            return parley.turn ?? parley.prompt(p, yaw);
+          }
         },
       },
     });
@@ -1647,6 +1736,7 @@ async function launch() {
       if (dev.stamina) p.stamina = 100;
       ticks++;
       places?.step(p);
+      parley.step(p);
       // At the end of the world the hills go on and the player does not.
       if (cityStart && !inRealm(p.x, p.z, 4)) {
         if (!turned) combat.notify("Only moor for days that way. Turn back");
@@ -2136,21 +2226,34 @@ async function launch() {
         patrol && active && pack.root.hidden
           ? combat.pockets.opening(patrol, p, yaw)?.prompt
           : "",
-      saddle = combat.horses?.prompt(p, yaw);
+      saddle = combat.horses?.prompt(p, yaw),
+      // Somebody who could be talked to is offered beside whatever else.
+      word =
+        active && pack.root.hidden && !counter && !busyHands()
+          ? parley.prompt(p, yaw)
+          : "";
     const ask = opening
       ? promptText(keymap.label("takedown"), opening.label) +
-        (purse ? "   /   " + keymap.relabel(purse) : "")
+        (purse ? "   /   " + keymap.relabel(purse) : "") +
+        (word ? "   /   " + keymap.relabel(word) : "")
       : keymap.relabel(
-          (combat.horses?.mine ? saddle || " " : "") ||
+          (combat.horses?.mine
+            ? [saddle, word].filter(Boolean).join("   /   ") || " "
+            : "") ||
             fixture ||
             (cityStart ? deeds.prompt(p, tracker) || entry.prompt(p) : "") ||
-            purse ||
+            [purse, word].filter(Boolean).join("   /   ") ||
             saddle ||
             drop ||
             "",
         );
     prompt.classList.toggle("takedown", !!opening);
-    prompt.hidden = !active || !ask || !pack.root.hidden;
+    talking.show(
+      active && pack.root.hidden && !expanded && parley.turn
+        ? { name: parley.name, ...parley.turn }
+        : undefined,
+    );
+    prompt.hidden = !active || !ask || !pack.root.hidden || !!parley.turn;
     if (ask && prompt.textContent !== ask) prompt.textContent = ask;
     const carried = resources(combat),
       counts = carried.map((r) => r.count).join();

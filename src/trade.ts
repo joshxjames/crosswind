@@ -1,4 +1,5 @@
 import type { Combat } from "./combat";
+import type { Agent } from "./patrol";
 import type { Player } from "./controller";
 import type { Mission, Tracker } from "./missions";
 import type { Profile } from "./progression";
@@ -45,6 +46,9 @@ type Hooks = {
   relabel?: (text: string) => string;
   // A spell learned from the witch's grimoire (src/spellShop.ts).
   learned?: (name: string) => void;
+  // Falls to talking with whoever serves, about nothing in particular
+  // (src/parley.ts).
+  chat?: (keeper: Agent) => void;
 };
 const homes = buildings.filter((b) => b.kind === "house").map((b) => b.outside);
 // How close to a counter the interact key reaches.
@@ -63,16 +67,16 @@ export function nearCounter(p: { x: number; y: number; z: number }) {
 }
 // The keeper of a counter, if the city's townsfolk include one: down or
 // gone from behind the counter, nobody serves.
-function keeper(combat: Combat, c: Spot) {
-  const agents = combat.patrol?.agents;
-  if (!agents) return "absent";
-  const a = agents.find(
+const serving = (combat: Combat, c: Spot) =>
+  combat.patrol?.agents.find(
     (a) =>
       a.points.length === c.keeper.length &&
       a.points.every(
         (q, i) => q.x === c.keeper[i][0] && q.z === c.keeper[i][1],
       ),
   );
+function keeper(combat: Combat, c: Spot) {
+  const a = serving(combat, c);
   if (!a) return "absent";
   if (!a.target.hp) return "down";
   const [x, z] = c.keeper[0];
@@ -134,6 +138,22 @@ export function createTrade(h: Hooks) {
         (factor() > 1 ? "raised" : "lowered") +
         " by your name"
       : "");
+  // Talk that is not about buying anything.
+  function chat(): Choice[] {
+    const who = open && serving(h.combat(), open);
+    if (!h.chat || !who) return [];
+    return [
+      {
+        label: "Pass the time of day",
+        act: () => {
+          screen.hide();
+          open = undefined;
+          h.resume();
+          h.chat!(who);
+        },
+      },
+    ];
+  }
   function leave(): Choice {
     return {
       label: "Leave",
@@ -184,6 +204,7 @@ export function createTrade(h: Hooks) {
           screen.show(shopView(s, s.greeting));
         },
       },
+      ...chat(),
       leave(),
     );
     return {
@@ -202,7 +223,7 @@ export function createTrade(h: Hooks) {
       text,
       aside: purse(),
       message,
-      choices: [...wares(s), leave()],
+      choices: [...wares(s), ...chat(), leave()],
     };
   }
   // Once the mist is hers to give no longer, the witch keeps a book of

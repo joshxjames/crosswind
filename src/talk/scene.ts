@@ -98,8 +98,6 @@ export type Scene = {
   };
   // Whether the guards were out after somebody a little while ago.
   alarm: boolean;
-  // Work being offered about the town: who by, and where.
-  offers: { name: string; quarter: string; id: string }[];
   // The other people of the town, who may be spoken of by name and then met.
   folk: Person[];
   // Where one of them is to be found now, if they are about.

@@ -98,7 +98,6 @@ export function moment(me: Person, folk: Person[], rand: Rand): Scene {
       mist: rand() < 0.1,
     },
     alarm: rand() < 0.05,
-    offers: [],
     folk,
     whereabouts: (key) => (key.charCodeAt(key.length - 1) % 4 ? pick(places[me.town], rand) : undefined),
   };

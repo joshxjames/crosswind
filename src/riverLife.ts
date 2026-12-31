@@ -167,6 +167,8 @@ export type Canoe = {
   loadV: number;
   heave: number;
   heaveV: number;
+  // Its crew have stopped paddling to talk to the player (src/parley.ts).
+  resting?: boolean;
 };
 // Anyone in the water who may meet a canoe or frighten fish.
 export type Body = { x: number; y: number; z: number; vx: number; vz: number };
@@ -888,7 +890,8 @@ export class RiverLife {
         (c.dir > 0 ? t.up : t.down) *
         c.pace *
         slow *
-        (turning > 1.2 ? 0.55 : 1);
+        (turning > 1.2 ? 0.55 : 1) *
+        (c.resting ? 0.12 : 1);
     c.speed += (cruise - c.speed) * Math.min(1, dt * 0.8);
     c.effort = clamp(c.speed / (c.dir > 0 ? t.up : t.down), 0.3, 1.1);
     const flow = current(c.x, c.z);

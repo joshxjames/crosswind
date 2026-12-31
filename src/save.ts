@@ -10,6 +10,12 @@ import { spellIds } from "./spells";
 import type { Run } from "./checkpoint";
 import { parseTutorial, type TutorialSave } from "./tutorial";
 import {
+  parseKnown,
+  parseVoice,
+  type Known,
+  type Voice,
+} from "./talk/book";
+import {
   defaults as defaultBindings,
   sanitise,
   type Bindings,
@@ -44,6 +50,11 @@ export type Save = {
   // The guided tutorial: finished, or the step reached (src/tutorial.ts).
   // Absent in older saves, so it needs no migration.
   tutorial?: TutorialSave;
+  // Talking to people (src/parley.ts): everything that has ever been said to
+  // the player, which outlasts a career, and what people know of them, which
+  // does not. Absent in older saves, so they need no migration.
+  voice?: Voice;
+  talk?: Known;
 };
 export type CameraMode = "follow" | "free";
 // Each volume runs from 0 to 1.
@@ -381,6 +392,9 @@ export function parse(
       save.settings.camera = settings.camera;
     const tutorial = parseTutorial(data.tutorial);
     if (tutorial) save.tutorial = tutorial;
+    const voice = parseVoice(data.voice);
+    if (voice) save.voice = voice;
+    if (data.talk !== undefined) save.talk = parseKnown(data.talk);
     // A damaged checkpoint costs only the mission in progress.
     try {
       if (data.run !== undefined) save.run = run(data.run);
@@ -506,9 +520,15 @@ export class Vault {
     return this.queue;
   }
   erase() {
-    // Settings and the tutorial outlast an erased career.
-    const { settings, tutorial } = this.save;
-    this.save = { ...blank(), settings, ...(tutorial && { tutorial }) };
+    // Settings and the tutorial outlast an erased career, and so does what
+    // people have said: a new one hears nothing over again.
+    const { settings, tutorial, voice } = this.save;
+    this.save = {
+      ...blank(),
+      settings,
+      ...(tutorial && { tutorial }),
+      ...(voice && { voice }),
+    };
     return this.commit();
   }
 }
