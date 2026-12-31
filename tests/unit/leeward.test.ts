@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { Combat } from "../../src/combat";
+import { capture, restore } from "../../src/checkpoint";
 import { clearAt, spawn, type Player } from "../../src/controller";
 import { clear, top, type Challenge } from "../../src/challenges";
 import { allChallenges, ChallengeWorld, gate } from "../../src/challengeWorld";
@@ -335,6 +336,29 @@ it("puts a challenge's people among those of its own town, once", () => {
   world.step(p, combat, t);
   expect(combat.patrol).toBe(theirs);
   expect(theirs.agents.length).toBe(n + 3);
+});
+it("puts a checkpoint taken in Leeward back in Leeward", () => {
+  const p = stand(leeward.x + 1, leeward.z - 60),
+    t = new Tracker(leewardChallenges[0]),
+    fallen = combat.patrol!.watchmen.at(-1)!;
+  fallen.target.hp = 0;
+  const run = capture(combat, p, 0, 0, t);
+  expect(run.town).toBe("leeward");
+  const save = blank();
+  save.run = run;
+  const back = parse(JSON.parse(JSON.stringify(save))).save!.run!;
+  expect(back.town).toBe("leeward");
+  expect(back.player.z).toBe(p.z);
+  // Everyone else is on their feet, the travellers among them.
+  const down = combat
+    .patrol!.agents.filter((a) => !a.trek)
+    .findIndex((a) => a === fallen);
+  expect(back.agents[down]).toBe(0);
+  fallen.target.hp = fallen.profile.hp;
+  restore(back, combat, p);
+  expect(fallen.target.hp).toBe(0);
+  for (const a of others()) expect(a.target.hp).toBeGreaterThan(0);
+  fallen.target.hp = fallen.profile.hp;
 });
 it("starts whoever falls there outside its gate, clear of everything", () => {
   expect(play.town).toBe(leeward);

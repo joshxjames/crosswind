@@ -45,7 +45,8 @@ const frames = (page, n) =>
   );
 const deg = Math.PI / 180;
 // Where to stand, which way to face (degrees round from north), how far to
-// look down, the hour, and a height to stand at in place of the ground's.
+// look down, the hour, a height to stand at in place of the ground's, keys to
+// press there, and whether to leave the HUD out.
 const stops = JSON.parse(
   fs.readFileSync(path.join(__dirname, "tour.json"), "utf8"),
 );
@@ -95,6 +96,13 @@ async function run() {
         },
         [s, deg],
       );
+      // A plain picture leaves out everything that is drawn over the view.
+      await page.evaluate((plain) => {
+        for (const e of document.body.children)
+          if (e !== document.querySelector("canvas"))
+            e.style.visibility = plain ? "hidden" : "";
+      }, !!s.plain);
+      await frames(page, 2);
       for (const k of s.keys ?? []) await page.keyboard.press(k);
       // Long enough for what is about there to be brought in, which it is a
       // little each frame, however slowly the frames come.

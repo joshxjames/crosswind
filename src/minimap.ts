@@ -57,8 +57,8 @@ export function minimap() {
     for (const b of solids) {
       // Skip the ground, and anything out of range or far overhead.
       if (
-        b.w >= 200 ||
-        b.d >= 200 ||
+        b.w >= 190 ||
+        b.d >= 190 ||
         Math.abs(b.x - p.x) > reach + b.w / 2 ||
         Math.abs(b.z - p.z) > reach + b.d / 2 ||
         b.y - b.h / 2 > p.y + 6

@@ -1,5 +1,5 @@
 import { Places, spawnOf } from "./place";
-import { crosswind, inRealm, play as playing } from "./realm";
+import { crosswind, inRealm, leeward, play as playing } from "./realm";
 import { riverLife } from "./riverLife";
 import { anglers } from "./anglers";
 import { plantCover, coverStatus, opportunity } from "./stealth";
@@ -745,6 +745,7 @@ async function launch() {
     if (!m) return;
     choose(m.mode);
     reset();
+    if (run.town === "leeward") places?.go(leeward);
     restore(run, combat, p);
     yaw = run.yaw;
     pitch = run.pitch;
@@ -2027,7 +2028,7 @@ async function launch() {
       )
         intel.hidden = true;
       intel.textContent = contact
-        ? contact.role +
+        ? contact.title +
           " / " +
           (contact.traversing || contact.state) +
           " / " +

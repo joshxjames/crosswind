@@ -3,7 +3,7 @@ import { blowStrength, noteBlow } from "./ragdoll";
 import type { Player, Point } from "./controller";
 import { box, type Box } from "./world";
 import { eastRoof, Navigation, wildAt, type Node } from "./navigation";
-import { crosswind, play, type Settlement } from "./realm";
+import { crosswind, outOf, play, type Settlement } from "./realm";
 import { terrainAt } from "./terrain";
 import {
   begin,
@@ -1784,6 +1784,7 @@ export class Patrol {
   // Out of town the feet follow the lie of the land.
   private settle(a: Agent) {
     if (a.roof || a.perch || a.climb || a.traversing) return;
+    if (!this.out.size && outOf(this.town, a.pos.x, a.pos.z) < 0) return;
     if (wildAt(a.pos.x, a.pos.z)) {
       this.out.add(a);
       a.pos.y = terrainAt(a.pos.x, a.pos.z);

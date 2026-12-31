@@ -3,12 +3,16 @@ import type { Player } from "./controller";
 import type { Draft } from "./building";
 import { ids, type Drop } from "./inventory";
 import type { Progress, Tracker } from "./missions";
+import { leeward, play } from "./realm";
 import { solids } from "./world";
 
 // Everything needed to put a mission back where its last checkpoint left it.
 // Plain data only, so it can be stored and validated.
 export type Run = Progress & {
   mission: string;
+  // The town being played in (src/place.ts). Absent for Crosswind, and in
+  // runs from before there was another.
+  town?: "leeward";
   player: {
     x: number;
     y: number;
@@ -30,6 +34,9 @@ export type Run = Progress & {
   agents: number[];
   builds: (Draft & { health: number })[];
 };
+// The town's own, whose places in the list are the same every time. The
+// people of the road come and go between the towns (src/travellers.ts).
+const townsfolk = (c: Combat) => c.patrol?.agents.filter((a) => !a.trek) ?? [];
 const fixed = (c: Combat) =>
   c.targets.filter(
     (t) => t.kind === "bot" || t.kind === "crate" || t.kind === "prop",
@@ -44,6 +51,7 @@ export function capture(
   return {
     mission: t.mission.id,
     ...t.snapshot(),
+    ...(play.town === leeward ? { town: "leeward" as const } : {}),
     player: {
       x: p.x,
       y: p.y,
@@ -73,7 +81,7 @@ export function capture(
       ...(id < c.bag.length ? { loaded: loaded ?? 0, bonus: bonus ?? 0 } : {}),
     })),
     targets: fixed(c).map((t) => t.hp),
-    agents: c.patrol?.agents.map((a) => a.target.hp) ?? [],
+    agents: townsfolk(c).map((a) => a.target.hp),
     builds: c.build.pieces.map((s) => ({
       x: s.x,
       y: s.y,
@@ -86,7 +94,7 @@ export function capture(
     })),
   };
 }
-// Apply a run to a freshly reset session of the same mode.
+// Apply a run to a freshly reset session of the same mode, in its town.
 export function restore(run: Run, c: Combat, p: Player) {
   Object.assign(p, run.player, { vx: 0, vy: 0, vz: 0, grounded: true });
   const pack = c.pack;
@@ -106,7 +114,7 @@ export function restore(run: Run, c: Combat, p: Player) {
     const at = solids.indexOf(t.body);
     if (!t.hp && at !== -1) solids.splice(at, 1);
   });
-  c.patrol?.agents.forEach((a, i) => {
+  townsfolk(c).forEach((a, i) => {
     a.target.hp = Math.min(a.target.hp, run.agents[i] ?? a.target.hp);
   });
   for (const { health, ...draft } of run.builds) c.build.add(draft, health);

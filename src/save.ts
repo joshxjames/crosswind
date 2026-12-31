@@ -275,6 +275,7 @@ function run(raw: unknown): Run {
     mission: m.id,
     progress: list(r.progress, m.objectives.length, (n) => int(n, 0, big)),
     elapsed: int(r.elapsed, 0, 1e9),
+    ...(r.town === "leeward" ? { town: "leeward" as const } : {}),
     player: {
       x: num(player.x, -world, world),
       y: num(player.y, -12, sky),

@@ -72,6 +72,8 @@ export function lattice(x: number, z: number) {
 }
 // The ground outside the towns, or -Infinity inside one.
 export function terrainAt(x: number, z: number) {
+  // Crosswind's streets, where it is asked most, by everyone every tick.
+  if (x > -128 && x < 128 && z > -128 && z < 128) return -Infinity;
   if (beyond(x, z) <= 0) return -Infinity;
   return sheer(x, z) ? heightAt(x, z) : lattice(x, z).h;
 }

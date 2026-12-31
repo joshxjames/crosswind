@@ -649,10 +649,12 @@ export class Horses {
       gone =
         (next.x - c.pos.x) * Math.sin(next.yaw) +
         (next.z - c.pos.z) * Math.cos(next.yaw),
-      // What its wheels stand on: a street or a quay, else the land.
+      // What its wheels stand on. The road's own carts keep to the road and
+      // the streets; the player's may be up on a quay or a bridge.
       y =
-        footing(next.x, next.z, next.yaw, c.pos.y + 0.1, wheels, 0.5) ??
-        groundAt(next.x, next.z);
+        (h === this.mine
+          ? footing(next.x, next.z, next.yaw, c.pos.y + 0.1, wheels, 0.5)
+          : undefined) ?? groundAt(next.x, next.z);
     c.rolled += gone;
     c.yaw = next.yaw;
     c.pos = {

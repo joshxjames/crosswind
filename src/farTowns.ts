@@ -1,7 +1,7 @@
 import { Color3, Mesh, Scene, VertexData } from "@babylonjs/core";
 import type { Box } from "./world";
 import type { Chunk } from "./district";
-import { washFor } from "./materials";
+import { finishOf, washFor } from "./materials";
 import { plantMaterial } from "./natureVisuals";
 
 // The towns from afar. Every building too far off to be drawn in detail
@@ -53,11 +53,25 @@ export function blocksOf(
   }
   return g;
 }
+// The tone the plaster's grain gives it, the rubble storey's own, and twice
+// how high that stands.
+const plaster = [0.74, 0.66, 0.54],
+  stones = [0.17, 0.175, 0.17],
+  rubble = 6.2;
 function block(g: Blocks, b: Box, top: number[], tilted: number[]) {
   const house = !b.angle && b.h >= 5.5 && Math.min(b.w, b.d) >= 3,
     green = /^#(557d64|658f74)$/.test(b.colour),
-    plain = linear(b.colour),
-    wall = house ? washFor(b.colour) : plain,
+    keep = finishOf(b) === "keep",
+    plain = linear(b.colour).map((c) => c * (green ? 1 : 0.62)),
+    // Close by the plaster is stained and shaded by its own grain and the
+    // walls stand on a storey of rubble stone: the same on the whole here,
+    // so that a street does not change colour as it comes into detail.
+    wall =
+      house && !keep
+        ? washFor(b.colour).map((c, i) => c * plaster[i])
+        : plain,
+    // How far up the rubble goes, from the middle of the wall.
+    course = house && !keep && !b.cross ? rubble / b.h - 1 : -1,
     lid = b.angle ? tilted : house && b.h < 16 && !green ? top : plain,
     cos = Math.cos(b.angle),
     sin = Math.sin(b.angle);
@@ -68,15 +82,22 @@ function block(g: Blocks, b: Box, top: number[], tilted: number[]) {
       w = y * sin + z * cos;
     return b.cross ? [w, v, -x] : [x, v, w];
   };
-  const face = (n: number[], u: number[], v: number[], colour: number[]) => {
+  const face = (
+    n: number[],
+    u: number[],
+    v: number[],
+    colour: number[],
+    lo = -1,
+    hi = 1,
+  ) => {
     const half = [b.w / 2, b.h / 2, b.d / 2],
       k = g.p.length / 3,
       normal = turn(n[0], n[1], n[2]);
     for (const [s, t] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
+      [-1, lo],
+      [1, lo],
+      [1, hi],
+      [-1, hi],
     ]) {
       const at = turn(
         (n[0] + u[0] * s + v[0] * t) * half[0],
@@ -99,10 +120,20 @@ function block(g: Blocks, b: Box, top: number[], tilted: number[]) {
     else g.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
   face([0, 1, 0], [1, 0, 0], [0, 0, 1], lid);
-  for (const s of [-1, 1]) {
-    face([s, 0, 0], [0, 0, 1], [0, 1, 0], wall);
-    face([0, 0, s], [1, 0, 0], [0, 1, 0], wall);
-  }
+  for (const s of [-1, 1])
+    for (const [n, u] of [
+      [
+        [s, 0, 0],
+        [0, 0, 1],
+      ],
+      [
+        [0, 0, s],
+        [1, 0, 0],
+      ],
+    ]) {
+      if (course > -1) face(n, u, [0, 1, 0], stones, -1, course);
+      face(n, u, [0, 1, 0], wall, course);
+    }
 }
 // The index with some chunks' runs left out.
 export function without(g: Blocks, hidden: ReadonlySet<string>) {
