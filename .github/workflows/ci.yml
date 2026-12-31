@@ -86,6 +86,7 @@ jobs:
       fail-fast: false
       matrix:
         preset: [low, medium]
+        place: [Crosswind, Hills, Leeward]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,6 +101,7 @@ jobs:
         env:
           BASE: ${{ inputs.base || 'main' }}
           PRESETS: ${{ matrix.preset }}
+          PLACES: ${{ matrix.place }}
         run: |
           git worktree add ../base "origin/$BASE" || git worktree add ../base "$BASE"
           ln -s "$PWD/node_modules" ../base/node_modules
