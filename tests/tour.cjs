@@ -172,11 +172,10 @@ async function run() {
         else await page.keyboard.down(k);
       // The first press takes the mouse, which can turn the view.
       if (s.hold?.includes("aim")) {
-        await frames(page, 2);
+        await frames(page, 4);
         await page.evaluate(
-          ([s, k]) =>
-            window.crosswindBench.go(s.x, s.z, s.face * k, s.tilt, s.y),
-          [s, deg],
+          ([yaw, tilt]) => window.crosswindBench.look(yaw, tilt),
+          [s.face * deg, s.tilt],
         );
       }
       // Long enough for what is about there to be brought in, which it is a

@@ -1522,6 +1522,10 @@ async function launch() {
           p.tr = traversal();
           rig = new Rig();
         },
+        look(facing: number, tilt = 0.12) {
+          yaw = facing;
+          pitch = tilt;
+        },
         at: () => ({ x: p.x, y: p.y, z: p.z, state: p.state }),
         hour(h: number) {
           day.hour = h;
