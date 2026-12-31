@@ -300,6 +300,10 @@ export const wallRunTuning = {
   standoff: 0.42,
   // Most the body is drawn in towards the face each tick.
   pull: 0.07,
+  // Off the end of a run without the grab key: the most speed kept along the
+  // wall, and the push out from it, m/s.
+  off: 7,
+  out: 1.2,
 };
 export function runWall(p: Point & { vx: number; vz: number }) {
   const W = wallRunTuning,

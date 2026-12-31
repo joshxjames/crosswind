@@ -253,6 +253,40 @@ it("takes a wall run from up to 2 m off the wall and at a steep angle", () => {
   }
 });
 
+it("comes off the end of a wall run without climbing unless the grab key is held", () => {
+  for (const sprint of ["Run", "ShiftLeft"])
+    for (const degrees of [2, 10, 30, 45, 60]) {
+      const run = (grab: string) => {
+        solids.splice(1);
+        // A wall with a ledge every storey, its face 0.6 m off along +x.
+        solids.push(box(3.6, 6, 0, 6, 12, 80, "#fff"));
+        const a = (degrees * Math.PI) / 180,
+          v = sprint === "Run" ? 6 : 9;
+        const p: Player = {
+          ...spawn(),
+          z: -30,
+          vx: v * Math.sin(a),
+          vz: v * Math.cos(a),
+          facing: a,
+        };
+        const seen = new Map<string, number>();
+        for (let i = 0; i < 90; i++) {
+          move(p, keys("KeyW " + sprint + grab), a, i === 1);
+          if (!seen.has(p.state)) seen.set(p.state, p.facing);
+        }
+        return seen;
+      };
+      const free = run("");
+      expect(free.has("WallRun"), `${sprint} ${degrees}`).toBe(true);
+      for (const s of ["Climb", "LedgeHang", "Mantle", "Shimmy"])
+        expect(free.has(s), `${sprint} ${degrees} ${s}`).toBe(false);
+      // With it held the run ends in a hang, square to the wall.
+      const held = run(" KeyE");
+      expect(held.has("Climb")).toBe(true);
+      expect(Math.sin(held.get("Climb")!)).toBeCloseTo(1, 6);
+    }
+});
+
 it("still runs a wall with the grab key, sprint and a sidestep", () => {
   const p: Player = { ...spawn(), x: 0, z: 0, vx: 6 };
   solids.push(box(0, 3, 1.4, 30, 6, 2, "#fff"));

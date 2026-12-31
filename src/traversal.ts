@@ -1035,9 +1035,20 @@ export function tick(
       }
       return true;
     }
-    // The run over, the body turns back to the wall to catch a hold.
-    if (p.state === "WallRun" && (hold || g.hold !== undefined))
-      p.facing = Math.atan2(x, z);
+    // The run over. One started with a jump alone is only a run: without the
+    // grab key it carries on along the wall and off it, a little out from
+    // the face, rather than catching a hold nobody asked for.
+    if (p.state === "WallRun" && g.runSide && !hold) {
+      const on = Math.min(wallRunTuning.off, Math.max(4, g.reach)),
+        out = wallRunTuning.out;
+      return release(
+        z * g.runSide * on - x * out,
+        2,
+        -x * g.runSide * on - z * out,
+      );
+    }
+    // To catch a hold the body turns back to the wall.
+    if (p.state === "WallRun") p.facing = Math.atan2(x, z);
     // Below the hold, after a wall run for instance: catch one in reach or
     // fall.
     if (p.y < hang - 0.01) {
