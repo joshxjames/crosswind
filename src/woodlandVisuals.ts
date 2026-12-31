@@ -308,8 +308,8 @@ export function createWoodland(
       const dark = Math.max(0, (sky.night - 0.55) / 0.45) * dry;
       flies.step(seconds, p, dark > 0 ? Math.round(56 * share) : 0);
       for (const g of flies.list) {
-        put(g.x, g.y, g.z, 0.035, 0, g.lit * dark * 1.6, 0, false, [0.75, 1, 0.3]);
-        put(g.x, g.y, g.z, 0.24, 0, g.lit * dark * 0.16, 0, false, [0.6, 1, 0.2]);
+        put(g.x, g.y, g.z, 0.045, 0, g.lit * dark * 2, 0, false, [0.75, 1, 0.3]);
+        put(g.x, g.y, g.z, 0.36, 0, g.lit * dark * 0.26, 0, false, [0.6, 1, 0.2]);
       }
       quad.setEnabled(n > 0);
       if (!n) return;
