@@ -21,6 +21,7 @@ import {
 } from "./horseFigure";
 import { cartShape, seat, type Horse, type Horses } from "./horses";
 import { scatter } from "./scatter";
+import { sight } from "./sight";
 import { drive, ride } from "./riding";
 import { euler, type Pose, type Rig } from "./skeleton";
 
@@ -87,7 +88,8 @@ function figure(
     graze = 0,
     held = +!!h.rider,
     speed = 0,
-    turn = 0;
+    turn = 0,
+    inView = false;
   return {
     root,
     update(seconds: number, frame: number, d: number) {
@@ -122,7 +124,18 @@ function figure(
       root.position.set(h.pos.x, h.pos.y, h.pos.z);
       // Into the bend, more the faster it goes.
       root.rotation.set(0, h.yaw, -turn * Math.min(0.09, v * 0.011));
-      if (d > horseRange.near && (frame + h.id) % 3) return;
+      // Out of view it is kept only roughly in step, and posed afresh in the
+      // frame that it comes into view (src/sight.ts).
+      const seen =
+        !!h.ridden || sight.sees(h.pos.x, h.pos.y + 1.2, h.pos.z, 3, 1.2);
+      mesh.alwaysSelectAsActiveMesh = seen;
+      const back = seen && !inView;
+      inView = seen;
+      if (
+        !back &&
+        (frame + h.id) % (seen ? (d > horseRange.near ? 3 : 1) : 9)
+      )
+        return;
       horsePose(pose, {
         speed,
         gait,

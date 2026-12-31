@@ -99,8 +99,10 @@ async function visit(browser, build, dist, preset) {
   console.log(build, preset, "menu", menu, "ms, city", city, "ms");
   if (steps)
     console.log(steps.map((s) => s.step + " " + s.ms).join(" | "));
-  await page.evaluate(() => window.crosswindBench.clear());
-  for (const place of places) {
+  await page.evaluate(() => window.crosswindBench.clear?.());
+  // Builds from before the bench could travel are only timed loading.
+  const travels = await page.evaluate(() => !!window.crosswindBench.go);
+  for (const place of travels ? places : []) {
     await frames(page, 24, place, { x: 0, z: 0, face: 0 });
     for (const way of ways) {
       await page.evaluate(() => window.crosswindBench.reset());

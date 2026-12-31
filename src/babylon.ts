@@ -162,6 +162,7 @@ import { createCountry } from "./countryVisuals";
 import { createFarTowns } from "./farTowns";
 import { laps, step as mark } from "./ledger";
 import { census } from "./census";
+import { sight } from "./sight";
 import { leewardCity, leewardSolids } from "./leeward";
 import { leeward, outOf } from "./realm";
 import { dressingFor } from "./dressing";
@@ -911,6 +912,8 @@ export async function create(
       // A few chunks at a time, so the page keeps answering.
       let ready = false;
       for (let i = 0; i < 6 && !ready; i++) ready = stream(p);
+      ready = town.ready(p) && ready;
+      if (further) ready = further.ready(p) && ready;
       ready = water.warm() && ready;
       riverView.warm(riverLife);
       anglerView.warm(anglers);
@@ -1034,6 +1037,7 @@ export async function create(
       veil.update(underwater, seconds);
       const now = sky(combat.conditions.hour, wet);
       atmosphere.update(now, p, underwater, wet);
+      sight.update(camera, atmosphere.shade());
       // Smoke and dust are unlit sprites: dim them after dark.
       // A moonlit cloud is a dim blue grey, not black.
       const lit = 0.48 + 0.52 * now.daylight * (1 - 0.25 * wet);

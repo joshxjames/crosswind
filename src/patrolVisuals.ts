@@ -43,6 +43,7 @@ import { lying, victimMotion } from "./takedown";
 import { rigs, victimHands } from "./takedownPose";
 import { bodyFalling, bodyReaction, restoreBody } from "./ragdollVisuals";
 import { figureJoints } from "./figureJoints";
+import { sight } from "./sight";
 import { figureCloth } from "./clothVisuals";
 import { AgentJumps, JumpPose } from "./jumpPose";
 
@@ -156,7 +157,21 @@ export const figureTiers = {
   build: 3,
   // Frames between sorting out who is drawn how.
   sort: 6,
+  // Out of view, a full figure is posed once in this many frames.
+  unseen: 8,
+  // How far from its middle a figure may reach, rolling or falling too.
+  girth: 2,
 };
+// Whether someone, or the shadow they throw from a street or a roof, is in
+// view.
+const sees = (a: Agent, girth: number) =>
+  sight.sees(
+    a.pos.x,
+    a.pos.y + 1,
+    a.pos.z,
+    girth,
+    1 + Math.max(0, Math.min(12, a.pos.y)),
+  );
 // How many full figures have been made, are drawn now, and how many
 // stand-ins, for the telemetry and the benchmarks.
 export const figureStats = { made: 0, full: 0, standIns: 0 };
@@ -379,6 +394,8 @@ export function patrolVisuals(
     return {
       id,
       key: v.key,
+      // Whether it was in view last frame.
+      seen: false,
       bind(a: Agent) {
         agent = a;
         rigs.set(a, rig);
@@ -409,7 +426,14 @@ export function patrolVisuals(
         root.setEnabled(false);
       },
       // Posed only when `animate`; the time skipped is made up next time.
-      update(seconds: number, fallen: number, near: boolean, animate: boolean) {
+      // `always`: drawn wherever its bounds are.
+      update(
+        seconds: number,
+        fallen: number,
+        near: boolean,
+        animate: boolean,
+        always = near,
+      ) {
         const a = agent!,
           t = a.target,
           alive = t.hp > 0;
@@ -427,7 +451,7 @@ export function patrolVisuals(
         }
         // The bind-pose bounds do not follow rolls and dives, so near
         // figures are always drawn; further out they are culled by them.
-        figure.mesh.alwaysSelectAsActiveMesh = near;
+        figure.mesh.alwaysSelectAsActiveMesh = always;
         pending += seconds;
         still = lying(a) ? still + 1 : 0;
         // A body still falling limp is posed until it comes to rest.
@@ -651,13 +675,24 @@ export function patrolVisuals(
     for (const a of wanted) if (!bound.has(a) && !acquire(a)) waiting.push(a);
     for (const [a, s] of bound) {
       // A body lies outside its standing bounds, so never cull it by them.
-      const near = nearSet.has(a) || !a.target.hp;
+      const near = nearSet.has(a) || !a.target.hp,
+        // Out of view nobody sees them move: they are kept roughly in step,
+        // and posed afresh in the frame that they come into view.
+        seen =
+          !patrol.crowd ||
+          !a.target.hp ||
+          patrol.takedowns.holds(a) ||
+          sees(a, figureTiers.girth);
       s.update(
         seconds,
         fallen.get(a) ?? 0,
         near,
-        near || (frame + s.id) % 2 === 0,
+        seen
+          ? near || !s.seen || (frame + s.id) % 2 === 0
+          : (frame + s.id) % figureTiers.unseen === 0,
+        near && seen,
       );
+      s.seen = seen;
     }
     const stood = waiting.length ? [...distant, ...waiting] : distant;
     standIn?.draw(stood, variants);
@@ -779,6 +814,12 @@ function standIns(
       for (const a of agents) {
         const v = variants.get(a);
         if (!v || !a.target.hp) continue;
+        // Only those in view are set out; where they had walked to is kept up
+        // so that nobody seems to have just stopped.
+        if (!sees(a, figureTiers.girth + 1)) {
+          walked.set(a, a.travelled);
+          continue;
+        }
         const id = standInOf(v),
           b = baked.has(id) ? baked.get(id) : bakeLook(id);
         if (!b) continue;

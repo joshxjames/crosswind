@@ -29,16 +29,24 @@ import { hdrMaterial, lightSource } from "./glow";
 import { weather } from "./weathering";
 import { createFogHalos } from "./fogHaloVisuals";
 import { lanternGlass, scatter } from "./scatter";
+import { sight } from "./sight";
 
 // Draws the town dressing laid out by dressing.ts. Static pieces are baked
-// into two meshes (wood and cloth, and metal) for each 64 m square of the town, so the whole
-// town costs a few dozen draw calls and distant squares are culled. Cloth
-// waves in the vertex shader; flames flicker, glow into the bloom at night
-// and the fires nearest the camera burn with particles.
+// into a few meshes (wood and cloth, metal, the props' atlas and ivy) for
+// each square of the town, so a street costs a few dozen draw calls. A square
+// is made as the player comes towards it and dropped once they are well away.
+// Cloth waves in the vertex shader; flames flicker, glow into the bloom at
+// night and the fires nearest the camera burn with particles.
 const region = 64;
 // Squares further than this from the eye are not drawn: the town's houses
 // are streamed in no further out (src/district.ts).
 export const dressingReach = 80;
+// They are made ready this near, ahead of being drawn, a little each frame,
+// and all at once only if one is missing in the streets right about the
+// player, as when they are set down somewhere. They go past the last.
+export const dressingRange = { ready: 112, now: 40, gone: 150 };
+// The milliseconds a frame may spend making the next.
+const patience = 1.5;
 // Cloth hangs from its top edge (local y = 0) and swings more the further
 // it hangs. The swing is along one of the instance's own axes.
 // The plugin's shader code is gathered while it is being constructed, so
@@ -190,8 +198,11 @@ export function dressingVisuals(
 ) {
   const look = (name: string) => lookFor(scene, name, paint);
   const shapes = new Map<string, Map<string, Surface>>();
-  for (const id of new Set(pieces.map((p) => p.model)))
-    shapes.set(id, geometry(library, look, id));
+  const shapeOf = (id: string) => {
+    let s = shapes.get(id);
+    if (!s) shapes.set(id, (s = geometry(library, look, id)));
+    return s;
+  };
   // Bake each piece into its square's meshes, its colours carried per
   // vertex: one for palette-coloured wood, cloth and stone, one for metal,
   // one for the imported props' atlas and one for ivy. That keeps the
@@ -204,7 +215,7 @@ export function dressingVisuals(
     if (kit) return "atlas";
     return metals.has(name) ? "metal" : "matte";
   };
-  const batches = new Map<string, Surface & { colours: number[] }>();
+  type Batch = Surface & { colours: number[] };
   const turn = new Matrix();
   const p = new Vector3(),
     n = new Vector3();
@@ -227,17 +238,16 @@ export function dressingVisuals(
     }
     return t;
   };
-  for (const piece of pieces) {
+  // One piece of a square into its batches.
+  function lay(piece: Piece, batches: Map<Finish, Batch>) {
     Matrix.ComposeToRef(
       Vector3.One(),
       Quaternion.RotationYawPitchRoll(piece.yaw, 0, 0),
       new Vector3(piece.x, piece.y, piece.z),
       turn,
     );
-    const square =
-      Math.floor(piece.x / region) + "," + Math.floor(piece.z / region);
-    for (const [colour, s] of shapes.get(piece.model)!) {
-      const key = square + "|" + finishOf(colour);
+    for (const [colour, s] of shapeOf(piece.model)) {
+      const key = finishOf(colour);
       let b = batches.get(key);
       if (!b)
         batches.set(
@@ -296,27 +306,96 @@ export function dressingVisuals(
     atlas: kitMaterial(scene, "atlas"),
     vine: kitMaterial(scene, "vine"),
   };
-  const meshes: Mesh[] = [];
-  const squares: { m: Mesh; x0: number; z0: number }[] = [];
-  for (const [key, b] of batches) {
-    const m = new Mesh("dressing " + key, scene);
-    const kind = key.split("|")[1] as Finish;
-    Object.assign(new VertexData(), {
-      positions: b.positions,
-      normals: b.normals,
-      indices: b.indices,
-      colors: b.colours,
-      uvs: b.uvs.length ? b.uvs : null,
-    }).applyToMesh(m);
-    m.material = finishes[kind];
-    m.isPickable = false;
-    m.receiveShadows = true;
-    m.freezeWorldMatrix();
-    // Wood, stone and cloth cast shadows; thin ironwork and leaves need not.
-    if (kind === "matte" || kind === "atlas") cast(m);
-    meshes.push(m);
-    const [i, j] = key.split("|")[0].split(",").map(Number);
-    squares.push({ m, x0: i * region, z0: j * region });
+  // The squares of the town with what stands on each, and its meshes while
+  // the player is about.
+  type Square = {
+    x0: number;
+    z0: number;
+    pieces: Piece[];
+    meshes?: Mesh[];
+  };
+  const squares = new Map<string, Square>();
+  for (const piece of pieces) {
+    const i = Math.floor(piece.x / region),
+      j = Math.floor(piece.z / region),
+      key = i + "," + j;
+    let q = squares.get(key);
+    if (!q)
+      squares.set(key, (q = { x0: i * region, z0: j * region, pieces: [] }));
+    q.pieces.push(piece);
+  }
+  // Makes a square's meshes a few pieces at a time. They come together, once
+  // all are done.
+  function* raise(q: Square): Generator<void, void> {
+    const batches = new Map<Finish, Batch>();
+    for (const [i, piece] of q.pieces.entries()) {
+      lay(piece, batches);
+      if (i % 4 === 3) yield;
+    }
+    const made: Mesh[] = [];
+    for (const [kind, b] of batches) {
+      const m = new Mesh("dressing " + kind, scene);
+      Object.assign(new VertexData(), {
+        positions: new Float32Array(b.positions),
+        normals: new Float32Array(b.normals),
+        indices: new Uint32Array(b.indices),
+        colors: new Float32Array(b.colours),
+        uvs: b.uvs.length ? new Float32Array(b.uvs) : null,
+      }).applyToMesh(m);
+      m.material = finishes[kind];
+      m.isPickable = false;
+      m.receiveShadows = true;
+      m.freezeWorldMatrix();
+      m.setEnabled(false);
+      // Wood, stone and cloth cast shadows; thin ironwork and leaves need
+      // not.
+      if (kind === "matte" || kind === "atlas") cast(m);
+      made.push(m);
+      yield;
+    }
+    q.meshes = made;
+  }
+  const off = (q: Square, x: number, z: number) =>
+    Math.hypot(
+      Math.max(q.x0 - x, 0, x - q.x0 - region),
+      Math.max(q.z0 - z, 0, z - q.z0 - region),
+    );
+  // The square being made, if any.
+  let raising: { q: Square; work: Generator<void, void> } | undefined;
+  // The next square to make within a distance: those in view first, then
+  // the nearest.
+  function nextSquare(x: number, z: number, within: number) {
+    let best: Square | undefined,
+      least = Infinity;
+    for (const q of squares.values()) {
+      if (q.meshes) continue;
+      const d = off(q, x, z);
+      if (d >= within) continue;
+      const half = region / 2,
+        seen = sight.sees(q.x0 + half, 3, q.z0 + half, region * 0.75),
+        rank = d + (seen ? 0 : dressingRange.ready);
+      if (rank < least) {
+        least = rank;
+        best = q;
+      }
+    }
+    return best;
+  }
+  // Makes what is wanted about a point for up to `ms`; true once it is all
+  // there.
+  function gather(x: number, z: number, within: number, ms: number) {
+    const until = performance.now() + ms;
+    for (;;) {
+      if (!raising) {
+        const q = nextSquare(x, z, within);
+        if (!q) return true;
+        raising = { q, work: raise(q) };
+      }
+      while (!raising.work.next().done)
+        if (performance.now() >= until) return false;
+      raising = undefined;
+      if (performance.now() >= until) return !nextSquare(x, z, within);
+    }
   }
   // Cloth: awnings over the stalls and banners on the poles, one thin
   // instanced mesh per cloth colour and shape.
@@ -371,7 +450,7 @@ export function dressingVisuals(
     socket: string,
     looks: { m: PBRMaterial }[],
   ) =>
-    cloth.map((colour, i) => {
+    cloth.forEach((colour, i) => {
       const list = pieces.filter(
         (q) => ids.includes(q.model) && q.cloth === colour,
       );
@@ -405,13 +484,11 @@ export function dressingVisuals(
       m.thinInstanceCount = list.length;
       m.setEnabled(list.length > 0);
       cast(m);
-      return m;
     });
-  const clothMeshes = [
-    ...instanced(banner, ["prop.bannerpole"], "banner", bannerCloth),
-    ...instanced(hanging(false), ["prop.wallbanner"], "banner", bannerCloth),
-    ...instanced(hanging(true), ["prop.wallpennant"], "banner", bannerCloth),
-  ];
+  // Town wide, a draw call for each colour and shape.
+  instanced(banner, ["prop.bannerpole"], "banner", bannerCloth);
+  instanced(hanging(false), ["prop.wallbanner"], "banner", bannerCloth);
+  instanced(hanging(true), ["prop.wallpennant"], "banner", bannerCloth);
   const waves = bannerCloth.map((c) => c.wave);
   // Flames: a bright teardrop at every fire, flickering. Wall lights are lit
   // from dusk; braziers burn all day.
@@ -555,10 +632,13 @@ export function dressingVisuals(
   let clock = 0;
   const near: { f: (typeof fires)[number]; d: number }[] = [];
   // Fires further than this are lost in the fog.
-  const sight = 70;
+  const lost = 70;
   return {
     count: pieces.length,
-    meshes: meshes.length + clothMeshes.length + 4,
+    // Everything that can be seen from about a point, made a few
+    // milliseconds at a time behind the loading screen. True once done.
+    ready: (at: { x: number; z: number }, ms = 12) =>
+      gather(at.x, at.z, dressingReach + 8, ms),
     update(
       eye: { x: number; y: number; z: number },
       night: number,
@@ -566,10 +646,16 @@ export function dressingVisuals(
     ) {
       clock += seconds;
       for (const w of waves) w.time = clock;
-      for (const s of squares) {
-        const dx = Math.max(s.x0 - eye.x, 0, eye.x - s.x0 - region),
-          dz = Math.max(s.z0 - eye.z, 0, eye.z - s.z0 - region);
-        s.m.setEnabled(dx * dx + dz * dz < dressingReach * dressingReach);
+      if (nextSquare(eye.x, eye.z, dressingRange.now))
+        gather(eye.x, eye.z, dressingRange.now, Infinity);
+      else gather(eye.x, eye.z, dressingRange.ready, patience);
+      for (const q of squares.values()) {
+        if (!q.meshes) continue;
+        const d = off(q, eye.x, eye.z);
+        if (d > dressingRange.gone) {
+          for (const m of q.meshes) m.dispose();
+          q.meshes = undefined;
+        } else for (const m of q.meshes) m.setEnabled(d < dressingReach);
       }
       const dusk = Math.min(1, Math.max(0, (night - 0.25) / 0.35));
       // Flicker the flames and halos within sight; fog hides the rest.
@@ -579,7 +665,7 @@ export function dressingVisuals(
       near.length = 0;
       for (const f of fires) {
         const d = Math.hypot(f.x - eye.x, f.y - eye.y, f.z - eye.z);
-        if (d > sight) continue;
+        if (d > lost) continue;
         const alight = f.kind === "brazier" || dusk > 0;
         if (!alight) continue;
         if (f.kind !== "lantern") {

@@ -285,6 +285,8 @@ export function createAtmosphere(scene: Scene) {
     // The sky dome, for anything that should ignore it (picking, effects).
     dome,
     sun,
+    // The way the light falls while there are shadows, else nothing.
+    shade: () => (shadows ? sun.direction : undefined),
     // Meshes that may cast a shadow. Disposed ones drop out on their own.
     cast(m: AbstractMesh) {
       casters.push(m);
