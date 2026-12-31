@@ -152,6 +152,20 @@ Leeward is kept by the Wardens, in slate blue and visored helmets. They leave th
 
 Leeward has six challenges of its own, given in its streets. They do not count towards the writ. If you fall there you come round on the road outside its gate.
 
+### Hunting
+
+Deer, boar, foxes and rabbits live on the hills outside both towns, and can be hunted. Nothing needs it: leave them alone and they behave as they did. There are no new keys.
+
+- Getting near: hold C to creep. An animal sees you sooner if you stand, run or ride, and later in a wood or behind it; it hears running feet; and with the wind on your back it smells you from much further. While you creep or aim with one about, a line on screen says which animal it is, how far, which way the wind blows and whether it is easy, uneasy or knows about you.
+- Shooting: press 4 for the bow, hold right mouse to aim, hold left mouse to draw and let it go to loose. The marks under the sight are for 20, 30 and 40 metres: put the right one on the animal. Behind the shoulder, the neck and the head bring a deer down with one full draw. The haunch and the legs only hurt it.
+- A miss startles what it lands beside. A hurt animal runs, slows, stands to rest and leaves a trail. Creep and look at the ground: tracks show as prints, darker where a hurt animal went, and a line says whose they are and how old.
+- A boar that is hurt while you are near comes at you: press F to roll out of its way, or hold guard to take less of it. A sword, a dagger or a bomb count too, if you can get that near.
+- Stand by one that is down and press G to take what it gives. It is on the minimap until you do. There is nothing gory to see: it lies on its side and is gone once taken.
+- What it gives: game from all of them, hides, a fine pelt in place of a hide if one clean shot did it, and antlers from a stag. The pack holds 12 game, 4 hides, 4 pelts and 2 antlers.
+- What for: Marta at the inn in the West Arcade buys game, or roasts one of your own for nothing. Wynn the fletcher buys hides, pelts and antlers, and gives sixteen arrows for a pair of antlers. A hide makes two bandages at the workbench. The first clean kill of each kind gives experience.
+- Three errands under Hunting: For the pot (Marta), then Not a mark on it (Wynn) and The boar in the wood (Dunstan, at the North Gate).
+- Where a group has been hunted it stays quiet for about seven minutes. Then others come.
+
 ### The hood
 
 Your hood starts down. O pulls it up or puts it down, on foot with your hands free or on horseback. With it up, guards and townsfolk who are not already after you see you from three quarters of the usual distance. The stealth hints show the key while you are hiding with it down.

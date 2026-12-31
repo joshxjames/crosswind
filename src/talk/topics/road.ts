@@ -535,6 +535,36 @@ export const road: Topic[] = [
       ]),
     ],
   },
+  // How to come up on them (src/hunt.ts), from people who have tried.
+  {
+    id: "r-hunt",
+    about: "road",
+    when: (_, me) => (out(me.kind) ? 2 : 0.8),
+    open: [
+      "{who} went out hunting, on {when}, by {wayside}. Came home with a cold and a very good description.",
+      "You've the look of somebody who could use a bow. {who} has got one. The deer come out by {wayside} and watch {who.him} miss.",
+    ],
+    thing: "the hunting by {wayside}",
+    replies: [
+      r("What's the trick to it?", [
+        "The wind. Keep it on your face. If it's on the back of your neck, then they've known about you since breakfast.",
+        "Go low, and go slowly, and look at the ground. They write down everywhere that they've been. It's only that nobody reads it.",
+        "Wait until it's side on to you, and put it in behind the shoulder. If you can't, then don't. That's {few2} years of {who2}'s advice, and I've saved you the stories.",
+      ]),
+      r("What's it worth?", [
+        "Marta takes the meat, in the West Arcade. Wynn has the hides, and is particular about holes.",
+        "A dinner, or a pair of antlers. {who2} sold {few2} of them and bought a hat. I'd have worn the antlers.",
+      ]),
+      r("I'd sooner leave them be.", [
+        "So would they. You'd get on. There's plenty who go out there with a bow and come back having only sat down.",
+        "Nobody'll think the less of you. The deer might even think a bit more.",
+      ]),
+      r("And the boar?", [
+        "One arrow, and be sure of it. If you're not, then have somewhere to roll to.",
+        "{who2} hurt one, and it took it personally. They'd both have been happier if {who2.he}'d stayed at home with {food}.",
+      ]),
+    ],
+  },
   {
     id: "r-boulder",
     about: "road",

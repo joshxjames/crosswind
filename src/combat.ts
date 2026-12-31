@@ -3,7 +3,7 @@ import { Patrol } from "./patrol";
 import { Inventory, ids } from "./inventory";
 import type { Player, Point } from "./controller";
 import { box, solids, type Box } from "./world";
-import { strike } from "./terrain";
+import { strike, strikeTrunk } from "./terrain";
 import { waterAt } from "./waterBody";
 import { barrels, breakables, nudge, pushables } from "./props";
 import { blastPush } from "./blast";
@@ -81,6 +81,8 @@ export const bots = [-23, -19, -15].map((x) => ({
 // What a shot into a hillside strikes: ground as wide as the town's own, so
 // it is taken for ground, and not one of the solids.
 const earth = box(0, -50, 0, 256, 1, 256, "#7d8a4e");
+// What an arrow stopped by the trunk of a tree out there strikes.
+const timber = box(0, -50, 0, 1, 1, 1, "#6b4d30");
 export function restoreRange() {
   for (const b of [...crates, ...bots, ...breakables])
     if (!solids.includes(b)) solids.push(b);
@@ -1667,6 +1669,19 @@ export class Combat {
       const length = a.spent ? speed / 60 : Math.min(speed / 60, a.remaining);
       const dir = unit({ x: 0, y: 0, z: 0 }, v);
       const hit = this.cast(a.origin, dir, length);
+      // Trees stand in the way out on the hills.
+      const bark = strikeTrunk(a.origin, hit.point);
+      if (bark !== undefined) {
+        const to = hit.point,
+          o = a.origin;
+        hit.point = {
+          x: o.x + (to.x - o.x) * bark,
+          y: o.y + (to.y - o.y) * bark,
+          z: o.z + (to.z - o.z) * bark,
+        };
+        hit.body = timber;
+        hit.target = undefined;
+      }
       // A wild animal in its way before anything else.
       const wild =
         !a.spent &&

@@ -14,6 +14,7 @@ import { fresh, hunted, huntXp } from "../../src/progression";
 import { blank, parse } from "../../src/save";
 import { buy, offerOf, refusal, sell, shop } from "../../src/shops";
 import { recipes } from "../../src/sound";
+import { trunkAt } from "../../src/nature";
 import { groundAt } from "../../src/terrain";
 import { wildLand } from "../../src/wild";
 
@@ -454,6 +455,29 @@ describe("a hunter's errands", () => {
 });
 
 describe("out in the real country", () => {
+  it("a tree in the way takes the arrow", () => {
+    let t: ReturnType<typeof trunkAt>;
+    for (let x = -300; x < 300 && !t; x += 0.7) t = trunkAt(x, 330, 0.2);
+    const y = groundAt(t!.x, t!.z - 12) + 1.5,
+      { c } = out("deer");
+    c.hunt = undefined;
+    const loose = (x: number) => {
+      c.arrows = [];
+      c.stuck.list.length = 0;
+      c.arrows.push({
+        origin: { x, y: Math.max(y, t!.y + 1.5), z: t!.z - 4 },
+        velocity: { x: 0, y: 1, z: 45 },
+        damage: 55,
+        remaining: 6,
+      });
+      for (let i = 0; i < 6; i++) c.projectiles();
+      return c.stuck.list.map((s) => c.stuck.place(s).at);
+    };
+    const [at] = loose(t!.x);
+    expect(Math.hypot(at.x - t!.x, at.z - t!.z)).toBeLessThan(t!.r + 0.01);
+    expect(at.z).toBeLessThan(t!.z);
+    expect(loose(t!.x + t!.r + 0.1)).toEqual([]);
+  });
   it("there are always some of each kind to be found, on any preset", () => {
     const h = new Hunt(wildLand(), () => false, 5),
       c = new Combat(),
