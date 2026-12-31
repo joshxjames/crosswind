@@ -3,7 +3,7 @@ import { city, lawns } from "./district";
 import { river, riverDistance, riverSlope, riverZ } from "./riverCourse";
 import { quarter as riverside, riversideGround } from "./riverside";
 import { highland } from "./highland";
-import { lattice } from "./lattice";
+import { lattice, sheer } from "./lattice";
 import { shaderNoise } from "./wind";
 import {
   crosswind,
@@ -389,7 +389,7 @@ function standingAt(
   const wood = woodland.has(kind),
     inside = x > edge.x0 && x < edge.x1 && z > edge.z0 && z < edge.z1;
   // On the ground as it is drawn and walked on, where it is.
-  if (inside) h = lattice(x, z).h;
+  if (inside) h = sheer(x, z) ? heightAt(x, z) : lattice(x, z).h;
   return {
     x,
     // Sunk a little further out in the hills, where the land is drawn more

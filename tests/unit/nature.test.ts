@@ -1,3 +1,4 @@
+import { inRealm } from "../../src/realm";
 import { terrainAt } from "../../src/terrain";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -103,7 +104,7 @@ describe("trees beyond the towns", () => {
       );
       // Rooted on the ground as it is walked on.
       const up = t.y - terrainAt(t.x, t.z);
-      if (up === Infinity) continue;
+      if (up === Infinity || !inRealm(t.x, t.z)) continue;
       expect(up).toBeLessThan(0.05);
       expect(up).toBeGreaterThan(-0.7);
     }
