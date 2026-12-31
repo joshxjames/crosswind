@@ -37533,13 +37533,15 @@ scLc=diffuse$1.rgb;
 #endif
 #ifdef NATURE_CARD
  // Leaves, branches and stems keep out of the way of the eye: gone right
- // before it, and where they would come between it and the player.
+ // before it, and where they would come between it and the player. A stem
+ // goes whole, or it would hang there with a hole through it.
  {
   float natClear=natIsLeaf?smoothstep(1.15,1.9,natDist):smoothstep(.5,.9,natDist);
   vec3 natMe=natureWalker.xyz+vec3(0.,1.1,0.)-vEyePosition.xyz;
   float natAlong=dot(vPositionW-vEyePosition.xyz,natMe)/max(dot(natMe,natMe),.01);
   float natOff=length(vPositionW-vEyePosition.xyz-natMe*natAlong);
-  if(natAlong>0.&&natAlong<.95) natClear*=smoothstep(.5,natIsLeaf?1.05:.8,natOff);
+  if(natAlong>0.&&natAlong<.95) natClear*=natIsLeaf?smoothstep(.5,1.05,natOff):smoothstep(.3,.42,natOff);
+  if(!natIsLeaf) natClear*=smoothstep(.74,.88,vNatStem);
   if(natClear<1.&&(natIsLeaf?natChunk(vAlbedoUV*natTexels/19.):natDots)>=natClear) discard;
  }
 #endif
@@ -37640,6 +37642,9 @@ varying vec4 vNatTurn;
 #ifdef NATURE_SHADE
 varying float vNatRise;
 #endif
+#ifdef NATURE_CARD
+varying float vNatStem;
+#endif
 #ifdef NATURE_FADE
 float natGrown(vec3 root){
  float d=distance(root.xz,natureEye.xz);
@@ -37731,6 +37736,17 @@ float natGrown(vec3 root){
  worldPos.xyz=natRoot+(worldPos.xyz-natRoot)*natGrown(natRoot);
 #endif
  vPositionW=worldPos.xyz;
+#ifdef NATURE_CARD
+ {
+  // How far this stem stands off the line from the eye to the player; more
+  // for what is over their heads or out along a bough.
+  vec2 natLine=natureWalker.xz-natureEye.xz,natFoot=natRoot.xz-natureEye.xz;
+  float natGone=dot(natFoot,natLine)/max(dot(natLine,natLine),.01);
+  vNatStem=natGone>.95?9.:length(natFoot-natLine*max(natGone,0.));
+  vNatStem+=max(0.,worldPos.y-max(natureWalker.y,natureEye.y-2.)-4.5)*.3
+   +max(0.,distance(worldPos.xz,natRoot.xz)-1.)*.5;
+ }
+#endif
 #ifdef NATURE_SHADE
 #ifdef INSTANCES
  vNatRise=worldPos.y-natRoot.y;
@@ -37764,6 +37780,7 @@ uniform sampler2D natureFacing;
 ${dxn}
 #endif
 #ifdef NATURE_CARD
+varying float vNatStem;
 // Pieces about the size of a leaf, each with a number of its own, so that
 // what is in the way goes leaf by leaf and not in a screen of dots.
 float natChunk(vec2 p){
