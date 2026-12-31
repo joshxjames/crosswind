@@ -15,9 +15,10 @@ import { measure, pairs, record, type Pair } from "./takedownPair";
 // as reaching for the target, not leaning on it.
 // The two holds round the head (the snap's hand under the chin, the
 // sleeper's forearm across the throat) lean the forearm on the shoulder
-// or the jaw a little harder.
+// or the jaw a little harder: as deep as 5.4 cm since the hands were
+// measured to the knuckles, without their fingertips (bodyVolume.ts).
 const strict = { body: 0.02, grip: 0.03 };
-const choke = { body: 0.02, grip: 0.05 };
+const choke = { body: 0.02, grip: 0.055 };
 const limitsFor = (s: Style) =>
   s === "snap" || s === "sleeper" ? choke : strict;
 const air = 0.06;

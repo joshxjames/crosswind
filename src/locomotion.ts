@@ -450,6 +450,23 @@ function refit(gait: Gait, g: Gait, base: number, { rig }: Frame): Gait {
     drive: point(gait.drive, g.drive),
   };
 }
+// A walk on another figure's thigh and shin can land with the leg at full
+// stretch, which holds the hips down and leaves the knee bent through all
+// the rest of the stance. The foot is set down a little nearer, as long as
+// that lets the hips up.
+function upright(g: Gait, frame: Frame): Gait {
+  if (!g.vault || !g.roll) return g;
+  let best = g,
+    high = standing(g, frame);
+  for (let i = 0; i < 8; i++) {
+    const next = { ...best, plant: best.plant - 0.008 },
+      up = standing(next, frame);
+    if (up < high + 0.0008) break;
+    best = next;
+    high = up;
+  }
+  return best;
+}
 // Clip key names for the bones.
 const joints: [keyof Key, number][] = [
   ["hips", index.Hips],
@@ -477,7 +494,8 @@ export function locomotion(gait: Gait, rig = reference): Key[] {
   const frame = frameOf(rig),
     fit = scaled(gait, frame.leg / referenceLeg, frame.sole.depth),
     first = standing(fit, frame),
-    placed = rig === reference ? fit : refit(gait, fit, first, frame),
+    placed =
+      rig === reference ? fit : upright(refit(gait, fit, first, frame), frame),
     base = rig === reference ? first : standing(placed, frame),
     g =
       rig === reference
